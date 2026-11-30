@@ -7,11 +7,10 @@ import SwiftUI
 /// the Engine's settings: a sidebar of pages with the version under it, and
 /// the page picked in it, whose title is the window's. General has the Launch at login checkbox, the
 /// approval row while one is pending, and the bar top inset (applied after
-/// a relaunch); Hotkeys the hotkeys (recorded and applied at once) and
-/// Restore Default Hotkeys…; Apps the app rules and Displays
-/// the connected displays (following the Engine's state live, an
-/// unclassified one named as `koko display-rule add` does), each
-/// workspace's preferred display (set as `koko prefer` does);
+/// a relaunch); Workspaces the workspaces (`WorkspacesPageView`); Hotkeys
+/// the hotkeys (recorded and applied at once) and Restore Default
+/// Hotkeys…; Displays the connected displays (following the Engine's state
+/// live, an unclassified one named as `koko display-rule add` does);
 /// Profiles the active profile's picker, the profiles (added and removed as
 /// `koko profile` does) and the active profile's slot rules (added and
 /// removed as `koko display-rule` does), following the Engine's settings
@@ -33,13 +32,11 @@ struct SettingsWindowView: View {
         let settings = engine.settings
         let model = SettingsWindowModel(
             loginItem: launchAtLogin.status, version: version, hotkeys: settings.hotkeys,
-            unavailableHotkeys: hotkeys.unavailable, appRules: settings.appRules,
-            workspaceNames: Dictionary(
-                engine.state.workspaces.compactMap { workspace in workspace.number.map { ($0, workspace.name) } },
-                uniquingKeysWith: { first, _ in first }),
+            unavailableHotkeys: hotkeys.unavailable, appRules: settings.appRules, state: engine.state,
             workspaces: engine.state.workspaces,
             appNames: Dictionary(
-                settings.appRules.compactMap { rule in AppDisplayName.of(rule.app).map { (rule.app, $0) } },
+                Set(settings.appRules.map(\.app) + engine.state.workspaces.flatMap { $0.members.values.map(\.app) })
+                    .compactMap { app in AppDisplayName.of(app).map { (app, $0) } },
                 uniquingKeysWith: { first, _ in first }),
             connectedDisplays: engine.state.displaysInReadingOrder, profiles: settings.profiles,
             activeProfile: settings.activeProfile, arrangements: CommandReply.ArrangementsListing(state: engine.state))
@@ -89,14 +86,9 @@ struct SettingsWindowView: View {
     @ViewBuilder private func pageContent(_ model: SettingsWindowModel) -> some View {
         switch page {
         case .general: generalSections(model.items)
+        case .workspaces: WorkspacesPageView(engine: engine, model: model)
         case .hotkeys: hotkeysSections(model.hotkeySections)
-        case .apps: appsSection(model)
-        case .displays:
-            connectedDisplaysSection(model)
-            workspaceDisplaysSection(
-                model.workspaceDisplays, arrangement: model.workspaceDisplaysArrangement,
-                reason: model.activeProfile == nil ? SettingsWindowModel.noActivePreferenceReason : nil,
-                hint: model.workspaceDisplaysHint)
+        case .displays: connectedDisplaysSection(model)
         case .profiles:
             profilesSections(model)
             slotRulesSection(model)
@@ -235,106 +227,6 @@ struct SettingsWindowView: View {
         if isRecording { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
     }
 
-    /// The app rule whose removal waits for its confirmation.
-    @State private var removingAppRule: SettingsWindowModel.AppRuleItem?
-
-    /// One row per app rule, on one line, with a workspace picker from 1 to 9, a "Switch
-    /// to its workspace" toggle and a button that removes it after asking, a note while
-    /// there is none, and Add App…, which adds a rule to workspace 1 for an
-    /// app chosen in /Applications.
-    private func appsSection(_ model: SettingsWindowModel) -> some View {
-        Section {
-            if model.appRules.isEmpty {
-                Text(SettingsWindowModel.appsEmptyNote)
-                    .foregroundStyle(.secondary)
-            }
-            // Rows, not a List: a List inside the grouped form gets a scroll
-            // view of its own.
-            // An HStack, not LabeledContent: the grouped form moves a
-            // LabeledContent's controls under its label when they do not fit,
-            // so a long name gave its row two lines. Here the controls keep
-            // their size (the picker up to its cap) and only the name gives
-            // way, truncated.
-            ForEach(model.appRules, id: \.app) { item in
-                HStack {
-                    Text(item.name)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .help(item.name)
-                    Spacer()
-                    Picker(
-                        SettingsWindowModel.workspacePickerLabel(item.name),
-                        selection: Binding(
-                            get: { item.workspace }, set: { engine.setAppRule(for: item.app, workspace: $0) })
-                    ) {
-                        ForEach(Array(zip(AppRule.numbers, model.workspaceTitles)), id: \.0) { number, title in
-                            Text(title).tag(number)
-                        }
-                    }
-                    .labelsHidden()
-                    // Capped, not fixedSize: workspace names are free text, and a
-                    // long one would push the row's controls past its edge. The
-                    // priority keeps the picker's width ahead of the name's.
-                    .frame(maxWidth: 160)
-                    .layoutPriority(1)
-                    .accessibilityLabel(SettingsWindowModel.workspacePickerLabel(item.name))
-                    Toggle(
-                        SettingsWindowModel.switchToggleTitle,
-                        isOn: Binding(
-                            get: { item.switch },
-                            set: { engine.setAppRule(for: item.app, workspace: item.workspace, switch: $0) })
-                    )
-                    .toggleStyle(.checkbox)
-                    .fixedSize()
-                    .accessibilityLabel(SettingsWindowModel.switchToggleLabel(item.name))
-                    Button {
-                        removingAppRule = item
-                    } label: {
-                        Image(systemName: "minus.circle")
-                    }
-                    .buttonStyle(.borderless)
-                    .help(SettingsWindowModel.removeAppLabel(item.name))
-                    .accessibilityLabel(SettingsWindowModel.removeAppLabel(item.name))
-                }
-            }
-        } header: {
-            note
-        } footer: {
-            HStack {
-                Spacer()
-                Button(SettingsWindowModel.addAppTitle, systemImage: "plus") { chooseApp(among: model.appRules) }
-            }
-        }
-        .alert(
-            removingAppRule.map { SettingsWindowModel.removeAppQuestion($0.name) } ?? "",
-            isPresented: Binding(get: { removingAppRule != nil }, set: { if !$0 { removingAppRule = nil } }),
-            presenting: removingAppRule
-        ) { item in
-            Button(SettingsWindowModel.removeAppButtonTitle, role: .destructive) {
-                engine.setAppRule(for: item.app, workspace: nil)
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text(SettingsWindowModel.removeAppDetail)
-        }
-    }
-
-    /// Opens a panel on /Applications for one app. An app without a rule
-    /// gets one to workspace 1; an app with a rule, or a bundle without an
-    /// id, changes nothing.
-    private func chooseApp(among rules: [SettingsWindowModel.AppRuleItem]) {
-        let panel = NSOpenPanel()
-        panel.directoryURL = URL(filePath: "/Applications", directoryHint: .isDirectory)
-        panel.allowedContentTypes = [.application]
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = false
-        guard panel.runModal() == .OK, let url = panel.url,
-            let id = Bundle(url: url)?.bundleIdentifier
-        else { return }
-        let app = BundleID(rawValue: id)
-        if !rules.contains(where: { $0.app == app }) { engine.setAppRule(for: app, workspace: 1) }
-    }
-
     /// One row per connected display with its name, its slot and whether it
     /// is main; a row with a UUID has a button that copies it, for `koko
     /// display-rule add-uuid`, and an unclassified one "Name This Display…",
@@ -389,64 +281,6 @@ struct SettingsWindowView: View {
         }
     }
 
-    /// The line on the connected combination's saved arrangement, then one
-    /// row per listed workspace number (`workspaceDisplays`) with a picker of its preferred slot:
-    /// choosing a slot is `koko prefer <number> <slot>`, "None" `--clear`.
-    /// With no active profile there is no line, the pickers are disabled and the footer says why.
-    private func workspaceDisplaysSection(
-        _ rows: [SettingsWindowModel.WorkspaceDisplayItem], arrangement: SettingsWindowModel.DisplaysArrangementItem?,
-        reason: String?, hint: String?
-    ) -> some View {
-        Section {
-            if let arrangement {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(arrangement.title)
-                    ForEach(arrangement.shown, id: \.self) { line in
-                        Text(line).foregroundStyle(.secondary)
-                    }
-                }
-            }
-            ForEach(rows, id: \.number) { row in
-                Picker(
-                    row.title,
-                    selection: Binding(
-                        get: { row.preferredSlot },
-                        set: { picked in prefer(picked, for: row.number) })
-                ) {
-                    ForEach(row.slots, id: \.self) { slot in
-                        Text(slot.map(DisplayNames.slot) ?? SettingsWindowModel.noPreferenceTitle).tag(slot)
-                    }
-                }
-                .disabled(row.disabledReason != nil)
-                .help(row.disabledReason ?? "")
-                profileRefusalText(for: .prefer(row.number))
-            }
-        } header: {
-            note
-        } footer: {
-            if reason != nil || hint != nil {
-                VStack(alignment: .leading) {
-                    if let reason {
-                        Text(reason)
-                    }
-                    if let hint {
-                        Text(hint)
-                    }
-                }
-            }
-        }
-    }
-
-    /// Clears the last refusal and sets `number`'s preferred slot; a refusal shows under its row.
-    private func prefer(_ slot: String?, for number: Int) {
-        profileRefusal = nil
-        Task {
-            if let message = await engine.setPreferredSlot(slot, for: number) {
-                profileRefusal = ProfileRefusal(control: .prefer(number), message: message)
-            }
-        }
-    }
-
     /// A control of the Profiles or Displays page whose profile change can be refused.
     private enum ProfileControl: Equatable {
         case picker
@@ -457,8 +291,6 @@ struct SettingsWindowView: View {
         case addRule
         /// A slot rule's remove button, by its slot.
         case removeRule(String)
-        /// A workspace number's preferred-slot picker.
-        case prefer(Int)
         /// The connected combination's Save, Apply and Remove.
         case arrangement
         /// A saved arrangement's remove button, by its combination.

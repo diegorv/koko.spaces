@@ -4,7 +4,8 @@ import KokoPlatform
 import Testing
 
 /// `koko profile`, `koko display-rule` and `koko prefer` from the command
-/// line to `settings.json` and back, and the slots `koko rules` then lists.
+/// line to `settings.json` and back, and the slots `koko rules` then lists;
+/// the Settings window's changes, which take the same paths.
 @MainActor
 struct EngineProfilesTests {
     private let app = "0.4.0 (57)"
@@ -396,9 +397,7 @@ struct EngineProfilesTests {
     private func windowModel(of engine: Engine) -> SettingsWindowModel {
         SettingsWindowModel(
             loginItem: .notRegistered, version: AppVersion(shortVersion: "0.4.0", build: "57"),
-            workspaceNames: Dictionary(
-                engine.state.workspaces.compactMap { workspace in workspace.number.map { ($0, workspace.name) } },
-                uniquingKeysWith: { first, _ in first }),
+            appRules: engine.settings.appRules, state: engine.state,
             connectedDisplays: engine.state.displaysInReadingOrder, profiles: engine.settings.profiles,
             activeProfile: engine.settings.activeProfile)
     }
@@ -519,7 +518,7 @@ struct EngineProfilesTests {
         #expect(written["name"] as? String == "pessoal")
         #expect(written["preferredDisplays"] as? [String: String] == ["3": "externo 01"])
         #expect(engine.state.preferredSlots == [3: "externo 01"])
-        #expect(windowModel(of: engine).workspaceDisplays[2].preferredSlot == "externo 01")
+        #expect(windowModel(of: engine).workspaceItems[2].preferred?.preferredSlot == "externo 01")
         let byWindow = try onDisk().profiles
         _ = try await run(["prefer", "3", "--clear"], on: engine)
         _ = try await run(["prefer", "3", "externo 01"], on: engine)
@@ -529,7 +528,7 @@ struct EngineProfilesTests {
 
         #expect(try onDisk().profiles == [pessoal])
         #expect(engine.state.preferredSlots == [:])
-        #expect(windowModel(of: engine).workspaceDisplays[2].preferredSlot == nil)
+        #expect(windowModel(of: engine).workspaceItems[2].preferred?.preferredSlot == nil)
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -571,5 +570,69 @@ struct EngineProfilesTests {
         #expect(refusal == failure.message)
         #expect(refusal == "no active profile; koko profile use <name> chooses one")
         #expect(engine.settings.profiles == [DisplayProfile(name: "pessoal")])
+    }
+
+    // MARK: The Workspaces page
+
+    /// The Workspaces page's `request`, sent as the page sends it, once its settings write is on disk.
+    private func send(_ request: CommandRequest, on engine: Engine) async {
+        if case .failure(let failure, _, _) = await engine.reply(to: request, app: "").outcome {
+            Issue.record("the page's \(request) was refused: \(failure.message)")
+        }
+        await engine.settingsWriting?.value
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `the Workspaces page's switch, rename, renumber and remove write what their CLI commands write`()
+        async throws
+    {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (engine, _) = try await engineWithThreeWorkspaces()
+        defer { engine.finish() }
+        // Ends the new workspace's build mode and name prompt, keeping it.
+        await engine.process(.setBuildMode(false))
+        let chrome = BundleID(rawValue: "com.google.Chrome")
+        let three = try #require(windowModel(of: engine).workspaceItems.first { $0.number == 3 })
+
+        await send(three.ruleSetRequest(app: chrome, switch: true), on: engine)
+
+        #expect(try onDisk().appRules == [AppRule(app: chrome, workspace: 3, switch: true)])
+        let byPage = try onDisk()
+        _ = try await run(["rule-remove", "com.google.Chrome"], on: engine)
+        _ = try await run(["rule-set", "com.google.Chrome", "3", "--switch"], on: engine)
+        #expect(try onDisk() == byPage)
+
+        await send(three.renameRequest(to: "Web"), on: engine)
+        await send(three.renumberRequest(to: 4), on: engine)
+
+        let renumbered = try #require(engine.state.workspaces.first { $0.id == three.id })
+        #expect(renumbered.name == "Web")
+        #expect(renumbered.number == 4)
+        #expect(try onDisk().appRules == [AppRule(app: chrome, workspace: 4, switch: true)])
+        #expect(windowModel(of: engine).workspaceItems.first { $0.id == three.id }?.rules.map(\.app) == [chrome])
+
+        await send(SettingsWindowModel.ruleRemoveRequest(app: chrome), on: engine)
+
+        #expect(try onDisk().appRules == [])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `the Workspaces page's delete removes the workspace and its rules into the workspace the alert names`()
+        async throws
+    {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (engine, _) = try await engineWithThreeWorkspaces()
+        defer { engine.finish() }
+        // Ends the new workspace's build mode and name prompt, keeping it.
+        await engine.process(.setBuildMode(false))
+        let chrome = BundleID(rawValue: "com.google.Chrome")
+        let hidden = try #require(windowModel(of: engine).workspaceItems.first { $0.display == nil })
+        await send(hidden.ruleSetRequest(app: chrome, switch: false), on: engine)
+        let confirmation = try #require(DeleteConfirmationModel(engine.state, deleting: hidden.id))
+
+        await send(SettingsWindowModel.deleteRequest(confirmation), on: engine)
+
+        #expect(!engine.state.workspaces.contains { $0.id == hidden.id })
+        #expect(try onDisk().appRules == [])
     }
 }

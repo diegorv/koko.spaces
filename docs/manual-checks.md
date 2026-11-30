@@ -506,35 +506,33 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 ## 15. Preferred slots in the Settings window
 
-**Why by hand:** the SwiftUI view has no unit test, and the pickers following a change made elsewhere needs a person to look ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
+**Why by hand:** the SwiftUI view has no unit test, and the picker following a change made elsewhere needs a person to look ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
 
-**Points here:** [settings-profiles-ui Issue 04](../.scratch/settings-profiles-ui/issues/04-preferred-slot-picker.md) criterion 4; [menu-settings-usability Issue 09](../.scratch/menu-settings-usability/issues/09-displays-page-names-the-saved-arrangement.md) (step 7); [menu-settings-usability Issue 07](../.scratch/menu-settings-usability/issues/07-displays-page-lists-only-numbers-that-apply.md) (which rows are listed: steps 1, 4 and 6); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 15").
+**Points here:** [settings-profiles-ui Issue 04](../.scratch/settings-profiles-ui/issues/04-preferred-slot-picker.md) criterion 4; [settings-ux-redesign Issue 05](../.scratch/settings-ux-redesign/issues/05-the-workspaces-page-takes-over-the-apps-page.md) (the picker moved to the Workspaces page); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window). Until settings-ux-redesign Issue 05 the pickers were rows of the Displays page, with a saved-arrangement line above them ([menu-settings-usability Issue 09](../.scratch/menu-settings-usability/issues/09-displays-page-names-the-saved-arrangement.md)) and a row for a number no workspace had ([menu-settings-usability Issue 07](../.scratch/menu-settings-usability/issues/07-displays-page-lists-only-numbers-that-apply.md)); both went with them.
 
-**Setup:** arrangement A, with an active profile whose slot rules give the AW2724HF a slot. Note the profile with `koko profile list`, and the preferences and slots with `koko rules`. Workspace 2 exists, no workspace has the number 9 (`koko state`) and `koko rules` lists no preference for 9. No workspace is named `scratch15`. No profile named `check15` exists. The active profile has a saved arrangement for arrangement A's combination and none for the AW2724HF alone (`koko arrangement list`).
+**Setup:** arrangement A, with an active profile whose slot rules give the AW2724HF a slot. Note the profile with `koko profile list`, and the preferences and slots with `koko rules`. Workspace 2 exists (`koko state`). No workspace is named `scratch15`. No profile named `check15` exists.
 
 **Steps:**
 
-1. Open koko's menu › Settings… › Displays, and compare the workspace rows with `koko rules` and the numbers `koko state` lists.
-2. Open workspace 2's picker and read its choices; choose `Built-in`. Then run `koko rules`.
+1. Open koko's menu › Settings… › Workspaces. Pick each box in turn and compare its "Preferred display" with `koko rules`. Then open Displays.
+2. Pick workspace 2's box, open its "Preferred display" picker and read its choices; choose `Built-in`. Then run `koko rules`.
 3. With the window open, run `koko prefer 2 --clear` in a terminal.
-4. With the window open, run `koko new --name scratch15 --display focused` and note the number N its reply gives. Choose `Built-in` in the "N · scratch15" row. Delete scratch15 with the menu's Delete Workspace submenu, then choose "None" in row N. Last, put it back: `koko new --name scratch15 --display focused`, `koko prefer N --clear`, and delete scratch15 again.
-5. Run `koko profile add check15 && koko profile use check15`, and open workspace 2's picker.
-6. Leave no profile active: `koko profile remove check15`. Hover over a picker and read the section's footer. Then run `koko profile use <the profile noted in Setup>`, and put workspace 2's noted preference back with `koko prefer 2 <slot>` (or `--clear` if it had none).
-7. Read the line above the workspace rows and compare its slot lines with `koko arrangement list` and the Profiles page's "Saved arrangements". Then, with the window on Displays, close the lid (the AW2724HF alone), read the line again, and open the lid.
+4. With the window open, run `koko new --name scratch15 --display focused` and note the number N its reply gives. Pick the scratch15 box and choose `Built-in`. Delete scratch15 with the menu's Delete Workspace submenu, then run `koko rules`.
+5. Run `koko profile add check15 && koko profile use check15`, pick workspace 2's box and open its picker.
+6. Leave no profile active: `koko profile remove check15`. Hover over the picker. Then run `koko profile use <the profile noted in Setup>`, and put workspace 2's noted preference back with `koko prefer 2 <slot>` (or `--clear` if it had none).
 
 **Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
 
-- In step 1 the rows are, in number order, the numbers `koko state` lists and any number `koko rules` lists a preference for, and no other: no "Workspace 9" row. Each row shows the slot `koko rules` lists for its number, else "None", and the workspace section has no footer: no text and no blank gap below its last row.
-- In step 2 the choices are "None", `Built-in`, the profile's rule slots, then any connected display's slot not already listed; after choosing, the row shows `Built-in` and `koko rules` lists `built-in` for workspace 2. No window moves.
-- After step 3 the row shows "None" without reopening the window.
-- In step 4, without reopening the window: after `koko new` a row "N · scratch15" appears among the others in number order; after choosing, it shows `Built-in`. After the delete the row stays, titled "Workspace N" and showing `Built-in`. Choosing "None" there shows "No workspace N" in red under it, and the row still shows `Built-in` (`koko prefer` refuses a number no workspace has, `--clear` included). After the last delete row N is gone.
-- In step 5 every row shows "None", and workspace 2's choices are "None" and `Built-in` only (the AW2724HF is `unclassified` in `check15`).
-- In step 6 the rows are the numbers `koko state` lists, every picker is disabled, its help text and the footer read "No active profile. Choose one on the Profiles page to set a preferred slot.", and no line shows above the rows; after the `use` the rows show the noted profile's preferences again.
-- In step 7, before the lid closes, the line reads "<the combination> has a saved arrangement. It decides what each display shows:" over one line per slot, the same lines the Profiles page lists under that combination. With the lid closed, without reopening the window, it reads "<the AW2724HF's slot> has no saved arrangement, so a monitor that arrives shows the hidden workspace that prefers its slot." with no slot lines; after the lid opens it lists the slots again. The pickers do not change.
+- In step 1 each numbered workspace's picker shows the slot `koko rules` lists for its number, else "None", with "Used when no saved arrangement decides what a display shows." under its title; an unnumbered workspace has no picker. The Displays page has no preferred-display rows.
+- In step 2 the choices are "None", `Built-in`, the profile's rule slots, then any connected display's slot not already listed; after choosing, the picker shows `Built-in` and `koko rules` lists `built-in` for workspace 2. No window moves.
+- After step 3 the picker shows "None" without reopening the window.
+- In step 4, without reopening the window: after `koko new` a scratch15 box appears among the others in number order; after choosing, its picker shows `Built-in`. After the delete its box is gone, and `koko rules` lists no preference for N.
+- In step 5 the picker shows "None", and its choices are "None" and `Built-in` only (the AW2724HF is `unclassified` in `check15`).
+- In step 6 the picker is disabled and its help text reads "No active profile. Choose one on the Profiles page to set a preferred slot."; after the `use` it shows the noted profile's preference again.
 
-**Record:** what the rows, the choices, the refusal and the footer showed after each step, in the Comments of settings-profiles-ui Issue 04; step 7's line in the Comments of menu-settings-usability Issue 09; the rows of steps 1, 4 and 6 in the Comments of menu-settings-usability Issue 07.
+**Record:** what the picker, its choices and its help text showed after each step, in the Comments of settings-ux-redesign Issue 05.
 
-**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments); step 7, step 4 as it reads now and the row lists of steps 1 and 6 not run yet.
+**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B, on the Displays page's rows (see settings-profiles-ui Issue 04's Comments); not run on the Workspaces page yet.
 
 ## 16. Saved arrangements in the Settings window
 
@@ -560,7 +558,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 **Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
 
 - After step 1 the section reads `Built-in + externo 01` and "Not saved"; "Save Current Arrangement" is enabled, "Apply" and "Remove" are disabled, there are no lines under the combination, and there is no row under the buttons.
-- After step 2 it reads "Saved", all three buttons are enabled, and the top row lists under `Built-in + externo 01` `Built-in: <title>` then `externo 01: <title>`, the workspaces the MacBook and the AW2724HF show, titled as in the Apps page's picker (`2 · Web`, or `Workspace 2`), then `Saved <date and time>`, the time of the click; `koko arrangement list` lists it for `check16`, with those workspaces' ids in its `shown` and that time in UTC in its `savedAt`. No row appears under the buttons: `Built-in + externo 01` is shown once, and "Remove" is its only remove control. No window moves.
+- After step 2 it reads "Saved", all three buttons are enabled, and the top row lists under `Built-in + externo 01` `Built-in: <title>` then `externo 01: <title>`, the workspaces the MacBook and the AW2724HF show, titled by number and name (`2 · Web`, or `Workspace 2`), then `Saved <date and time>`, the time of the click; `koko arrangement list` lists it for `check16`, with those workspaces' ids in its `shown` and that time in UTC in its `savedAt`. No row appears under the buttons: `Built-in + externo 01` is shown once, and "Remove" is its only remove control. No window moves.
 - Step 3's alert reads "Replace the saved arrangement of Built-in + externo 01?" and "The desk as it is now replaces what profile check16 saved for this combination, and the rules of the apps on the desk are updated."; Cancel saves nothing.
 - After step 4 the HUD says, on two lines, "Saved the arrangement of Built-in + externo 01 in profile check16" and "App rules: <n> from the desk", and the top row's `Saved …` line shows the time noted, not step 2's; `koko arrangement show` gives that time in UTC as `savedAt`, and in the AW2724HF's workspace the moved window's `zoneNumber` is the zone it was moved to, with `slot` `externo 01`.
 - After step 5's Apply the AW2724HF shows the workspace it showed at step 2 again, its windows where step 4 saved them, as `koko arrangement apply` does.
@@ -606,33 +604,33 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 ## 18. A save writes the app rules, and a reopened app follows them
 
-**Why by hand:** the E2E catalogue's app rule scenario (presets-03) has no scenario file yet, and the HUD, the Apps page and a real app opening a window need a person to look ([arrangement-app-rules spec, Testing](../.scratch/arrangement-app-rules/spec.md#testing)).
+**Why by hand:** the E2E catalogue's app rule scenario (presets-03) has no scenario file yet, and the HUD, the Workspaces page's rules and a real app opening a window need a person to look ([arrangement-app-rules spec, Testing](../.scratch/arrangement-app-rules/spec.md#testing)).
 
-**Points here:** [arrangement-app-rules Issue 01](../.scratch/arrangement-app-rules/issues/01-saving-an-arrangement-writes-the-app-rules.md) (the hand step); [settings-ux-redesign Issue 02](../.scratch/settings-ux-redesign/issues/02-a-save-keeps-the-rules-of-apps-not-on-the-desk.md) (a closed app's rule kept, a moved app's rule following it); [menu-settings-usability Issue 01](../.scratch/menu-settings-usability/issues/01-removing-an-app-rule-or-a-slot-rule-asks-first.md) (the Apps page step); [A ruled app's new window opens in its workspace](spec/windows-come-and-go.md#a-ruled-apps-new-window-opens-in-its-workspace); [koko arrangement](spec/cli.md#koko-arrangement).
+**Points here:** [arrangement-app-rules Issue 01](../.scratch/arrangement-app-rules/issues/01-saving-an-arrangement-writes-the-app-rules.md) (the hand step); [settings-ux-redesign Issue 02](../.scratch/settings-ux-redesign/issues/02-a-save-keeps-the-rules-of-apps-not-on-the-desk.md) (a closed app's rule kept, a moved app's rule following it); [menu-settings-usability Issue 01](../.scratch/menu-settings-usability/issues/01-removing-an-app-rule-or-a-slot-rule-asks-first.md) (the remove step, now on the Workspaces page); [A ruled app's new window opens in its workspace](spec/windows-come-and-go.md#a-ruled-apps-new-window-opens-in-its-workspace); [koko arrangement](spec/cli.md#koko-arrangement).
 
 **Setup:** arrangement A, with a profile active (`koko profile list`). Note the app rules with `koko rules`: the saves in this check update the rules of the apps on the desk. If `koko rules` lists Spotify with `switch`, run `koko rule-set com.spotify.client 5` without `--switch` first (step 7 restores it): a save keeps an updated rule's `switch`. Workspaces 4 and 5 exist. Spotify is running with its one window alone in workspace 5 (`koko send 5 --window <key>`), and workspace 5 is hidden. Chrome has windows in two workspaces. Slack is not running; run `koko rule-set com.tinyspeck.slackmacgap 3 --switch`.
 
 **Steps:**
 
 1. Choose koko's menu › Replace Saved Arrangement (Save Arrangement when the combination has none) and read the HUD.
-2. Run `koko rules`. Open koko's menu › Settings… › Apps.
+2. Run `koko rules`. Open koko's menu › Settings… › Workspaces, and pick the boxes of workspaces 5, 3 and the one Chrome's rule names, if any.
 3. Quit Spotify. Keep workspace 5 hidden, then open Spotify.
 4. Press ⌃⌥⌘5.
 5. Send Spotify's window to workspace 4 (`koko send 4 --window <key>`), choose koko's menu › Replace Saved Arrangement, and run `koko rules`.
-6. On the Apps page's Spotify row, click the remove button, read the alert, and click Cancel. Click the remove button again and click Remove.
+6. On the Workspaces page, pick workspace 4's box; on its Spotify rule, click the remove button, read the alert, and click Cancel. Click the remove button again and click Remove.
 7. Restore the app rules: `koko rule-set <bundle-id> <workspace>` (with `--switch` where noted) for each rule noted in Setup, and `koko rule-remove <bundle-id>` for each rule `koko rules` lists that was not noted.
 
 **Expected:** as built, from [koko arrangement](spec/cli.md#koko-arrangement) and [A ruled app's new window opens in its workspace](spec/windows-come-and-go.md#a-ruled-apps-new-window-opens-in-its-workspace):
 
 - In step 1 the HUD shows, on two lines, "Saved the arrangement of <combination> in profile <profile>" and "App rules: <n> from the desk".
-- In step 2 `koko rules` still lists Slack with workspace 3 and `switch`, though Slack is not running, and lists Spotify with workspace 5. The Apps page has a Spotify row with workspace 5 and "Switch to its workspace" off, a Slack row (its name, else `com.tinyspeck.slackmacgap`) with workspace 3 and the switch on, and a Chrome row only when one was noted in Setup, with the noted workspace.
+- In step 2 `koko rules` still lists Slack with workspace 3 and `switch`, though Slack is not running, and lists Spotify with workspace 5. Under "New windows of these apps open here", workspace 5 lists Spotify with "Switch to it" off, workspace 3 lists Slack (its name, else `com.tinyspeck.slackmacgap`) with the switch on, and Chrome is listed only when one was noted in Setup, under the noted workspace.
 - In step 3 the HUD says "Spotify opened in <workspace 5 name> (hidden)", no display switches and no Spotify window is visible.
 - In step 4 the display shows workspace 5 with the Spotify window.
 - In step 5 `koko rules` lists Spotify with workspace 4, in the place it had in step 2, and Slack still with workspace 3 and `switch`.
-- Step 6's alert reads "Remove the rule for Spotify?" and "Its new windows open where they appear. Windows already open stay where they are."; Cancel keeps the row and `koko rules` still lists Spotify. After Remove the Spotify row goes away and `koko rules` no longer lists it.
+- Step 6's alert reads "Remove the rule for Spotify?" and "Its new windows open where they appear. Windows already open stay where they are."; Cancel keeps the rule and `koko rules` still lists Spotify. After Remove workspace 4 no longer lists Spotify and `koko rules` no longer lists it.
 - After step 7 `koko rules` lists the rules noted in Setup.
 
-**Record:** the HUD lines, the Apps page rows and where Spotify's window went, in the Comments of arrangement-app-rules Issue 01; what `koko rules` listed after steps 2 and 5, in the Comments of settings-ux-redesign Issue 02; the alert and the rows after Cancel and Remove, in the Comments of menu-settings-usability Issue 01.
+**Record:** the HUD lines, the Workspaces page's rules and where Spotify's window went, in the Comments of arrangement-app-rules Issue 01; what `koko rules` listed after steps 2 and 5, in the Comments of settings-ux-redesign Issue 02; the alert and the rows after Cancel and Remove, in the Comments of menu-settings-usability Issue 01.
 
 **Last done:** not recorded.
 
@@ -714,5 +712,40 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 - After confirming, the row shows ⌃⌥⌘ 1–9, `hotkeys` holds the defaults, and the width and the padding are still as in Setup.
 
 **Record:** each step's result and the values read in steps 4 and 6, in the Comments of settings-ux-redesign Issue 04. Step 7 puts the owner's hotkeys back.
+
+**Last done:** not recorded.
+
+## 22. The Workspaces page in the Settings window
+
+**Why by hand:** the SwiftUI page has no unit test; the tests stop at the model and at the requests the Engine answers ([settings-ux-redesign spec, Testing](../.scratch/settings-ux-redesign/spec.md#testing)). This can also be driven with `agent-desktop` (`agent-desktop snapshot --app koko.spaces`).
+
+**Points here:** [settings-ux-redesign Issue 05](../.scratch/settings-ux-redesign/issues/05-the-workspaces-page-takes-over-the-apps-page.md) (renaming, renumbering, a rule's switch and its removal); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window).
+
+**Setup:** arrangement A with a profile active, and at least three workspaces, one of them hidden (`koko state`). Note the hidden workspace's id `<id>`, number N (2 to 8) and name, and the app rules with `koko rules`. No workspace has the number N+1, or note the one that has it. No rule names `com.apple.TextEdit`.
+
+**Steps:**
+
+1. Open koko's menu › Settings… › Workspaces. Read the boxes, then pick the hidden workspace's box and read its detail.
+2. In "Name", type `check22` and press Return. Run `koko state` and `jq '.appRules' "$D/settings.json"`.
+3. Click the move right button. Run `koko state`.
+4. Click the move left button. Run `koko state`.
+5. Click "Add App…", choose TextEdit in /Applications, then run `koko rules`.
+6. Turn on TextEdit's "Switch to it" switch, then run `koko rules` and `jq '.appRules' "$D/settings.json"`.
+7. Click TextEdit's remove button, read the alert and click Cancel; click it again and click Remove. Run `koko rules`.
+8. Clear the "Name" field and press Return. Then type the name noted in Setup and press Return.
+9. Click "Arrange on Screen…" on the hidden workspace's detail; then pick a shown workspace's box and click it. Leave build mode with ⌃⌥⌘M.
+
+**Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
+
+- In step 1 the boxes are in number order, each with its name and `Built-in`, the AW2724HF's slot, or `Hidden`, and the box of the workspace the focused display shows is outlined. The sidebar lists General, Workspaces, Hotkeys, Displays, Profiles and Appearance, and the Displays page has no preferred-display rows. The hidden workspace's detail reads "Number N" with "⌃⌥⌘N switches to it", "Shown on" `Hidden`, its windows by app, and its rules as `koko rules` lists them for N.
+- After step 2 its box and `koko state` read `check22`, exactly as `koko rename id:<id> check22` leaves it; `settings.json` is unchanged.
+- After step 3 the detail reads "Number N+1" with the same workspace selected, and `koko state` shows it with N+1 (and the workspace that had N+1 with N), as `koko renumber id:<id> N+1` leaves it; its rules moved with it. After step 4 both are back.
+- After step 5 `koko rules` lists TextEdit with workspace N and no `switch`; the rule shows under "New windows of these apps open here" with the TextEdit icon and its full name.
+- After step 6 `koko rules` and `settings.json` list TextEdit with `"switch": true`, as `koko rule-set com.apple.TextEdit id:<id> --switch` writes it.
+- In step 7 the alert reads "Remove the rule for TextEdit?" and "Its new windows open where they appear. Windows already open stay where they are."; Cancel keeps the rule. After Remove the rule is gone from the page and from `koko rules`.
+- In step 8 the blank name shows "rename needs a name" in red under the field and changes nothing; then the noted name is back.
+- In step 9 "Arrange on Screen…" is disabled with the help text "Show this workspace on a display to arrange it."; on the shown workspace it enters build mode on the display showing it.
+
+**Record:** each step's result, with the `koko state`, `koko rules` and `settings.json` lines read, in the Comments of settings-ux-redesign Issue 05.
 
 **Last done:** not recorded.

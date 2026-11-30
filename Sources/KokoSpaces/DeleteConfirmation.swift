@@ -3,11 +3,14 @@ import KokoCore
 import KokoPlatform
 
 /// Asks before deleting a workspace (story 74), any one from the menu's
-/// Delete submenu or the one being built from the build-mode panel, naming
-/// the workspace its windows move to, and sends `delete` on Delete. With one
+/// Delete submenu or the Settings window's Workspaces page, or the one being
+/// built from the build-mode panel, naming the workspace its windows move
+/// to, and on Delete runs `onDelete`, else sends the `delete` event. With one
 /// workspace left nothing is asked (OQ-5).
 enum DeleteConfirmation {
-    static func ask(engine: Engine, workspace: WorkspaceID) {
+    static func ask(
+        engine: Engine, workspace: WorkspaceID, onDelete: ((DeleteConfirmationModel) -> Void)? = nil
+    ) {
         guard let model = DeleteConfirmationModel(engine.state, deleting: workspace) else { return }
         let alert = NSAlert()
         alert.messageText = model.message
@@ -18,6 +21,10 @@ enum DeleteConfirmation {
         alert.window.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 2)
         NSApp.activate()
         guard alert.runModal() == .alertFirstButtonReturn, model.isCurrent(in: engine.state) else { return }
-        engine.send(.delete(model.workspace, display: model.display, into: model.destination))
+        if let onDelete {
+            onDelete(model)
+        } else {
+            engine.send(.delete(model.workspace, display: model.display, into: model.destination))
+        }
     }
 }

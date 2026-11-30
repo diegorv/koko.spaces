@@ -2,10 +2,11 @@ import Foundation
 
 /// What the Settings window shows: a pure projection of the login item
 /// status, koko's version, the hotkeys and those that failed to register,
-/// the app rules, the connected displays, the workspaces' preferred
-/// displays, the profiles and the saved arrangements, with the window's pages and the titles and descriptions of its
-/// setting rows, which the view draws from the Engine's settings; a sibling
-/// of the status menu model.
+/// the workspaces with their app rules and preferred displays, the
+/// connected displays, the profiles and the saved arrangements, with the
+/// window's pages and the titles and descriptions of its setting rows,
+/// which the view draws from the Engine's state and settings; a sibling of
+/// the status menu model.
 package struct SettingsWindowModel: Equatable, Sendable {
     /// A row of the General page, in the order it is drawn.
     package enum Item: Hashable, Sendable {
@@ -23,9 +24,11 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package enum Page: CaseIterable, Hashable, Sendable {
         /// Launch at login and the bar top inset.
         case general
+        /// The workspaces as boxes, and the selected one's name, number,
+        /// display, preferred display, windows, app rules and variants.
+        case workspaces
         case hotkeys
-        case apps
-        /// The connected displays and each workspace's preferred display.
+        /// The connected displays.
         case displays
         /// The profiles, the active one, its slot rules and its saved arrangements.
         case profiles
@@ -35,8 +38,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
         package var title: String {
             switch self {
             case .general: "General"
+            case .workspaces: "Workspaces"
             case .hotkeys: "Hotkeys"
-            case .apps: "Apps"
             case .displays: "Displays"
             case .profiles: "Profiles"
             case .appearance: "Appearance"
@@ -47,8 +50,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
         package var symbol: String {
             switch self {
             case .general: "gearshape"
+            case .workspaces: "rectangle.stack"
             case .hotkeys: "keyboard"
-            case .apps: "square.grid.2x2"
             case .displays: "display.2"
             case .profiles: "person.crop.rectangle.stack"
             case .appearance: "paintbrush"
@@ -59,10 +62,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
         /// rows each carry a description.
         package var note: String? {
             switch self {
-            case .apps: SettingsWindowModel.appsNote
-            case .displays: SettingsWindowModel.workspaceDisplaysNote
             case .profiles: SettingsWindowModel.profilesNote
-            case .general, .hotkeys, .appearance: nil
+            case .general, .workspaces, .hotkeys, .displays, .appearance: nil
             }
         }
     }
@@ -98,14 +99,13 @@ package struct SettingsWindowModel: Equatable, Sendable {
         ("Displays", [.moveToNextDisplay, .moveToPreviousDisplay]),
     ]
 
-    /// One row of the Apps page: an app rule, with the app's name.
+    /// One app rule on the Workspaces page, with the app's name.
     package struct AppRuleItem: Hashable, Sendable {
         package let app: BundleID
         /// The name macOS shows for the app, else its bundle id.
         package let name: String
         package let workspace: Int
-        /// The rule's `AppRule.switch`, which its "Switch to its workspace"
-        /// toggle shows.
+        /// The rule's `AppRule.switch`, which its "Switch to it" switch shows.
         package let `switch`: Bool
 
         package init(app: BundleID, name: String, workspace: Int, switch: Bool) {
@@ -113,6 +113,94 @@ package struct SettingsWindowModel: Equatable, Sendable {
             self.name = name
             self.workspace = workspace
             self.switch = `switch`
+        }
+    }
+
+    /// One app's windows in a workspace on the Workspaces page.
+    package struct WindowsItem: Hashable, Sendable {
+        package let app: BundleID
+        /// The name macOS shows for the app, else its bundle id.
+        package let name: String
+        package let count: Int
+        /// How many of them are missing: their app closed (`Member.window` nil).
+        package let missing: Int
+
+        package init(app: BundleID, name: String, count: Int, missing: Int) {
+            self.app = app
+            self.name = name
+            self.count = count
+            self.missing = missing
+        }
+
+        /// "1 window", "2 windows".
+        package var countTitle: String { count == 1 ? "1 window" : "\(count) windows" }
+        /// "1 missing"; nil when none is.
+        package var missingTitle: String? { missing == 0 ? nil : "\(missing) missing" }
+    }
+
+    /// One variant of a workspace on the Workspaces page, listed, not managed.
+    package struct VariantItem: Hashable, Sendable {
+        package let name: String
+        /// The first variant, which a new workspace and a relaunch start on.
+        package let isDefault: Bool
+        /// The one the workspace is arranged by now.
+        package let isActive: Bool
+
+        package init(name: String, isDefault: Bool, isActive: Bool) {
+            self.name = name
+            self.isDefault = isDefault
+            self.isActive = isActive
+        }
+    }
+
+    /// One workspace on the Workspaces page: its box and its detail.
+    package struct WorkspaceItem: Hashable, Sendable {
+        package let id: WorkspaceID
+        package let name: String
+        package let number: Int?
+        /// The display showing it; nil while it is hidden.
+        package let display: DisplayID?
+        /// `display` as the screen shows it (`WorkspaceState.displayTitle`), else `hiddenTitle`.
+        package let shownOn: String
+        /// "Number 2", else "Number".
+        package let numberTitle: String
+        /// "⌃⌥⌘2 switches to it", by the switch modifiers, else `unnumberedTitle`.
+        package let numberDetail: String
+        /// The preferred-display picker; nil for an unnumbered workspace,
+        /// which `koko prefer` refuses.
+        package let preferred: WorkspaceDisplayItem?
+        /// By app name, then bundle id.
+        package let windows: [WindowsItem]
+        /// The app rules for its number, in settings order; none when unnumbered.
+        package let rules: [AppRuleItem]
+        package let variants: [VariantItem]
+        /// False when the core would refuse the delete
+        /// (`DeleteConfirmationModel` is nil), so nothing would be asked.
+        package let canDelete: Bool
+
+        /// `koko renumber` to the number below.
+        package var canMoveLeft: Bool { number.map { $0 > AppRule.numbers.lowerBound } ?? false }
+        /// `koko renumber` to the number above.
+        package var canMoveRight: Bool { number.map { $0 < AppRule.numbers.upperBound } ?? false }
+        /// Build mode works on a shown workspace.
+        package var canArrange: Bool { display != nil }
+
+        /// The selector the page's requests name it by, which a renumber does not change.
+        private var selector: String { "id:\(id.rawValue)" }
+
+        /// `koko rename id:<id> <name>`.
+        package func renameRequest(to name: String) -> CommandRequest {
+            .rename(workspace: selector, name: name, isDryRun: false, ifRevision: nil)
+        }
+
+        /// `koko renumber id:<id> <number>`.
+        package func renumberRequest(to number: Int) -> CommandRequest {
+            .renumber(workspace: selector, number: number, isDryRun: false, ifRevision: nil)
+        }
+
+        /// `koko rule-set <app> id:<id>`, with `--switch` when `switch`.
+        package func ruleSetRequest(app: BundleID, switch: Bool) -> CommandRequest {
+            .ruleSet(app: app.rawValue, workspace: selector, switches: `switch`, isDryRun: false, ifRevision: nil)
         }
     }
 
@@ -197,12 +285,10 @@ package struct SettingsWindowModel: Equatable, Sendable {
         }
     }
 
-    /// One row of the Displays page, for a workspace number: a picker of the
-    /// slot it prefers, which `koko prefer` sets.
+    /// The Workspaces page's preferred-display picker, for a workspace
+    /// number: the slot it prefers, which `koko prefer` sets.
     package struct WorkspaceDisplayItem: Hashable, Sendable {
         package let number: Int
-        /// As the Apps page's workspace picker shows the number.
-        package let title: String
         /// The slot the number prefers in the active profile; nil for none.
         package let preferredSlot: String?
         /// The picker's choices, nil (`noPreferenceTitle`) first, then the
@@ -212,11 +298,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
         /// Why the picker is disabled, its help text; nil while it is enabled.
         package let disabledReason: String?
 
-        package init(
-            number: Int, title: String, preferredSlot: String?, slots: [String?], disabledReason: String? = nil
-        ) {
+        package init(number: Int, preferredSlot: String?, slots: [String?], disabledReason: String? = nil) {
             self.number = number
-            self.title = title
             self.preferredSlot = preferredSlot
             self.slots = slots
             self.disabledReason = disabledReason
@@ -265,21 +348,6 @@ package struct SettingsWindowModel: Equatable, Sendable {
         /// `apply` and `remove` need a saved arrangement to act on.
         package var canApply: Bool { profile != nil && isSaved }
         package var canRemove: Bool { canApply }
-    }
-
-    /// The line at the top of the Displays page's preferred-display section:
-    /// whether the active profile saved the connected combination and, when
-    /// it did, what that arrangement puts on each display, which then decides
-    /// over the pickers when the displays change.
-    package struct DisplaysArrangementItem: Hashable, Sendable {
-        package let title: String
-        /// `CurrentArrangementItem.shown`, as the Profiles page lists it; none when not saved.
-        package let shown: [String]
-
-        package init(title: String, shown: [String]) {
-            self.title = title
-            self.shown = shown
-        }
     }
 
     /// One saved arrangement of the active profile on the Profiles page,
@@ -338,18 +406,45 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let restoreHotkeysDetail =
         "Every hotkey goes back to its default. The focus border and the accordion padding stay."
     package static let restoreHotkeysConfirmTitle = "Restore Default Hotkeys"
+    package static let hiddenTitle = "Hidden"
+    package static let nameFieldTitle = "Name"
+    /// The `+` box's help text: it sends the menu's New Workspace.
+    package static let newWorkspaceTitle = "New Workspace"
+    package static func numberTitle(_ number: Int) -> String { "Number \(number)" }
+    package static func switchHint(_ modifiers: KeyCombination.Modifiers, number: Int) -> String {
+        "\(modifiers.symbols)\(number) switches to it"
+    }
+    /// The number row of a workspace without a number: no hotkey reaches it.
+    package static let unnumberedTitle = "None, reached from the menu"
+    package static let moveLeftTitle = "Move Left"
+    package static let moveRightTitle = "Move Right"
+    package static let shownOnTitle = "Shown on"
+    package static let preferredDisplayTitle = "Preferred display"
+    package static let preferredDisplayDescription = "Used when no saved arrangement decides what a display shows."
+    package static let windowsTitle = "Windows"
+    package static let noWindowsNote = "No windows"
+    package static let workspaceRulesTitle = "New windows of these apps open here"
+    /// Shown in place of the rules while the workspace has none.
+    package static let workspaceRulesEmptyNote = "No app opens here yet."
     /// The save on quit writes no rule, so the last sentence names only the
     /// saves a person makes (menu, Settings window, `koko arrangement save`).
-    package static let appsNote =
-        "A new window of each app joins its workspace without switching to it. Turn on Switch to its workspace to show that workspace and focus the window. Saving an arrangement updates the rules of the apps on the desk."
-    /// The title of a rule's toggle for `AppRule.switch`.
-    package static let switchToggleTitle = "Switch to its workspace"
-    /// What VoiceOver reads for a rule's workspace picker and toggle; every
-    /// row has both, so each names its app.
-    package static func workspacePickerLabel(_ name: String) -> String { "Workspace for \(name)" }
+    package static let workspaceRulesNote =
+        "A new window of each app opens in this workspace without switching to it. Turn on Switch to it to show this workspace and focus the window. Saving an arrangement updates the rules of the apps on the desk."
+    /// The title of a rule's switch for `AppRule.switch`.
+    package static let switchToggleTitle = "Switch to it"
+    /// What VoiceOver reads for a rule's switch; every rule has one, so each names its app.
     package static func switchToggleLabel(_ name: String) -> String { "\(switchToggleTitle), \(name)" }
-    /// Shown on the Apps page in place of the rows while there is no rule.
-    package static let appsEmptyNote = "No app rules yet. Add an app to open its new windows in a workspace."
+    /// The header over the rules whose number no workspace has (left by a hand edit of `settings.json`).
+    package static let orphanRulesTitle = "Rules for workspaces that don't exist"
+    package static func orphanRuleWorkspace(_ number: Int) -> String { "Workspace \(number)" }
+    package static let variantsTitle = "Variants"
+    package static let defaultVariantTitle = "default"
+    package static let activeVariantTitle = "active"
+    /// Enters build mode for the workspace; the status menu's row reads the same.
+    package static let arrangeOnScreenTitle = "Arrange on Screen…"
+    /// Arrange on Screen…'s help text while no display shows the workspace.
+    package static let arrangeHiddenReason = "Show this workspace on a display to arrange it."
+    package static let deleteWorkspaceTitle = "Delete Workspace…"
     package static let addAppTitle = "Add App…"
     /// What VoiceOver reads for a rule's remove button.
     package static func removeAppLabel(_ name: String) -> String { "Remove \(name)" }
@@ -362,18 +457,6 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let focusBorderSectionTitle = "Focus border"
     /// The header over the accordion padding.
     package static let layoutSectionTitle = "Layout"
-    /// Names the four readers of a preferred display in
-    /// `docs/spec/displays.md#a-hidden-workspace-may-prefer-a-display`; a
-    /// saved arrangement overrides only the first, a monitor that arrives.
-    package static let workspaceDisplaysNote =
-        "When the displays change, a saved arrangement for the new combination decides what each display shows. Without one, a monitor that arrives shows the hidden workspace that prefers its slot. A rule that switches to a hidden workspace, a workspace move, and a display that comes back while its workspace is on another display also use these choices. koko prefer <workspace> <slot> sets them."
-    package static func displaysSavedArrangementTitle(_ combination: String) -> String {
-        "\(combination) has a saved arrangement. It decides what each display shows:"
-    }
-    package static func displaysNoSavedArrangementTitle(_ combination: String) -> String {
-        "\(combination) has no saved arrangement, so a monitor that arrives shows the hidden workspace that prefers its slot."
-    }
-    package static let singleDisplayHint = "Only one display is connected, so every workspace opens on it."
     /// A workspace number with no preferred slot.
     package static let noPreferenceTitle = "None"
     /// The help text of the preferred-slot pickers, and their footer, while no profile is active.
@@ -478,6 +561,20 @@ package struct SettingsWindowModel: Equatable, Sendable {
         let uuid = match.trimmingCharacters(in: .whitespacesAndNewlines)
         return .addRule(profile: profile, rule: SlotRule(slot: slot, uuids: uuid.isEmpty ? [] : [uuid]))
     }
+    /// `koko rule-remove <app>`.
+    package static func ruleRemoveRequest(app: BundleID) -> CommandRequest {
+        .ruleRemove(app: app.rawValue, isDryRun: false, ifRevision: nil)
+    }
+
+    /// `koko delete` of the workspace the alert asked about, into the
+    /// workspace it named and from the display it was asked on, so the
+    /// resolver refuses what the alert no longer describes.
+    package static func deleteRequest(_ confirmation: DeleteConfirmationModel) -> CommandRequest {
+        .delete(
+            workspace: "id:\(confirmation.workspace.rawValue)", into: "id:\(confirmation.destination.rawValue)",
+            display: confirmation.display.key, isDryRun: false, ifRevision: nil)
+    }
+
     /// At the end of the Appearance page; asks to confirm.
     package static let restoreAppearanceButtonTitle = "Restore Defaults…"
     package static let restoreAppearanceFooter =
@@ -513,19 +610,15 @@ package struct SettingsWindowModel: Equatable, Sendable {
     }
     /// The version and commit, as "Version 0.1.0-b25a154", or the build as a fallback.
     package let footer: String
-    /// One row per app rule, in settings order.
-    package let appRules: [AppRuleItem]
-    /// The title of each workspace number from 1 to 9, in order: "2 · Web"
-    /// with the name of the workspace that has the number, else "Workspace 2"
-    /// (also when that is its name).
-    package let workspaceTitles: [String]
-    /// One row per number from 1 to 9 that a workspace has or the active
-    /// profile holds a preference for, in order: `koko prefer` refuses a
-    /// number no workspace has, so only a stored preference lists one.
-    package let workspaceDisplays: [WorkspaceDisplayItem]
-    /// `singleDisplayHint` while fewer than two displays are connected, when
-    /// a preference cannot change where a workspace appears; else nil.
-    package let workspaceDisplaysHint: String?
+    /// One per workspace, in number order, the unnumbered ones last in the order made.
+    package let workspaceItems: [WorkspaceItem]
+    /// The workspace the Workspaces page opens on: the one the focused
+    /// display (`WorkspaceState.targetWorkspace`) shows, else the first.
+    package let selectedWorkspace: WorkspaceID?
+    /// The app rules whose number no workspace has, in settings order: a
+    /// delete drops its number's rules, so only a hand edit of
+    /// `settings.json` leaves one.
+    package let orphanRules: [AppRuleItem]
     /// The header over `slotRules`: the active profile's name, or
     /// `noActiveProfileTitle`.
     package let slotRulesTitle: String
@@ -543,24 +636,15 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package let connectedDisplaysFooter: String?
     /// The connected combination and what its buttons offer.
     package let currentArrangement: CurrentArrangementItem
-    /// The Displays page's line on `currentArrangement`; nil with no active
-    /// profile, when the section's footer says why the pickers are disabled.
-    package var workspaceDisplaysArrangement: DisplaysArrangementItem? {
-        guard currentArrangement.profile != nil else { return nil }
-        let combination = currentArrangement.title
-        return currentArrangement.isSaved
-            ? DisplaysArrangementItem(
-                title: Self.displaysSavedArrangementTitle(combination), shown: currentArrangement.shown)
-            : DisplaysArrangementItem(title: Self.displaysNoSavedArrangementTitle(combination), shown: [])
-    }
     /// One row per combination the active profile saved other than the
     /// connected one, in the listing's order; none with no active profile.
     package let savedArrangements: [SavedArrangementItem]
 
-    /// `workspaceNames` names the workspaces by number, `appNames` the apps
-    /// macOS knows, and `connectedDisplays` the connected displays, in
-    /// reading order (`WorkspaceState.displaysInReadingOrder`, as `koko
-    /// state` lists them). `profiles` and `activeProfile` give the profiles,
+    /// `state` gives the workspaces of the Workspaces page and the display
+    /// showing each, `appNames` the apps macOS knows, and
+    /// `connectedDisplays` the connected displays, in reading order
+    /// (`WorkspaceState.displaysInReadingOrder`, as `koko state` lists
+    /// them). `appRules` are the settings' rules. `profiles` and `activeProfile` give the profiles,
     /// the slot rules, the displays' slots, the preferred slots the pages
     /// list and the slots a workspace may prefer. `arrangements` is what
     /// `koko arrangement list` lists: its `active` and `combination` give
@@ -568,7 +652,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// and its `shown` names `workspaces` (the state's) by id.
     package init(
         loginItem: LoginItemStatus, version: AppVersion, hotkeys: HotkeySettings = HotkeySettings(),
-        unavailableHotkeys: [KeyCombination] = [], appRules: [AppRule] = [], workspaceNames: [Int: String] = [:],
+        unavailableHotkeys: [KeyCombination] = [], appRules: [AppRule] = [], state: WorkspaceState = WorkspaceState(),
         workspaces: [Workspace] = [],
         appNames: [BundleID: String] = [:], connectedDisplays: [Display] = [], profiles: [DisplayProfile] = [],
         activeProfile: String? = nil,
@@ -596,28 +680,51 @@ package struct SettingsWindowModel: Equatable, Sendable {
                 row: row, shortcut: shortcut, isUnavailable: combinations.contains(where: unavailableHotkeys.contains))
         }
         footer = version.text
-        self.appRules = appRules.map {
+        let rules = appRules.map {
             AppRuleItem(
                 app: $0.app, name: appNames[$0.app] ?? $0.app.rawValue, workspace: $0.workspace, switch: $0.switch)
         }
-        let titles = AppRule.numbers.map { number in
-            workspaceNames[number].map { StatusMenuModel.title(number: number, name: $0) } ?? "Workspace \(number)"
-        }
-        workspaceTitles = titles
-        workspaceDisplaysHint = connectedDisplays.count < 2 ? Self.singleDisplayHint : nil
         let profile = profiles.first { $0.name == activeProfile }
         self.profiles = profiles.map { ProfileItem(name: $0.name, ruleCount: $0.rules.count) }
         self.activeProfile = profile?.name
         let preferable = profile.map { SlotRule.preferable(rules: $0.rules, displays: connectedDisplays) } ?? []
-        let listed = Set(workspaceNames.keys).union(profile.map { Array($0.preferredDisplays.keys) } ?? [])
-        workspaceDisplays = zip(AppRule.numbers, titles).filter { listed.contains($0.0) }.map { number, title in
-            let preferred = profile?.preferredDisplays[number]
-            let unknown = preferred.map { preferable.contains($0) ? [] : [$0] } ?? []
-            return WorkspaceDisplayItem(
-                number: number, title: title, preferredSlot: preferred,
-                slots: [nil] + (preferable + unknown).map(Optional.some),
-                disabledReason: profile == nil ? Self.noActivePreferenceReason : nil)
+        let showing = Dictionary(state.desk.shown.map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
+        let ordered = state.workspaces.enumerated().sorted { left, right in
+            (left.element.number ?? .max, left.offset) < (right.element.number ?? .max, right.offset)
+        }.map(\.element)
+        workspaceItems = ordered.map { workspace in
+            let display = showing[workspace.id]
+            let preferred = workspace.number.map { number in
+                let slot = profile?.preferredDisplays[number]
+                let unknown = slot.map { preferable.contains($0) ? [] : [$0] } ?? []
+                return WorkspaceDisplayItem(
+                    number: number, preferredSlot: slot, slots: [nil] + (preferable + unknown).map(Optional.some),
+                    disabledReason: profile == nil ? Self.noActivePreferenceReason : nil)
+            }
+            let windows = Dictionary(grouping: workspace.members.values, by: \.app).map { app, members in
+                WindowsItem(
+                    app: app, name: appNames[app] ?? app.rawValue, count: members.count,
+                    missing: members.count { $0.window == nil })
+            }
+            return WorkspaceItem(
+                id: workspace.id, name: workspace.name, number: workspace.number, display: display,
+                shownOn: display.map(state.displayTitle) ?? Self.hiddenTitle,
+                numberTitle: workspace.number.map(Self.numberTitle) ?? "Number",
+                numberDetail: workspace.number.map { Self.switchHint(hotkeys.switchModifiers, number: $0) }
+                    ?? Self.unnumberedTitle,
+                preferred: preferred,
+                windows: windows.sorted { ($0.name, $0.app.rawValue) < ($1.name, $1.app.rawValue) },
+                rules: workspace.number.map { number in rules.filter { $0.workspace == number } } ?? [],
+                variants: workspace.variants.indices.map { index in
+                    VariantItem(
+                        name: workspace.variants[index].name, isDefault: index == 0,
+                        isActive: index == workspace.activeVariant)
+                },
+                canDelete: DeleteConfirmationModel(state, deleting: workspace.id) != nil)
         }
+        selectedWorkspace = state.targetWorkspace?.id ?? workspaceItems.first?.id
+        let numbers = Set(state.workspaces.compactMap(\.number))
+        orphanRules = rules.filter { !numbers.contains($0.workspace) }
         slotRulesTitle = profile.map { "Slots in profile \($0.name)" } ?? Self.noActiveProfileTitle
         slotRules = (profile?.rules ?? []).map { rule in
             let byName = rule.nameContains.map { ["name contains \($0)"] } ?? []

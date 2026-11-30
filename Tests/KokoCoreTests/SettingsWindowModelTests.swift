@@ -35,24 +35,23 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.barTopInsetTitle == "Bar top inset (points)")
     }
 
-    @Test func `the sidebar lists the pages in order, each with its title and symbol`() {
-        #expect(SettingsWindowModel.Page.allCases == [.general, .hotkeys, .apps, .displays, .profiles, .appearance])
+    @Test func `the sidebar lists the pages in order, each with its title and symbol, Workspaces second`() {
+        #expect(
+            SettingsWindowModel.Page.allCases == [.general, .workspaces, .hotkeys, .displays, .profiles, .appearance])
         #expect(
             SettingsWindowModel.Page.allCases.map(\.title) == [
-                "General", "Hotkeys", "Apps", "Displays", "Profiles", "Appearance",
+                "General", "Workspaces", "Hotkeys", "Displays", "Profiles", "Appearance",
             ])
         #expect(
             SettingsWindowModel.Page.allCases.map(\.symbol) == [
-                "gearshape", "keyboard", "square.grid.2x2", "display.2", "person.crop.rectangle.stack", "paintbrush",
+                "gearshape", "rectangle.stack", "keyboard", "display.2", "person.crop.rectangle.stack", "paintbrush",
             ])
     }
 
-    @Test func `a list page says how its rows work under its title, a page of settings leaves it to each row`() {
-        #expect(SettingsWindowModel.Page.apps.note == SettingsWindowModel.appsNote)
-        #expect(SettingsWindowModel.Page.displays.note == SettingsWindowModel.workspaceDisplaysNote)
+    @Test func `only the Profiles page has a note under its title, so the Displays page has no preferred rows' header`()
+    {
         #expect(SettingsWindowModel.Page.profiles.note == SettingsWindowModel.profilesNote)
-        #expect(SettingsWindowModel.Page.general.note == nil)
-        #expect(SettingsWindowModel.Page.appearance.note == nil)
+        #expect(SettingsWindowModel.Page.allCases.filter { $0.note != nil } == [.profiles])
     }
 
     @Test func `the switch, send and zone rows carry their hints and the Hotkeys page has no note`() {
@@ -185,53 +184,7 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.restoreAppearanceConfirmTitle == "Restore Defaults")
     }
 
-    // MARK: Apps and workspace displays
-
-    private let chrome = BundleID(rawValue: "com.google.Chrome")
-    private let spotify = BundleID(rawValue: "com.spotify.client")
-
-    @Test func `the apps rows follow the settings order with each app's name, else its bundle id, and its workspace`() {
-        let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version,
-            appRules: [AppRule(app: spotify, workspace: 5), AppRule(app: chrome, workspace: 2, switch: true)],
-            appNames: [chrome: "Google Chrome"])
-
-        #expect(
-            model.appRules == [
-                SettingsWindowModel.AppRuleItem(app: spotify, name: "com.spotify.client", workspace: 5, switch: false),
-                SettingsWindowModel.AppRuleItem(app: chrome, name: "Google Chrome", workspace: 2, switch: true),
-            ])
-    }
-
-    @Test func `a workspace number reads with the name of the workspace that has it, else as Workspace n`() {
-        let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version,
-            workspaceNames: [1: "Workspace 1", 2: "Web", 4: "Music", 5: "Workspace 7"])
-
-        // A name that is already "Workspace n" for its own number gets no number in front.
-        #expect(
-            model.workspaceTitles == [
-                "Workspace 1", "2 · Web", "Workspace 3", "4 · Music", "5 · Workspace 7", "Workspace 6",
-                "Workspace 7", "Workspace 8", "Workspace 9",
-            ])
-        #expect(model.workspaceDisplays.map(\.title) == ["Workspace 1", "2 · Web", "4 · Music", "5 · Workspace 7"])
-        #expect(model.workspaceDisplays.map(\.number) == [1, 2, 4, 5])
-    }
-
-    @Test func `a workspace display row shows the slot its number prefers in the active profile, else None`() {
-        let profiles = [
-            DisplayProfile(name: "casa", preferredDisplays: [2: "built-in"]),
-            DisplayProfile(name: "trabalho", preferredDisplays: [2: "externo 01", 3: "externo 02"]),
-        ]
-        let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, workspaceNames: Self.names(Array(1...4)), profiles: profiles,
-            activeProfile: "trabalho")
-        let none = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, workspaceNames: Self.names(Array(1...4)), profiles: profiles)
-
-        #expect(model.workspaceDisplays.prefix(4).map(\.slot) == ["None", "externo 01", "externo 02", "None"])
-        #expect(none.workspaceDisplays.allSatisfy { $0.slot == SettingsWindowModel.noPreferenceTitle })
-    }
+    // MARK: Profiles
 
     @Test func `the profiles page lists every profile in the order added with its rule count, and the active one`() {
         let profiles = [
@@ -322,51 +275,9 @@ struct SettingsWindowModelTests {
         #expect(none.slotRules == [])
     }
 
-    @Test func `the apps and workspace displays notes, and the switch toggle`() {
-        #expect(
-            SettingsWindowModel.appsNote
-                == "A new window of each app joins its workspace without switching to it. Turn on Switch to its workspace to show that workspace and focus the window. Saving an arrangement updates the rules of the apps on the desk."
-        )
-        #expect(SettingsWindowModel.switchToggleTitle == "Switch to its workspace")
-        #expect(
-            SettingsWindowModel.workspaceDisplaysNote
-                == "When the displays change, a saved arrangement for the new combination decides what each display shows. Without one, a monitor that arrives shows the hidden workspace that prefers its slot. A rule that switches to a hidden workspace, a workspace move, and a display that comes back while its workspace is on another display also use these choices. koko prefer <workspace> <slot> sets them."
-        )
-    }
-
-    @Test func `the apps page says what to do while it has no rule, and its buttons say what they do`() {
-        #expect(
-            SettingsWindowModel.appsEmptyNote == "No app rules yet. Add an app to open its new windows in a workspace.")
-        #expect(SettingsWindowModel.addAppTitle == "Add App…")
-        #expect(SettingsWindowModel.removeAppLabel("Google Chrome") == "Remove Google Chrome")
-    }
-
-    @Test func `each control of an app rule row names its app and what it does`() {
-        #expect(SettingsWindowModel.workspacePickerLabel("Google Chrome") == "Workspace for Google Chrome")
-        #expect(SettingsWindowModel.switchToggleLabel("Google Chrome") == "Switch to its workspace, Google Chrome")
-    }
-
-    @Test func `removing an app rule asks first, saying what happens to its windows`() {
-        #expect(SettingsWindowModel.removeAppQuestion("Google Chrome") == "Remove the rule for Google Chrome?")
-        #expect(
-            SettingsWindowModel.removeAppDetail
-                == "Its new windows open where they appear. Windows already open stay where they are.")
-        #expect(SettingsWindowModel.removeAppButtonTitle == "Remove")
-    }
-
     @Test func `the appearance page groups its rows under headers`() {
         #expect(SettingsWindowModel.focusBorderSectionTitle == "Focus border")
         #expect(SettingsWindowModel.layoutSectionTitle == "Layout")
-    }
-
-    @Test func `with one display connected the displays page says a second one is needed`() {
-        let one = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, connectedDisplays: [Fixtures.arrangementA[0]])
-        let two = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, connectedDisplays: Fixtures.arrangementA)
-
-        #expect(one.workspaceDisplaysHint == "Only one display is connected, so every workspace opens on it.")
-        #expect(two.workspaceDisplaysHint == nil)
     }
 
     // MARK: Connected displays
@@ -550,20 +461,290 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.removeRuleButtonTitle == "Remove")
     }
 
-    // MARK: Preferred slots
+    // MARK: The Workspaces page
 
-    @Test func `with pessoal active each row offers None, built-in and externo 01 and shows its preference`() {
-        var preferring = pessoal
-        preferring.preferredDisplays = [2: "externo 01", 3: "built-in"]
+    private let githubDesktop = BundleID(rawValue: "com.github.GitHubClient")
+    private let herdr = BundleID(rawValue: "dev.herdr.Herdr")
+    private let spotify = BundleID(rawValue: "com.spotify.client")
+    private let chrome = BundleID(rawValue: "com.google.Chrome")
+    private let home = DisplayProfile(
+        name: "home", rules: [SlotRule(slot: "Alienware", nameContains: "AW2724HF")],
+        preferredDisplays: [2: "Alienware"])
+
+    /// The owner's desk on fixture A with `home` active: workspaces 1 to 5,
+    /// 2 on the AW2724HF (`Alienware`), which is focused, and 5 on the
+    /// MacBook. Workspace 2 has two GitHub Desktop windows, one of them
+    /// missing, and a Herdr window, and a second variant, the active one.
+    private func homeDesk() throws -> WorkspaceState {
+        var state = Fixtures.launchedState(displays: Self.named(Fixtures.arrangementA))
+        state.displayProfiles = [home]
+        state.activeProfile = "home"
+        for number in 3...5 {
+            state.workspaces.append(workspace(id: number + 10, number: number, name: "Workspace \(number)"))
+        }
+        let two = try #require(state.workspaces.firstIndex { $0.number == 2 })
+        try #require(state.desk.shown[Fixtures.externalID] == state.workspaces[two].id)
+        state.desk.shown[Fixtures.macBookID] = WorkspaceID(rawValue: 15)
+        state.focusedDisplay = Fixtures.externalID
+        state.workspaces[two].members = [
+            MemberID(rawValue: 1): Member(
+                id: MemberID(rawValue: 1), app: githubDesktop, window: WindowKey(rawValue: 1), fingerprint: nil),
+            MemberID(rawValue: 2): Member(id: MemberID(rawValue: 2), app: githubDesktop, window: nil, fingerprint: nil),
+            MemberID(rawValue: 3): Member(
+                id: MemberID(rawValue: 3), app: herdr, window: WindowKey(rawValue: 3), fingerprint: nil),
+        ]
+        state.workspaces[two].variants.append(Variant(name: "Stacked", arrangements: [:]))
+        state.workspaces[two].activeVariant = 1
+        return state
+    }
+
+    /// The model of `state` with `rules` and `home` active, as the Settings
+    /// window builds it from the Engine.
+    private func deskModel(_ state: WorkspaceState, rules: [AppRule] = []) -> SettingsWindowModel {
+        SettingsWindowModel(
+            loginItem: .notRegistered, version: version, appRules: rules, state: state,
+            appNames: [githubDesktop: "GitHub Desktop", herdr: "Herdr"],
+            connectedDisplays: state.displaysInReadingOrder, profiles: [home], activeProfile: "home")
+    }
+
+    /// A state with no display holding one workspace per number in `numbers`.
+    private func numbered(_ numbers: [Int]) -> WorkspaceState {
+        var state = WorkspaceState()
+        state.workspaces = numbers.map { workspace(id: $0 + 10, number: $0, name: "Workspace \($0)") }
+        return state
+    }
+
+    @Test func `the boxes list workspaces 1 to 5 with the display showing each, and the focused display's is selected`()
+        throws
+    {
+        let model = deskModel(try homeDesk())
+
+        #expect(model.workspaceItems.map(\.name) == (1...5).map { "Workspace \($0)" })
+        #expect(model.workspaceItems.map(\.shownOn) == ["Hidden", "Alienware", "Hidden", "Hidden", "Built-in"])
+        #expect(model.selectedWorkspace == model.workspaceItems[1].id)
+        #expect(SettingsWindowModel.hiddenTitle == "Hidden")
+    }
+
+    @Test func `the boxes read in number order with the unnumbered ones last, in the order made`() {
+        var state = WorkspaceState()
+        state.workspaces = [
+            workspace(id: 1, number: 3, name: "C"),
+            Workspace(id: WorkspaceID(rawValue: 2), number: nil, name: "Late", arrangements: [:]),
+            workspace(id: 3, number: 1, name: "A"),
+            Workspace(id: WorkspaceID(rawValue: 4), number: nil, name: "Later", arrangements: [:]),
+        ]
+
+        let model = deskModel(state)
+
+        #expect(model.workspaceItems.map(\.name) == ["A", "C", "Late", "Later"])
+        // No display shows a workspace, so the first box is selected.
+        #expect(model.selectedWorkspace == WorkspaceID(rawValue: 3))
+    }
+
+    @Test func `workspace 2's detail lists its rules, its preferred display, its variants and Arrange enabled`() throws
+    {
+        let model = deskModel(
+            try homeDesk(),
+            rules: [
+                AppRule(app: githubDesktop, workspace: 2), AppRule(app: spotify, workspace: 5),
+                AppRule(app: herdr, workspace: 2, switch: true),
+            ])
+        let two = try #require(model.workspaceItems.first { $0.number == 2 })
+
+        #expect(
+            two.rules == [
+                SettingsWindowModel.AppRuleItem(
+                    app: githubDesktop, name: "GitHub Desktop", workspace: 2, switch: false),
+                SettingsWindowModel.AppRuleItem(app: herdr, name: "Herdr", workspace: 2, switch: true),
+            ])
+        #expect(two.preferred?.preferredSlot == "Alienware")
+        #expect(two.preferred?.slots == [nil, "built-in", "Alienware"])
+        #expect(two.preferred?.disabledReason == nil)
+        #expect(
+            two.variants == [
+                SettingsWindowModel.VariantItem(name: "Variant 1", isDefault: true, isActive: false),
+                SettingsWindowModel.VariantItem(name: "Stacked", isDefault: false, isActive: true),
+            ])
+        #expect(two.shownOn == "Alienware")
+        #expect(two.display == Fixtures.externalID)
+        #expect(two.canArrange)
+        #expect(two.canDelete)
+    }
+
+    @Test func `workspace 3, hidden, has Arrange disabled and no rule of another workspace`() throws {
+        let model = deskModel(try homeDesk(), rules: [AppRule(app: githubDesktop, workspace: 2)])
+        let three = try #require(model.workspaceItems.first { $0.number == 3 })
+
+        #expect(!three.canArrange)
+        #expect(three.display == nil)
+        #expect(three.shownOn == "Hidden")
+        #expect(three.rules == [])
+        #expect(three.preferred?.preferredSlot == nil)
+        #expect(three.variants == [SettingsWindowModel.VariantItem(name: "Variant 1", isDefault: true, isActive: true)])
+    }
+
+    @Test func `a workspace's windows are listed by app with their count, a missing one marked`() throws {
+        let model = deskModel(try homeDesk())
+        let two = try #require(model.workspaceItems.first { $0.number == 2 })
+
+        #expect(
+            two.windows == [
+                SettingsWindowModel.WindowsItem(app: githubDesktop, name: "GitHub Desktop", count: 2, missing: 1),
+                SettingsWindowModel.WindowsItem(app: herdr, name: "Herdr", count: 1, missing: 0),
+            ])
+        #expect(two.windows.map(\.countTitle) == ["2 windows", "1 window"])
+        #expect(two.windows.map(\.missingTitle) == ["1 missing", nil])
+        #expect(model.workspaceItems.first { $0.number == 3 }?.windows == [])
+    }
+
+    @Test func `the number reads with the switch hotkey, and an unnumbered workspace says it is reached from the menu`()
+    {
+        var state = numbered([2])
+        state.workspaces.append(Workspace(id: WorkspaceID(rawValue: 30), number: nil, name: "Late", arrangements: [:]))
         let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, workspaceNames: Self.names(Array(1...3)),
-            connectedDisplays: Self.named(Fixtures.arrangementA),
-            profiles: [preferring], activeProfile: "pessoal")
+            loginItem: .notRegistered, version: version, hotkeys: HotkeySettings(switchModifiers: [.control, .option]),
+            appRules: [AppRule(app: chrome, workspace: 2)], state: state, profiles: [home], activeProfile: "home")
 
-        #expect(model.workspaceDisplays.allSatisfy { $0.slots == [nil, "built-in", "externo 01"] })
-        #expect(model.workspaceDisplays.prefix(3).map(\.preferredSlot) == [nil, "externo 01", "built-in"])
-        #expect(model.workspaceDisplays.prefix(3).map(\.slot) == ["None", "externo 01", "built-in"])
-        #expect(model.workspaceDisplays.allSatisfy { $0.disabledReason == nil })
+        #expect(model.workspaceItems.map(\.numberTitle) == ["Number 2", "Number"])
+        #expect(model.workspaceItems.map(\.numberDetail) == ["⌃⌥2 switches to it", "None, reached from the menu"])
+        #expect(model.workspaceItems.last?.preferred == nil)
+        #expect(model.workspaceItems.last?.rules == [])
+    }
+
+    @Test(arguments: [(1, false, true), (5, true, true), (9, true, false)])
+    func `move left is disabled for workspace 1 and move right for workspace 9`(
+        number: Int, canMoveLeft: Bool, canMoveRight: Bool
+    ) throws {
+        let item = try #require(deskModel(numbered([number])).workspaceItems.first)
+
+        #expect(item.canMoveLeft == canMoveLeft)
+        #expect(item.canMoveRight == canMoveRight)
+    }
+
+    @Test func `an unnumbered workspace moves neither way`() throws {
+        var state = WorkspaceState()
+        state.workspaces = [Workspace(id: WorkspaceID(rawValue: 30), number: nil, name: "Late", arrangements: [:])]
+        let item = try #require(deskModel(state).workspaceItems.first)
+
+        #expect(!item.canMoveLeft)
+        #expect(!item.canMoveRight)
+    }
+
+    @Test func `a rule for a number no workspace has is listed apart, under no workspace`() {
+        let model = deskModel(
+            numbered([1, 2, 4]),
+            rules: [
+                AppRule(app: chrome, workspace: 7), AppRule(app: githubDesktop, workspace: 2),
+                AppRule(app: spotify, workspace: 3),
+            ])
+
+        #expect(
+            model.orphanRules == [
+                SettingsWindowModel.AppRuleItem(app: chrome, name: "com.google.Chrome", workspace: 7, switch: false),
+                SettingsWindowModel.AppRuleItem(app: spotify, name: "com.spotify.client", workspace: 3, switch: false),
+            ])
+        #expect(model.workspaceItems.flatMap(\.rules).map(\.app) == [githubDesktop])
+        #expect(SettingsWindowModel.orphanRulesTitle == "Rules for workspaces that don't exist")
+    }
+
+    @Test func `with no more workspaces than displays no workspace can be deleted`() {
+        let model = deskModel(Fixtures.launchedState(displays: Self.named(Fixtures.arrangementA)))
+
+        #expect(model.workspaceItems.count == 2)
+        #expect(model.workspaceItems.allSatisfy { !$0.canDelete })
+    }
+
+    @Test func `the page's changes are the requests the CLI sends, each workspace by its id`() throws {
+        let item = try #require(deskModel(numbered([2])).workspaceItems.first)
+        func cli(_ arguments: [String]) -> CommandRequest? {
+            if case .socket(let request, _) = CommandParser.parse(arguments) { request } else { nil }
+        }
+
+        #expect(item.renameRequest(to: "Code") == cli(["rename", "id:12", "Code"]))
+        #expect(item.renumberRequest(to: 3) == cli(["renumber", "id:12", "3"]))
+        #expect(
+            item.ruleSetRequest(app: chrome, switch: true)
+                == cli(["rule-set", "com.google.Chrome", "id:12", "--switch"]))
+        #expect(item.ruleSetRequest(app: chrome, switch: false) == cli(["rule-set", "com.google.Chrome", "id:12"]))
+        #expect(SettingsWindowModel.ruleRemoveRequest(app: chrome) == cli(["rule-remove", "com.google.Chrome"]))
+    }
+
+    @Test func `the delete sends the resolver's delete into the workspace and from the display the alert names`() throws
+    {
+        let state = try homeDesk()
+        let confirmation = try #require(DeleteConfirmationModel(state, deleting: WorkspaceID(rawValue: 13)))
+
+        #expect(
+            SettingsWindowModel.deleteRequest(confirmation)
+                == .delete(
+                    workspace: "id:13", into: "id:\(confirmation.destination.rawValue)",
+                    display: confirmation.display.key, isDryRun: false, ifRevision: nil))
+        #expect(confirmation.display == Fixtures.externalID)
+    }
+
+    @Test func `the Workspaces page's texts`() {
+        #expect(SettingsWindowModel.nameFieldTitle == "Name")
+        #expect(SettingsWindowModel.moveLeftTitle == "Move Left")
+        #expect(SettingsWindowModel.moveRightTitle == "Move Right")
+        #expect(SettingsWindowModel.shownOnTitle == "Shown on")
+        #expect(SettingsWindowModel.preferredDisplayTitle == "Preferred display")
+        #expect(
+            SettingsWindowModel.preferredDisplayDescription
+                == "Used when no saved arrangement decides what a display shows.")
+        #expect(SettingsWindowModel.windowsTitle == "Windows")
+        #expect(SettingsWindowModel.workspaceRulesTitle == "New windows of these apps open here")
+        #expect(SettingsWindowModel.switchToggleTitle == "Switch to it")
+        #expect(SettingsWindowModel.switchToggleLabel("Herdr") == "Switch to it, Herdr")
+        #expect(SettingsWindowModel.variantsTitle == "Variants")
+        #expect(SettingsWindowModel.arrangeOnScreenTitle == "Arrange on Screen…")
+        #expect(SettingsWindowModel.deleteWorkspaceTitle == "Delete Workspace…")
+        #expect(SettingsWindowModel.newWorkspaceTitle == "New Workspace")
+        #expect(SettingsWindowModel.addAppTitle == "Add App…")
+        #expect(SettingsWindowModel.removeAppLabel("Herdr") == "Remove Herdr")
+    }
+
+    @Test func `the rules note says what Switch to it does and what a save does to the rules`() {
+        #expect(
+            SettingsWindowModel.workspaceRulesNote
+                == "A new window of each app opens in this workspace without switching to it. Turn on Switch to it to show this workspace and focus the window. Saving an arrangement updates the rules of the apps on the desk."
+        )
+    }
+
+    @Test func `removing an app rule asks first, saying what happens to its windows`() {
+        #expect(SettingsWindowModel.removeAppQuestion("Herdr") == "Remove the rule for Herdr?")
+        #expect(
+            SettingsWindowModel.removeAppDetail
+                == "Its new windows open where they appear. Windows already open stay where they are.")
+        #expect(SettingsWindowModel.removeAppButtonTitle == "Remove")
+    }
+
+    // MARK: Preferred display
+
+    private let pessoalPreferring: DisplayProfile = {
+        var profile = DisplayProfile(name: "pessoal", rules: [SlotRule(slot: "externo 01", nameContains: "AW2724HF")])
+        profile.preferredDisplays = [2: "externo 01", 3: "built-in"]
+        return profile
+    }()
+
+    /// The pickers of workspaces `numbers`, on fixture A, with `profiles`
+    /// and `active` the active profile.
+    private func pickers(
+        _ numbers: [Int], displays: [Display] = Fixtures.arrangementA, profiles: [DisplayProfile], active: String?
+    ) -> [SettingsWindowModel.WorkspaceDisplayItem?] {
+        SettingsWindowModel(
+            loginItem: .notRegistered, version: version, state: numbered(numbers),
+            connectedDisplays: Self.named(displays), profiles: profiles, activeProfile: active
+        ).workspaceItems.map(\.preferred)
+    }
+
+    @Test func `with pessoal active each picker offers None, built-in and externo 01 and shows its preference`() {
+        let pickers = pickers([1, 2, 3], profiles: [pessoalPreferring], active: "pessoal")
+
+        #expect(pickers.allSatisfy { $0?.slots == [nil, "built-in", "externo 01"] })
+        #expect(pickers.map { $0?.preferredSlot } == [nil, "externo 01", "built-in"])
+        #expect(pickers.map { $0?.slot } == ["None", "externo 01", "built-in"])
+        #expect(pickers.allSatisfy { $0?.disabledReason == nil })
+        #expect(pickers.map { $0?.number } == [1, 2, 3])
     }
 
     @Test func `the picker lists the slots koko prefer accepts, a connected display's own after the rules'`() {
@@ -574,15 +755,10 @@ struct SettingsWindowModelTests {
         let second = Display(
             id: DisplayID(uuid: "AAAAAAAA-0000-4000-8000-000000000001", index: 0), frame: frame,
             visibleFrame: frame, isMain: false)
-        let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, workspaceNames: Self.names([1]),
-            connectedDisplays: Self.named(Fixtures.arrangementA + [second]), profiles: [profile],
-            activeProfile: "trabalho")
 
-        #expect(
-            model.workspaceDisplays.first?.slots == [
-                nil, "built-in", "sala", "externo 01", "externo 01#0", "externo 01#1",
-            ])
+        let pickers = pickers([1], displays: Fixtures.arrangementA + [second], profiles: [profile], active: "trabalho")
+
+        #expect(pickers.first??.slots == [nil, "built-in", "sala", "externo 01", "externo 01#0", "externo 01#1"])
     }
 
     @Test func `the pickers follow the active profile's slots and preferences`() {
@@ -593,84 +769,36 @@ struct SettingsWindowModelTests {
                 name: "trabalho", rules: [SlotRule(slot: "externo 01", nameContains: "AW2724HF")],
                 preferredDisplays: [3: "built-in"]),
         ]
-        func model(_ active: String) -> SettingsWindowModel {
-            SettingsWindowModel(
-                loginItem: .notRegistered, version: version, workspaceNames: Self.names(Array(1...3)),
-                connectedDisplays: Self.named(Fixtures.arrangementA),
-                profiles: profiles, activeProfile: active)
-        }
+        let casa = pickers([1, 2, 3], profiles: profiles, active: "casa")
+        let trabalho = pickers([1, 2, 3], profiles: profiles, active: "trabalho")
 
-        #expect(model("casa").workspaceDisplays.allSatisfy { $0.slots == [nil, "built-in", "sala"] })
-        #expect(model("casa").workspaceDisplays.prefix(3).map(\.preferredSlot) == [nil, "sala", nil])
-        #expect(model("trabalho").workspaceDisplays.allSatisfy { $0.slots == [nil, "built-in", "externo 01"] })
-        #expect(model("trabalho").workspaceDisplays.prefix(3).map(\.preferredSlot) == [nil, nil, "built-in"])
+        #expect(casa.allSatisfy { $0?.slots == [nil, "built-in", "sala"] })
+        #expect(casa.map { $0?.preferredSlot } == [nil, "sala", nil])
+        #expect(trabalho.allSatisfy { $0?.slots == [nil, "built-in", "externo 01"] })
+        #expect(trabalho.map { $0?.preferredSlot } == [nil, nil, "built-in"])
     }
 
-    @Test func `a stored preference no slot of the active profile has still shows in its row`() {
+    @Test func `a stored preference no slot of the active profile has still shows in its picker`() {
         var preferring = pessoal
         preferring.preferredDisplays = [4: "externo 02"]
-        let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, workspaceNames: Self.names(Array(1...4)),
-            connectedDisplays: Self.named(Fixtures.arrangementA),
-            profiles: [preferring], activeProfile: "pessoal")
+        let pickers = pickers([3, 4], profiles: [preferring], active: "pessoal")
 
-        #expect(model.workspaceDisplays[3].slots == [nil, "built-in", "externo 01", "externo 02"])
-        #expect(model.workspaceDisplays[3].preferredSlot == "externo 02")
-        #expect(model.workspaceDisplays[2].slots == [nil, "built-in", "externo 01"])
+        #expect(pickers[1]?.slots == [nil, "built-in", "externo 01", "externo 02"])
+        #expect(pickers[1]?.preferredSlot == "externo 02")
+        #expect(pickers[0]?.slots == [nil, "built-in", "externo 01"])
     }
 
-    @Test func `with no active profile the workspace rows are disabled with their reason`() {
-        let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, workspaceNames: Self.names(Array(1...3)),
-            connectedDisplays: Self.named(Fixtures.arrangementA),
-            profiles: [pessoal])
+    @Test func `with no active profile the pickers are disabled with their reason`() {
+        let pickers = pickers([1, 2, 3], profiles: [pessoalPreferring], active: nil)
 
         #expect(
-            model.workspaceDisplays.allSatisfy {
-                $0.disabledReason == SettingsWindowModel.noActivePreferenceReason && $0.preferredSlot == nil
+            pickers.allSatisfy {
+                $0?.disabledReason == SettingsWindowModel.noActivePreferenceReason && $0?.preferredSlot == nil
             })
-        #expect(model.workspaceDisplays.allSatisfy { $0.slots == [nil] })
+        #expect(pickers.allSatisfy { $0?.slots == [nil] })
         #expect(
             SettingsWindowModel.noActivePreferenceReason
                 == "No active profile. Choose one on the Profiles page to set a preferred slot.")
-    }
-
-    /// Names "Workspace n" for each of `numbers`, as the state's workspaces
-    /// with those numbers give them.
-    private static func names(_ numbers: [Int]) -> [Int: String] {
-        Dictionary(uniqueKeysWithValues: numbers.map { ($0, "Workspace \($0)") })
-    }
-
-    @Test func `with workspaces 1 to 5 and home active the displays rows are 1 to 5`() {
-        let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, workspaceNames: Self.names(Array(1...5)),
-            connectedDisplays: Self.named(Fixtures.arrangementA), profiles: [DisplayProfile(name: "home")],
-            activeProfile: "home")
-
-        #expect(model.workspaceDisplays.map(\.number) == [1, 2, 3, 4, 5])
-        #expect(model.workspaceTitles.count == 9)
-    }
-
-    @Test func `a number no workspace has is listed when the active profile prefers a slot for it`() {
-        let home = DisplayProfile(name: "home", preferredDisplays: [7: "built-in"])
-        let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, workspaceNames: Self.names([1, 2, 4]),
-            connectedDisplays: Self.named(Fixtures.arrangementA), profiles: [home], activeProfile: "home")
-
-        #expect(model.workspaceDisplays.map(\.number) == [1, 2, 4, 7])
-        #expect(model.workspaceDisplays.last?.title == "Workspace 7")
-        #expect(model.workspaceDisplays.last?.slot == "built-in")
-    }
-
-    @Test func `with no active profile the displays rows are the numbers a workspace has, disabled`() {
-        let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, workspaceNames: Self.names(Array(1...3)),
-            connectedDisplays: Self.named(Fixtures.arrangementA),
-            profiles: [DisplayProfile(name: "home", preferredDisplays: [7: "built-in"])])
-
-        #expect(model.workspaceDisplays.map(\.number) == [1, 2, 3])
-        #expect(
-            model.workspaceDisplays.allSatisfy { $0.disabledReason == SettingsWindowModel.noActivePreferenceReason })
     }
 
     // MARK: Saved arrangements
@@ -798,41 +926,6 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.deletedWorkspaceTitle == "deleted workspace")
     }
 
-    // MARK: The Displays page's saved arrangement line
-
-    /// `home` with `Alienware,built-in` connected and saved showing the
-    /// workspace with id 10 on `Alienware` and id 14 on `built-in`, among `workspaces`.
-    private func homeBothModel(_ workspaces: [Workspace]) -> SettingsWindowModel {
-        let entry = CommandReply.SavedArrangementEntry(
-            profile: "home", combination: "Alienware,built-in", shown: ["built-in": 14, "Alienware": 10],
-            workspaces: [10, 14])
-        return homeModel([entry], workspaces: workspaces, combination: "Alienware,built-in")
-    }
-
-    @Test func `with the connected combination saved the displays line names it and lists each slot's workspace`() {
-        let model = homeBothModel([
-            workspace(id: 10, number: 2, name: "Workspace 2"), workspace(id: 14, number: 5, name: "Workspace 5"),
-        ])
-
-        #expect(
-            model.workspaceDisplaysArrangement
-                == SettingsWindowModel.DisplaysArrangementItem(
-                    title: "Alienware + Built-in has a saved arrangement. It decides what each display shows:",
-                    shown: ["Alienware: Workspace 2", "Built-in: Workspace 5"]))
-    }
-
-    @Test func `with the combination not saved the displays line says so, and with no profile there is none`() {
-        let model = homeModel([saved("home", "Alienware,built-in")])
-
-        #expect(
-            model.workspaceDisplaysArrangement
-                == SettingsWindowModel.DisplaysArrangementItem(
-                    title:
-                        "Alienware has no saved arrangement, so a monitor that arrives shows the hidden workspace that prefers its slot.",
-                    shown: []))
-        #expect(arrangementsModel(active: nil, entries: [saved("pessoal", both)]).workspaceDisplaysArrangement == nil)
-    }
-
     @Test func `with the AW2724HF main the connected combination reads in reading order, not sorted`() {
         let entry = CommandReply.SavedArrangementEntry(
             profile: "pessoal", combination: both, shown: ["built-in": 14, "externo 01": 10], workspaces: [10, 14])
@@ -846,16 +939,6 @@ struct SettingsWindowModelTests {
 
         #expect(model.currentArrangement.title == "externo 01 + Built-in")
         #expect(model.currentArrangement.shown == ["externo 01: Workspace 1", "Built-in: Workspace 5"])
-        #expect(
-            model.workspaceDisplaysArrangement?.title
-                == "externo 01 + Built-in has a saved arrangement. It decides what each display shows:")
-    }
-
-    @Test func `the displays line's slots read as the Profiles page's rows, renamed and deleted workspaces included`() {
-        let model = homeBothModel([workspace(id: 10, number: 2, name: "Code")])
-
-        #expect(model.workspaceDisplaysArrangement?.shown == ["Alienware: 2 · Code", "Built-in: deleted workspace"])
-        #expect(model.workspaceDisplaysArrangement?.shown == model.currentArrangement.shown)
     }
 
     @Test func `a saved arrangement with a time has a Saved line in medium date and short time, one without none`() {
@@ -890,16 +973,14 @@ struct SettingsWindowModelTests {
                 == "No active profile. Choose one in the picker above.")
     }
 
-    /// `workspaceDisplaysNote` names `koko prefer` by the owner's choice
-    /// (menu-settings-usability Issue 09), so the Displays page's note is left out.
     @Test func `with no active profile no text the window shows names a koko command`() {
         let model = SettingsWindowModel(
-            loginItem: .notRegistered, version: version, workspaceNames: Self.names([1]),
+            loginItem: .notRegistered, version: version, state: numbered([1]),
             connectedDisplays: Self.named(Fixtures.arrangementA),
             profiles: [pessoal])
-        let notes = SettingsWindowModel.Page.allCases.filter { $0 != .displays }.compactMap(\.note)
+        let notes = SettingsWindowModel.Page.allCases.compactMap(\.note)
         let reasons =
-            model.workspaceDisplays.compactMap(\.disabledReason)
+            model.workspaceItems.compactMap { $0.preferred?.disabledReason }
             + model.connectedDisplays.compactMap { $0.nameAction?.disabledReason }
         let footers = [model.connectedDisplaysFooter, model.currentArrangement.disabledReason].compactMap { $0 }
         let texts = notes + reasons + footers + [model.slotRulesTitle]
