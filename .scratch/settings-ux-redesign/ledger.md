@@ -40,7 +40,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 03 | [Renaming a display carries its preferences and saved arrangements](issues/03-renaming-a-display-carries-its-preferences-and-saved-arrangements.md) | none | done | issue/03-renaming-a-display-carries-its-preferences-and-saved-arrangements (0534e66e) | 2026-11-30 |
 | 04 | [General, Hotkeys and Appearance: the small fixes](issues/04-general-hotkeys-and-appearance-small-fixes.md) | none | done | issue/04-general-hotkeys-and-appearance-small-fixes (12c58255) | 2026-11-30 |
 | 05 | [The Workspaces page, which takes over the Apps page](issues/05-the-workspaces-page-takes-over-the-apps-page.md) | 01 | done | issue/05-the-workspaces-page-takes-over-the-apps-page (6edb92a1) | 2026-11-30 |
-| 06 | [One Displays page scoped by the profile, which takes over the Profiles page](issues/06-one-displays-page-scoped-by-the-profile.md) | 01, 03, 05 | todo | | |
+| 06 | [One Displays page scoped by the profile, which takes over the Profiles page](issues/06-one-displays-page-scoped-by-the-profile.md) | 01, 03, 05 | in-progress | | |
 | 07 | [The status menu says where each workspace is and groups the focused one's actions](issues/07-the-status-menu-says-where-each-workspace-is.md) | 01, 06 | todo | | |
 
 ## Log
@@ -59,3 +59,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-11-30 15:44 — 05 — start — launched by /relay-lite:run — 12c58255
 - 2026-11-30 16:12 — 05 — deliver — The auto mode classifier denied the `relay deliver ship` Bash call (Destructive or Unwanted Actions), so it never ran. Nothing was delivered. A person must allow that command, for example with a Bash permission rule, and rerun the ship step. The full suite passed at sha 46746272: swift test ran 149… — 12c58255
 - 2026-11-30 16:13 — 05 — deliver — delivered by hand: relay deliver sync + deliver merge after the auto mode classifier denied relay deliver ship; reviews APPROVED x2, full suite passed at 46746272; by-hand criterion left for the owner — 6edb92a1
+- 2026-11-30 16:13 — 06 — start — launched by /relay-lite:run — eec4c5fa
