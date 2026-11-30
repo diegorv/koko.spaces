@@ -504,9 +504,9 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Why by hand:** the SwiftUI view has no unit test, and the pickers following a change made elsewhere needs a person to look ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
 
-**Points here:** [settings-profiles-ui Issue 04](../.scratch/settings-profiles-ui/issues/04-preferred-slot-picker.md) criterion 4; [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 15").
+**Points here:** [settings-profiles-ui Issue 04](../.scratch/settings-profiles-ui/issues/04-preferred-slot-picker.md) criterion 4; [menu-settings-usability Issue 09](../.scratch/menu-settings-usability/issues/09-displays-page-names-the-saved-arrangement.md) (step 7); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 15").
 
-**Setup:** arrangement A, with an active profile whose slot rules give the AW2724HF a slot. Note the profile with `koko profile list`, and the preferences and slots with `koko rules`. Workspace 2 exists and no workspace has the number 9 (`koko state`). No profile named `check15` exists.
+**Setup:** arrangement A, with an active profile whose slot rules give the AW2724HF a slot. Note the profile with `koko profile list`, and the preferences and slots with `koko rules`. Workspace 2 exists and no workspace has the number 9 (`koko state`). No profile named `check15` exists. The active profile has a saved arrangement for arrangement A's combination and none for the AW2724HF alone (`koko arrangement list`).
 
 **Steps:**
 
@@ -516,6 +516,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 4. Choose `built-in` in the "Workspace 9" row's picker.
 5. Run `koko profile add check15 && koko profile use check15`, and open workspace 2's picker.
 6. Leave no profile active: `koko profile remove check15`. Hover over a picker and read the section's footer. Then run `koko profile use <the profile noted in Setup>`, and put workspace 2's noted preference back with `koko prefer 2 <slot>` (or `--clear` if it had none).
+7. Read the line above the workspace rows and compare its slot lines with `koko arrangement list` and the Profiles page's "Saved arrangements". Then, with the window on Displays, close the lid (the AW2724HF alone), read the line again, and open the lid.
 
 **Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
 
@@ -524,11 +525,12 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 - After step 3 the row shows "None" without reopening the window.
 - After step 4 "No workspace 9" shows in red under the row, and the row still shows "None".
 - In step 5 every row shows "None", and workspace 2's choices are "None" and `built-in` only (the AW2724HF is `unclassified` in `check15`).
-- In step 6 every picker is disabled, its help text and the footer read "No active profile. Choose one on the Profiles page to set a preferred slot.", and after the `use` the rows show the noted profile's preferences again.
+- In step 6 every picker is disabled, its help text and the footer read "No active profile. Choose one on the Profiles page to set a preferred slot.", and no line shows above the rows; after the `use` the rows show the noted profile's preferences again.
+- In step 7, before the lid closes, the line reads "<the combination> has a saved arrangement. It decides what each display shows:" over one line per slot, the same lines the Profiles page lists under that combination. With the lid closed, without reopening the window, it reads "<the AW2724HF's slot> has no saved arrangement, so a monitor that arrives shows the hidden workspace that prefers its slot." with no slot lines; after the lid opens it lists the slots again. The pickers do not change.
 
-**Record:** what the rows, the choices, the refusal and the footer showed after each step, in the Comments of settings-profiles-ui Issue 04.
+**Record:** what the rows, the choices, the refusal and the footer showed after each step, in the Comments of settings-profiles-ui Issue 04; step 7's line in the Comments of menu-settings-usability Issue 09.
 
-**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments).
+**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments); step 7 not run yet.
 
 ## 16. Saved arrangements in the Settings window
 

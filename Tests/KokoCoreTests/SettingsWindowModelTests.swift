@@ -313,7 +313,7 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.switchToggleTitle == "Switch to its workspace")
         #expect(
             SettingsWindowModel.workspaceDisplaysNote
-                == "A monitor that arrives shows the hidden workspace that prefers its slot in the active profile when no saved arrangement covers the combination, and a rule that switches to a hidden workspace shows it there. koko prefer <workspace> <slot> sets it."
+                == "When the displays change, a saved arrangement for the new combination decides what each display shows. Without one, a monitor that arrives shows the hidden workspace that prefers its slot. A rule that switches to a hidden workspace, a workspace move, and a display that comes back while its workspace is on another display also use these choices. koko prefer <workspace> <slot> sets them."
         )
     }
 
@@ -668,16 +668,17 @@ struct SettingsWindowModelTests {
         #expect(arrangementsModel(active: "casa", entries: [saved("pessoal", both)]).savedArrangements == [])
     }
 
-    /// The model of `home` with `Alienware` connected, `entries` saved, and
+    /// The model of `home` with `combination` connected, `entries` saved, and
     /// `workspaces` the state's.
     private func homeModel(
-        _ entries: [CommandReply.SavedArrangementEntry], workspaces: [Workspace] = []
+        _ entries: [CommandReply.SavedArrangementEntry], workspaces: [Workspace] = [],
+        combination: String = "Alienware"
     ) -> SettingsWindowModel {
         SettingsWindowModel(
             loginItem: .notRegistered, version: version, workspaces: workspaces,
             profiles: [DisplayProfile(name: "home")], activeProfile: "home",
             arrangements: CommandReply.ArrangementsListing(
-                active: "home", combination: "Alienware", arrangements: entries))
+                active: "home", combination: combination, arrangements: entries))
     }
 
     @Test func `the connected combination's saved arrangement is the top row's subtitle and is not listed again`() {
@@ -736,6 +737,48 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.deletedWorkspaceTitle == "deleted workspace")
     }
 
+    // MARK: The Displays page's saved arrangement line
+
+    /// `home` with `Alienware,built-in` connected and saved showing the
+    /// workspace with id 10 on `Alienware` and id 14 on `built-in`, among `workspaces`.
+    private func homeBothModel(_ workspaces: [Workspace]) -> SettingsWindowModel {
+        let entry = CommandReply.SavedArrangementEntry(
+            profile: "home", combination: "Alienware,built-in", shown: ["built-in": 14, "Alienware": 10],
+            workspaces: [10, 14])
+        return homeModel([entry], workspaces: workspaces, combination: "Alienware,built-in")
+    }
+
+    @Test func `with the connected combination saved the displays line names it and lists each slot's workspace`() {
+        let model = homeBothModel([
+            workspace(id: 10, number: 2, name: "Workspace 2"), workspace(id: 14, number: 5, name: "Workspace 5"),
+        ])
+
+        #expect(
+            model.workspaceDisplaysArrangement
+                == SettingsWindowModel.DisplaysArrangementItem(
+                    title: "Alienware,built-in has a saved arrangement. It decides what each display shows:",
+                    shown: ["Alienware: Workspace 2", "built-in: Workspace 5"]))
+    }
+
+    @Test func `with the combination not saved the displays line says so, and with no profile there is none`() {
+        let model = homeModel([saved("home", "Alienware,built-in")])
+
+        #expect(
+            model.workspaceDisplaysArrangement
+                == SettingsWindowModel.DisplaysArrangementItem(
+                    title:
+                        "Alienware has no saved arrangement, so a monitor that arrives shows the hidden workspace that prefers its slot.",
+                    shown: []))
+        #expect(arrangementsModel(active: nil, entries: [saved("pessoal", both)]).workspaceDisplaysArrangement == nil)
+    }
+
+    @Test func `the displays line's slots read as the Profiles page's rows, renamed and deleted workspaces included`() {
+        let model = homeBothModel([workspace(id: 10, number: 2, name: "Code")])
+
+        #expect(model.workspaceDisplaysArrangement?.shown == ["Alienware: 2 · Code", "built-in: deleted workspace"])
+        #expect(model.workspaceDisplaysArrangement?.shown == model.currentArrangement.shown)
+    }
+
     @Test func `a saved arrangement with a time has a Saved line in medium date and short time, one without none`() {
         let entries = [
             CommandReply.SavedArrangementEntry(
@@ -768,8 +811,8 @@ struct SettingsWindowModelTests {
                 == "No active profile. Choose one in the picker above.")
     }
 
-    /// `workspaceDisplaysNote` still names `koko prefer`; Issue 09 of
-    /// menu-settings-usability replaces it.
+    /// `workspaceDisplaysNote` names `koko prefer` by the owner's choice
+    /// (menu-settings-usability Issue 09), so the Displays page's note is left out.
     @Test func `with no active profile no text the window shows names a koko command`() {
         let model = SettingsWindowModel(
             loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),

@@ -100,7 +100,9 @@ struct SettingsWindowView: View {
         case .apps: appsSection(model)
         case .displays:
             connectedDisplaysSection(model)
-            workspaceDisplaysSection(model.workspaceDisplays, hint: model.workspaceDisplaysHint)
+            workspaceDisplaysSection(
+                model.workspaceDisplays, arrangement: model.workspaceDisplaysArrangement,
+                hint: model.workspaceDisplaysHint)
         case .profiles:
             profilesSections(model)
             slotRulesSection(model)
@@ -381,13 +383,23 @@ struct SettingsWindowView: View {
         }
     }
 
-    /// One row per workspace number with a picker of its preferred slot:
+    /// The line on the connected combination's saved arrangement, then one
+    /// row per workspace number with a picker of its preferred slot:
     /// choosing a slot is `koko prefer <number> <slot>`, "None" `--clear`.
-    /// With no active profile the pickers are disabled and the footer says why.
-    private func workspaceDisplaysSection(_ rows: [SettingsWindowModel.WorkspaceDisplayItem], hint: String?)
-        -> some View
-    {
+    /// With no active profile there is no line, the pickers are disabled and the footer says why.
+    private func workspaceDisplaysSection(
+        _ rows: [SettingsWindowModel.WorkspaceDisplayItem], arrangement: SettingsWindowModel.DisplaysArrangementItem?,
+        hint: String?
+    ) -> some View {
         Section {
+            if let arrangement {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(arrangement.title)
+                    ForEach(arrangement.shown, id: \.self) { line in
+                        Text(line).foregroundStyle(.secondary)
+                    }
+                }
+            }
             ForEach(rows, id: \.number) { row in
                 Picker(
                     row.title,

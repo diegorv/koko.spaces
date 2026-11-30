@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -19,15 +19,17 @@
 - This amends the spec decision "The Displays page stays as it is" (`.scratch/arrangement-details-ui/spec.md`). Update it, and the Displays page in `docs/spec/menu-bar-and-login.md` (the Settings window's section).
 - No `E2E:` line: nothing moves on the desk. The line on screen is a hand check.
 
-- [ ] Test first, in `Tests/KokoCoreTests/SettingsWindowModelTests.swift`: with `home` active and `Alienware,built-in` connected and saved with workspace 2 on `Alienware` and workspace 5 on `built-in`, the Displays section's line names the combination as saved and lists `Alienware: Workspace 2` then `built-in: Workspace 5`.
-- [ ] Test first: with `Alienware` connected and not saved, the line says it has no saved arrangement; with no active profile there is no line.
-- [ ] Test first: the slot lines come from the same function as the Profiles page's saved arrangement rows (a workspace renamed since shows its new title, one deleted since reads `deleted workspace`).
-- [ ] The note is replaced, and its text is checked against `docs/spec/displays.md` (the four readers of the preference).
+- [x] Test first, in `Tests/KokoCoreTests/SettingsWindowModelTests.swift`: with `home` active and `Alienware,built-in` connected and saved with workspace 2 on `Alienware` and workspace 5 on `built-in`, the Displays section's line names the combination as saved and lists `Alienware: Workspace 2` then `built-in: Workspace 5`.
+- [x] Test first: with `Alienware` connected and not saved, the line says it has no saved arrangement; with no active profile there is no line.
+- [x] Test first: the slot lines come from the same function as the Profiles page's saved arrangement rows (a workspace renamed since shows its new title, one deleted since reads `deleted workspace`).
+- [x] The note is replaced, and its text is checked against `docs/spec/displays.md` (the four readers of the preference).
 - [ ] By hand: manual check 15 in `docs/manual-checks.md` gains a step: with a saved arrangement for the connected combination the Displays page lists its slots, and after closing the lid into a combination with none it says so.
-- [ ] `.scratch/arrangement-details-ui/spec.md` and `docs/spec/menu-bar-and-login.md` updated.
-- [ ] The typecheck check and the full suite pass.
+- [x] `.scratch/arrangement-details-ui/spec.md` and `docs/spec/menu-bar-and-login.md` updated.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
 
 - 2026-11-29: opened from the owner's feedback while testing Issue 02: the Profiles page's "Alienware: Workspace 2" next to workspaces 1 to 5 all preferring `Alienware` was confusing. Owner's choice: a line on the Displays page that follows the connected combination, plus a plain note, over a text-only change or adding each display's live workspace.
 - 2026-11-29: moved from `arrangement-details-ui` (its Issue 03) to `menu-settings-usability` as Issue 09, with the other Settings window fixes. Issue 07 changes the rows under this line and waits for it.
+
+- 2026-11-29, branch `issue/09-displays-page-names-the-saved-arrangement`: docs(menu-settings-usability): Issue 09 discovery; test: the Displays page names the connected combination's saved arrangement; feat: the Displays page's model names the saved arrangement, with a plainer note; feat: draw the saved arrangement line above the Displays page's pickers; docs: the Displays page's saved arrangement line and note, and manual check 15's step; docs(menu-settings-usability): Issue 09 review; docs: the Displays page's saved arrangement line states its multi-display status; docs: manual check 15's last run did not cover step 7. Deliver: shipped without a re-review: docs/manual-checks.md, docs/spec/menu-bar-and-login.md. Review round 1: APPROVED (.scratch/menu-settings-usability/work/09/review.md, by claude). Fixed in the deliver step: finding 1 (minor). docs/spec/menu-bar-and-login.md now gives the multi-display status of the Displays page's saved arrangement line in two places, after its sentence at :110 and in the Settings window bullet at :203: model-tested only, and on screen and across a lid change it is manual check 15 step 7, not recorded yet. Finding 2 (nit, docs only) fixed: check 15's Last done line in docs/manual-checks.md now ends "step 7 not run yet". The Resolution section is in review.md. - not fixed (nit): `docs/spec/menu-bar-and-login.md:112`. The evidence list cites the new tests but no source lines for the new code: `SettingsWindowModel.swift:264-277`, `:350-360`, `:528-537` and `SettingsWindowView.swift:386-402`. Many of the existing line references were already off on main, so this predates the branch. Fix: add the new ranges, or leave the line references for a later pass. These nits are not tracked further. Checks: no tests or typecheck ran, because only markdown changed and none of the checks read it. relay after-review exit 0 (two docs entries). I did not check that the new manual-check link opens in a rendered view. The anchor matches the "## 15. Preferred slots in the Settings window" heading. Tests: exit=0 at cfe56b88 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/menu-settings-usability/09-deliver.log). Reviews: round 1: APPROVED (.scratch/menu-settings-usability/work/09/review.md, by claude).

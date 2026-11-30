@@ -261,6 +261,21 @@ package struct SettingsWindowModel: Equatable, Sendable {
         package var canRemove: Bool { canApply }
     }
 
+    /// The line at the top of the Displays page's preferred-display section:
+    /// whether the active profile saved the connected combination and, when
+    /// it did, what that arrangement puts on each display, which then decides
+    /// over the pickers when the displays change.
+    package struct DisplaysArrangementItem: Hashable, Sendable {
+        package let title: String
+        /// `CurrentArrangementItem.shown`, as the Profiles page lists it; none when not saved.
+        package let shown: [String]
+
+        package init(title: String, shown: [String]) {
+            self.title = title
+            self.shown = shown
+        }
+    }
+
     /// One saved arrangement of the active profile on the Profiles page,
     /// which its row removes.
     package struct SavedArrangementItem: Hashable, Sendable {
@@ -332,8 +347,17 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let focusBorderSectionTitle = "Focus border"
     /// The header over the bar top inset and the accordion padding.
     package static let layoutSectionTitle = "Layout"
+    /// Names the four readers of a preferred display in
+    /// `docs/spec/displays.md#a-hidden-workspace-may-prefer-a-display`; a
+    /// saved arrangement overrides only the first, a monitor that arrives.
     package static let workspaceDisplaysNote =
-        "A monitor that arrives shows the hidden workspace that prefers its slot in the active profile when no saved arrangement covers the combination, and a rule that switches to a hidden workspace shows it there. koko prefer <workspace> <slot> sets it."
+        "When the displays change, a saved arrangement for the new combination decides what each display shows. Without one, a monitor that arrives shows the hidden workspace that prefers its slot. A rule that switches to a hidden workspace, a workspace move, and a display that comes back while its workspace is on another display also use these choices. koko prefer <workspace> <slot> sets them."
+    package static func displaysSavedArrangementTitle(_ combination: String) -> String {
+        "\(combination) has a saved arrangement. It decides what each display shows:"
+    }
+    package static func displaysNoSavedArrangementTitle(_ combination: String) -> String {
+        "\(combination) has no saved arrangement, so a monitor that arrives shows the hidden workspace that prefers its slot."
+    }
     package static let singleDisplayHint = "Only one display is connected, so every workspace opens on it."
     /// A workspace number with no preferred slot.
     package static let noPreferenceTitle = "None"
@@ -501,6 +525,16 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package let connectedDisplaysFooter: String?
     /// The connected combination and what its buttons offer.
     package let currentArrangement: CurrentArrangementItem
+    /// The Displays page's line on `currentArrangement`; nil with no active
+    /// profile, when the section's footer says why the pickers are disabled.
+    package var workspaceDisplaysArrangement: DisplaysArrangementItem? {
+        guard currentArrangement.profile != nil else { return nil }
+        let combination = currentArrangement.combination
+        return currentArrangement.isSaved
+            ? DisplaysArrangementItem(
+                title: Self.displaysSavedArrangementTitle(combination), shown: currentArrangement.shown)
+            : DisplaysArrangementItem(title: Self.displaysNoSavedArrangementTitle(combination), shown: [])
+    }
     /// One row per combination the active profile saved other than the
     /// connected one, in the listing's order; none with no active profile.
     package let savedArrangements: [SavedArrangementItem]
