@@ -35,10 +35,10 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [Quitting koko saves the connected combination's arrangement](issues/01-save-arrangement-on-quit.md) | none | done | issue/01-save-arrangement-on-quit (239b93d1) | 2026-11-30 |
+| 01 | [Quitting koko saves the connected combination's arrangement](issues/01-save-arrangement-on-quit.md) | none | done | issue/01-save-arrangement-on-quit (d7dcb7e9) | 2026-11-30 |
 
 ## Log
 
 - 2026-11-28 21:10 — ledger created (1 Issues)
-- 2026-11-30 06:52 — 01 — start — launched by /relay-lite:run — 71e31832
-- 2026-11-30 07:07 — 01 — deliver — shipped without a re-review: docs/spec/persistence-and-recovery.md. Review round 1: APPROVED (.scratch/arrangement-autosave/work/01/review.md, by claude), with two nits. Fixed nit 1 (docs/spec/persistence-and-recovery.md:51): the logout section now says that a quit cut short by a hung app leaves th… — 239b93d1
+- 2026-11-30 06:52 — 01 — start — launched by /relay-lite:run — 0ae24dbe
+- 2026-11-30 07:07 — 01 — deliver — shipped without a re-review: docs/spec/persistence-and-recovery.md. Review round 1: APPROVED (.scratch/arrangement-autosave/work/01/review.md, by claude), with two nits. Fixed nit 1 (docs/spec/persistence-and-recovery.md:51): the logout section now says that a quit cut short by a hung app leaves th… — d7dcb7e9

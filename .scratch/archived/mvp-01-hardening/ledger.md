@@ -35,37 +35,37 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [A shown window seen at its park point stays in its workspace](issues/01-a-shown-window-at-its-park-point-stays-in-its-workspace.md) | none | done | issue/01-a-shown-window-at-its-park-point-stays-in-its-workspace (a260e02) | 2026-11-19 |
-| 02 | [Observations ignore the position of windows koko is still moving](issues/02-observations-ignore-the-position-of-windows-koko-is-moving.md) | 01 | done | issue/02-observations-ignore-the-position-of-windows-koko-is-moving (20855ce) | 2026-11-19 |
-| 03 | [A window left at its park point is reported](issues/03-a-window-left-at-its-park-point-is-reported.md) | 01, 02 | done | issue/03-a-window-left-at-its-park-point-is-reported (8be65f3) | 2026-11-19 |
-| 04 | [The observed rule decides, then applies](issues/04-observe-decides-then-applies.md) | 01, 02, 03 | done | issue/04-observe-decides-then-applies (e430515) | 2026-11-19 |
+| 01 | [A shown window seen at its park point stays in its workspace](issues/01-a-shown-window-at-its-park-point-stays-in-its-workspace.md) | none | done | issue/01-a-shown-window-at-its-park-point-stays-in-its-workspace (e780a83) | 2026-11-19 |
+| 02 | [Observations ignore the position of windows koko is still moving](issues/02-observations-ignore-the-position-of-windows-koko-is-moving.md) | 01 | done | issue/02-observations-ignore-the-position-of-windows-koko-is-moving (a5438f8) | 2026-11-19 |
+| 03 | [A window left at its park point is reported](issues/03-a-window-left-at-its-park-point-is-reported.md) | 01, 02 | done | issue/03-a-window-left-at-its-park-point-is-reported (3bd0d97) | 2026-11-19 |
+| 04 | [The observed rule decides, then applies](issues/04-observe-decides-then-applies.md) | 01, 02, 03 | done | issue/04-observe-decides-then-applies (ffd5302) | 2026-11-19 |
 | 05 | [Parked positions on this Mac](issues/05-parked-positions-on-this-mac.md) | 01, 02, 03 | wontfix | | |
 | 06 | [How real apps open in the background](issues/06-how-real-apps-open-in-the-background.md) | none | done | | |
-| 07 | [A window's park point is where macOS put it](issues/07-park-point-is-where-macos-put-the-window.md) | none | done | issue/07-park-point-is-where-macos-put-the-window (3b77266) | 2026-11-19 |
-| 08 | [End-to-end tests park windows the way macOS does](issues/08-e2e-tests-park-windows-the-way-macos-does.md) | 07 | done | issue/08-e2e-tests-park-windows-the-way-macos-does (394ca8a) | 2026-11-19 |
+| 07 | [A window's park point is where macOS put it](issues/07-park-point-is-where-macos-put-the-window.md) | none | done | issue/07-park-point-is-where-macos-put-the-window (cde49d1) | 2026-11-19 |
+| 08 | [End-to-end tests park windows the way macOS does](issues/08-e2e-tests-park-windows-the-way-macos-does.md) | 07 | done | issue/08-e2e-tests-park-windows-the-way-macos-does (655cc3b) | 2026-11-19 |
 
 ## Log
 
 - 2026-11-19 10:01 — ledger created (6 Issues)
-- 2026-11-19 10:01 — 01 — start — launched by /relay-lite:run — f2e5714
-- 2026-11-19 10:15 — 01 — deliver — deliver merge failed: main checkout .git/index.lock existed (git checkout fatal); review APPROVED x2, suite green, branch and worktree intact — 2bde366
-- 2026-11-19 12:47 — 01 — start — launched by /relay-lite:run — 6f6ed08
-- 2026-11-19 12:53 — 01 — deliver — merged to main as a260e02; review APPROVED x2 (claude), fix round 4dd35b2 added y-tolerance test row and fixed observe doc comment; full suite green — a260e02
-- 2026-11-19 12:55 — 02 — start — launched by /relay-lite:run — e606417
-- 2026-11-19 13:05 — 02 — deliver — merged to main as 20855ce; review APPROVED x2 (claude), fix round 0a18a85 added test that a scan keeps the frame of a window whose restore is still queued; full suite green — 20855ce
-- 2026-11-19 13:05 — 03 — start — launched by /relay-lite:run — dad5d71
-- 2026-11-19 13:18 — 03 — deliver — merged to main as 8be65f3; review APPROVED x2 (claude), fix round 7b90c93 added test that a parked window a comeback's switch restores is not reported; full suite green — 8be65f3
-- 2026-11-19 13:18 — 04 — start — launched by /relay-lite:run — 87e22a7
-- 2026-11-19 13:26 — 04 — deliver — merged to main as e430515; review APPROVED x2 (claude), fix round clarified Decision.escaped doc comment (tab swap escape found by apply); full suite green — e430515
-- 2026-11-19 13:26 — 05 — start — launched by /relay-lite:run — 95cf92e
-- 2026-11-19 13:27 — 05 — deliver — ready-for-human: nothing to build, every criterion is a hand check on real windows and displays; agent changed nothing — 4681ab7
+- 2026-11-19 10:01 — 01 — start — launched by /relay-lite:run — 46571a4
+- 2026-11-19 10:15 — 01 — deliver — deliver merge failed: main checkout .git/index.lock existed (git checkout fatal); review APPROVED x2, suite green, branch and worktree intact — 0272dcc
+- 2026-11-19 12:47 — 01 — start — launched by /relay-lite:run — 0272dcc
+- 2026-11-19 12:53 — 01 — deliver — merged to main as e780a83; review APPROVED x2 (claude), fix round 4dd35b2 added y-tolerance test row and fixed observe doc comment; full suite green — e780a83
+- 2026-11-19 12:55 — 02 — start — launched by /relay-lite:run — e780a83
+- 2026-11-19 13:05 — 02 — deliver — merged to main as a5438f8; review APPROVED x2 (claude), fix round 0a18a85 added test that a scan keeps the frame of a window whose restore is still queued; full suite green — a5438f8
+- 2026-11-19 13:05 — 03 — start — launched by /relay-lite:run — a5438f8
+- 2026-11-19 13:18 — 03 — deliver — merged to main as 3bd0d97; review APPROVED x2 (claude), fix round 7b90c93 added test that a parked window a comeback's switch restores is not reported; full suite green — 3bd0d97
+- 2026-11-19 13:18 — 04 — start — launched by /relay-lite:run — 3bd0d97
+- 2026-11-19 13:26 — 04 — deliver — merged to main as ffd5302; review APPROVED x2 (claude), fix round clarified Decision.escaped doc comment (tab swap escape found by apply); full suite green — ffd5302
+- 2026-11-19 13:26 — 05 — start — launched by /relay-lite:run — ffd5302
+- 2026-11-19 13:27 — 05 — deliver — ready-for-human: nothing to build, every criterion is a hand check on real windows and displays; agent changed nothing — ffd5302
 - 2026-11-19 13:33 — ledger updated (added 07)
-- 2026-11-19 13:34 — 07 — start — launched by /relay-lite:run — c7db089
-- 2026-11-19 13:50 — 07 — deliver — deliver merge failed: main checkout .git/index.lock existed (git checkout fatal); review APPROVED x2, suite green, branch and worktree intact — 92d62ff
-- 2026-11-19 13:50 — 07 — start — launched by /relay-lite:run — 77bfb99
-- 2026-11-19 13:57 — 07 — deliver — merged to main as 3b77266; review APPROVED (claude), fix round cc01517 added parkedTopLeft to the spec's TrackedWindow sketch; full suite green; follow-up Issue 08 filed — 3b77266
+- 2026-11-19 13:34 — 07 — start — launched by /relay-lite:run — 92ae7a0
+- 2026-11-19 13:50 — 07 — deliver — deliver merge failed: main checkout .git/index.lock existed (git checkout fatal); review APPROVED x2, suite green, branch and worktree intact — 92ae7a0
+- 2026-11-19 13:50 — 07 — start — launched by /relay-lite:run — 92ae7a0
+- 2026-11-19 13:57 — 07 — deliver — merged to main as cde49d1; review APPROVED (claude), fix round cc01517 added parkedTopLeft to the spec's TrackedWindow sketch; full suite green; follow-up Issue 08 filed — cde49d1
 - 2026-11-19 13:57 — ledger updated (added 08)
-- 2026-11-19 13:58 — 08 — start — launched by /relay-lite:run — 5d58ead
-- 2026-11-19 14:21 — 08 — deliver — merged to main as 394ca8a; review round 1 CHANGES_REQUESTED, fixed in 59cbdb7 and b44d746, round 2 APPROVED (claude); full suite green — 394ca8a
-- 2026-11-19 15:45 — 06 — deliver — human Issue, measured on the owner's Mac by an agent at the owner's request; owner chose E17 option C — d8a4966
+- 2026-11-19 13:58 — 08 — start — launched by /relay-lite:run — ac76f7e
+- 2026-11-19 14:21 — 08 — deliver — merged to main as 655cc3b; review round 1 CHANGES_REQUESTED, fixed in 59cbdb7 and b44d746, round 2 APPROVED (claude); full suite green — 655cc3b
+- 2026-11-19 15:45 — 06 — deliver — human Issue, measured on the owner's Mac by an agent at the owner's request; owner chose E17 option C — 6d7c5f5
 - 2026-11-28 19:51 — ledger updated (wontfix 05)

@@ -35,15 +35,15 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [A border around the focused zoned window](issues/01-border-around-the-focused-zoned-window.md) | none | done | issue/01-border-around-the-focused-zoned-window (5f88dca) | 2026-11-19 |
+| 01 | [A border around the focused zoned window](issues/01-border-around-the-focused-zoned-window.md) | none | done | issue/01-border-around-the-focused-zoned-window (339ac5b) | 2026-11-19 |
 | 02 | [Activating a parked member of the active workspace makes it the focused window](issues/02-parked-member-takes-the-focus.md) | none | wontfix | | |
 
 ## Log
 
 - 2026-11-19 20:15 — ledger created (1 Issues)
-- 2026-11-19 20:16 — 01 — start — launched by /relay-lite:run — 0349a14
-- 2026-11-19 20:18 — 01 — deliver — blocked: adding the focused-window field breaks 2 ActivatedTests (untracked activate changes nothing; shown member only marks lastFocused) through WorkspaceState's Equatable; the Issue says stop and ask — 5cfad82
-- 2026-11-19 20:19 — 01 — start — launched by /relay-lite:run — 8517b4b
-- 2026-11-19 20:38 — 01 — deliver — merged after review round 1 CHANGES_REQUESTED and round 2 APPROVED; full suite 331 tests passed; open owner question: activating a parked left-alone member keeps the previous focused window — 5f88dca
+- 2026-11-19 20:16 — 01 — start — launched by /relay-lite:run — d1e2f90
+- 2026-11-19 20:18 — 01 — deliver — blocked: adding the focused-window field breaks 2 ActivatedTests (untracked activate changes nothing; shown member only marks lastFocused) through WorkspaceState's Equatable; the Issue says stop and ask — d1e2f90
+- 2026-11-19 20:19 — 01 — start — launched by /relay-lite:run — aed7249
+- 2026-11-19 20:38 — 01 — deliver — merged after review round 1 CHANGES_REQUESTED and round 2 APPROVED; full suite 331 tests passed; open owner question: activating a parked left-alone member keeps the previous focused window — 339ac5b
 - 2026-11-19 21:39 — ledger updated (added 02)
 - 2026-11-19 21:47 — ledger updated (wontfix 02)

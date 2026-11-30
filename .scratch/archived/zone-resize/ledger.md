@@ -35,25 +35,25 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [A zone edge moves its whole divider](issues/01-divider-geometry.md) | none | done | issue/01-divider-geometry (a8aaa3e) | 2026-11-19 |
-| 02 | [Resizing a zoned window by a shared edge moves the divider](issues/02-resize-moves-the-divider.md) | 01 | done | issue/02-resize-moves-the-divider (9c17350) | 2026-11-19 |
+| 01 | [A zone edge moves its whole divider](issues/01-divider-geometry.md) | none | done | issue/01-divider-geometry (d4eb0b5) | 2026-11-19 |
+| 02 | [Resizing a zoned window by a shared edge moves the divider](issues/02-resize-moves-the-divider.md) | 01 | done | issue/02-resize-moves-the-divider (99d5f5f) | 2026-11-19 |
 | 03 | [Moving a divider by resizing, on this Mac](issues/03-divider-resize-on-this-mac.md) | 02, 04 | done | | 2026-11-19 |
-| 04 | [A resize grabbed just outside the window's edge is that window's](issues/04-grab-the-window-being-resized.md) | 02 | done | issue/04-grab-the-window-being-resized (5efc50b) | 2026-11-19 |
+| 04 | [A resize grabbed just outside the window's edge is that window's](issues/04-grab-the-window-being-resized.md) | 02 | done | issue/04-grab-the-window-being-resized (a84ec9d) | 2026-11-19 |
 | 05 | [A window koko does not track is never grabbed](issues/05-overlays-are-not-grabbed.md) | 04 | wontfix | | |
 
 ## Log
 
 - 2026-11-19 16:16 — ledger created (3 Issues)
-- 2026-11-19 16:34 — 01 — start — launched by /relay-lite:run — 8131cf4
-- 2026-11-19 16:46 — 01 — deliver — squash-merged as a8aaa3e; review 1 APPROVED (3 fixes: under-minimum divider unchanged, minimumZoneFraction internal, magnetDistance not repeated), review 2 APPROVED; full suite 0 failures — a8aaa3e
-- 2026-11-19 16:46 — 02 — start — launched by /relay-lite:run — c2c24f4
-- 2026-11-19 17:01 — 02 — deliver — squash-merged as 9c17350; review 1 APPROVED (corner-drag edge order left to Issue 03; tests added for stacked zones and a left-alone window), review 2 APPROVED; full suite 0 failures — 9c17350
+- 2026-11-19 16:34 — 01 — start — launched by /relay-lite:run — 88515bc
+- 2026-11-19 16:46 — 01 — deliver — squash-merged as d4eb0b5; review 1 APPROVED (3 fixes: under-minimum divider unchanged, minimumZoneFraction internal, magnetDistance not repeated), review 2 APPROVED; full suite 0 failures — d4eb0b5
+- 2026-11-19 16:46 — 02 — start — launched by /relay-lite:run — d4eb0b5
+- 2026-11-19 17:01 — 02 — deliver — squash-merged as 99d5f5f; review 1 APPROVED (corner-drag edge order left to Issue 03; tests added for stacked zones and a left-alone window), review 2 APPROVED; full suite 0 failures — 99d5f5f
 - 2026-11-19 19:26 — ledger updated (added 04; blocked by of 03)
-- 2026-11-19 19:27 — 04 — start — launched by /relay-lite:run — 1922fa9
-- 2026-11-19 19:44 — 04 — deliver — merged 5efc50b: a resize grabbed outside the edge is the resized window's; reviews round 1 APPROVED (fix round: 2 Engine tests, one resizeMargin), round 2 APPROVED; full suite exit 0 (162+315 tests) — 5efc50b
+- 2026-11-19 19:27 — 04 — start — launched by /relay-lite:run — 3ca75c4
+- 2026-11-19 19:44 — 04 — deliver — merged a84ec9d: a resize grabbed outside the edge is the resized window's; reviews round 1 APPROVED (fix round: 2 Engine tests, one resizeMargin), round 2 APPROVED; full suite exit 0 (162+315 tests) — a84ec9d
 - 2026-11-19 19:49 — ledger updated (added 05; blocked by of 03)
-- 2026-11-19 19:49 — 05 — start — launched by /relay-lite:run — f43767b
-- 2026-11-19 19:55 — 05 — deliver — blocked: 4 existing EnginePointerTests fail because makeEngine() does not handle launched before the mouse-down, so no window is tracked yet; the Issue says stop and ask before editing them — 15cf359
+- 2026-11-19 19:49 — 05 — start — launched by /relay-lite:run — 44ca3d9
+- 2026-11-19 19:55 — 05 — deliver — blocked: 4 existing EnginePointerTests fail because makeEngine() does not handle launched before the mouse-down, so no window is tracked yet; the Issue says stop and ask before editing them — 0d72f4a
 - 2026-11-19 20:01 — ledger updated (blocked by of 03)
 - 2026-11-19 20:01 — ledger updated (wontfix 05)
-- 2026-11-19 20:02 — 03 — deliver — owner's check on this Mac: checks 1-6 pass; check 7 fails with JankyBorders running (Issue 05 wontfix), grab the edge from inside — fccd3b4
+- 2026-11-19 20:02 — 03 — deliver — owner's check on this Mac: checks 1-6 pass; check 7 fails with JankyBorders running (Issue 05 wontfix), grab the edge from inside — 405e8a2

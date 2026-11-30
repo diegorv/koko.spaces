@@ -35,18 +35,18 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [Move hides instead of swapping, koko swap is the explicit swap, ⌃⌥⌘⇧→/⌃⌥⌘⇧← move](issues/01-move-hides-swap-is-explicit.md) | none | done | issue/01-move-hides-swap-is-explicit (32e208f) | 2026-11-24 |
+| 01 | [Move hides instead of swapping, koko swap is the explicit swap, ⌃⌥⌘⇧→/⌃⌥⌘⇧← move](issues/01-move-hides-swap-is-explicit.md) | none | done | issue/01-move-hides-swap-is-explicit (e6e2f26) | 2026-11-24 |
 | 02 | [⌃⌥⌘⇧→ and ⌃⌥⌘⇧← move the focused workspace to the next/previous display](issues/02-a-hotkey-moves-the-workspace-to-the-next-display.md) | none | done | | |
-| 03 | [⌃⌥⌘→ and ⌃⌥⌘← reorder workspaces](issues/03-arrows-reorder-workspaces.md) | 01 | done | issue/03-arrows-reorder-workspaces (2ddb65d2) | 2026-11-25 |
-| 04 | [koko renumber names the workspace and its new number](issues/04-koko-renumber.md) | 03 | done | issue/04-koko-renumber (bbe14443) | 2026-11-25 |
+| 03 | [⌃⌥⌘→ and ⌃⌥⌘← reorder workspaces](issues/03-arrows-reorder-workspaces.md) | 01 | done | issue/03-arrows-reorder-workspaces (bde504db) | 2026-11-25 |
+| 04 | [koko renumber names the workspace and its new number](issues/04-koko-renumber.md) | 03 | done | issue/04-koko-renumber (bc08906a) | 2026-11-25 |
 
 ## Log
 
 - 2026-11-24 22:33 — ledger created (3 Issues)
-- 2026-11-24 22:33 — 01 — start — launched by /relay-lite:run — c1b6b7e
-- 2026-11-24 23:09 — 01 — deliver — Review round 1 (review.md): APPROVED with one minor finding and three nits, so a fix round ran. Fixes from that review's Resolution: the `EventLogLine.kind` doc comment now says "both display keys for a move or a swap", and `swap` was added to the SKILL.md `--display` list (commit a595cc4). Finding… — 32e208f
+- 2026-11-24 22:33 — 01 — start — launched by /relay-lite:run — 1ca4f6c
+- 2026-11-24 23:09 — 01 — deliver — Review round 1 (review.md): APPROVED with one minor finding and three nits, so a fix round ran. Fixes from that review's Resolution: the `EventLogLine.kind` doc comment now says "both display keys for a move or a swap", and `swap` was added to the SKILL.md `--display` list (commit a595cc4). Finding… — e6e2f26
 - 2026-11-25 05:12 — ledger updated (added 04)
-- 2026-11-25 05:13 — 03 — start — launched by /relay-lite:run — 370776b
-- 2026-11-25 05:44 — 03 — deliver — shipped without a re-review: docs/decisions/future-candidates/classify-p.md. There were two review rounds. Round 1 (review.md, claude) requested changes: rules and preferred displays were renumbered from the core's copy instead of the settings, and an earlier fix round changed this in the Engine. R… — 2ddb65d2
-- 2026-11-25 05:45 — 04 — start — launched by /relay-lite:run — c769c391
-- 2026-11-25 06:12 — 04 — deliver — Review round 1 (claude): APPROVED with 2 minor findings and 1 nit. A fix round then ran. All three findings are fixed and none was rejected. The fixes changed code, so they need a re-review before delivery. I ran no deliver sync and no deliver merge. Fixes: 1. (minor) WorkspaceState+Reorder.swift: … — bbe14443
+- 2026-11-25 05:13 — 03 — start — launched by /relay-lite:run — b41372a
+- 2026-11-25 05:44 — 03 — deliver — shipped without a re-review: docs/decisions/future-candidates/classify-p.md. There were two review rounds. Round 1 (review.md, claude) requested changes: rules and preferred displays were renumbered from the core's copy instead of the settings, and an earlier fix round changed this in the Engine. R… — bde504db
+- 2026-11-25 05:45 — 04 — start — launched by /relay-lite:run — bde504db
+- 2026-11-25 06:12 — 04 — deliver — Review round 1 (claude): APPROVED with 2 minor findings and 1 nit. A fix round then ran. All three findings are fixed and none was rejected. The fixes changed code, so they need a re-review before delivery. I ran no deliver sync and no deliver merge. Fixes: 1. (minor) WorkspaceState+Reorder.swift: … — bc08906a

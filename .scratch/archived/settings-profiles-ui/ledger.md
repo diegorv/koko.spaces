@@ -35,26 +35,26 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [Connected displays on the Displays page](issues/01-connected-displays.md) | none | done | issue/01-connected-displays (20ae7985) | 2026-11-28 |
-| 02 | [Profiles page: list, add, remove and choose the active profile](issues/02-profiles-page.md) | none | done | issue/02-profiles-page (a6681608) | 2026-11-28 |
-| 03 | [Slot rules editing, with "Name this display" from a connected display](issues/03-slot-rules-editing.md) | 01, 02 | done | issue/03-slot-rules-editing (21f459e3) | 2026-11-28 |
-| 04 | [A preferred-slot picker for each workspace](issues/04-preferred-slot-picker.md) | none | done | issue/04-preferred-slot-picker (1128797f) | 2026-11-28 |
-| 05 | [Saved arrangements on the Profiles page: save, apply, remove](issues/05-saved-arrangements.md) | 02 | done | issue/05-saved-arrangements (31d71a4f) | 2026-11-28 |
-| 06 | [The active profile and "Save arrangement" in the status menu](issues/06-status-menu.md) | 05 | done | issue/06-status-menu (533f8544) | 2026-11-28 |
+| 01 | [Connected displays on the Displays page](issues/01-connected-displays.md) | none | done | issue/01-connected-displays (e1436d5d) | 2026-11-28 |
+| 02 | [Profiles page: list, add, remove and choose the active profile](issues/02-profiles-page.md) | none | done | issue/02-profiles-page (1c92c82f) | 2026-11-28 |
+| 03 | [Slot rules editing, with "Name this display" from a connected display](issues/03-slot-rules-editing.md) | 01, 02 | done | issue/03-slot-rules-editing (4371fb85) | 2026-11-28 |
+| 04 | [A preferred-slot picker for each workspace](issues/04-preferred-slot-picker.md) | none | done | issue/04-preferred-slot-picker (5ea2f1c9) | 2026-11-28 |
+| 05 | [Saved arrangements on the Profiles page: save, apply, remove](issues/05-saved-arrangements.md) | 02 | done | issue/05-saved-arrangements (a6e1215d) | 2026-11-28 |
+| 06 | [The active profile and "Save arrangement" in the status menu](issues/06-status-menu.md) | 05 | done | issue/06-status-menu (b9ce8226) | 2026-11-28 |
 
 ## Log
 
 - 2026-11-28 11:16 — ledger created (6 Issues)
-- 2026-11-28 11:16 — 01 — start — launched by /relay-lite:run — be79153d
-- 2026-11-28 11:32 — 01 — deliver — shipped without a re-review: docs/spec/menu-bar-and-login.md. Review rounds: round 1 by claude, APPROVED with three nits. Deliver fixed the two doc nits and left the third. Fixed: - Nit 2 (docs/spec/menu-bar-and-login.md:102): the spec now says Hotkeys and Apps show their note as the header of thei… — 20ae7985
-- 2026-11-28 11:32 — 02 — start — launched by /relay-lite:run — d06eae8b
-- 2026-11-28 11:58 — 02 — deliver — Review round 1 (claude, .scratch/settings-profiles-ui/work/02/review.md): APPROVED, with 2 minor findings and 3 nits. This deliver step fixed the 2 minors and 2 docs nits (commit 2820431a). Because code changed, it needs a re-review. Fixed: 1. (minor) The remove alert's `removeProfileDetail` now re… — a6681608
-- 2026-11-28 11:58 — 03 — start — launched by /relay-lite:run — d2085bae
-- 2026-11-28 12:16 — 03 — deliver — The Claude Code auto mode classifier denied the `relay deliver ship` Bash command as a destructive or unwanted action, so the command did not run. Nothing was committed, merged or pushed. A person must allow that command, for example with a Bash permission rule, or run it by hand. After that, check… — 05b0d9f5
-- 2026-11-28 15:42 — 03 — deliver — delivered by hand: relay deliver ship was denied by the permission classifier; reviews APPROVED (rounds 1 and 2, claude), full suite passed at 236f0cca; main session ran deliver sync, the owner ran deliver merge — 21f459e3
-- 2026-11-28 15:42 — 04 — start — launched by /relay-lite:run — 7a0d14ac
-- 2026-11-28 15:58 — 04 — deliver — Review round 1 (claude, .scratch/settings-profiles-ui/work/04/review.md): APPROVED with 2 minor findings and 1 nit. This deliver step fixed all three in commit 308fc995. 1. Fixed (minor): the workspace section's footer in Sources/KokoSpaces/SettingsWindowView.swift now renders only when the disable… — 1128797f
-- 2026-11-28 15:58 — 05 — start — launched by /relay-lite:run — 5b5c31fc
-- 2026-11-28 16:22 — 05 — deliver — Review round 1 (claude, .scratch/settings-profiles-ui/work/05/review.md): APPROVED with 3 minor findings. This fix round fixed all three in commit 811b8ca0. 1. Fixed (minor, KokoCommandHelp.swift): the `koko help profile` page now says "Removing a profile deletes its saved arrangements (koko arrang… — 31d71a4f
-- 2026-11-28 16:22 — 06 — start — launched by /relay-lite:run — 87faa4ab
-- 2026-11-28 16:41 — 06 — deliver — shipped without a re-review: docs/spec/menu-bar-and-login.md, docs/spec/permissions-and-setup.md. Review round 1 by claude: APPROVED, with two doc nits and one owner-only note. Both nits are fixed in commit c567ba92. Finding 1 (nit) is fixed: docs/spec/permissions-and-setup.md:79 now says Rename…, … — 533f8544
+- 2026-11-28 11:16 — 01 — start — launched by /relay-lite:run — dd888b34
+- 2026-11-28 11:32 — 01 — deliver — shipped without a re-review: docs/spec/menu-bar-and-login.md. Review rounds: round 1 by claude, APPROVED with three nits. Deliver fixed the two doc nits and left the third. Fixed: - Nit 2 (docs/spec/menu-bar-and-login.md:102): the spec now says Hotkeys and Apps show their note as the header of thei… — e1436d5d
+- 2026-11-28 11:32 — 02 — start — launched by /relay-lite:run — e1436d5d
+- 2026-11-28 11:58 — 02 — deliver — Review round 1 (claude, .scratch/settings-profiles-ui/work/02/review.md): APPROVED, with 2 minor findings and 3 nits. This deliver step fixed the 2 minors and 2 docs nits (commit 2820431a). Because code changed, it needs a re-review. Fixed: 1. (minor) The remove alert's `removeProfileDetail` now re… — 1c92c82f
+- 2026-11-28 11:58 — 03 — start — launched by /relay-lite:run — 1c92c82f
+- 2026-11-28 12:16 — 03 — deliver — The Claude Code auto mode classifier denied the `relay deliver ship` Bash command as a destructive or unwanted action, so the command did not run. Nothing was committed, merged or pushed. A person must allow that command, for example with a Bash permission rule, or run it by hand. After that, check… — acee845b
+- 2026-11-28 15:42 — 03 — deliver — delivered by hand: relay deliver ship was denied by the permission classifier; reviews APPROVED (rounds 1 and 2, claude), full suite passed at 236f0cca; main session ran deliver sync, the owner ran deliver merge — 4371fb85
+- 2026-11-28 15:42 — 04 — start — launched by /relay-lite:run — 4371fb85
+- 2026-11-28 15:58 — 04 — deliver — Review round 1 (claude, .scratch/settings-profiles-ui/work/04/review.md): APPROVED with 2 minor findings and 1 nit. This deliver step fixed all three in commit 308fc995. 1. Fixed (minor): the workspace section's footer in Sources/KokoSpaces/SettingsWindowView.swift now renders only when the disable… — 5ea2f1c9
+- 2026-11-28 15:58 — 05 — start — launched by /relay-lite:run — 5ea2f1c9
+- 2026-11-28 16:22 — 05 — deliver — Review round 1 (claude, .scratch/settings-profiles-ui/work/05/review.md): APPROVED with 3 minor findings. This fix round fixed all three in commit 811b8ca0. 1. Fixed (minor, KokoCommandHelp.swift): the `koko help profile` page now says "Removing a profile deletes its saved arrangements (koko arrang… — a6e1215d
+- 2026-11-28 16:22 — 06 — start — launched by /relay-lite:run — a6e1215d
+- 2026-11-28 16:41 — 06 — deliver — shipped without a re-review: docs/spec/menu-bar-and-login.md, docs/spec/permissions-and-setup.md. Review round 1 by claude: APPROVED, with two doc nits and one owner-only note. Both nits are fixed in commit c567ba92. Finding 1 (nit) is fixed: docs/spec/permissions-and-setup.md:79 now says Rename…, … — b9ce8226

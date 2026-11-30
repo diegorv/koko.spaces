@@ -35,19 +35,19 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [Seats change only when asked](issues/01-seats-change-only-when-asked.md) | none | done | issue/01-seats-change-only-when-asked (72b101b7) | 2026-11-25 |
-| 02 | [Gather is explicit](issues/02-gather-is-explicit.md) | 01 | done | issue/02-gather-is-explicit (0770e0f5) | 2026-11-25 |
-| 03 | [A seated app's new window on the other display leaves the keyboard alone](issues/03-a-seated-new-window-on-the-other-display-leaves-the-keyboard.md) | 02 | done | issue/03-a-seated-new-window-on-the-other-display-leaves-the-keyboard (034a9069) | 2026-11-25 |
-| 04 | [A send into a seat says so](issues/04-a-send-into-a-seat-says-so.md) | 03 | done | issue/04-a-send-into-a-seat-says-so (798af5ac) | 2026-11-25 |
+| 01 | [Seats change only when asked](issues/01-seats-change-only-when-asked.md) | none | done | issue/01-seats-change-only-when-asked (7c6c1b78) | 2026-11-25 |
+| 02 | [Gather is explicit](issues/02-gather-is-explicit.md) | 01 | done | issue/02-gather-is-explicit (c1c673a4) | 2026-11-25 |
+| 03 | [A seated app's new window on the other display leaves the keyboard alone](issues/03-a-seated-new-window-on-the-other-display-leaves-the-keyboard.md) | 02 | done | issue/03-a-seated-new-window-on-the-other-display-leaves-the-keyboard (fee2a877) | 2026-11-25 |
+| 04 | [A send into a seat says so](issues/04-a-send-into-a-seat-says-so.md) | 03 | done | issue/04-a-send-into-a-seat-says-so (040e660c) | 2026-11-25 |
 
 ## Log
 
 - 2026-11-25 05:12 — ledger created (4 Issues)
-- 2026-11-25 06:12 — 01 — start — launched by /relay-lite:run — 08d3e25f
-- 2026-11-25 07:02 — 01 — deliver — Fix round after review round 1 (APPROVED, .scratch/explicit-seats/work/01/review.md, by claude, 3 minor findings). I fixed all three in commit 54c64e35 and wrote them under "## Resolution" in review.md. 1) In build mode on the build display, a plain `koko zone` reply now names the variant it seats:… — 72b101b7
-- 2026-11-25 07:02 — 02 — start — launched by /relay-lite:run — be2cf6c5
-- 2026-11-25 07:29 — 02 — deliver — Review rounds: round 1 APPROVED (claude, .scratch/explicit-seats/work/02/review.md). I fixed all three findings in commit 96ecea89, and the resolution is recorded under "## Resolution" in the review file. 1. minor, fixed: in Tests/KokoCoreTests/Support/RandomEvents.swift, gatherAfter now draws from… — 0770e0f5
-- 2026-11-25 07:30 — 03 — start — launched by /relay-lite:run — 489a7fe3
-- 2026-11-25 07:50 — 03 — deliver — shipped without a re-review: docs/spec/build-mode-and-templates.md. Issue 03 is merged onto main and pushed as 034a9069. Review rounds: round 1 asked for changes (.scratch/explicit-seats/work/03/review.md). A fix round followed, and round 2 approved it (.scratch/explicit-seats/work/03/review-2.md).… — 034a9069
-- 2026-11-25 07:50 — 04 — start — launched by /relay-lite:run — 898b02ef
-- 2026-11-25 08:06 — 04 — deliver — Review round 1 (claude): APPROVED, with 1 minor finding and 1 nit. I fixed both in commit b7ef89b9 ("test: a seated send during show all announces the seat line"): 1. minor, fixed: the SendTests test "sendWindow during show all parks nothing and still restores on another display" now runs for each … — 798af5ac
+- 2026-11-25 06:12 — 01 — start — launched by /relay-lite:run — bc08906a
+- 2026-11-25 07:02 — 01 — deliver — Fix round after review round 1 (APPROVED, .scratch/explicit-seats/work/01/review.md, by claude, 3 minor findings). I fixed all three in commit 54c64e35 and wrote them under "## Resolution" in review.md. 1) In build mode on the build display, a plain `koko zone` reply now names the variant it seats:… — 7c6c1b78
+- 2026-11-25 07:02 — 02 — start — launched by /relay-lite:run — 7c6c1b78
+- 2026-11-25 07:29 — 02 — deliver — Review rounds: round 1 APPROVED (claude, .scratch/explicit-seats/work/02/review.md). I fixed all three findings in commit 96ecea89, and the resolution is recorded under "## Resolution" in the review file. 1. minor, fixed: in Tests/KokoCoreTests/Support/RandomEvents.swift, gatherAfter now draws from… — c1c673a4
+- 2026-11-25 07:30 — 03 — start — launched by /relay-lite:run — c1c673a4
+- 2026-11-25 07:50 — 03 — deliver — shipped without a re-review: docs/spec/build-mode-and-templates.md. Issue 03 is merged onto main and pushed as fee2a877. Review rounds: round 1 asked for changes (.scratch/explicit-seats/work/03/review.md). A fix round followed, and round 2 approved it (.scratch/explicit-seats/work/03/review-2.md).… — fee2a877
+- 2026-11-25 07:50 — 04 — start — launched by /relay-lite:run — fee2a877
+- 2026-11-25 08:06 — 04 — deliver — Review round 1 (claude): APPROVED, with 1 minor finding and 1 nit. I fixed both in commit b7ef89b9 ("test: a seated send during show all announces the seat line"): 1. minor, fixed: the SendTests test "sendWindow during show all parks nothing and still restores on another display" now runs for each … — 040e660c

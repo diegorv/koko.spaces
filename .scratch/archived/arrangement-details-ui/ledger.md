@@ -35,14 +35,14 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [Saved arrangements say which workspace each display shows](issues/01-saved-arrangement-shows-workspaces.md) | none | done | issue/01-saved-arrangement-shows-workspaces (6908111a) | 2026-11-28 |
-| 02 | [A saved arrangement says when it was saved and what layouts it holds](issues/02-saved-arrangement-time-and-layouts.md) | none | done | issue/02-saved-arrangement-time-and-layouts (fe8a07e7) | 2026-11-28 |
+| 01 | [Saved arrangements say which workspace each display shows](issues/01-saved-arrangement-shows-workspaces.md) | none | done | issue/01-saved-arrangement-shows-workspaces (8a5e5232) | 2026-11-28 |
+| 02 | [A saved arrangement says when it was saved and what layouts it holds](issues/02-saved-arrangement-time-and-layouts.md) | none | done | issue/02-saved-arrangement-time-and-layouts (0fc3ddce) | 2026-11-28 |
 
 ## Log
 
 - 2026-11-28 19:57 — ledger created (1 Issues)
-- 2026-11-28 19:59 — 01 — start — launched by /relay-lite:run — 5f63e823
-- 2026-11-28 20:13 — 01 — deliver — shipped without a re-review: docs/manual-checks.md, docs/spec/menu-bar-and-login.md. There was one review round: round 1, APPROVED by claude (.scratch/arrangement-details-ui/work/01/review.md), with two nits. Both only touched documentation, so I fixed both in place. Nit 1 (docs/spec/menu-bar-and-l… — 6908111a
+- 2026-11-28 19:59 — 01 — start — launched by /relay-lite:run — 865586d9
+- 2026-11-28 20:13 — 01 — deliver — shipped without a re-review: docs/manual-checks.md, docs/spec/menu-bar-and-login.md. There was one review round: round 1, APPROVED by claude (.scratch/arrangement-details-ui/work/01/review.md), with two nits. Both only touched documentation, so I fixed both in place. Nit 1 (docs/spec/menu-bar-and-l… — 8a5e5232
 - 2026-11-28 21:11 — ledger updated (added 02)
-- 2026-11-28 21:11 — 02 — start — launched by /relay-lite:run — 7f7f8084
-- 2026-11-28 21:37 — 02 — deliver — Review round 1 (claude): APPROVED, with 3 minor findings and 1 nit. A fix round then ran in deliver. - Finding 1 (minor), fixed: `arrangement show` now stops its option scan at `--` and treats what follows as operands, the same way `MutationFlags.read` does (Sources/KokoCore/Command/CommandParser.s… — fe8a07e7
+- 2026-11-28 21:11 — 02 — start — launched by /relay-lite:run — ca5638e6
+- 2026-11-28 21:37 — 02 — deliver — Review round 1 (claude): APPROVED, with 3 minor findings and 1 nit. A fix round then ran in deliver. - Finding 1 (minor), fixed: `arrangement show` now stops its option scan at `--` and treats what follows as operands, the same way `MutationFlags.read` does (Sources/KokoCore/Command/CommandParser.s… — 0fc3ddce

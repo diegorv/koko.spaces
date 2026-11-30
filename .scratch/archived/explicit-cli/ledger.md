@@ -35,32 +35,32 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [--display is required on every display-scoped command](issues/01-display-is-required.md) | none | done | issue/01-display-is-required (0182e89) | 2026-11-24 |
-| 02 | [--window is required on send and zone](issues/02-window-is-required.md) | 01 | done | issue/02-window-is-required (a7f0236) | 2026-11-24 |
-| 03 | [koko switch refuses a workspace shown elsewhere; koko focus-display](issues/03-switch-refuses-a-workspace-shown-elsewhere.md) | 02 | done | issue/03-switch-refuses-a-workspace-shown-elsewhere (36c99f4) | 2026-11-25 |
-| 04 | [A switch naming a display that is not connected does nothing](issues/04-a-switch-to-a-display-that-is-gone-does-nothing.md) | 03 | done | issue/04-a-switch-to-a-display-that-is-gone-does-nothing (ec56835) | 2026-11-25 |
-| 05 | [Names of digits only are refused](issues/05-digit-only-names-are-refused.md) | 04 | done | issue/05-digit-only-names-are-refused (3fe6747) | 2026-11-25 |
-| 06 | [Every reply names what it acted on](issues/06-replies-name-what-they-acted-on.md) | 05 | done | issue/06-replies-name-what-they-acted-on (97d7dcc) | 2026-11-25 |
-| 07 | [Workspace-scoped commands name the workspace](issues/07-workspace-scoped-commands-name-the-workspace.md) | 06 | done | issue/07-workspace-scoped-commands-name-the-workspace (cf205d30) | 2026-11-25 |
-| 08 | [A send to another display says so in the HUD](issues/08-send-to-another-display-says-so-in-the-hud.md) | 07 | done | issue/08-send-to-another-display-says-so-in-the-hud (6b1b548b) | 2026-11-25 |
+| 01 | [--display is required on every display-scoped command](issues/01-display-is-required.md) | none | done | issue/01-display-is-required (806eb9e) | 2026-11-24 |
+| 02 | [--window is required on send and zone](issues/02-window-is-required.md) | 01 | done | issue/02-window-is-required (921401c) | 2026-11-24 |
+| 03 | [koko switch refuses a workspace shown elsewhere; koko focus-display](issues/03-switch-refuses-a-workspace-shown-elsewhere.md) | 02 | done | issue/03-switch-refuses-a-workspace-shown-elsewhere (abafb07) | 2026-11-25 |
+| 04 | [A switch naming a display that is not connected does nothing](issues/04-a-switch-to-a-display-that-is-gone-does-nothing.md) | 03 | done | issue/04-a-switch-to-a-display-that-is-gone-does-nothing (d9b1029) | 2026-11-25 |
+| 05 | [Names of digits only are refused](issues/05-digit-only-names-are-refused.md) | 04 | done | issue/05-digit-only-names-are-refused (d8fb58b) | 2026-11-25 |
+| 06 | [Every reply names what it acted on](issues/06-replies-name-what-they-acted-on.md) | 05 | done | issue/06-replies-name-what-they-acted-on (256f1d3) | 2026-11-25 |
+| 07 | [Workspace-scoped commands name the workspace](issues/07-workspace-scoped-commands-name-the-workspace.md) | 06 | done | issue/07-workspace-scoped-commands-name-the-workspace (76284410) | 2026-11-25 |
+| 08 | [A send to another display says so in the HUD](issues/08-send-to-another-display-says-so-in-the-hud.md) | 07 | done | issue/08-send-to-another-display-says-so-in-the-hud (5afa90bf) | 2026-11-25 |
 
 ## Log
 
 - 2026-11-24 23:09 — ledger created (6 Issues)
-- 2026-11-24 23:09 — 01 — start — launched by /relay-lite:run — 8d7362d
-- 2026-11-24 23:27 — 01 — deliver — Issue 01 is merged onto main as 0182e89, with the subject "feat: require --display on every display-scoped command (Issue 01)". Review rounds: - Round 1: APPROVED (.scratch/explicit-cli/work/01/review.md). - Round 2: APPROVED with no findings (.scratch/explicit-cli/work/01/review-2.md). It came aft… — 0182e89
-- 2026-11-24 23:27 — 02 — start — launched by /relay-lite:run — 11a8696
-- 2026-11-24 23:39 — 02 — deliver — Review round 1 (review.md): APPROVED, with two nits. A fix round fixed both: the EngineRequestTests send/zone tests were renamed to use `--window front` and the evidence lists in docs/spec/cli.md were updated to match, and the KokoCommandTests help assertion now checks phrases that each sit on one … — a7f0236
-- 2026-11-24 23:39 — 03 — start — launched by /relay-lite:run — 35fff88
-- 2026-11-25 00:19 — 03 — deliver — Issue 03 is merged onto main as 36c99f4, subject "feat: switch refuses a workspace shown elsewhere (Issue 03)". deliver merge pushed it and removed the worktree and branch. Review rounds (a fix round ran): - Round 1 (review.md): CHANGES_REQUESTED. - Round 2 (review-2.md): APPROVED. - Round 3 (revie… — 36c99f4
-- 2026-11-25 00:19 — 04 — start — launched by /relay-lite:run — c2260ac
-- 2026-11-25 00:45 — 04 — deliver — Issue 04 is merged onto main at ec568350eb6e41f6395b74ef38321ff876fbb3ce and pushed. The worktree and branch were removed. Review rounds: - Round 1 (review.md): APPROVED. - Round 2 (review-2.md): APPROVED, no open findings. A fix round ran between the two reviews. Its fixes, as review-2.md lists th… — ec56835
-- 2026-11-25 00:45 — 05 — start — launched by /relay-lite:run — 2323c1b
-- 2026-11-25 00:57 — 05 — deliver — Issue 05 is merged onto main as 3fe6747 with the subject "feat: names of digits only are refused (Issue 05)", and pushed. Review rounds: - Round 1 (review.md, by claude): APPROVED with two findings. A fix round ran and both were fixed in cb4c44f: - `docs/spec/cli.md` "Names of digits only" now says… — 3fe6747
-- 2026-11-25 00:57 — 06 — start — launched by /relay-lite:run — 6e87f6e
-- 2026-11-25 01:23 — 06 — deliver — Issue 06 is merged onto main as 97d7dcce5686a28c20ac12763b10627727078bfd. Subject: "feat: every reply names what it acted on (Issue 06)". The worktree and branch were removed. Review rounds: - Round 1: APPROVED (.scratch/explicit-cli/work/06/review.md). A fix round ran after it. - Round 2: APPROVED… — 97d7dcc
+- 2026-11-24 23:09 — 01 — start — launched by /relay-lite:run — e6e2f26
+- 2026-11-24 23:27 — 01 — deliver — Issue 01 is merged onto main as 806eb9e, with the subject "feat: require --display on every display-scoped command (Issue 01)". Review rounds: - Round 1: APPROVED (.scratch/explicit-cli/work/01/review.md). - Round 2: APPROVED with no findings (.scratch/explicit-cli/work/01/review-2.md). It came aft… — 806eb9e
+- 2026-11-24 23:27 — 02 — start — launched by /relay-lite:run — 806eb9e
+- 2026-11-24 23:39 — 02 — deliver — Review round 1 (review.md): APPROVED, with two nits. A fix round fixed both: the EngineRequestTests send/zone tests were renamed to use `--window front` and the evidence lists in docs/spec/cli.md were updated to match, and the KokoCommandTests help assertion now checks phrases that each sit on one … — 921401c
+- 2026-11-24 23:39 — 03 — start — launched by /relay-lite:run — 921401c
+- 2026-11-25 00:19 — 03 — deliver — Issue 03 is merged onto main as abafb07, subject "feat: switch refuses a workspace shown elsewhere (Issue 03)". deliver merge pushed it and removed the worktree and branch. Review rounds (a fix round ran): - Round 1 (review.md): CHANGES_REQUESTED. - Round 2 (review-2.md): APPROVED. - Round 3 (revie… — abafb07
+- 2026-11-25 00:19 — 04 — start — launched by /relay-lite:run — abafb07
+- 2026-11-25 00:45 — 04 — deliver — Issue 04 is merged onto main at d9b1029800f3f5669080540870e084c9c18a0f62 and pushed. The worktree and branch were removed. Review rounds: - Round 1 (review.md): APPROVED. - Round 2 (review-2.md): APPROVED, no open findings. A fix round ran between the two reviews. Its fixes, as review-2.md lists th… — d9b1029
+- 2026-11-25 00:45 — 05 — start — launched by /relay-lite:run — d9b1029
+- 2026-11-25 00:57 — 05 — deliver — Issue 05 is merged onto main as d8fb58b with the subject "feat: names of digits only are refused (Issue 05)", and pushed. Review rounds: - Round 1 (review.md, by claude): APPROVED with two findings. A fix round ran and both were fixed in cb4c44f: - `docs/spec/cli.md` "Names of digits only" now says… — d8fb58b
+- 2026-11-25 00:57 — 06 — start — launched by /relay-lite:run — d8fb58b
+- 2026-11-25 01:23 — 06 — deliver — Issue 06 is merged onto main as 256f1d3b0f9cbcc056b2f40a07529fbbb7019e60. Subject: "feat: every reply names what it acted on (Issue 06)". The worktree and branch were removed. Review rounds: - Round 1: APPROVED (.scratch/explicit-cli/work/06/review.md). A fix round ran after it. - Round 2: APPROVED… — 256f1d3
 - 2026-11-25 05:12 — ledger updated (added 07, 08)
-- 2026-11-25 08:06 — 07 — start — launched by /relay-lite:run — 3e6f5240
-- 2026-11-25 08:45 — 07 — deliver — shipped without a re-review: docs/spec/cli.md. Review round 1: APPROVED (claude), with two nits and one owner-only minor finding. Fixes: - Nit 2: the koko skill summary in docs/spec/cli.md now names the rule that the workspace-scoped commands take `--workspace` (and that it may name a hidden worksp… — cf205d30
-- 2026-11-25 08:45 — 08 — start — launched by /relay-lite:run — b7834269
-- 2026-11-25 09:02 — 08 — deliver — shipped without a re-review: docs/spec/cli.md. Review round 1: APPROVED (claude). Fixes: finding 1 (minor) is fixed in the Issue's ## Comments entry. It says the Issue 06 EngineRequestTests test changed because the text now comes from the core: "window <key> (com.apple.Terminal) moved to AW2724HF" … — 6b1b548b
+- 2026-11-25 08:06 — 07 — start — launched by /relay-lite:run — 040e660c
+- 2026-11-25 08:45 — 07 — deliver — shipped without a re-review: docs/spec/cli.md. Review round 1: APPROVED (claude), with two nits and one owner-only minor finding. Fixes: - Nit 2: the koko skill summary in docs/spec/cli.md now names the rule that the workspace-scoped commands take `--workspace` (and that it may name a hidden worksp… — 76284410
+- 2026-11-25 08:45 — 08 — start — launched by /relay-lite:run — 76284410
+- 2026-11-25 09:02 — 08 — deliver — shipped without a re-review: docs/spec/cli.md. Review round 1: APPROVED (claude). Fixes: finding 1 (minor) is fixed in the Issue's ## Comments entry. It says the Issue 06 EngineRequestTests test changed because the text now comes from the core: "window <key> (com.apple.Terminal) moved to AW2724HF" … — 5afa90bf
