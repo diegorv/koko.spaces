@@ -6,11 +6,11 @@ struct SettingsWindowModelTests {
     private let version = AppVersion(shortVersion: "0.1.0", build: "1")
 
     @Test(arguments: [
-        (LoginItemStatus.enabled, [SettingsWindowModel.Item.launchAtLogin(isChecked: true)]),
-        (.notRegistered, [.launchAtLogin(isChecked: false)]),
-        (.requiresApproval, [.launchAtLogin(isChecked: false), .loginItemApproval]),
+        (LoginItemStatus.enabled, [SettingsWindowModel.Item.launchAtLogin(isChecked: true), .barTopInset]),
+        (.notRegistered, [.launchAtLogin(isChecked: false), .barTopInset]),
+        (.requiresApproval, [.launchAtLogin(isChecked: false), .loginItemApproval, .barTopInset]),
     ])
-    func `the checkbox mirrors the login item and only a pending approval adds the approval row`(
+    func `General lists Launch at login, the approval while pending, and the bar top inset, no Restore defaults`(
         status: LoginItemStatus, items: [SettingsWindowModel.Item]
     ) {
         #expect(SettingsWindowModel(loginItem: status, version: version).items == items)
@@ -48,7 +48,6 @@ struct SettingsWindowModelTests {
     }
 
     @Test func `a list page says how its rows work under its title, a page of settings leaves it to each row`() {
-        #expect(SettingsWindowModel.Page.hotkeys.note == SettingsWindowModel.hotkeysNote)
         #expect(SettingsWindowModel.Page.apps.note == SettingsWindowModel.appsNote)
         #expect(SettingsWindowModel.Page.displays.note == SettingsWindowModel.workspaceDisplaysNote)
         #expect(SettingsWindowModel.Page.profiles.note == SettingsWindowModel.profilesNote)
@@ -56,12 +55,18 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.Page.appearance.note == nil)
     }
 
+    @Test func `the switch, send and zone rows carry their hints and the Hotkeys page has no note`() {
+        let model = SettingsWindowModel(loginItem: .notRegistered, version: version)
+
+        #expect(SettingsWindowModel.Page.hotkeys.note == nil)
+        #expect(model.hotkeys.filter { $0.row.hint != nil }.map(\.row) == [.switchFamily, .sendFamily, .zoneFamily])
+        #expect(HotkeyRow.switchFamily.hint == "Digits 1–9 · click to change the modifiers")
+        #expect(HotkeyRow.sendFamily.hint == "Digits 1–9 · click to change the modifiers")
+        #expect(HotkeyRow.zoneFamily.hint == "F1–F9 · click to change the modifiers")
+    }
+
     @Test func `each setting row says what it does`() {
         #expect(SettingsWindowModel.launchAtLoginDescription == "Opens koko when you log in.")
-        #expect(
-            SettingsWindowModel.restoreDefaultsDescription
-                == "Resets the hotkeys, the focus border width and the accordion padding.")
-        #expect(SettingsWindowModel.restoreDefaultsButtonTitle == "Restore…")
         #expect(SettingsWindowModel.focusBorderDescription == "Draws a border around the focused window in a zone.")
         #expect(SettingsWindowModel.focusBorderColorDescription == "The border's color and opacity.")
         #expect(SettingsWindowModel.focusBorderWidthDescription == "How thick the border is.")
@@ -156,18 +161,28 @@ struct SettingsWindowModelTests {
         #expect(model.hotkeys.filter(\.isUnavailable).map(\.row) == [.zoneFamily])
     }
 
-    @Test func `the hotkey and restore texts`() {
+    @Test func `the hotkey texts and Restore Default Hotkeys, which names what it resets`() {
         #expect(SettingsWindowModel.recordingPrompt == "Press keys…")
+        #expect(SettingsWindowModel.recordHotkeyNote == "Click a hotkey, then press its new keys. Esc cancels.")
+        #expect(SettingsWindowModel.restoreHotkeysButtonTitle == "Restore Default Hotkeys…")
+        #expect(SettingsWindowModel.restoreHotkeysQuestion == "Restore the default hotkeys?")
         #expect(
-            SettingsWindowModel.hotkeysNote
-                == "Click a hotkey, then press its new keys; Esc cancels. Switch and send keep the digits 1–9, zones keep F1–F9, and each takes the modifiers you press."
-        )
-        #expect(SettingsWindowModel.restoreDefaultsTitle == "Restore defaults")
-        #expect(SettingsWindowModel.restoreDefaultsQuestion == "Restore the default settings?")
+            SettingsWindowModel.restoreHotkeysDetail
+                == "Every hotkey goes back to its default. The focus border and the accordion padding stay.")
+        #expect(SettingsWindowModel.restoreHotkeysConfirmTitle == "Restore Default Hotkeys")
+    }
+
+    @Test func `Appearance's Restore Defaults names the border width and the accordion padding and keeps the colour`() {
+        #expect(SettingsWindowModel.restoreAppearanceButtonTitle == "Restore Defaults…")
         #expect(
-            SettingsWindowModel.restoreDefaultsDetail
-                == "The hotkeys, the focus border width and the accordion padding go back to their defaults. The bar top inset and the focus border color stay."
+            SettingsWindowModel.restoreAppearanceFooter
+                == "Resets the border width and the accordion padding. The border color stays.")
+        #expect(SettingsWindowModel.restoreAppearanceQuestion == "Restore the default appearance?")
+        #expect(
+            SettingsWindowModel.restoreAppearanceDetail
+                == "The focus border width and the accordion padding go back to their defaults. The border color and the hotkeys stay."
         )
+        #expect(SettingsWindowModel.restoreAppearanceConfirmTitle == "Restore Defaults")
     }
 
     // MARK: Apps and workspace displays

@@ -227,17 +227,21 @@ extension Engine {
         .appRulesChanged(rules: settings.appRules)
     }
 
-    /// The Settings window's Restore defaults: the built-in hotkeys, focus
-    /// border width and accordion padding, applied as each setter applies
-    /// its own; the focus border colour, the bar top inset, your templates,
-    /// the variants, the app rules and the profiles are kept.
-    /// Those fields are written; the file keeps the others.
-    package func restoreDefaults() {
-        settings = settings.withDefaultsRestored
-        writeSettings(
-            Set(SettingsField.allCases).subtracting([
-                .focusBorderColor, .barTopInset, .templates, .variants, .appRules, .profiles, .activeProfile,
-            ]))
+    /// The Hotkeys page's Restore Default Hotkeys: the built-in hotkeys,
+    /// applied as `setHotkeys` applies them. Only they are written; the
+    /// file keeps the others.
+    package func restoreDefaultHotkeys() {
+        settings = settings.withDefaultHotkeys
+        writeSettings([.hotkeys])
+    }
+
+    /// The Appearance page's Restore Defaults: the built-in focus border
+    /// width and accordion padding, applied as each setter applies its own;
+    /// the border colour is kept. Only they are written; the file keeps the
+    /// others.
+    package func restoreDefaultAppearance() {
+        settings = settings.withDefaultAppearance
+        writeSettings([.focusBorderWidth, .accordionPadding])
         send(.setAccordionPadding(settings.accordionPadding))
     }
 

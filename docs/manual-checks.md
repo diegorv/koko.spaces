@@ -183,7 +183,7 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
 
 **Points here:** [daily-workflow-gaps Issue 21](../.scratch/daily-workflow-gaps/issues/21-the-open-hand-checks-of-mvp-02-and-mvp-03.md) criterion 1, for [MVP 02 Issue 13](../.scratch/mvp-02-daily-polish/issues/13-focus-border-and-bar-inset-in-settings.md); [Changing the border in the Settings window](spec/focus-border.md#changing-the-border-in-the-settings-window) ("Issue 13's hand checks … are still open").
 
-**Setup:** the focus border on (the owner's colour is #00AE75), and a zoned window focused, so the border shows.
+**Setup:** the focus border on (the owner's colour is #00AE75), and a zoned window focused, so the border shows. Note the width and the accordion padding (`jq '{focusBorderWidth, accordionPadding}' "$D/settings.json"`): step 18 puts them back.
 
 **Steps:**
 
@@ -199,9 +199,12 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
 10. Type `abc` in "Width (points)" and press Return.
 11. Turn "Show focus border" off.
 12. Turn "Show focus border" on.
-13. On the General page, click "Restore…".
-14. Click Restore defaults in the alert.
-15. Run `jq '{focusBorderColor, focusBorderWidth}' "$D/settings.json"`.
+13. Type `6` in "Width (points)" and press Return.
+14. At the end of the Appearance page, click "Restore Defaults…". Read the alert, and click Cancel.
+15. Run `jq '{focusBorderColor, focusBorderWidth, accordionPadding}' "$D/settings.json"`.
+16. Click "Restore Defaults…" again, and click Restore Defaults in the alert.
+17. Run `jq '{focusBorderColor, focusBorderWidth, accordionPadding, hotkeys}' "$D/settings.json"`.
+18. Pick #00AE75 in the "Color" well, and type the width and the padding noted in Setup in "Width (points)" and "Accordion padding (points)", pressing Return after each.
 
 **Expected:** as built, from [Changing the border in the Settings window](spec/focus-border.md#changing-the-border-in-the-settings-window), [Restore defaults](spec/menu-bar-and-login.md#restore-defaults):
 
@@ -209,9 +212,10 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
 - After the relaunch the border has the same colour.
 - A width that is not finite and positive is refused and changes nothing.
 - Turning the toggle off clears the colour, so no border; turning it on again gives back the colour it had when it was turned off.
-- Restore defaults keeps the colour (on stays on) and sets the width to 3.
+- Restore Defaults… asks first, and its alert says the focus border width and the accordion padding go back to their defaults and the border colour and the hotkeys stay. After Cancel, step 15 reads the width 6 and the padding as it was.
+- Confirming keeps the colour (on stays on) and sets the width to 3 and the accordion padding to 30; `hotkeys` reads as it did before.
 
-**Record:** each step's result and the values read in steps 4 and 15, in the Comments of MVP 02 Issue 13. The restore at the end puts the owner's #00AE75 back.
+**Record:** each step's result and the values read in steps 4, 15 and 17, in the Comments of MVP 02 Issue 13. Step 18 puts back the owner's #00AE75, width and padding, since Restore Defaults keeps the colour picked in step 2.
 
 **Last done:** not recorded. The width, the toggle and the inset were checked on 2026-11-21; the colour well was never driven (MVP 02 Issue 13's Comments).
 
@@ -681,5 +685,34 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 - After step 5 `koko arrangement list` has no `check20`, and `koko rules` lists the rules noted in Setup.
 
 **Record:** the workspaces noted in steps 1 and 2, the save time step 3 listed, and the AW2724HF's workspace after the lid opened, in the Comments of arrangement-autosave Issue 01.
+
+**Last done:** not recorded.
+
+## 21. Restore Default Hotkeys
+
+**Why by hand:** the alert is SwiftUI code no test drives; the tests stop at the Engine's reset ([settings-ux-redesign spec, Testing](../.scratch/settings-ux-redesign/spec.md#testing)).
+
+**Points here:** [settings-ux-redesign Issue 04](../.scratch/settings-ux-redesign/issues/04-general-hotkeys-and-appearance-small-fixes.md); [Restore defaults](spec/menu-bar-and-login.md#restore-defaults).
+
+**Setup:** note the hotkeys, the border width and the accordion padding: `jq '{hotkeys, focusBorderWidth, accordionPadding}' "$D/settings.json"`.
+
+**Steps:**
+
+1. Open koko's menu › Settings… › Hotkeys. Read the hint under "Switch to workspace", "Send window to workspace" and "Put window in zone".
+2. Click the "Switch to workspace" combination, and press ⌃⌥ with a digit.
+3. At the end of the page, click "Restore Default Hotkeys…". Read the alert, and click Cancel.
+4. Run `jq '{hotkeys, focusBorderWidth, accordionPadding}' "$D/settings.json"`.
+5. Click "Restore Default Hotkeys…" again, and click Restore Default Hotkeys in the alert.
+6. Run step 4's command again.
+7. If the hotkeys noted in Setup were not the defaults, click each row that differs and press the combination noted in Setup, then run step 4's command and compare `hotkeys` with Setup.
+
+**Expected:** as built, from [Restore defaults](spec/menu-bar-and-login.md#restore-defaults) and [Recording a hotkey in the Settings window](spec/send-and-hotkeys.md#recording-a-hotkey-in-the-settings-window):
+
+- The page has no note at the top. The switch and send rows read "Digits 1–9 · click to change the modifiers" and the zone row "F1–F9 · click to change the modifiers"; the last section reads "Click a hotkey, then press its new keys. Esc cancels.".
+- After step 2 the row shows ⌃⌥ 1–9.
+- The alert says every hotkey goes back to its default and the focus border and the accordion padding stay. After Cancel, step 4 reads `switchModifiers` as ⌃⌥ and the width and the padding as in Setup.
+- After confirming, the row shows ⌃⌥⌘ 1–9, `hotkeys` holds the defaults, and the width and the padding are still as in Setup.
+
+**Record:** each step's result and the values read in steps 4 and 6, in the Comments of settings-ux-redesign Issue 04. Step 7 puts the owner's hotkeys back.
 
 **Last done:** not recorded.

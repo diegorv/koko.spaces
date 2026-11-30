@@ -335,19 +335,20 @@ struct EngineVariantsTests {
         await stop(engine, record)
     }
 
-    // MARK: Restore defaults
+    // MARK: Restore Default Hotkeys and Restore Defaults
 
-    @Test(.timeLimit(.minutes(1))) func `restoring defaults keeps the variants and does not write them`() async {
+    @Test(.timeLimit(.minutes(1)))
+    func `restoring the default hotkeys and appearance keeps the variants and does not write them`() async {
         let record = Record()
         let engine = await launchedEngine(record: record)
         let variants = engine.settings.variants
 
-        engine.restoreDefaults()
+        engine.restoreDefaultHotkeys()
+        engine.restoreDefaultAppearance()
         await engine.settingsWriting?.value
 
         #expect(engine.settings.variants == variants)
-        #expect(record.fields.last?.contains(.variants) == false)
-        #expect(record.fields.last?.contains(.templates) == false)
+        #expect(record.fields.suffix(2) == [[.hotkeys], [.focusBorderWidth, .accordionPadding]])
         await stop(engine, record)
     }
 }

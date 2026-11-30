@@ -7,7 +7,7 @@ import Foundation
 /// setting rows, which the view draws from the Engine's settings; a sibling
 /// of the status menu model.
 package struct SettingsWindowModel: Equatable, Sendable {
-    /// A login item row of the General page, in the order it is drawn.
+    /// A row of the General page, in the order it is drawn.
     package enum Item: Hashable, Sendable {
         /// The "Launch at login" checkbox, ticked only while the login item is
         /// enabled (story 88).
@@ -15,11 +15,13 @@ package struct SettingsWindowModel: Equatable, Sendable {
         /// "Waiting for approval", with a button that opens the Login Items
         /// pane; shown only while the login item requires approval.
         case loginItemApproval
+        /// The bar top inset field, which applies after koko relaunches.
+        case barTopInset
     }
 
     /// A page of the window, listed in the sidebar in this order.
     package enum Page: CaseIterable, Hashable, Sendable {
-        /// Launch at login and Restore defaults.
+        /// Launch at login and the bar top inset.
         case general
         case hotkeys
         case apps
@@ -27,7 +29,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
         case displays
         /// The profiles, the active one, its slot rules and its saved arrangements.
         case profiles
-        /// The focus border, the bar top inset and the accordion padding.
+        /// The focus border and the accordion padding.
         case appearance
 
         package var title: String {
@@ -57,11 +59,10 @@ package struct SettingsWindowModel: Equatable, Sendable {
         /// rows each carry a description.
         package var note: String? {
             switch self {
-            case .hotkeys: SettingsWindowModel.hotkeysNote
             case .apps: SettingsWindowModel.appsNote
             case .displays: SettingsWindowModel.workspaceDisplaysNote
             case .profiles: SettingsWindowModel.profilesNote
-            case .general, .appearance: nil
+            case .general, .hotkeys, .appearance: nil
             }
         }
     }
@@ -330,8 +331,13 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let unavailableHotkeyNote = "Unavailable"
     /// Shown in place of the combination while a row records.
     package static let recordingPrompt = "Press keys…"
-    package static let hotkeysNote =
-        "Click a hotkey, then press its new keys; Esc cancels. Switch and send keep the digits 1–9, zones keep F1–F9, and each takes the modifiers you press."
+    /// Beside Restore Default Hotkeys…, at the end of the Hotkeys page.
+    package static let recordHotkeyNote = "Click a hotkey, then press its new keys. Esc cancels."
+    package static let restoreHotkeysButtonTitle = "Restore Default Hotkeys…"
+    package static let restoreHotkeysQuestion = "Restore the default hotkeys?"
+    package static let restoreHotkeysDetail =
+        "Every hotkey goes back to its default. The focus border and the accordion padding stay."
+    package static let restoreHotkeysConfirmTitle = "Restore Default Hotkeys"
     /// The save on quit writes no rule, so the last sentence names only the
     /// saves a person makes (menu, Settings window, `koko arrangement save`).
     package static let appsNote =
@@ -354,7 +360,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let removeAppDetail =
         "Its new windows open where they appear. Windows already open stay where they are."
     package static let focusBorderSectionTitle = "Focus border"
-    /// The header over the bar top inset and the accordion padding.
+    /// The header over the accordion padding.
     package static let layoutSectionTitle = "Layout"
     /// Names the four readers of a preferred display in
     /// `docs/spec/displays.md#a-hidden-workspace-may-prefer-a-display`; a
@@ -472,14 +478,14 @@ package struct SettingsWindowModel: Equatable, Sendable {
         let uuid = match.trimmingCharacters(in: .whitespacesAndNewlines)
         return .addRule(profile: profile, rule: SlotRule(slot: slot, uuids: uuid.isEmpty ? [] : [uuid]))
     }
-    package static let restoreDefaultsTitle = "Restore defaults"
-    package static let restoreDefaultsDescription =
-        "Resets the hotkeys, the focus border width and the accordion padding."
-    /// The button beside the Restore defaults row, which asks to confirm.
-    package static let restoreDefaultsButtonTitle = "Restore…"
-    package static let restoreDefaultsQuestion = "Restore the default settings?"
-    package static let restoreDefaultsDetail =
-        "The hotkeys, the focus border width and the accordion padding go back to their defaults. The bar top inset and the focus border color stay."
+    /// At the end of the Appearance page; asks to confirm.
+    package static let restoreAppearanceButtonTitle = "Restore Defaults…"
+    package static let restoreAppearanceFooter =
+        "Resets the border width and the accordion padding. The border color stays."
+    package static let restoreAppearanceQuestion = "Restore the default appearance?"
+    package static let restoreAppearanceDetail =
+        "The focus border width and the accordion padding go back to their defaults. The border color and the hotkeys stay."
+    package static let restoreAppearanceConfirmTitle = "Restore Defaults"
 
     /// The first `externo NN`, from 01, that is none of `rules`' slots, compared without case.
     private static func freeSlot(among rules: [SlotRule]) -> String {
@@ -493,7 +499,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
         number < 10 ? "externo 0\(number)" : "externo \(number)"
     }
 
-    /// The Launch at login checkbox and, while approval is pending, the approval row.
+    /// The Launch at login checkbox, the approval row while approval is
+    /// pending, and the bar top inset.
     package let items: [Item]
     /// One row per `HotkeyRow`, in table order.
     package let hotkeys: [HotkeyItem]
@@ -570,9 +577,9 @@ package struct SettingsWindowModel: Equatable, Sendable {
     ) {
         items =
             switch loginItem {
-            case .enabled: [.launchAtLogin(isChecked: true)]
-            case .notRegistered: [.launchAtLogin(isChecked: false)]
-            case .requiresApproval: [.launchAtLogin(isChecked: false), .loginItemApproval]
+            case .enabled: [.launchAtLogin(isChecked: true), .barTopInset]
+            case .notRegistered: [.launchAtLogin(isChecked: false), .barTopInset]
+            case .requiresApproval: [.launchAtLogin(isChecked: false), .loginItemApproval, .barTopInset]
             }
         self.hotkeys = HotkeyRow.allCases.map { row in
             let combinations = row.combinations(in: hotkeys)

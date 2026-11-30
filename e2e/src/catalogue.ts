@@ -58,7 +58,7 @@ export const catalogue: CatalogueRow[] = [
   {
     order: 15,
     id: "settings-01",
-    title: "Restore defaults keeps my bar inset and border colour; a koko hotkey never types into an app; a hotkey another app holds is reported",
+    title: "Appearance's Restore Defaults keeps my bar inset and border colour; a koko hotkey never types into an app; a hotkey another app holds is reported",
     min: 2,
     profiles: full,
   },

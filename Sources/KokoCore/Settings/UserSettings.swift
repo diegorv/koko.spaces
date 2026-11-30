@@ -59,15 +59,21 @@ package struct UserSettings: Equatable, Sendable {
         focusBorderColor.map { FocusBorderSettings.Style(color: $0, width: focusBorderWidth) }
     }
 
-    /// The Settings window's Restore defaults: the built-in hotkeys, focus
-    /// border width and accordion padding, with the focus border colour, the
-    /// bar top inset, your templates (their accordions too), the variants,
-    /// the app rules and the profiles kept.
-    package var withDefaultsRestored: UserSettings {
-        var restored = UserSettings(
-            focusBorderColor: focusBorderColor, barTopInset: barTopInset, templates: templates, variants: variants,
-            appRules: appRules, profiles: profiles, activeProfile: activeProfile)
-        restored.variantMirrorReceipt = variantMirrorReceipt
+    /// The Hotkeys page's Restore Default Hotkeys: the built-in hotkeys,
+    /// every other setting kept.
+    package var withDefaultHotkeys: UserSettings {
+        var restored = self
+        restored.hotkeys = HotkeySettings()
+        return restored
+    }
+
+    /// The Appearance page's Restore Defaults: the built-in focus border
+    /// width and accordion padding, every other setting kept, the border
+    /// colour (so on or off) too.
+    package var withDefaultAppearance: UserSettings {
+        var restored = self
+        restored.focusBorderWidth = FocusBorderSettings.defaultWidth
+        restored.accordionPadding = AccordionPadding.defaultPoints
         return restored
     }
 

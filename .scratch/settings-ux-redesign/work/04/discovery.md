@@ -1,16 +1,16 @@
 # Issue 04 discovery: General, Hotkeys and Appearance, the small fixes
 
-Pre-written on 2026-11-30 against main at 7d2af8c6. Line numbers are from that commit; re-check them in the worktree, earlier Issues may have moved them.
+Pre-written on 2026-11-30 against main at 7d2af8c6; re-checked against b4367530 (after Issues 01-03). Model line numbers below are updated; the view, engine and docs lines did not move.
 
 Blocked by none. It builds on no earlier Issue of this feature. Issues 01-03 do not touch these pages. Leave the page list and its order alone: Issues 05 and 06 change them (`SettingsWindowModelTests` "the sidebar lists the pages in order…" must still pass).
 
 ## Files that change
 
 - `Sources/KokoCore/SettingsWindow/SettingsWindowModel.swift`
-  - `Item` (:10-18): add `case barTopInset` (doc: "A row of the General page"). `items` (:487-488) and the `init` (:561-566) put it last for each login-item status.
+  - `Item` (:10-18): add `case barTopInset` (doc: "A row of the General page"). `items` (:496-497) and the `init` (:571-576) put it last for each login-item status.
   - `Page.general`/`.appearance` docs (:22, :30): fix them. `Page.note` (:58-66): `.hotkeys` joins the nil arm.
-  - `hotkeysNote` (:324-325) goes. Add `recordHotkeyNote = "Click a hotkey, then press its new keys. Esc cancels."`.
-  - `restoreDefaults*` (:466-473) go. Add the hotkeys set: button `Restore Default Hotkeys…`, a question and a detail. Add the appearance set: button `Restore Defaults…`, footer `Resets the border width and the accordion padding. The border color stays.`, a question and a detail. `layoutSectionTitle` doc (:348) drops the inset.
+  - `hotkeysNote` (:333-334) goes. Add `recordHotkeyNote = "Click a hotkey, then press its new keys. Esc cancels."`.
+  - `restoreDefaults*` (:475-482) go. Add the hotkeys set: button `Restore Default Hotkeys…`, a question and a detail. Add the appearance set: button `Restore Defaults…`, footer `Resets the border width and the accordion padding. The border color stays.`, a question and a detail. `layoutSectionTitle` doc (:357) drops the inset.
 - `Sources/KokoCore/Hotkeys/HotkeyRow.swift`: add `var hint: String?` beside `title` (:8-24). It is `Digits 1–9 · click to change the modifiers` for `.switchFamily`/`.sendFamily`, `F1–F9 · click to change the modifiers` for `.zoneFamily`, and nil for the rest. Putting it on the row keeps `HotkeyItem`'s init and its test literals unchanged.
 - `Sources/KokoCore/Settings/UserSettings.swift`: `withDefaultsRestored` (:62-72) becomes `withDefaultHotkeys` (`copy.hotkeys = HotkeySettings()`) and `withDefaultAppearance` (width `FocusBorderSettings.defaultWidth`, padding `AccordionPadding.defaultPoints`). Both copy and assign, so `variantMirrorReceipt` and every other field carry over by themselves.
 - `Sources/KokoPlatform/Engine/Engine+Settings.swift`: `restoreDefaults()` (:230-242) becomes two methods.
@@ -27,7 +27,7 @@ Blocked by none. It builds on no earlier Issue of this feature. Issues 01-03 do 
   - `docs/spec/menu-bar-and-login.md`: :3, :110, "### Restore defaults" :138-144 (keep the heading so `#restore-defaults` links still work, and describe both resets), :195, :205.
   - `docs/spec/send-and-hotkeys.md`: :48 (the note quote), and the Restore mentions at :38, :56, :64, :211, :262.
   - `docs/spec/bar-bridge.md:143`: the inset field is on the General page now (it says Appearance), and "Restore defaults keeps it" names the two resets.
-  - Evidence lines that cite renamed tests: `menu-bar-and-login.md` :112 and :144, `send-and-hotkeys.md` :66.
+  - Evidence lines that cite renamed tests: `menu-bar-and-login.md` :112 and :144, `send-and-hotkeys.md` :66, `bar-bridge.md` :145, `focus-border.md` :29, `persistence-and-recovery.md` :183.
   - `docs/spec/focus-border.md:27`, `persistence-and-recovery.md:159`, `README.md:61`.
   - `GLOSSARY.md:336`, "Settings window": replace only the Restore sentence.
   - `docs/manual-checks.md`: check 5 (:180-216), steps 13-14 and the Expected line.

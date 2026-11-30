@@ -6,8 +6,9 @@ import SwiftUI
 /// The Settings window's content, drawn from the Settings window model and
 /// the Engine's settings: a sidebar of pages with the version under it, and
 /// the page picked in it, whose title is the window's. General has the Launch at login checkbox, the
-/// approval row while one is pending, and Restore defaults; Hotkeys the
-/// hotkeys (recorded and applied at once); Apps the app rules and Displays
+/// approval row while one is pending, and the bar top inset (applied after
+/// a relaunch); Hotkeys the hotkeys (recorded and applied at once) and
+/// Restore Default Hotkeys…; Apps the app rules and Displays
 /// the connected displays (following the Engine's state live, an
 /// unclassified one named as `koko display-rule add` does), each
 /// workspace's preferred display (set as `koko prefer` does);
@@ -15,8 +16,9 @@ import SwiftUI
 /// `koko profile` does) and the active profile's slot rules (added and
 /// removed as `koko display-rule` does), following the Engine's settings
 /// live, and the saved arrangements (saved, applied and removed as `koko
-/// arrangement` does), following the Engine's state live; Appearance the focus border (applied at once), the bar top inset (applied
-/// after a relaunch) and the accordion padding.
+/// arrangement` does), following the Engine's state live; Appearance the
+/// focus border (applied at once), the accordion padding and Restore
+/// Defaults…. Each Restore asks first.
 struct SettingsWindowView: View {
     let engine: Engine
     let hotkeys: HotkeyService
@@ -49,15 +51,6 @@ struct SettingsWindowView: View {
             Form { pageContent(model) }
                 .formStyle(.grouped)
                 .navigationTitle(page.title)
-        }
-        .alert(SettingsWindowModel.restoreDefaultsQuestion, isPresented: $isConfirmingRestore) {
-            Button(SettingsWindowModel.restoreDefaultsTitle, role: .destructive) {
-                refusal = nil
-                engine.restoreDefaults()
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text(SettingsWindowModel.restoreDefaultsDetail)
         }
         .sheet(isPresented: $isEditingRule) { ruleSheet }
         // The local monitor sees only the key window's presses, and closing
@@ -152,17 +145,12 @@ struct SettingsWindowView: View {
                             SettingsWindowModel.loginItemApprovalTitle,
                             SettingsWindowModel.loginItemApprovalDescription)
                     }
+                case .barTopInset:
+                    // The Engine refuses a negative or non-finite inset.
+                    numberRow(
+                        SettingsWindowModel.barTopInsetTitle, SettingsWindowModel.barTopInsetDescription,
+                        value: Binding(get: { engine.settings.barTopInset }, set: { engine.setBarTopInset($0) }))
                 }
-            }
-        }
-        Section {
-            LabeledContent {
-                Button(SettingsWindowModel.restoreDefaultsButtonTitle) {
-                    stopRecording()
-                    isConfirmingRestore = true
-                }
-            } label: {
-                label(SettingsWindowModel.restoreDefaultsTitle, SettingsWindowModel.restoreDefaultsDescription)
             }
         }
     }
@@ -176,31 +164,45 @@ struct SettingsWindowView: View {
     /// The row recording a press; nil while none is.
     @State private var recording: HotkeyRow?
     @State private var refusal: Refusal?
-    @State private var isConfirmingRestore = false
+    @State private var isConfirmingHotkeysRestore = false
     @State private var recorder = HotkeyRecorder()
 
-    /// One titled section per group of hotkey rows, the page's note above
-    /// the first title. Each row's button shows its combination; a click
-    /// records the next press, a second click stops. A row macOS or another
-    /// app refused says so beside its button.
-    private func hotkeysSections(_ sections: [SettingsWindowModel.HotkeySection]) -> some View {
+    /// One titled section per group of hotkey rows, then how to record and
+    /// Restore Default Hotkeys…, which asks first. Each row's button shows
+    /// its combination; a click records the next press, a second click
+    /// stops. A row macOS or another app refused says so beside its button.
+    @ViewBuilder private func hotkeysSections(_ sections: [SettingsWindowModel.HotkeySection]) -> some View {
         ForEach(sections, id: \.title) { section in
-            Section {
+            Section(section.title) {
                 hotkeyRows(section.items)
-            } header: {
-                VStack(alignment: .leading, spacing: 8) {
-                    if section == sections.first {
-                        note
-                    }
-                    Text(section.title)
+            }
+        }
+        Section {
+            HStack {
+                Text(SettingsWindowModel.recordHotkeyNote)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button(SettingsWindowModel.restoreHotkeysButtonTitle) {
+                    // A recording keeps the table unregistered, so it ends before the reset lands.
+                    stopRecording()
+                    isConfirmingHotkeysRestore = true
                 }
             }
+        }
+        .alert(SettingsWindowModel.restoreHotkeysQuestion, isPresented: $isConfirmingHotkeysRestore) {
+            Button(SettingsWindowModel.restoreHotkeysConfirmTitle, role: .destructive) {
+                refusal = nil
+                engine.restoreDefaultHotkeys()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(SettingsWindowModel.restoreHotkeysDetail)
         }
     }
 
     @ViewBuilder private func hotkeyRows(_ items: [SettingsWindowModel.HotkeyItem]) -> some View {
         ForEach(items, id: \.self) { item in
-            LabeledContent(item.row.title) {
+            LabeledContent {
                 HStack {
                     if item.isUnavailable {
                         Label(
@@ -210,6 +212,9 @@ struct SettingsWindowView: View {
                     }
                     shortcutButton(item)
                 }
+            } label: {
+                Text(item.row.title)
+                if let hint = item.row.hint { Text(hint) }
             }
             if let refusal, refusal.row == item.row {
                 Text(refusal.message)
@@ -891,17 +896,31 @@ struct SettingsWindowView: View {
         }
     }
 
-    /// The bar top inset and the accordion padding.
-    private var layoutSection: some View {
+    @State private var isConfirmingAppearanceRestore = false
+
+    /// The accordion padding, then Restore Defaults…, which asks first.
+    @ViewBuilder private var layoutSection: some View {
         Section(SettingsWindowModel.layoutSectionTitle) {
-            // The Engine refuses a negative or non-finite inset.
-            numberRow(
-                SettingsWindowModel.barTopInsetTitle, SettingsWindowModel.barTopInsetDescription,
-                value: Binding(get: { engine.settings.barTopInset }, set: { engine.setBarTopInset($0) }))
             // Applies at once; the Engine refuses a negative or non-finite padding.
             numberRow(
                 SettingsWindowModel.accordionPaddingTitle, SettingsWindowModel.accordionPaddingDescription,
                 value: Binding(get: { engine.settings.accordionPadding }, set: { engine.setAccordionPadding($0) }))
+        }
+        Section {
+            HStack {
+                Spacer()
+                Button(SettingsWindowModel.restoreAppearanceButtonTitle) { isConfirmingAppearanceRestore = true }
+            }
+        } footer: {
+            Text(SettingsWindowModel.restoreAppearanceFooter)
+        }
+        .alert(SettingsWindowModel.restoreAppearanceQuestion, isPresented: $isConfirmingAppearanceRestore) {
+            Button(SettingsWindowModel.restoreAppearanceConfirmTitle, role: .destructive) {
+                engine.restoreDefaultAppearance()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(SettingsWindowModel.restoreAppearanceDetail)
         }
     }
 

@@ -3,8 +3,8 @@ import KokoCore
 import KokoPlatform
 import Testing
 
-/// The Settings window's hotkeys, border and inset fields and its Restore
-/// defaults: the settings they change and the file they write.
+/// The Settings window's hotkeys, border and inset fields and its two
+/// restores: the settings they change and the file they write.
 @MainActor
 struct EngineSettingsTests {
     private let orange = FocusBorderSettings.Color(red: 1, green: 128 / 255, blue: 0, alpha: 1)
@@ -30,7 +30,7 @@ struct EngineSettingsTests {
 
     /// A Settings window change, made through the Engine's setter.
     enum Change: CaseIterable {
-        case width, colour, off, inset, padding, hotkeys, appRule, restoreDefaults
+        case width, colour, off, inset, padding, hotkeys, appRule, restoreHotkeys, restoreAppearance
     }
 
     private static let green = FocusBorderSettings.Color(red: 0, green: 1, blue: 0, alpha: 1)
@@ -58,10 +58,10 @@ struct EngineSettingsTests {
         case .padding: file.accordionPadding = 18
         case .hotkeys: file.hotkeys = recordedHotkeys
         case .appRule: file.appRules = [AppRule(app: chrome, workspace: 2)]
-        case .restoreDefaults:
-            file = UserSettings(
-                focusBorderColor: purple, barTopInset: 40, templates: [mine], appRules: handEditedRules,
-                profiles: handEditedProfiles)
+        case .restoreHotkeys: file.hotkeys = HotkeySettings()
+        case .restoreAppearance:
+            file.focusBorderWidth = FocusBorderSettings.defaultWidth
+            file.accordionPadding = AccordionPadding.defaultPoints
         }
         return file
     }
@@ -94,7 +94,8 @@ struct EngineSettingsTests {
         case .padding: engine.setAccordionPadding(18)
         case .hotkeys: engine.setHotkeys(Self.recordedHotkeys)
         case .appRule: engine.setAppRule(for: Self.chrome, workspace: 2)
-        case .restoreDefaults: engine.restoreDefaults()
+        case .restoreHotkeys: engine.restoreDefaultHotkeys()
+        case .restoreAppearance: engine.restoreDefaultAppearance()
         }
         await engine.settingsWriting?.value
 
@@ -301,23 +302,41 @@ struct EngineSettingsTests {
         #expect(saved.all.isEmpty)
     }
 
+    @Test func `restoring the default hotkeys writes only the built-in hotkeys, in one save`() async {
+        let saved = SavedSettings()
+        let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
+        let settings = UserSettings(
+            focusBorderColor: orange, focusBorderWidth: 6, barTopInset: 54, accordionPadding: 12, templates: [mine],
+            hotkeys: HotkeySettings(sendModifiers: [.option, .shift]))
+        let engine = engine(settings: settings, saved: saved)
+
+        engine.restoreDefaultHotkeys()
+        await engine.settingsWriting?.value
+
+        var restored = settings
+        restored.hotkeys = HotkeySettings()
+        #expect(engine.settings == restored)
+        #expect(saved.all == [restored])
+    }
+
     @Test
     func
-        `restoring defaults writes the built-in hotkeys and border width, keeps the inset, the colour and the templates, and the border stays drawn`()
+        `restoring the default appearance writes the built-in border width and padding in one save, and the border stays drawn`()
         async
     {
         let saved = SavedSettings()
         let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
-        let engine = engine(
-            settings: UserSettings(
-                focusBorderColor: orange, focusBorderWidth: 6, barTopInset: 54, templates: [mine],
-                hotkeys: HotkeySettings(sendModifiers: [.option, .shift])),
-            saved: saved)
+        let settings = UserSettings(
+            focusBorderColor: orange, focusBorderWidth: 6, barTopInset: 54, accordionPadding: 12, templates: [mine],
+            hotkeys: HotkeySettings(sendModifiers: [.option, .shift]))
+        let engine = engine(settings: settings, saved: saved)
 
-        engine.restoreDefaults()
+        engine.restoreDefaultAppearance()
         await engine.settingsWriting?.value
 
-        let restored = UserSettings(focusBorderColor: orange, barTopInset: 54, templates: [mine])
+        var restored = settings
+        restored.focusBorderWidth = FocusBorderSettings.defaultWidth
+        restored.accordionPadding = AccordionPadding.defaultPoints
         #expect(engine.settings == restored)
         #expect(saved.all == [restored])
         #expect(
@@ -393,6 +412,29 @@ struct EngineSettingsTests {
             windowSystem.calls.suffix(2) == [
                 .restore(terminal(11), AccordionStack.frame(0, on: Self.laptop, padding: 20)),
                 .restore(terminal(12), AccordionStack.frame(1, on: Self.laptop, padding: 20)),
+            ])
+    }
+
+    @Test func `restoring the default appearance restores the stacked windows at the default padding`() async throws {
+        let windowSystem = Self.terminalWindows()
+        let fields = FieldLog()
+        let engine = try await stackedEngine(windowSystem: windowSystem, fields: fields)
+
+        engine.setAccordionPadding(20)
+        engine.restoreDefaultAppearance()
+        engine.finish()
+        await engine.run()
+        await engine.settingsWriting?.value
+
+        #expect(engine.state.accordionPadding == AccordionPadding.defaultPoints)
+        #expect(
+            fields.all.filter { $0 != [.variants] } == [[.accordionPadding], [.focusBorderWidth, .accordionPadding]])
+        let terminal = { (windowID: UInt32) in LiveBinding(pid: 501, processStart: 5_010, windowID: windowID) }
+        let padding = AccordionPadding.defaultPoints
+        #expect(
+            windowSystem.calls.suffix(2) == [
+                .restore(terminal(11), AccordionStack.frame(0, on: Self.laptop, padding: padding)),
+                .restore(terminal(12), AccordionStack.frame(1, on: Self.laptop, padding: padding)),
             ])
     }
 

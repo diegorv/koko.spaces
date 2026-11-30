@@ -3,7 +3,7 @@ import KokoCore
 import Testing
 
 /// The first-launch copy of the three defaults keys into the settings, the
-/// border style the settings give, and restoring the defaults.
+/// border style the settings give, and restoring the default hotkeys and appearance.
 struct UserSettingsTests {
     private let orange = FocusBorderSettings.Color(red: 1, green: 128 / 255, blue: 0, alpha: 1)
     private let blue = FocusBorderSettings.Color(red: 0, green: 0, blue: 1, alpha: 0.5)
@@ -63,50 +63,73 @@ struct UserSettingsTests {
         #expect(settings == UserSettings())
     }
 
-    @Test
-    func
-        `restoring defaults gives today's hotkeys table, the default width and padding, and keeps the inset, the colour, the templates and variants`()
-    {
-        let mine = Template(name: "Mine", zones: [ZoneRect(0, 0, 1, 1)])
-        let settings = UserSettings(
-            focusBorderColor: orange, focusBorderWidth: 8, barTopInset: 54, accordionPadding: 20, templates: [mine],
+    private var customised: UserSettings {
+        UserSettings(
+            focusBorderColor: orange, focusBorderWidth: 8, barTopInset: 54, accordionPadding: 20,
+            templates: [
+                Template(
+                    name: "Code stack", zones: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)],
+                    accordions: [TemplateAccordion(zone: 2, direction: .vertical)])
+            ],
             hotkeys: HotkeySettings(
                 switchModifiers: [.control, .option], newWorkspace: KeyCombination("T", modifiers: [.command])),
-            variants: [3: [VariantDefinition(name: "stacked", zones: [ZoneRect(0, 0, 1, 1)])]])
+            variants: [3: [VariantDefinition(name: "stacked", zones: [ZoneRect(0, 0, 1, 1)])]],
+            appRules: [AppRule(app: BundleID(rawValue: "com.google.Chrome"), workspace: 2)],
+            profiles: [DisplayProfile(name: "trabalho", preferredDisplays: [4: "externo 01"])],
+            activeProfile: "trabalho")
+    }
 
-        let restored = settings.withDefaultsRestored
+    @Test func `restoring the default hotkeys gives today's hotkeys table and changes nothing else`() {
+        var settings = customised
+        settings.variantMirrorReceipt = UUID()
+
+        let restored = settings.withDefaultHotkeys
+
+        var expected = settings
+        expected.hotkeys = HotkeySettings()
+        #expect(restored == expected)
+        #expect(restored.variantMirrorReceipt == settings.variantMirrorReceipt)
+        #expect(restored.hotkeys.bindings == HotkeySettings().bindings)
+    }
+
+    @Test func `restoring the default appearance resets only the border width to 3 and the padding to 30`() {
+        var settings = customised
+        settings.variantMirrorReceipt = UUID()
+
+        let restored = settings.withDefaultAppearance
+
+        var expected = settings
+        expected.focusBorderWidth = 3
+        expected.accordionPadding = 30
+        #expect(restored == expected)
+        #expect(restored.variantMirrorReceipt == settings.variantMirrorReceipt)
+        #expect(restored.focusBorder == FocusBorderSettings.Style(color: orange, width: 3))
+    }
+
+    @Test func `restoring the default appearance keeps a border that is off, off`() {
+        let settings = UserSettings(focusBorderColor: nil, focusBorderWidth: 8, accordionPadding: 12)
+
+        let restored = settings.withDefaultAppearance
+
+        #expect(restored == UserSettings(focusBorderColor: nil))
+        #expect(restored.focusBorder == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func `the two resets together, in either order, reset the hotkeys, the width and the padding and keep the rest`(
+        appearanceFirst: Bool
+    ) {
+        let settings = customised
+
+        let restored =
+            appearanceFirst
+            ? settings.withDefaultAppearance.withDefaultHotkeys : settings.withDefaultHotkeys.withDefaultAppearance
 
         #expect(
             restored
                 == UserSettings(
-                    focusBorderColor: orange, barTopInset: 54, templates: [mine], variants: settings.variants))
-        #expect(restored.variants == [3: [VariantDefinition(name: "stacked", zones: [ZoneRect(0, 0, 1, 1)])]])
-        #expect(restored.hotkeys.bindings == HotkeySettings().bindings)
-        #expect(
-            restored.focusBorder == FocusBorderSettings.Style(color: orange, width: FocusBorderSettings.defaultWidth))
-        #expect(restored.accordionPadding == AccordionPadding.defaultPoints)
-        #expect(restored.barTopInset == 54)
-    }
-
-    @Test func `restoring defaults sets the accordion padding back to 30 and keeps the templates' accordions`() {
-        let codeStack = Template(
-            name: "Code stack", zones: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)],
-            accordions: [TemplateAccordion(zone: 2, direction: .vertical)])
-        let settings = UserSettings(accordionPadding: 12, templates: [codeStack])
-
-        let restored = settings.withDefaultsRestored
-
-        #expect(restored.accordionPadding == 30)
-        #expect(restored.templates == [codeStack])
-    }
-
-    @Test func `restoring defaults keeps the app rules and the preferred displays`() {
-        let rules = [AppRule(app: BundleID(rawValue: "com.google.Chrome"), workspace: 2)]
-        let profiles = [DisplayProfile(name: "trabalho", preferredDisplays: [4: "externo 01"])]
-        let settings = UserSettings(barTopInset: 54, appRules: rules, profiles: profiles)
-
-        let restored = settings.withDefaultsRestored
-
-        #expect(restored == UserSettings(barTopInset: 54, appRules: rules, profiles: profiles))
+                    focusBorderColor: orange, barTopInset: 54, templates: settings.templates,
+                    variants: settings.variants, appRules: settings.appRules, profiles: settings.profiles,
+                    activeProfile: "trabalho"))
     }
 }

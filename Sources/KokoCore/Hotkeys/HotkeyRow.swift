@@ -24,6 +24,18 @@ package enum HotkeyRow: CaseIterable, Hashable, Sendable {
         }
     }
 
+    /// Under a family's title: its keys, and that a recording takes only
+    /// the modifiers; nil for a single binding.
+    package var hint: String? {
+        switch self {
+        case .switchFamily, .sendFamily: "Digits 1–9 · click to change the modifiers"
+        case .zoneFamily: "F1–F9 · click to change the modifiers"
+        case .newWorkspace, .buildMode, .showAll, .back, .cycle, .cycleVariant, .moveToNextDisplay,
+            .moveToPreviousDisplay, .reorderRight, .reorderLeft:
+            nil
+        }
+    }
+
     /// The combinations the row binds in `hotkeys`: a family's nine, digits
     /// 1 to 9 or, for the zone family, F1 to F9, or a single binding's one.
     package func combinations(in hotkeys: HotkeySettings) -> [KeyCombination] {

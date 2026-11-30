@@ -25,9 +25,9 @@ struct LaunchAtLoginTests {
     }
 
     @Test(arguments: [
-        (LoginItemStatus.enabled, [SettingsWindowModel.Item.launchAtLogin(isChecked: true)]),
-        (.notRegistered, [.launchAtLogin(isChecked: false)]),
-        (.requiresApproval, [.launchAtLogin(isChecked: false), .loginItemApproval]),
+        (LoginItemStatus.enabled, [SettingsWindowModel.Item.launchAtLogin(isChecked: true), .barTopInset]),
+        (.notRegistered, [.launchAtLogin(isChecked: false), .barTopInset]),
+        (.requiresApproval, [.launchAtLogin(isChecked: false), .loginItemApproval, .barTopInset]),
     ])
     func `the Settings window mirrors each status the service reports`(
         status: LoginItemStatus, rows: [SettingsWindowModel.Item]

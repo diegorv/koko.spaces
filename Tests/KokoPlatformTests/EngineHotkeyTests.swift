@@ -577,7 +577,7 @@ struct EngineHotkeyTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func `a recorded hotkey the system refuses is listed as unavailable until defaults are restored`() async {
+    func `a hotkey the system refuses is listed as unavailable until the default hotkeys are restored`() async {
         registry.refusals[Hotkey(keyCode: digitKeyCodes[0], modifiers: [.control, .option])] = -9878
         let engine = makeEngine()
         trustSource.report(true)
@@ -586,7 +586,7 @@ struct EngineHotkeyTests {
         engine.setHotkeys(custom)
         await waitUntil { hotkeys.unavailable == [KeyCombination("1", modifiers: [.control, .option])] }
 
-        engine.restoreDefaults()
+        engine.restoreDefaultHotkeys()
         await waitUntil { hotkeys.unavailable == [] && registry.registered == everyHotkey }
     }
 
@@ -621,12 +621,12 @@ struct EngineHotkeyTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func `restoring defaults registers today's table again`() async {
+    func `restoring the default hotkeys registers today's table again`() async {
         let engine = makeEngine(settings: UserSettings(hotkeys: custom))
         trustSource.report(true)
         #expect(registry.registered == registering(custom))
 
-        engine.restoreDefaults()
+        engine.restoreDefaultHotkeys()
 
         await waitUntil { registry.registered == everyHotkey }
     }
