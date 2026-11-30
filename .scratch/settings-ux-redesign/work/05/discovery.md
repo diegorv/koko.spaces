@@ -25,7 +25,9 @@ Builds on `work/01` (the blocker): the box text and "Shown on" are `state.displa
 - Docs:
   - `docs/spec/menu-bar-and-login.md:110`: the page list, the Apps paragraph and the Displays preferred section. Its evidence is at :112.
   - `docs/spec/windows-come-and-go.md:22`, and `:39` ("which the Settings window's Apps page can set"; it already says a delete leaves no such rule).
-  - `docs/spec/cli.md:647`, `:655`, `:958`, and `docs/spec/displays.md:101`.
+  - `docs/spec/cli.md:630` (`appRules`: "`rule-set` or the Apps page"), `:647`, `:655`, `:958`, and `docs/spec/displays.md:101`. Line numbers are from main after Issue 03; re-check them.
+  - `docs/adr/0011-a-workspace-may-prefer-a-display.md:21` ("the Apps page's \"Switch to its workspace\"").
+  - The Name field accepts a digits-only name (the CLI's refusal is in `CommandParser`, not in `CommandResolver.resolveRename`); say so where the page's rename is documented, with no new rule.
   - `GLOSSARY.md:76` (**App rule**), `:157-158` (**Preferred display**), `:336` (**Settings window**).
   - `docs/manual-checks.md`: check 15 (:503-534) moves to the Workspaces page. Also check 16 :559 ("the Apps page's picker") and check 18 :605, :614, :617, :623, :629. Add a check for rename, renumber, switch and remove against `settings.json` and `koko state`, numbered after the last one in the file (04 adds one after check 20 first).
 
