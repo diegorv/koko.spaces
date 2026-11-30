@@ -326,7 +326,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let noActivePreferenceReason =
         "No active profile. Choose one on the Profiles page to set a preferred slot."
     /// The slot rules' header while no profile is active.
-    package static let noActiveProfileTitle = "No active profile: koko profile use <name> chooses one"
+    package static let noActiveProfileTitle = "No active profile"
     package static let profilesNote =
         "The connected displays choose the active profile when they change; choosing one here sets it until then. Its slot rules name the displays."
     package static let activeProfileTitle = "Active profile"
@@ -355,8 +355,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
         "Its slot rules, its workspaces' preferred slots and its saved arrangements are removed. If it is the active profile, none is active afterwards."
     package static let savedArrangementsTitle = "Saved arrangements"
     /// The saved arrangements' footer, and why their buttons are disabled, while no profile is active.
-    package static let noActiveArrangementReason =
-        "No active profile: koko profile use <name> or the picker above chooses one"
+    package static let noActiveArrangementReason = "No active profile. Choose one in the picker above."
     /// A saved arrangement's slot whose workspace was deleted since the save,
     /// which `koko arrangement apply` skips.
     package static let deletedWorkspaceTitle = "deleted workspace"
@@ -388,7 +387,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let mainDisplayTitle = "Main"
     package static let copyUUIDTitle = "Copy UUID"
     package static let nameDisplayTitle = "Name This Display…"
-    /// The help text of "Name This Display…" and "Add Rule…" while no profile is active.
+    /// The help text of "Name This Display…" and "Add Rule…", and the
+    /// connected displays' footer, while no profile is active.
     package static let noActiveProfileReason = "No active profile. Choose one on the Profiles page to name a display."
     package static let addRuleTitle = "Add Rule…"
     /// The title of the slot rule dialog both buttons open.
@@ -474,7 +474,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package let activeProfile: String?
     /// One row per connected display, in the order given.
     package let connectedDisplays: [ConnectedDisplayItem]
-    /// Under the connected displays: `noActiveProfileTitle` while no profile
+    /// Under the connected displays: `noActiveProfileReason` while no profile
     /// is active, else nil.
     package let connectedDisplaysFooter: String?
     /// The connected combination and what its buttons offer.
@@ -564,7 +564,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
                 slot: slots[display.id] ?? SlotRule.unclassified, isMain: display.isMain,
                 uuid: display.isBuiltIn ? nil : display.id.uuid, nameAction: nameAction)
         }
-        connectedDisplaysFooter = profile == nil ? Self.noActiveProfileTitle : nil
+        connectedDisplaysFooter = profile == nil ? Self.noActiveProfileReason : nil
         let byID = Dictionary(workspaces.map { ($0.id.rawValue, $0) }, uniquingKeysWith: { first, _ in first })
         // A combination is its slots sorted, so sorting `shown` keeps its order.
         let saved = arrangements.arrangements.filter { $0.profile == arrangements.active }.map { entry in

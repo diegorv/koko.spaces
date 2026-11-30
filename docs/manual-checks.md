@@ -430,7 +430,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 - One row per display in `koko state`'s order, each with its name, its slot (`built-in` for the MacBook, the AW2724HF's slot or `unclassified`) and "· Main" on the main display.
 - The AW2724HF's row shows its UUID and `pbpaste` prints the same UUID; the MacBook's row has no UUID and no copy button.
 - After the unplug the AW2724HF's row goes away, and it comes back after the replug, without reopening the window. With the lid closed the MacBook's row goes away, and it comes back when the lid opens.
-- After step 5's remove the AW2724HF reads `unclassified` and the footer says "No active profile: koko profile use <name> chooses one"; after the `use` the rows show the noted profile's slots again and the footer goes away.
+- After step 5's remove the AW2724HF reads `unclassified` and the footer says "No active profile. Choose one on the Profiles page to name a display."; after the `use` the rows show the noted profile's slots again and the footer goes away.
 
 **Record:** what each row showed after each step, in the Comments of settings-profiles-ui Issue 01.
 
@@ -562,7 +562,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 - After step 7 the section reads `built-in,externo 01` and "Saved" again, with step 4's lines under it; under the buttons the only row is `externo 01`, with what step 6 saved.
 - In step 8 Replace saves nothing, since the combination is no longer the one the alert named: `koko log` has no `saveArrangement` line after the `observed … displays changed` line of the lid closing, and the second `koko arrangement list` shows both entries as the first did. The log is the proof: closing the lid applies the `externo 01` arrangement, so a save made then would store the same `shown`. If the alert closes by itself when the lid closes, note it; nothing is saved then either.
 - Step 9's alert reads "Remove the saved arrangement of built-in,externo 01?" and "Profile check16 forgets the workspace each display showed and every workspace's layout for this combination. No window moves."; Cancel keeps it, Remove makes it "Not saved" and its lines go away, with no `built-in,externo 01` row appearing under the buttons, and the `externo 01` row's remove asks the same for `externo 01` and removes it.
-- In step 10 `koko arrangement list` lists nothing for `check16`; the section's buttons are disabled, it has no row, and its footer reads "No active profile: koko profile use <name> or the picker above chooses one"; after the `use` it shows the noted profile's combination, and after the restore `koko rules` lists the rules noted in Setup.
+- In step 10 `koko arrangement list` lists nothing for `check16`; the section's buttons are disabled, it has no row, and its footer reads "No active profile. Choose one in the picker above."; after the `use` it shows the noted profile's combination, and after the restore `koko rules` lists the rules noted in Setup.
 
 **Record:** what the section, the alerts and the rows showed after each step, with the lid open and closed, in the Comments of settings-profiles-ui Issue 05.
 

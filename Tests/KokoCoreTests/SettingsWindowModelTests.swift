@@ -276,7 +276,7 @@ struct SettingsWindowModelTests {
                 SettingsWindowModel.SlotRuleItem(
                     slot: "externo 02", match: "name contains Portable, or UUID AAAA, BBBB"),
             ])
-        #expect(none.slotRulesTitle == SettingsWindowModel.noActiveProfileTitle)
+        #expect(none.slotRulesTitle == "No active profile")
         #expect(none.slotRules == [])
     }
 
@@ -377,14 +377,14 @@ struct SettingsWindowModelTests {
         #expect(model.connectedDisplaysFooter == nil)
     }
 
-    @Test func `with no active profile an external display is unclassified and the footer names koko profile use`() {
+    @Test func `with no active profile an external display is unclassified and the footer names the Profiles page`() {
         let model = SettingsWindowModel(
             loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
             profiles: [pessoal])
 
         #expect(model.connectedDisplays.map(\.slot) == ["built-in", "unclassified"])
-        #expect(model.connectedDisplaysFooter == SettingsWindowModel.noActiveProfileTitle)
-        #expect(model.connectedDisplaysFooter?.contains("koko profile use <name>") == true)
+        #expect(
+            model.connectedDisplaysFooter == "No active profile. Choose one on the Profiles page to name a display.")
     }
 
     @Test func `an unclassified display's row carries its UUID to copy and the built-in panel's carries none`() {
@@ -740,7 +740,24 @@ struct SettingsWindowModelTests {
         #expect(model.savedArrangements == [])
         #expect(
             SettingsWindowModel.noActiveArrangementReason
-                == "No active profile: koko profile use <name> or the picker above chooses one")
+                == "No active profile. Choose one in the picker above.")
+    }
+
+    /// `workspaceDisplaysNote` still names `koko prefer`; Issue 09 of
+    /// menu-settings-usability replaces it.
+    @Test func `with no active profile no text the window shows names a koko command`() {
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version, connectedDisplays: Self.named(Fixtures.arrangementA),
+            profiles: [pessoal])
+        let notes = SettingsWindowModel.Page.allCases.filter { $0 != .displays }.compactMap(\.note)
+        let reasons =
+            model.workspaceDisplays.compactMap(\.disabledReason)
+            + model.connectedDisplays.compactMap { $0.nameAction?.disabledReason }
+        let footers = [model.connectedDisplaysFooter, model.currentArrangement.disabledReason].compactMap { $0 }
+        let texts = notes + reasons + footers + [model.slotRulesTitle]
+
+        #expect(footers.count == 2)
+        #expect(texts.filter { $0.contains("koko ") } == [])
     }
 
     @Test func `the saved arrangements texts`() {

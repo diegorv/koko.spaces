@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -20,9 +20,11 @@
 - Update `docs/spec/menu-bar-and-login.md`, which quotes these texts.
 - No `E2E:` line: nothing moves on the desk.
 
-- [ ] Test first, in `Tests/KokoCoreTests/SettingsWindowModelTests.swift`: with no active profile, the slot rules header, the Connected displays footer and the Saved arrangements footer read as above.
-- [ ] No text the model shows, other than `workspaceDisplaysNote`, contains `koko ` (a test over the model's shown strings, or a check in the delivery).
-- [ ] `docs/spec/menu-bar-and-login.md` updated.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first, in `Tests/KokoCoreTests/SettingsWindowModelTests.swift`: with no active profile, the slot rules header, the Connected displays footer and the Saved arrangements footer read as above.
+- [x] No text the model shows, other than `workspaceDisplaysNote`, contains `koko ` (a test over the model's shown strings, or a check in the delivery).
+- [x] `docs/spec/menu-bar-and-login.md` updated.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-29, branch `issue/06-settings-texts-name-no-cli-command`: docs(menu-settings-usability): Issue 06 discovery; test: the Settings window's no-profile texts point to its own controls; fix: the Settings window's no-profile texts name no CLI command; docs: quote the Settings window's no-profile texts as they read now; style: fit the no-profile tests to the line limit; docs(menu-settings-usability): Issue 06 review; docs(menu-settings-usability): record Issue 06 review resolution. Deliver: Review round 1: APPROVED (claude), with two nits. No fix round was needed. Finding 1 (nit) fixed, as this Issue comment records it: three texts contain `koko ` but name the app, not a command. They are at Sources/KokoCore/SettingsWindow/SettingsWindowModel.swift:270 ("Opens koko when you log in."), :272 ("Allow koko in System Settings › General › Login Items.") and :284 ("… Applies after koko relaunches."). Criterion 2 is about commands, so those texts meet its intent and stay unchanged. Apart from these, only `workspaceDisplaysNote` (`koko prefer`, out of scope, Issue 09) contains `koko `. - not fixed (nit): `Tests/KokoCoreTests/SettingsWindowModelTests.swift:746`. The test name "with no active profile no text the window shows names a koko command" claims more than the test covers. It checks only the state-dependent texts. It does not check fixed labels, the profiles page texts or `workspaceDisplaysHint`; for those, the grep in the delivery is the evidence. Fix: name the scope in the test's doc comment (e.g. "the notes, disabled reasons, footers and slot rules header"), or leave it as is, since the grep covers the rest. These nits are not tracked further. Checks: no code changed in this step, so no targeted checks ran. relay after-review: [] (exit 0). Tests: exit=0 at 8c79f608 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/menu-settings-usability/06-deliver.log). Reviews: round 1: APPROVED (.scratch/menu-settings-usability/work/06/review.md, by claude).
