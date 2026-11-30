@@ -154,7 +154,7 @@ struct EngineProfilesTests {
 
         #expect(engine.settings.activeProfile == "trabalho")
         #expect(try onDisk().activeProfile == "trabalho")
-        #expect(hud.announcements == ["\(WorkspaceState.noSavedArrangementLine)\nProfile: trabalho (DELL P2725HE)"])
+        #expect(hud.announcements == ["Built-in + externo 01: no saved arrangement\nProfile: trabalho (DELL P2725HE)"])
 
         let relaunched = await launchedEngine(settings: try onDisk(), displays: [macBook])
         defer { relaunched.finish() }

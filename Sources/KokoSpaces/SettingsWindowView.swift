@@ -339,7 +339,7 @@ struct SettingsWindowView: View {
             ForEach(model.connectedDisplays, id: \.id) { row in
                 LabeledContent {
                     HStack {
-                        Text(row.slot)
+                        Text(DisplayNames.slot(row.slot))
                         if let action = row.nameAction {
                             Button(SettingsWindowModel.nameDisplayTitle) {
                                 guard let profile = model.activeProfile else { return }
@@ -409,7 +409,7 @@ struct SettingsWindowView: View {
                         set: { picked in prefer(picked, for: row.number) })
                 ) {
                     ForEach(row.slots, id: \.self) { slot in
-                        Text(slot ?? SettingsWindowModel.noPreferenceTitle).tag(slot)
+                        Text(slot.map(DisplayNames.slot) ?? SettingsWindowModel.noPreferenceTitle).tag(slot)
                     }
                 }
                 .disabled(row.disabledReason != nil)
@@ -625,24 +625,25 @@ struct SettingsWindowView: View {
         }
     }
 
-    /// A saved arrangements change waiting for its confirmation.
+    /// A saved arrangements change waiting for its confirmation, on the raw
+    /// `combination`, asked by its screen `title`.
     private enum ArrangementConfirmation {
         /// A save over the combination's saved arrangement.
-        case replace(profile: String, combination: String)
+        case replace(profile: String, combination: String, title: String)
         /// A remove, whose refusal shows under `control`.
-        case remove(profile: String, combination: String, control: ProfileControl)
+        case remove(profile: String, combination: String, title: String, control: ProfileControl)
 
         var question: String {
             switch self {
-            case .replace(_, let combination): SettingsWindowModel.replaceArrangementQuestion(combination)
-            case .remove(_, let combination, _): SettingsWindowModel.removeArrangementQuestion(combination)
+            case .replace(_, _, let title): SettingsWindowModel.replaceArrangementQuestion(title)
+            case .remove(_, _, let title, _): SettingsWindowModel.removeArrangementQuestion(title)
             }
         }
 
         var detail: String {
             switch self {
-            case .replace(let profile, _): SettingsWindowModel.replaceArrangementDetail(profile: profile)
-            case .remove(let profile, _, _): SettingsWindowModel.removeArrangementDetail(profile: profile)
+            case .replace(let profile, _, _): SettingsWindowModel.replaceArrangementDetail(profile: profile)
+            case .remove(let profile, _, _, _): SettingsWindowModel.removeArrangementDetail(profile: profile)
             }
         }
     }
@@ -662,14 +663,15 @@ struct SettingsWindowView: View {
             LabeledContent {
                 Text(current.status)
             } label: {
-                Text(current.combination)
+                Text(current.title)
                 arrangementSubtitle(shown: current.shown, savedLine: current.savedLine)
             }
             HStack {
                 Spacer()
                 Button(SettingsWindowModel.saveArrangementTitle) {
                     if current.isSaved, let profile = current.profile {
-                        confirmingArrangement = .replace(profile: profile, combination: current.combination)
+                        confirmingArrangement = .replace(
+                            profile: profile, combination: current.combination, title: current.title)
                     } else {
                         changeArrangement(.save, from: .arrangement)
                     }
@@ -682,7 +684,8 @@ struct SettingsWindowView: View {
                 Button(SettingsWindowModel.removeArrangementTitle) {
                     guard let profile = current.profile else { return }
                     confirmingArrangement = .remove(
-                        profile: profile, combination: current.combination, control: .arrangement)
+                        profile: profile, combination: current.combination, title: current.title,
+                        control: .arrangement)
                 }
                 .disabled(!current.canRemove)
             }
@@ -693,16 +696,16 @@ struct SettingsWindowView: View {
                     Button {
                         guard let profile = current.profile else { return }
                         confirmingArrangement = .remove(
-                            profile: profile, combination: item.combination,
+                            profile: profile, combination: item.combination, title: item.title,
                             control: .removeArrangement(item.combination))
                     } label: {
                         Image(systemName: "minus.circle")
                     }
                     .buttonStyle(.borderless)
-                    .help(SettingsWindowModel.removeArrangementLabel(item.combination))
-                    .accessibilityLabel(SettingsWindowModel.removeArrangementLabel(item.combination))
+                    .help(SettingsWindowModel.removeArrangementLabel(item.title))
+                    .accessibilityLabel(SettingsWindowModel.removeArrangementLabel(item.title))
                 } label: {
-                    Text(item.combination)
+                    Text(item.title)
                     arrangementSubtitle(shown: item.shown, savedLine: item.savedLine)
                 }
                 profileRefusalText(for: .removeArrangement(item.combination))
@@ -721,7 +724,7 @@ struct SettingsWindowView: View {
             presenting: confirmingArrangement
         ) { confirmation in
             switch confirmation {
-            case .replace(let profile, let combination):
+            case .replace(let profile, let combination, _):
                 Button(SettingsWindowModel.replaceArrangementButtonTitle, role: .destructive) {
                     // `.save` saves the combination connected now; a lid close or a
                     // cable pulled while the alert was open must not overwrite another
@@ -730,7 +733,7 @@ struct SettingsWindowView: View {
                     guard now.combination == combination, now.profile == profile else { return }
                     changeArrangement(.save, from: .arrangement)
                 }
-            case .remove(_, let combination, let control):
+            case .remove(_, let combination, _, let control):
                 Button(SettingsWindowModel.removeArrangementTitle, role: .destructive) {
                     changeArrangement(.remove(combination: combination), from: control)
                 }

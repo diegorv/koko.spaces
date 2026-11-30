@@ -423,11 +423,11 @@ struct SettingsWindowModelTests {
         #expect(model.connectedDisplays.map(\.uuid) == [nil, "D4E2A7C9-3B5F-4A1E-8C6D-0F9B7E5A3C21"])
     }
 
-    @Test func `a display macOS has not named yet reads by its key`() {
+    @Test func `a display macOS has not named yet reads Unnamed display, never its key`() {
         let model = SettingsWindowModel(
             loginItem: .notRegistered, version: version, connectedDisplays: [Fixtures.arrangementA[1]])
 
-        #expect(model.connectedDisplays.map(\.name) == [Fixtures.externalID.key])
+        #expect(model.connectedDisplays.map(\.name) == ["Unnamed display"])
     }
 
     @Test func `the connected displays section's texts`() {
@@ -681,6 +681,7 @@ struct SettingsWindowModelTests {
         let current = arrangementsModel(active: "pessoal", entries: [saved("casa", both)]).currentArrangement
 
         #expect(current.combination == both)
+        #expect(current.title == "Built-in + externo 01")
         #expect(current.status == "Not saved")
         #expect(current.canSave)
         #expect(!current.canApply)
@@ -707,7 +708,7 @@ struct SettingsWindowModelTests {
 
         #expect(
             model.savedArrangements == [
-                SettingsWindowModel.SavedArrangementItem(combination: "externo 01", shown: [])
+                SettingsWindowModel.SavedArrangementItem(combination: "externo 01", title: "externo 01", shown: [])
             ])
         #expect(arrangementsModel(active: "casa", entries: [saved("pessoal", both)]).savedArrangements == [])
     }
@@ -771,13 +772,14 @@ struct SettingsWindowModelTests {
             workspace(id: 10, number: 1, name: "Workspace 1"), workspace(id: 14, number: 5, name: "Workspace 5"),
         ])
 
-        #expect(rows.map(\.shown) == [["Alienware: Workspace 1", "built-in: Workspace 5"]])
+        #expect(rows.map(\.title) == ["Alienware + Built-in"])
+        #expect(rows.map(\.shown) == [["Alienware: Workspace 1", "Built-in: Workspace 5"]])
     }
 
     @Test func `a row reads a workspace's title now, and one deleted since as deleted workspace`() {
         let rows = homeRows([workspace(id: 10, number: 1, name: "Code")])
 
-        #expect(rows.map(\.shown) == [["Alienware: 1 · Code", "built-in: deleted workspace"]])
+        #expect(rows.map(\.shown) == [["Alienware: 1 · Code", "Built-in: deleted workspace"]])
         #expect(SettingsWindowModel.deletedWorkspaceTitle == "deleted workspace")
     }
 
@@ -800,8 +802,8 @@ struct SettingsWindowModelTests {
         #expect(
             model.workspaceDisplaysArrangement
                 == SettingsWindowModel.DisplaysArrangementItem(
-                    title: "Alienware,built-in has a saved arrangement. It decides what each display shows:",
-                    shown: ["Alienware: Workspace 2", "built-in: Workspace 5"]))
+                    title: "Alienware + Built-in has a saved arrangement. It decides what each display shows:",
+                    shown: ["Alienware: Workspace 2", "Built-in: Workspace 5"]))
     }
 
     @Test func `with the combination not saved the displays line says so, and with no profile there is none`() {
@@ -816,10 +818,28 @@ struct SettingsWindowModelTests {
         #expect(arrangementsModel(active: nil, entries: [saved("pessoal", both)]).workspaceDisplaysArrangement == nil)
     }
 
+    @Test func `with the AW2724HF main the connected combination reads in reading order, not sorted`() {
+        let entry = CommandReply.SavedArrangementEntry(
+            profile: "pessoal", combination: both, shown: ["built-in": 14, "externo 01": 10], workspaces: [10, 14])
+        let model = SettingsWindowModel(
+            loginItem: .notRegistered, version: version,
+            workspaces: [
+                workspace(id: 10, number: 1, name: "Workspace 1"), workspace(id: 14, number: 5, name: "Workspace 5"),
+            ],
+            connectedDisplays: Self.named(Fixtures.arrangementB), profiles: [pessoal], activeProfile: "pessoal",
+            arrangements: CommandReply.ArrangementsListing(active: "pessoal", combination: both, arrangements: [entry]))
+
+        #expect(model.currentArrangement.title == "externo 01 + Built-in")
+        #expect(model.currentArrangement.shown == ["externo 01: Workspace 1", "Built-in: Workspace 5"])
+        #expect(
+            model.workspaceDisplaysArrangement?.title
+                == "externo 01 + Built-in has a saved arrangement. It decides what each display shows:")
+    }
+
     @Test func `the displays line's slots read as the Profiles page's rows, renamed and deleted workspaces included`() {
         let model = homeBothModel([workspace(id: 10, number: 2, name: "Code")])
 
-        #expect(model.workspaceDisplaysArrangement?.shown == ["Alienware: 2 · Code", "built-in: deleted workspace"])
+        #expect(model.workspaceDisplaysArrangement?.shown == ["Alienware: 2 · Code", "Built-in: deleted workspace"])
         #expect(model.workspaceDisplaysArrangement?.shown == model.currentArrangement.shown)
     }
 

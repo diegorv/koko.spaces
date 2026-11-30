@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -14,11 +14,13 @@
 - The HUD line is `WorkspaceState.noSavedArrangementLine`. Update `docs/spec/displays.md` where it quotes it.
 - Later Issues (05, 06, 07) use this for every new text; this Issue changes only the texts that exist now.
 
-- [ ] Test first: `built-in` reads `Built-in`, `Alienware` stays `Alienware`, and the combination `Alienware,built-in` with the AW2724HF as main reads `Alienware + Built-in`.
-- [ ] Test first: a connected display macOS has not named reads `Unnamed display`, and so does a stored combination part that is an unclassified display's key; a duplicate-rule slot such as `Alienware#0` reads as written.
-- [ ] Test first: the status menu's profile row and the Settings window's saved arrangement rows use the new texts.
-- [ ] Test first: a display change to a combination with no saved arrangement announces `Alienware + Built-in: no saved arrangement`.
-- [ ] `docs/spec/displays.md` and `docs/spec/menu-bar-and-login.md` updated.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: `built-in` reads `Built-in`, `Alienware` stays `Alienware`, and the combination `Alienware,built-in` with the AW2724HF as main reads `Alienware + Built-in`.
+- [x] Test first: a connected display macOS has not named reads `Unnamed display`, and so does a stored combination part that is an unclassified display's key; a duplicate-rule slot such as `Alienware#0` reads as written.
+- [x] Test first: the status menu's profile row and the Settings window's saved arrangement rows use the new texts.
+- [x] Test first: a display change to a combination with no saved arrangement announces `Alienware + Built-in: no saved arrangement`.
+- [x] `docs/spec/displays.md` and `docs/spec/menu-bar-and-login.md` updated.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-30, branch `issue/01-display-names-and-combinations-read-as-the-owner-sees-them`: chore(scratch): re-check Issue 01 discovery against the worktree; feat: screen names for slots, displays and combinations; style: format the display names tests; feat: status menu and Settings show display names and combinations; feat: HUD names the combination with no saved arrangement in English; docs: screen names for displays and combinations in the specs and manual checks; chore(scratch): review Issue 01; fix: screen names in the menu Save HUD, profile HUD and connected displays; chore(scratch): resolve review of Issue 01; chore(scratch): re-review Issue 01, round 2. Deliver: Review round 1 (claude): APPROVED with 4 minor findings and 1 nit. This fix round handled them. 1. minor, fixed: a new SettingsWindowModelTests case connects arrangement B with built-in,externo 01 saved. It expects the title `externo 01 + Built-in`, the shown lines in that order, and the Displays line under the same title. A mutation (connected: [] in SettingsWindowModel) makes it fail. 2. minor, fixed in part: the menu Save HUD now says `Saved the arrangement of Built-in + externo 01 in profile …`. Engine.saveArrangementFromMenu builds that line with CommandResolver.savedArrangementLine and combinationTitle. The CLI message is unchanged and uses the same function. The Settings refusals still use the CLI text: they appear only in a race, because Apply is offered only for the connected combination and Remove only for a saved row. Updated EngineArrangementTests, docs/spec/menu-bar-and-login.md and manual checks 16 and 17. 3. minor, fixed: the profile-choice HUD and the Connected displays row now use DisplayNames.display(_:slot: nil), so a display macOS has not named reads `Unnamed display` instead of its key. Added a new ProfileChoiceTests case and changed the Settings unnamed-row expectation. Updated docs/spec/displays.md and menu-bar-and-login.md. 4. minor, rejected: displayTitle(_:) stays. It is small and tested, and the pre-written discoveries of Issues 05, 06 and 07 call it. It also does not fit finding 3: that HUD line is built before the new displays are adopted, and the row shows the slot in a separate column. 5. nit, fixed (docs): docs/manual-checks.md lines 526, 559, 563 and 566 now quote `Built-in` / `Built-in + externo 01`. Checks: typecheck exit 0. SettingsWindowModelTests 66/66, ProfileChoiceTests 16/16, EngineArrangementTests 15/15, CommandResolverTests 103/103, EngineProfilesTests 19/19. Not checked: the real menu HUD on hardware. Two other screen HUD lines still fall back to a display key: "moved to <display>" in send-and-hotkeys and "<display> now shows" in cli.md. The review did not flag them, and I left them as they are. Tests: exit=0 at 1265efcc (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/settings-ux-redesign/01-deliver.log). Reviews: round 1: APPROVED (.scratch/settings-ux-redesign/work/01/review.md, by claude); round 2: APPROVED (.scratch/settings-ux-redesign/work/01/review-2.md, by claude).

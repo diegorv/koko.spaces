@@ -60,7 +60,7 @@ struct ProfileChoiceTests {
         state.handle(.observed(Fixtures.observation(displays: displays, apps: apps, isSessionLocked: isSessionLocked)))
             .compactMap { effect -> String? in
                 guard case .announce(let text) = effect else { return nil }
-                let lines = text.split(separator: "\n").filter { $0 != WorkspaceState.noSavedArrangementLine }
+                let lines = text.split(separator: "\n").filter { !$0.hasSuffix(": no saved arrangement") }
                 return lines.isEmpty ? nil : lines.joined(separator: "\n")
             }
     }
@@ -98,6 +98,15 @@ struct ProfileChoiceTests {
         #expect(observe([panel, dell, portable], in: &state) == [])
         #expect(observe([panel], in: &state) == [])
         #expect(state.activeProfile == "trabalho")
+    }
+
+    @Test func `a profile chosen by a display macOS has not named announces it as Unnamed display`() {
+        let unnamed = Self.display("7C1D2E3F-4A5B-4C6D-8E7F-9A0B1C2D3E4F", x: 1512, name: nil)
+        let viagem = DisplayProfile(name: "viagem", rules: [SlotRule(slot: "externo 03", uuids: [unnamed.id.uuid])])
+        var state = Fixtures.launchedState(displays: [panel])
+        _ = state.handle(.displayProfilesChanged(profiles: profiles + [viagem], active: "casa"))
+
+        #expect(observe([panel, unnamed], in: &state) == ["Profile: viagem (Unnamed display)"])
     }
 
     @Test func `plugging in the DELL while trabalho is active announces nothing`() {

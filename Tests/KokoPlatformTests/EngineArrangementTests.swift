@@ -279,7 +279,9 @@ struct EngineArrangementTests {
         #expect(try await written(by: engine) == byWindow)
         #expect(engine.state.savedArrangements == byWindow)
         #expect(
-            hud.announcements == ["Saved the arrangement of \(both) in profile trabalho\nApp rules: 1 from the desk"])
+            hud.announcements == [
+                "Saved the arrangement of Built-in + externo 01 in profile trabalho\nApp rules: 1 from the desk"
+            ])
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -299,7 +301,8 @@ struct EngineArrangementTests {
         #expect(
             hud.announcements
                 == Array(
-                    repeating: "Saved the arrangement of \(both) in profile trabalho\nApp rules: 1 from the desk",
+                    repeating:
+                        "Saved the arrangement of Built-in + externo 01 in profile trabalho\nApp rules: 1 from the desk",
                     count: 2))
     }
 

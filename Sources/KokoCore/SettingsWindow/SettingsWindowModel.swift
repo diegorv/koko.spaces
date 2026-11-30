@@ -170,7 +170,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// One connected display on the Displays page.
     package struct ConnectedDisplayItem: Hashable, Sendable {
         package let id: DisplayID
-        /// The name macOS gives the display, else its display key.
+        /// The name macOS gives the display, else `DisplayNames.unnamed`.
         package let name: String
         /// `built-in` for the Mac's own panel, else the slot of the active
         /// profile's rule it matches, else `unclassified`.
@@ -235,6 +235,9 @@ package struct SettingsWindowModel: Equatable, Sendable {
         package let profile: String?
         /// `WorkspaceState.combination`, such as `built-in,externo 01`.
         package let combination: String
+        /// `combination` as the screen shows it (`DisplayNames.combination`),
+        /// such as `Built-in + externo 01`.
+        package let title: String
         package let isSaved: Bool
         /// The saved arrangement's `SavedArrangementItem.shown`; none when not saved.
         package let shown: [String]
@@ -242,10 +245,12 @@ package struct SettingsWindowModel: Equatable, Sendable {
         package let savedLine: String?
 
         package init(
-            profile: String?, combination: String, isSaved: Bool, shown: [String] = [], savedLine: String? = nil
+            profile: String?, combination: String, title: String, isSaved: Bool, shown: [String] = [],
+            savedLine: String? = nil
         ) {
             self.profile = profile
             self.combination = combination
+            self.title = title
             self.isSaved = isSaved
             self.shown = shown
             self.savedLine = savedLine
@@ -280,17 +285,21 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// which its row removes.
     package struct SavedArrangementItem: Hashable, Sendable {
         package let combination: String
-        /// One line per slot, in the combination's order: `<slot>: <title>`,
-        /// such as `built-in: 5 · Music`, by the workspace's number and name
-        /// now, or `<slot>: deleted workspace`.
+        /// `combination` as the screen shows it (`DisplayNames.combination`),
+        /// such as `Alienware + Built-in`.
+        package let title: String
+        /// One line per slot, in `title`'s order: `<slot>: <title>`, the slot
+        /// as `title` names it, such as `Built-in: 5 · Music`, by the
+        /// workspace's number and name now, or `<slot>: deleted workspace`.
         package let shown: [String]
         /// The line under `shown`: `Saved <date and time>`, in the system's
         /// medium date and short time style and the local time zone; nil
         /// for a save from before saves were stamped.
         package let savedLine: String?
 
-        package init(combination: String, shown: [String], savedLine: String? = nil) {
+        package init(combination: String, title: String, shown: [String], savedLine: String? = nil) {
             self.combination = combination
+            self.title = title
             self.shown = shown
             self.savedLine = savedLine
         }
@@ -531,7 +540,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// profile, when the section's footer says why the pickers are disabled.
     package var workspaceDisplaysArrangement: DisplaysArrangementItem? {
         guard currentArrangement.profile != nil else { return nil }
-        let combination = currentArrangement.combination
+        let combination = currentArrangement.title
         return currentArrangement.isSaved
             ? DisplaysArrangementItem(
                 title: Self.displaysSavedArrangementTitle(combination), shown: currentArrangement.shown)
@@ -619,19 +628,22 @@ package struct SettingsWindowModel: Equatable, Sendable {
                     disabledReason: profile == nil ? Self.noActiveProfileReason : nil)
                 : nil
             return ConnectedDisplayItem(
-                id: display.id, name: display.name ?? display.id.key,
+                id: display.id, name: DisplayNames.display(display, slot: nil),
                 slot: slots[display.id] ?? SlotRule.unclassified, isMain: display.isMain,
                 uuid: display.isBuiltIn ? nil : display.id.uuid, nameAction: nameAction)
         }
         connectedDisplaysFooter = profile == nil ? Self.noActiveProfileReason : nil
         let byID = Dictionary(workspaces.map { ($0.id.rawValue, $0) }, uniquingKeysWith: { first, _ in first })
-        // A combination is its slots sorted, so sorting `shown` keeps its order.
         let saved = arrangements.arrangements.filter { $0.profile == arrangements.active }.map { entry in
-            SavedArrangementItem(
+            let parts = DisplayNames.parts(entry.combination, connected: connectedDisplays, slots: slots)
+            return SavedArrangementItem(
                 combination: entry.combination,
-                shown: entry.shown.sorted { $0.key < $1.key }.map { slot, id in
-                    let title = byID[id].map { StatusMenuModel.title(number: $0.number, name: $0.name) }
-                    return "\(slot): \(title ?? Self.deletedWorkspaceTitle)"
+                title: DisplayNames.combination(entry.combination, connected: connectedDisplays, slots: slots),
+                shown: parts.compactMap { part in
+                    entry.shown[part.key].map { id in
+                        let title = byID[id].map { StatusMenuModel.title(number: $0.number, name: $0.name) }
+                        return "\(part.name): \(title ?? Self.deletedWorkspaceTitle)"
+                    }
                 },
                 savedLine: entry.savedAt.map {
                     "Saved " + DateFormatter.localizedString(from: $0, dateStyle: .medium, timeStyle: .short)
@@ -639,7 +651,9 @@ package struct SettingsWindowModel: Equatable, Sendable {
         }
         let connected = saved.first { $0.combination == arrangements.combination }
         currentArrangement = CurrentArrangementItem(
-            profile: arrangements.active, combination: arrangements.combination, isSaved: connected != nil,
+            profile: arrangements.active, combination: arrangements.combination,
+            title: DisplayNames.combination(arrangements.combination, connected: connectedDisplays, slots: slots),
+            isSaved: connected != nil,
             shown: connected?.shown ?? [], savedLine: connected?.savedLine)
         savedArrangements = saved.filter { $0.combination != arrangements.combination }
     }

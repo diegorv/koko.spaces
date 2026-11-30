@@ -966,7 +966,7 @@ package enum CommandResolver {
                 Resolved(
                     events: [.saveArrangement(at: time)] + change.events,
                     messages: [
-                        "Saved the arrangement of \(current) in profile \(profile)",
+                        savedArrangementLine(current, profile: profile),
                         "App rules: \(newRules.count) from the desk" + (removed > 0 ? ", \(removed) removed" : ""),
                     ], resolution: change.resolution))
         case .apply(let named):
@@ -1006,6 +1006,13 @@ package enum CommandResolver {
             CommandReply.SavedArrangementDetail(
                 saved, profile: profile, combination: combination, in: state, appName: appName)
         }
+    }
+
+    /// The first message of `koko arrangement save`, naming `combination`
+    /// in `profile`; the status menu's Save shows it with the combination's
+    /// screen title (`WorkspaceState.combinationTitle`).
+    package static func savedArrangementLine(_ combination: String, profile: String) -> String {
+        "Saved the arrangement of \(combination) in profile \(profile)"
     }
 
     private static let noActiveProfile = "no active profile; koko profile use <name> chooses one"

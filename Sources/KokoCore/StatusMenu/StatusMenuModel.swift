@@ -64,7 +64,7 @@ package struct StatusMenuModel: Equatable, Sendable {
         /// window back until the next switch (story 61).
         case showAll
         /// A disabled line naming the active profile and the connected
-        /// combination, as "Profile: pessoal (built-in,externo 01)", or
+        /// combination, as "Profile: pessoal (Built-in + externo 01)", or
         /// "No active profile".
         case activeProfile(title: String)
         /// "Save Arrangement", or "Replace Saved Arrangement" when the
@@ -269,7 +269,8 @@ package struct StatusMenuModel: Equatable, Sendable {
                 isEnabled: state.workspaces.count > state.displays.count),
             .arrangeWorkspace, .showAll,
             .activeProfile(
-                title: state.activeProfile.map { "Profile: \($0) (\(state.combination))" } ?? Self.noActiveProfileTitle),
+                title: state.activeProfile.map { "Profile: \($0) (\(state.combinationTitle))" }
+                    ?? Self.noActiveProfileTitle),
             .saveArrangement(
                 title: state.savedArrangement == nil ? Self.saveArrangementTitle : Self.replaceArrangementTitle,
                 isEnabled: state.activeProfile != nil),

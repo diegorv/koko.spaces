@@ -1,6 +1,6 @@
 # Issue 01 discovery: display names and combinations read as the owner sees them
 
-Pre-written on 2026-11-30 against main at 7d2af8c6. Line numbers are from that commit; re-check them in the worktree, earlier Issues may have moved them.
+Pre-written on 2026-11-30 against main at 7d2af8c6; re-checked at c0daea16 (no code changed in between, the line numbers hold).
 
 Blocked by none; nothing of this feature is built yet. The raw `combination` stays the key everywhere (state, settings, `ArrangementsListing`, Engine arguments, `ForEach` ids), so the screen text is always a separate value next to it.
 
@@ -38,5 +38,5 @@ Blocked by none; nothing of this feature is built yet. The raw `combination` sta
 - Default: duplicate-rule slots (`externo 01#0`) and stored unclassified keys read as written; a slot name containing `,` splits wrongly, as the stored join already does.
 - Default: the menu's Save HUD keeps "Saved the arrangement of built-in,externo 01 ..." (`CommandResolver` message shared with the CLI, `Engine+Menu.swift:17` `saveArrangementFromMenu`); the Issue keeps CLI output raw. Tell the owner in review.
 - The Connected displays slot and the preferred-slot picker labels (`SettingsWindowView.swift:342`, `:412`) are mapped in the view, so no model test covers them (`ConnectedDisplayItem.slot`, `WorkspaceDisplayItem.slots` stay raw for `koko prefer`); manual checks 12 and 15 do.
-- `Display.name == ""` prints an empty part, as `ConnectedDisplayItem.name` does today; kept per the Issue's note.
+- Default: a `Display.name` of `""` reads `Unnamed display`, as nil does (`SlotRule.slots` treats both as not known yet).
 - Not checked by hand: the menu row, the Settings pages and the plug/unplug HUD on the real displays (manual checks 12, 15, 16, 17, 20; menu and window via `agent-desktop`, the plug and lid steps need the owner).

@@ -2,8 +2,11 @@ import Foundation
 
 extension WorkspaceState {
     /// The HUD line of a display change to a combination the active profile
-    /// has no saved arrangement for, in the owner's words.
-    package static let noSavedArrangementLine = "combinação nova, sem arranjo salvo"
+    /// has no saved arrangement for, naming it as the screen shows it
+    /// (`combinationTitle`), such as `Alienware + Built-in: no saved arrangement`.
+    package static func noSavedArrangementLine(_ combination: String) -> String {
+        "\(combination): no saved arrangement"
+    }
 
     /// What was saved for the active profile and the connected combination;
     /// nil with none, or with no active profile.
@@ -69,11 +72,11 @@ extension WorkspaceState {
     /// arrangement of the new combination is restored (`restore(_:)`), and
     /// the re-assert that follows the change moves the windows. Returns the
     /// HUD line: the workspaces skipped, or with nothing saved there
-    /// `noSavedArrangementLine`, and then nothing moves but what a display
+    /// `noSavedArrangementLine(_:)`, and then nothing moves but what a display
     /// change moves. Nil with no active profile, or nothing skipped.
     mutating func restoreSavedArrangementOnDisplayChange() -> String? {
         guard activeProfile != nil else { return nil }
-        guard let saved = savedArrangement else { return Self.noSavedArrangementLine }
+        guard let saved = savedArrangement else { return Self.noSavedArrangementLine(combinationTitle) }
         let lines = restore(saved)
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }

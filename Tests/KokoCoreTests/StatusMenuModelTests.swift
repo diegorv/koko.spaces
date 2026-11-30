@@ -578,12 +578,14 @@ struct StatusMenuModelTests {
 
     private let both = "built-in,externo 01"
 
-    /// The launch on arrangement A, the MacBook's panel built in and the
-    /// AW2724HF `externo 01` in `pessoal`, with `active` the active profile;
-    /// `saved` saves the desk for it first. With none, `pessoal` has no rule,
-    /// so the displays choose no profile.
-    private func profileState(active: String?, saved: Bool = false) -> WorkspaceState {
-        let displays = Fixtures.arrangementA.map { display in
+    /// The launch on `displays` (arrangement A unless given), the MacBook's
+    /// panel built in and the AW2724HF `externo 01` in `pessoal`, with
+    /// `active` the active profile; `saved` saves the desk for it first.
+    /// With none, `pessoal` has no rule, so the displays choose no profile.
+    private func profileState(
+        active: String?, saved: Bool = false, displays: [Display] = Fixtures.arrangementA
+    ) -> WorkspaceState {
+        let displays = displays.map { display in
             var display = display
             display.isBuiltIn = display.id == Fixtures.macBookID
             display.name = display.isBuiltIn ? "Built-in Retina Display" : "AW2724HF"
@@ -611,9 +613,16 @@ struct StatusMenuModelTests {
 
         #expect(
             profileItems(state) == [
-                .activeProfile(title: "Profile: pessoal (built-in,externo 01)"),
+                .activeProfile(title: "Profile: pessoal (Built-in + externo 01)"),
                 .saveArrangement(title: "Save Arrangement", isEnabled: true), .profiles,
             ])
+    }
+
+    @Test func `the profile line names the displays in reading order, the main one first`() {
+        let state = profileState(active: "pessoal", displays: Fixtures.arrangementB)
+        #expect(state.combination == both)
+
+        #expect(profileItems(state).first == .activeProfile(title: "Profile: pessoal (externo 01 + Built-in)"))
     }
 
     @Test func `with the combination saved the item reads Replace Saved Arrangement`() {
@@ -622,7 +631,7 @@ struct StatusMenuModelTests {
 
         #expect(
             profileItems(state) == [
-                .activeProfile(title: "Profile: pessoal (built-in,externo 01)"),
+                .activeProfile(title: "Profile: pessoal (Built-in + externo 01)"),
                 .saveArrangement(title: "Replace Saved Arrangement", isEnabled: true), .profiles,
             ])
     }

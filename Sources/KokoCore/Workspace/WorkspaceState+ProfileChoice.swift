@@ -23,6 +23,6 @@ extension WorkspaceState {
             chosen.name != activeProfile
         else { return nil }
         activeProfile = chosen.name
-        return "Profile: \(chosen.name) (\(chosen.display.name ?? chosen.display.id.key))"
+        return "Profile: \(chosen.name) (\(DisplayNames.display(chosen.display, slot: nil)))"
     }
 }

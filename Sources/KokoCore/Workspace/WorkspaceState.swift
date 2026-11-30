@@ -143,6 +143,21 @@ package struct WorkspaceState: Equatable, Sendable {
         slotKeys.values.sorted().joined(separator: ",")
     }
 
+    /// `combination` as the screen shows it: the connected displays in
+    /// reading order joined by ` + `, such as `Alienware + Built-in`
+    /// (`DisplayNames.combination`).
+    package var combinationTitle: String {
+        DisplayNames.combination(combination, connected: displaysInReadingOrder, slots: slots)
+    }
+
+    /// The connected display `id` as the screen shows it
+    /// (`DisplayNames.display(_:slot:)`); `DisplayNames.unnamed` when it is
+    /// not connected.
+    package func displayTitle(_ id: DisplayID) -> String {
+        guard let display = displays.first(where: { $0.id == id }) else { return DisplayNames.unnamed }
+        return DisplayNames.display(display, slot: slots[id])
+    }
+
     /// The slot of each connected display (`slots`), an unclassified one by
     /// its display key: what a saved arrangement names a display by.
     package var slotKeys: [DisplayID: String] {

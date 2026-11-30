@@ -13,11 +13,14 @@ extension Engine {
     /// one without asking and replacing the app rules with the desk's. The
     /// HUD announces the outcome: the CLI's messages, "Saved the arrangement
     /// of ... in profile ..." and "App rules: ... from the desk", one per
-    /// line, or the refusal's text.
+    /// line, the first naming the combination as the screen does
+    /// (`combinationTitle`), or the refusal's text.
     package func saveArrangementFromMenu() async {
         let reply = await arrangementReply(app: "", action: .save, isDryRun: false, ifRevision: nil)
         switch reply.outcome {
-        case .mutation(let mutation): hud.announce(mutation.messages.joined(separator: "\n"))
+        case .mutation(let mutation):
+            let saved = CommandResolver.savedArrangementLine(state.combinationTitle, profile: state.activeProfile ?? "")
+            hud.announce(([saved] + mutation.messages.dropFirst()).joined(separator: "\n"))
         case .failure(let failure, _, _): hud.announce(failure.message)
         case .ping, .state, .templates, .rules, .profiles, .arrangements, .arrangement: break
         }

@@ -42,7 +42,6 @@ struct SavedArrangementTests {
     ]
 
     private let both = "built-in,externo 01"
-    private let newCombination = "combinação nova, sem arranjo salvo"
     private let terminalKey = WindowKey(rawValue: 1)
     private let notesKey = WindowKey(rawValue: 2)
 
@@ -130,7 +129,7 @@ struct SavedArrangementTests {
         _ = state.handle(.createWorkspace(name: "Later", display: dell.id))
         expectInvariantsHold(state)
 
-        #expect(announcements(observe([panel], in: &state)) == [newCombination])
+        #expect(announcements(observe([panel], in: &state)) == ["Built-in: no saved arrangement"])
         // On the panel alone: another layout again, and the DELL's workspace shown here.
         _ = state.handle(.applyTemplate(BuiltInTemplates.all[5], to: onPanel))
         _ = state.handle(.switchTo(onDell, display: panel.id))
@@ -235,6 +234,24 @@ struct SavedArrangementTests {
             state.workspaces[home].variants[0].arrangements[configuration]?.zoneLayout == saved.arrangement.zoneLayout)
     }
 
+    @Test func `the HUD names a combination with no saved arrangement by its displays in reading order`() {
+        let home = DisplayProfile(name: "home", rules: [SlotRule(slot: "Alienware", nameContains: "AW")])
+        var state = state([panel], active: "home", profiles: [home])
+        var awMain = aw
+        awMain.isMain = true
+        awMain.frame = Frame(x: 0, y: 0, width: 1920, height: 1080)
+        awMain.visibleFrame = Frame(x: 0, y: 30, width: 1920, height: 1050)
+        var panelBelow = panel
+        panelBelow.isMain = false
+        panelBelow.frame = Frame(x: 242, y: 1080, width: 1512, height: 982)
+        panelBelow.visibleFrame = Frame(x: 242, y: 1080, width: 1512, height: 949)
+
+        let effects = observe([awMain, panelBelow], in: &state, apps: [apps[0]])
+
+        #expect(state.combination == "Alienware,built-in")
+        #expect(announcements(effects) == ["Alienware + Built-in: no saved arrangement"])
+    }
+
     @Test func `a combination with no saved arrangement moves no window, and the HUD says so once`() {
         var state = state([panel])
         let onPanel = state.shownID(on: panel.id)
@@ -242,7 +259,7 @@ struct SavedArrangementTests {
 
         let effects = observe([panel, dell], in: &state, apps: [apps[0]])
 
-        #expect(announcements(effects) == [newCombination])
+        #expect(announcements(effects) == ["Built-in + externo 01: no saved arrangement"])
         #expect(state.desk.shown[panel.id] == onPanel)
         for case .restore(let key, _, let frame) in effects {
             #expect(before[key]?.visibility == .shown(frame: frame))
