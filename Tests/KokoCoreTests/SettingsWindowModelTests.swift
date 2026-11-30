@@ -310,7 +310,7 @@ struct SettingsWindowModelTests {
     @Test func `the apps and workspace displays notes, and the switch toggle`() {
         #expect(
             SettingsWindowModel.appsNote
-                == "A new window of each app joins its workspace without switching to it. Turn on Switch to its workspace to show that workspace and focus the window. Saving an arrangement replaces these rules with the apps on the desk."
+                == "A new window of each app joins its workspace without switching to it. Turn on Switch to its workspace to show that workspace and focus the window. Saving an arrangement updates the rules of the apps on the desk."
         )
         #expect(SettingsWindowModel.switchToggleTitle == "Switch to its workspace")
         #expect(
@@ -904,7 +904,7 @@ struct SettingsWindowModelTests {
                 == "Replace the saved arrangement of built-in,externo 01?")
         #expect(
             SettingsWindowModel.replaceArrangementDetail(profile: "pessoal")
-                == "The desk as it is now replaces what profile pessoal saved for this combination, and the app rules become the desk's."
+                == "The desk as it is now replaces what profile pessoal saved for this combination, and the rules of the apps on the desk are updated."
         )
         #expect(SettingsWindowModel.replaceArrangementButtonTitle == "Replace")
         #expect(

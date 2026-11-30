@@ -10,7 +10,7 @@ extension Engine {
 
     /// The menu's Save Arrangement: `koko arrangement save` on the path the
     /// Settings window's Save takes (`arrangementReply`), replacing a saved
-    /// one without asking and replacing the app rules with the desk's. The
+    /// one without asking and updating the rules of the apps on the desk. The
     /// HUD announces the outcome: the CLI's messages, "Saved the arrangement
     /// of ... in profile ..." and "App rules: ... from the desk", one per
     /// line, the first naming the combination as the screen does

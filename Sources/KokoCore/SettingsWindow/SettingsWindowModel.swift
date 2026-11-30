@@ -335,7 +335,7 @@ package struct SettingsWindowModel: Equatable, Sendable {
     /// The save on quit writes no rule, so the last sentence names only the
     /// saves a person makes (menu, Settings window, `koko arrangement save`).
     package static let appsNote =
-        "A new window of each app joins its workspace without switching to it. Turn on Switch to its workspace to show that workspace and focus the window. Saving an arrangement replaces these rules with the apps on the desk."
+        "A new window of each app joins its workspace without switching to it. Turn on Switch to its workspace to show that workspace and focus the window. Saving an arrangement updates the rules of the apps on the desk."
     /// The title of a rule's toggle for `AppRule.switch`.
     package static let switchToggleTitle = "Switch to its workspace"
     /// What VoiceOver reads for a rule's workspace picker and toggle; every
@@ -420,8 +420,8 @@ package struct SettingsWindowModel: Equatable, Sendable {
         "Replace the saved arrangement of \(combination)?"
     }
     package static func replaceArrangementDetail(profile: String) -> String {
-        "The desk as it is now replaces what profile \(profile) saved for this combination, and the app rules become "
-            + "the desk's."
+        "The desk as it is now replaces what profile \(profile) saved for this combination, and the rules of the "
+            + "apps on the desk are updated."
     }
     package static let replaceArrangementButtonTitle = "Replace"
     package static func removeArrangementQuestion(_ combination: String) -> String {

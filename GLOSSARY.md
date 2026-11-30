@@ -73,7 +73,7 @@ An app a variant names for one of its zones, per display configuration. Seats ch
 _Avoid_: slot, pin, preset (alone)
 
 **App rule**:
-An app's bundle id and a workspace number, kept in `settings.json`: a new window of that app joins that workspace instead of the one shown where it opened, without switching any display or taking the keyboard (shown on another display, it moves there; hidden, it is parked). A rule with `switch` also switches a display to that workspace and gives the window the keyboard. It never moves a window koko already tracks. A rule wins over a seat: a ruled app's new window is never moved by a seat elsewhere. Set on the Apps page or by `koko rule-set`, and replaced at every save of an arrangement by the rules the desk gives: one per app whose windows are all in one numbered workspace.
+An app's bundle id and a workspace number, kept in `settings.json`: a new window of that app joins that workspace instead of the one shown where it opened, without switching any display or taking the keyboard (shown on another display, it moves there; hidden, it is parked). A rule with `switch` also switches a display to that workspace and gives the window the keyboard. It never moves a window koko already tracks. A rule wins over a seat: a ruled app's new window is never moved by a seat elsewhere. Set on the Apps page or by `koko rule-set`, and updated at every save of an arrangement by the rules the desk gives: one per app whose windows are all in one numbered workspace; the rules of other apps (not running, or split across workspaces) are kept.
 _Avoid_: window rule, on-window-detected, home workspace
 
 **Placement**:
@@ -105,7 +105,7 @@ Everything a variant remembers for one display configuration: its zone layout an
 _Avoid_: layout (alone), setup, scene
 
 **Saved arrangement**:
-The desk `koko arrangement save` saved for one profile and one combination: the workspace each slot showed and every workspace's active variant and its arrangement there. Written only by a save, replaced only by another, and applied exactly when that combination comes back in that profile; nothing is copied from another combination. A save by the CLI, the menu or the Settings window also replaces the app rules with the desk's.
+The desk `koko arrangement save` saved for one profile and one combination: the workspace each slot showed and every workspace's active variant and its arrangement there. Written only by a save, replaced only by another, and applied exactly when that combination comes back in that profile; nothing is copied from another combination. A save by the CLI, the menu or the Settings window also updates the app rules of the apps on the desk and keeps the others.
 _Avoid_: snapshot, memory, preset
 
 **Variant**:

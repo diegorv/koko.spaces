@@ -390,7 +390,7 @@ struct EngineArrangementTests {
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: SaveEntry.allCases)
-    func `each save writes the desk's app rules to settings.json and a new window of a ruled app follows its rule`(
+    func `each save merges the desk's app rules into settings.json and a ruled app's new window follows its rule`(
         entry: SaveEntry
     ) async throws {
         let (settingsFile, folder) = settingsFile()
@@ -402,19 +402,23 @@ struct EngineArrangementTests {
         let number = try #require(engine.state.workspaces.first { $0.id == onMacBook }?.number)
         #expect(engine.state.appRules == ruledSettings.appRules)
 
+        var desk = ruledSettings.appRules
         switch entry {
         case .menuReplace:
+            // A rule set between two saves, for an app that is not running, survives the second save.
+            let slack = BundleID(rawValue: "com.tinyspeck.slackmacgap")
             await engine.saveArrangementFromMenu()
-            engine.setAppRule(for: chrome, workspace: 3)
-            #expect(engine.settings.appRules.count == 2)
+            engine.setAppRule(for: slack, workspace: 5)
+            #expect(engine.settings.appRules.count == 3)
             await engine.saveArrangementFromMenu()
+            desk.append(AppRule(app: slack, workspace: 5))
         case .window:
             #expect(await engine.changeArrangement(.save) == nil)
         case .cli:
             _ = try await mutation(["arrangement", "save"], on: engine)
         }
 
-        let desk = [AppRule(app: terminalApp, workspace: number)]
+        desk.insert(AppRule(app: terminalApp, workspace: number), at: ruledSettings.appRules.count)
         let written = try #require(await contents(of: settingsFile, by: engine))
         #expect(try SettingsCodec.decode(written).appRules == desk)
         #expect(engine.settings.appRules == desk)
@@ -463,7 +467,7 @@ struct EngineArrangementTests {
             #expect(reply?.changed == true)
             #expect(
                 reply?.messages == [
-                    "Saved the arrangement of \(both) in profile trabalho", "App rules: 1 from the desk, 1 removed",
+                    "Saved the arrangement of \(both) in profile trabalho", "App rules: 1 from the desk",
                 ])
         case .noActiveProfile, .emptyDesk:
             #expect(engine.state.activeProfile == (save == .emptyDesk ? "trabalho" : nil))

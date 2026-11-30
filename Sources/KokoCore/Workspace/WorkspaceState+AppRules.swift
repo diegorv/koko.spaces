@@ -14,15 +14,19 @@ extension WorkspaceState {
         return index
     }
 
-    /// The app rules the desk gives, which a save of an arrangement writes
-    /// (`.scratch/arrangement-app-rules/spec.md`): one per app with a bundle
-    /// id whose windows, left-alone and parked ones included, are all in one
-    /// numbered workspace, naming its number. An app in two workspaces or in
-    /// an unnumbered one gets none, nor does an app with no window. Each
-    /// keeps the `switch` of its app's rule in `current`, the settings' list
-    /// (`appRules` can lag behind it), false for a new one. Sorted by
-    /// workspace number, then bundle id, since `members` has no order.
-    package func appRulesFromDesk(keepingSwitchOf current: [AppRule]) -> [AppRule] {
+    /// The app rules a save of an arrangement writes
+    /// (`.scratch/arrangement-app-rules/spec.md`, amended by
+    /// settings-ux-redesign Issue 02): `current`, the settings' list
+    /// (`appRules` can lag behind it), merged with the rules the desk gives.
+    /// The desk gives one per app with a bundle id whose windows, left-alone
+    /// and parked ones included, are all in one numbered workspace, naming
+    /// its number. A ruled app's rule is updated in place, keeping its
+    /// `switch`; a new one is appended with `switch` false, the new ones
+    /// sorted by workspace number, then bundle id, since `members` has no
+    /// order. Every other rule (an app with no window, in two workspaces or
+    /// in an unnumbered one) is kept as it is, so merging into `[]` gives
+    /// exactly the desk's rules.
+    package func appRulesFromDesk(mergedInto current: [AppRule]) -> [AppRule] {
         var numbers: [BundleID: Set<Int?>] = [:]
         for workspace in workspaces {
             for member in workspace.members.values where !member.app.rawValue.isEmpty {
@@ -30,11 +34,13 @@ extension WorkspaceState {
                 numbers[member.app, default: []].insert(workspace.number)
             }
         }
-        let rules = numbers.compactMap { app, numbers -> AppRule? in
+        let desk = numbers.compactMap { app, numbers -> (app: BundleID, number: Int)? in
             guard numbers.count == 1, let number = numbers.first ?? nil else { return nil }
-            return AppRule(app: app, workspace: number, switch: current.first { $0.app == app }?.switch ?? false)
+            return (app, number)
         }
-        return rules.sorted { ($0.workspace, $0.app.rawValue) < ($1.workspace, $1.app.rawValue) }
+        return desk.sorted { ($0.number, $0.app.rawValue) < ($1.number, $1.app.rawValue) }.reduce(current) {
+            AppRule.rules($0, setting: $1.app, to: $1.number)
+        }
     }
 
     /// Puts the desk in step with the ruled newcomers, which joined their

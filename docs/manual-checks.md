@@ -538,7 +538,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Points here:** [settings-profiles-ui Issue 05](../.scratch/archived/settings-profiles-ui/issues/05-saved-arrangements.md) criterion 7; [arrangement-details-ui Issue 01](../.scratch/arrangement-details-ui/issues/01-saved-arrangement-shows-workspaces.md) (what each row lists); [arrangement-details-ui Issue 02](../.scratch/arrangement-details-ui/issues/02-saved-arrangement-time-and-layouts.md) (the save time, `koko arrangement show`); [menu-settings-usability Issue 05](../.scratch/menu-settings-usability/issues/05-the-connected-arrangement-is-listed-once.md) (the connected combination listed once); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 16").
 
-**Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`, and the app rules with `koko rules`: every save in this check replaces them with the desk's. No profile named `check16` exists. At least two workspaces exist (`koko state`).
+**Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`, and the app rules with `koko rules`: every save in this check updates the rules of the apps on the desk. No profile named `check16` exists. At least two workspaces exist (`koko state`).
 
 **Steps:**
 
@@ -557,8 +557,8 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 - After step 1 the section reads `Built-in + externo 01` and "Not saved"; "Save Current Arrangement" is enabled, "Apply" and "Remove" are disabled, there are no lines under the combination, and there is no row under the buttons.
 - After step 2 it reads "Saved", all three buttons are enabled, and the top row lists under `Built-in + externo 01` `Built-in: <title>` then `externo 01: <title>`, the workspaces the MacBook and the AW2724HF show, titled as in the Apps page's picker (`2 · Web`, or `Workspace 2`), then `Saved <date and time>`, the time of the click; `koko arrangement list` lists it for `check16`, with those workspaces' ids in its `shown` and that time in UTC in its `savedAt`. No row appears under the buttons: `Built-in + externo 01` is shown once, and "Remove" is its only remove control. No window moves.
-- Step 3's alert reads "Replace the saved arrangement of Built-in + externo 01?" and "The desk as it is now replaces what profile check16 saved for this combination, and the app rules become the desk's."; Cancel saves nothing.
-- After step 4 the HUD says, on two lines, "Saved the arrangement of Built-in + externo 01 in profile check16" and "App rules: <n> from the desk" (with ", <m> removed" when step 2 left rules the desk no longer gives), and the top row's `Saved …` line shows the time noted, not step 2's; `koko arrangement show` gives that time in UTC as `savedAt`, and in the AW2724HF's workspace the moved window's `zoneNumber` is the zone it was moved to, with `slot` `externo 01`.
+- Step 3's alert reads "Replace the saved arrangement of Built-in + externo 01?" and "The desk as it is now replaces what profile check16 saved for this combination, and the rules of the apps on the desk are updated."; Cancel saves nothing.
+- After step 4 the HUD says, on two lines, "Saved the arrangement of Built-in + externo 01 in profile check16" and "App rules: <n> from the desk", and the top row's `Saved …` line shows the time noted, not step 2's; `koko arrangement show` gives that time in UTC as `savedAt`, and in the AW2724HF's workspace the moved window's `zoneNumber` is the zone it was moved to, with `slot` `externo 01`.
 - After step 5's Apply the AW2724HF shows the workspace it showed at step 2 again, its windows where step 4 saved them, as `koko arrangement apply` does.
 - In step 6, without reopening the window, the section reads `externo 01` and "Not saved", "Apply" and "Remove" are disabled, with no lines under the combination, and a `Built-in + externo 01` row appears under the buttons, with what step 4 saved and a remove button, and without an Apply; after the save the top row reads "Saved" and lists only `externo 01: <title>`, the workspace the AW2724HF shows, and its `Saved …` line, with no `externo 01` row under the buttons; the `Built-in + externo 01` row still lists what step 4 saved.
 - After step 7 the section reads `Built-in + externo 01` and "Saved" again, with step 4's lines under it; under the buttons the only row is `externo 01`, with what step 6 saved.
@@ -576,7 +576,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Points here:** [settings-profiles-ui Issue 06](../.scratch/settings-profiles-ui/issues/06-status-menu.md) criterion 3; [The action items, in order](spec/menu-bar-and-login.md#the-action-items-in-order) ("manual check 17").
 
-**Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`, and the app rules with `koko rules`: every save in this check replaces them with the desk's. No profile named `check17` exists. The desk has at least one window.
+**Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`, and the app rules with `koko rules`: every save in this check updates the rules of the apps on the desk. No profile named `check17` exists. The desk has at least one window.
 
 **Steps:**
 
@@ -590,8 +590,8 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 **Expected:** as built, from [The action items, in order](spec/menu-bar-and-login.md#the-action-items-in-order):
 
 - After step 1, behind a separator: a greyed line "Profile: check17 (Built-in + externo 01)", an enabled "Save Arrangement" and "Profiles…".
-- In step 2 the HUD shows, on two lines, "Saved the arrangement of Built-in + externo 01 in profile check17" and "App rules: <n> from the desk" (with ", <m> removed" when rules were removed), and no window moves; `koko arrangement list` lists it for `check17`, and the menu now reads "Replace Saved Arrangement".
-- Step 3 asks nothing: the HUD shows the same two lines, without ", <m> removed", and no window moves.
+- In step 2 the HUD shows, on two lines, "Saved the arrangement of Built-in + externo 01 in profile check17" and "App rules: <n> from the desk", and no window moves; `koko arrangement list` lists it for `check17`, and the menu now reads "Replace Saved Arrangement".
+- Step 3 asks nothing: the HUD shows the same two lines, and no window moves.
 - In step 4 the line reads "Profile: check17 (externo 01)" and the item "Save Arrangement", since that combination has none.
 - Step 5 opens the Settings window on its Profiles page, whatever page it showed last.
 - In step 6 the line reads "No active profile" and "Save Arrangement" is greyed out; after the `use` the line names the noted profile, and after the restore `koko rules` lists the rules noted in Setup.
@@ -604,29 +604,31 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Why by hand:** the E2E catalogue's app rule scenario (presets-03) has no scenario file yet, and the HUD, the Apps page and a real app opening a window need a person to look ([arrangement-app-rules spec, Testing](../.scratch/arrangement-app-rules/spec.md#testing)).
 
-**Points here:** [arrangement-app-rules Issue 01](../.scratch/arrangement-app-rules/issues/01-saving-an-arrangement-writes-the-app-rules.md) (the hand step); [menu-settings-usability Issue 01](../.scratch/menu-settings-usability/issues/01-removing-an-app-rule-or-a-slot-rule-asks-first.md) (the Apps page step); [A ruled app's new window opens in its workspace](spec/windows-come-and-go.md#a-ruled-apps-new-window-opens-in-its-workspace); [koko arrangement](spec/cli.md#koko-arrangement).
+**Points here:** [arrangement-app-rules Issue 01](../.scratch/arrangement-app-rules/issues/01-saving-an-arrangement-writes-the-app-rules.md) (the hand step); [settings-ux-redesign Issue 02](../.scratch/settings-ux-redesign/issues/02-a-save-keeps-the-rules-of-apps-not-on-the-desk.md) (a closed app's rule kept, a moved app's rule following it); [menu-settings-usability Issue 01](../.scratch/menu-settings-usability/issues/01-removing-an-app-rule-or-a-slot-rule-asks-first.md) (the Apps page step); [A ruled app's new window opens in its workspace](spec/windows-come-and-go.md#a-ruled-apps-new-window-opens-in-its-workspace); [koko arrangement](spec/cli.md#koko-arrangement).
 
-**Setup:** arrangement A, with a profile active (`koko profile list`). Note the app rules with `koko rules`: the save in this check replaces them with the desk's. If `koko rules` lists Spotify with `switch`, run `koko rule-set com.spotify.client 5` without `--switch` first (step 6 restores it): a save keeps a kept rule's `switch`. Spotify is running with its one window alone in workspace 5 (`koko send 5 --window <key>`), and workspace 5 is hidden. Chrome has windows in two workspaces.
+**Setup:** arrangement A, with a profile active (`koko profile list`). Note the app rules with `koko rules`: the saves in this check update the rules of the apps on the desk. If `koko rules` lists Spotify with `switch`, run `koko rule-set com.spotify.client 5` without `--switch` first (step 7 restores it): a save keeps an updated rule's `switch`. Workspaces 4 and 5 exist. Spotify is running with its one window alone in workspace 5 (`koko send 5 --window <key>`), and workspace 5 is hidden. Chrome has windows in two workspaces. Slack is not running; run `koko rule-set com.tinyspeck.slackmacgap 3 --switch`.
 
 **Steps:**
 
 1. Choose koko's menu › Replace Saved Arrangement (Save Arrangement when the combination has none) and read the HUD.
-2. Open koko's menu › Settings… › Apps.
+2. Run `koko rules`. Open koko's menu › Settings… › Apps.
 3. Quit Spotify. Keep workspace 5 hidden, then open Spotify.
 4. Press ⌃⌥⌘5.
-5. On the Apps page's Spotify row, click the remove button, read the alert, and click Cancel. Click the remove button again and click Remove.
-6. Restore the app rules: `koko rule-set <bundle-id> <workspace>` (with `--switch` where noted) for each rule noted in Setup, and `koko rule-remove <bundle-id>` for each rule `koko rules` lists that was not noted.
+5. Send Spotify's window to workspace 4 (`koko send 4 --window <key>`), choose koko's menu › Replace Saved Arrangement, and run `koko rules`.
+6. On the Apps page's Spotify row, click the remove button, read the alert, and click Cancel. Click the remove button again and click Remove.
+7. Restore the app rules: `koko rule-set <bundle-id> <workspace>` (with `--switch` where noted) for each rule noted in Setup, and `koko rule-remove <bundle-id>` for each rule `koko rules` lists that was not noted.
 
 **Expected:** as built, from [koko arrangement](spec/cli.md#koko-arrangement) and [A ruled app's new window opens in its workspace](spec/windows-come-and-go.md#a-ruled-apps-new-window-opens-in-its-workspace):
 
-- In step 1 the HUD shows, on two lines, "Saved the arrangement of <combination> in profile <profile>" and "App rules: <n> from the desk", with ", <m> removed" when the noted rules held apps the desk gives no rule.
-- In step 2 the Apps page has a Spotify row with workspace 5 and "Switch to its workspace" off, and no Chrome row.
+- In step 1 the HUD shows, on two lines, "Saved the arrangement of <combination> in profile <profile>" and "App rules: <n> from the desk".
+- In step 2 `koko rules` still lists Slack with workspace 3 and `switch`, though Slack is not running, and lists Spotify with workspace 5. The Apps page has a Spotify row with workspace 5 and "Switch to its workspace" off, a Slack row (its name, else `com.tinyspeck.slackmacgap`) with workspace 3 and the switch on, and a Chrome row only when one was noted in Setup, with the noted workspace.
 - In step 3 the HUD says "Spotify opened in <workspace 5 name> (hidden)", no display switches and no Spotify window is visible.
 - In step 4 the display shows workspace 5 with the Spotify window.
-- Step 5's alert reads "Remove the rule for Spotify?" and "Its new windows open where they appear. Windows already open stay where they are."; Cancel keeps the row and `koko rules` still lists Spotify. After Remove the Spotify row goes away and `koko rules` no longer lists it.
-- After step 6 `koko rules` lists the rules noted in Setup.
+- In step 5 `koko rules` lists Spotify with workspace 4, in the place it had in step 2, and Slack still with workspace 3 and `switch`.
+- Step 6's alert reads "Remove the rule for Spotify?" and "Its new windows open where they appear. Windows already open stay where they are."; Cancel keeps the row and `koko rules` still lists Spotify. After Remove the Spotify row goes away and `koko rules` no longer lists it.
+- After step 7 `koko rules` lists the rules noted in Setup.
 
-**Record:** the HUD lines, the Apps page rows and where Spotify's window went, in the Comments of arrangement-app-rules Issue 01; the alert and the rows after Cancel and Remove, in the Comments of menu-settings-usability Issue 01.
+**Record:** the HUD lines, the Apps page rows and where Spotify's window went, in the Comments of arrangement-app-rules Issue 01; what `koko rules` listed after steps 2 and 5, in the Comments of settings-ux-redesign Issue 02; the alert and the rows after Cancel and Remove, in the Comments of menu-settings-usability Issue 01.
 
 **Last done:** not recorded.
 
@@ -662,7 +664,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Points here:** [arrangement-autosave Issue 01](../.scratch/arrangement-autosave/issues/01-save-arrangement-on-quit.md) (the hand step); [A saved arrangement per profile and monitor combination](spec/displays.md#a-saved-arrangement-per-profile-and-monitor-combination); [Quitting koko brings every window back](spec/persistence-and-recovery.md#quitting-koko-brings-every-window-back).
 
-**Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`, and the app rules with `koko rules`: the save in step 1 replaces them with the desk's. No profile named `check20` exists. The desk has at least one window, and at least two workspaces exist.
+**Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`, and the app rules with `koko rules`: the save in step 1 updates the rules of the apps on the desk. No profile named `check20` exists. The desk has at least one window, and at least two workspaces exist.
 
 **Steps:**
 

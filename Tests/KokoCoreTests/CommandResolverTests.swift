@@ -2276,7 +2276,9 @@ struct CommandResolverTests {
         #expect(!saved.resolution.wroteSettings)
     }
 
-    @Test func `koko arrangement save counts the rules of apps with none left as removed, not a moved one`() throws {
+    @Test func `koko arrangement save updates a moved app's rule in place and keeps the rules of apps not on the desk`()
+        throws
+    {
         let saved = try save(rules: [
             AppRule(app: terminalApp, workspace: 3, switch: true), AppRule(app: chrome, workspace: 1),
             AppRule(app: spotify, workspace: 4),
@@ -2286,23 +2288,24 @@ struct CommandResolverTests {
             saved.events == [
                 .saveArrangement(at: Fixtures.savedAt),
                 .appRulesChanged(rules: [
-                    AppRule(app: notes, workspace: 2), AppRule(app: terminalApp, workspace: 2, switch: true),
+                    AppRule(app: terminalApp, workspace: 2, switch: true), AppRule(app: chrome, workspace: 1),
+                    AppRule(app: spotify, workspace: 4), AppRule(app: notes, workspace: 2),
                 ]),
             ])
-        #expect(saved.messages == [savedHomeLine, "App rules: 2 from the desk, 2 removed"])
+        #expect(saved.messages == [savedHomeLine, "App rules: 2 from the desk"])
         #expect(saved.resolution.wroteSettings)
     }
 
-    @Test func `koko arrangement save of a desk that gives no rule removes every rule`() throws {
+    @Test func `koko arrangement save of a desk that gives no rule keeps every rule`() throws {
         var state = savedHome().state
         state.workspaces[0].number = nil
         expectInvariantsHold(state)
 
         let saved = try save(state, rules: homeRules + [AppRule(app: chrome, workspace: 1)])
 
-        #expect(saved.events == [.saveArrangement(at: Fixtures.savedAt), .appRulesChanged(rules: [])])
-        #expect(saved.messages == [savedHomeLine, "App rules: 0 from the desk, 3 removed"])
-        #expect(saved.resolution.wroteSettings)
+        #expect(saved.events == [.saveArrangement(at: Fixtures.savedAt)])
+        #expect(saved.messages == [savedHomeLine, "App rules: 0 from the desk"])
+        #expect(!saved.resolution.wroteSettings)
     }
 
     @Test func `koko arrangement apply and remove ignore the rules`() throws {
