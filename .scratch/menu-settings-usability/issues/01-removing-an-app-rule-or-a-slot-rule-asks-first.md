@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -17,10 +17,12 @@
 - Update the Apps and Profiles paragraphs of `docs/spec/menu-bar-and-login.md`, which says the slot rule's button "does not ask first".
 - No `E2E:` line: nothing moves on the desk.
 
-- [ ] Test first, in `Tests/KokoCoreTests/SettingsWindowModelTests.swift`: the app rule and slot rule questions and details read as above for `Google Chrome` and `externo 01`.
-- [ ] Both remove buttons open their alert; Remove removes the rule as today, Cancel leaves `settings.json` unchanged.
+- [x] Test first, in `Tests/KokoCoreTests/SettingsWindowModelTests.swift`: the app rule and slot rule questions and details read as above for `Google Chrome` and `externo 01`.
+- [x] Both remove buttons open their alert; Remove removes the rule as today, Cancel leaves `settings.json` unchanged.
 - [ ] By hand, or with `agent-desktop`: on the Apps page, ⊖ on a rule opens the alert, Cancel keeps the row; on the Profiles page the same for a slot rule. A rule removed by hand is added back afterwards.
-- [ ] `docs/spec/menu-bar-and-login.md` updated.
-- [ ] The typecheck check and the full suite pass.
+- [x] `docs/spec/menu-bar-and-login.md` updated.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-29, branch `issue/01-removing-an-app-rule-or-a-slot-rule-asks-first`: docs(menu-settings-usability): Issue 01 discovery; feat(settings): confirmation texts for removing an app rule or a slot rule; feat(settings): ask before removing an app rule or a slot rule; docs(spec): removing an app rule or a slot rule asks first; docs(menu-settings-usability): Issue 01 review; docs(manual-checks): Apps page remove alert step in check 18. Deliver: shipped without a re-review: docs/manual-checks.md. Review round 1: APPROVED (.scratch/menu-settings-usability/work/01/review.md, by claude). Fixed finding 2 (nit, docs): manual check 18 has a new step 5 for the Apps page. Click remove on the Spotify row, read the alert, press Cancel, then click remove again and press Remove. The expected line gives "Remove the rule for Spotify?" and its detail. The restore step is now step 6, and Setup, Points here and Record are updated to match. Rejected finding 1 (minor): only the owner can do the by-hand run. It needs this branch's build to replace the koko on the live desk and it edits the real settings.json. The owner's steps are now written down in manual check 14 step 6 (slot rule) and manual check 18 step 5 (Apps page). The by-hand criterion is still open until the owner runs them and records the result in this Issue's Comments. - not fixed (nit): `Sources/KokoSpaces/SettingsWindowView.swift:220` and `:534`: the edited doc comment lines run past the wrap width of the lines around them ("…a button that removes it after asking, a note while", "…button that asks first (`koko display-rule remove`), and \"Add Rule…\", which opens the"). Fix: rewrap the two comments. These nits are not tracked further. Checks: no code changed, so no test file or typecheck was run. A grep of Tests and e2e found no test that reads docs/manual-checks.md. relay after-review exit 0, and every changed file is docs. Not verified: nobody has opened the two alerts by hand yet. Tests: exit=0 at 0df0789e (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/menu-settings-usability/01-deliver.log). Reviews: round 1: APPROVED (.scratch/menu-settings-usability/work/01/review.md, by claude).

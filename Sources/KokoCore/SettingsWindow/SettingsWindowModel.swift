@@ -296,6 +296,12 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let addAppTitle = "Add App…"
     /// What VoiceOver reads for a rule's remove button.
     package static func removeAppLabel(_ name: String) -> String { "Remove \(name)" }
+    package static func removeAppQuestion(_ name: String) -> String { "Remove the rule for \(name)?" }
+    package static let removeAppButtonTitle = "Remove"
+    /// What `koko rule-remove` changes: a rule only places new windows, so
+    /// removing it moves none.
+    package static let removeAppDetail =
+        "Its new windows open where they appear. Windows already open stay where they are."
     package static let focusBorderSectionTitle = "Focus border"
     /// The header over the bar top inset and the accordion padding.
     package static let layoutSectionTitle = "Layout"
@@ -384,6 +390,13 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let addRuleButtonTitle = "Add"
     /// What VoiceOver reads for a rule's remove button.
     package static func removeRuleLabel(_ slot: String) -> String { "Remove \(slot)" }
+    package static func removeRuleQuestion(_ slot: String) -> String { "Remove the slot rule \(slot)?" }
+    package static let removeRuleButtonTitle = "Remove"
+    /// What `koko display-rule remove` changes: only the rule goes, so a
+    /// preferred slot naming it stays stored.
+    package static func removeRuleDetail(_ slot: String) -> String {
+        "A display it matches becomes unclassified until another rule names it. Workspaces that prefer \(slot) keep that preference."
+    }
     /// Whether the slot rule dialog's Add button is enabled. A blank slot or
     /// match never reaches the Engine, as the CLI's parser refuses one before
     /// it reaches the app.

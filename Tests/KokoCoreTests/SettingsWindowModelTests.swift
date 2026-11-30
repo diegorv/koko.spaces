@@ -299,6 +299,14 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.removeAppLabel("Google Chrome") == "Remove Google Chrome")
     }
 
+    @Test func `removing an app rule asks first, saying what happens to its windows`() {
+        #expect(SettingsWindowModel.removeAppQuestion("Google Chrome") == "Remove the rule for Google Chrome?")
+        #expect(
+            SettingsWindowModel.removeAppDetail
+                == "Its new windows open where they appear. Windows already open stay where they are.")
+        #expect(SettingsWindowModel.removeAppButtonTitle == "Remove")
+    }
+
     @Test func `the appearance page groups its rows under headers`() {
         #expect(SettingsWindowModel.focusBorderSectionTitle == "Focus border")
         #expect(SettingsWindowModel.layoutSectionTitle == "Layout")
@@ -484,6 +492,15 @@ struct SettingsWindowModelTests {
         #expect(SettingsWindowModel.matchByUUIDTitle == "UUID")
         #expect(SettingsWindowModel.addRuleButtonTitle == "Add")
         #expect(SettingsWindowModel.removeRuleLabel("externo 01") == "Remove externo 01")
+    }
+
+    @Test func `removing a slot rule asks first, saying the preferences stay`() {
+        #expect(SettingsWindowModel.removeRuleQuestion("externo 01") == "Remove the slot rule externo 01?")
+        #expect(
+            SettingsWindowModel.removeRuleDetail("externo 01")
+                == "A display it matches becomes unclassified until another rule names it. Workspaces that prefer externo 01 keep that preference."
+        )
+        #expect(SettingsWindowModel.removeRuleButtonTitle == "Remove")
     }
 
     // MARK: Preferred slots

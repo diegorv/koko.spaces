@@ -213,8 +213,11 @@ struct SettingsWindowView: View {
         if isRecording { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
     }
 
+    /// The app rule whose removal waits for its confirmation.
+    @State private var removingAppRule: SettingsWindowModel.AppRuleItem?
+
     /// One row per app rule with a workspace picker from 1 to 9, a "Switch
-    /// to its workspace" toggle and a button that removes it, a note while
+    /// to its workspace" toggle and a button that removes it after asking, a note while
     /// there is none, and Add App…, which adds a rule to workspace 1 for an
     /// app chosen in /Applications.
     private func appsSection(_ model: SettingsWindowModel) -> some View {
@@ -245,7 +248,7 @@ struct SettingsWindowView: View {
                                 get: { item.switch },
                                 set: { engine.setAppRule(for: item.app, workspace: item.workspace, switch: $0) }))
                         Button {
-                            engine.setAppRule(for: item.app, workspace: nil)
+                            removingAppRule = item
                         } label: {
                             Image(systemName: "minus.circle")
                         }
@@ -262,6 +265,18 @@ struct SettingsWindowView: View {
                 Spacer()
                 Button(SettingsWindowModel.addAppTitle, systemImage: "plus") { chooseApp(among: model.appRules) }
             }
+        }
+        .alert(
+            removingAppRule.map { SettingsWindowModel.removeAppQuestion($0.name) } ?? "",
+            isPresented: Binding(get: { removingAppRule != nil }, set: { if !$0 { removingAppRule = nil } }),
+            presenting: removingAppRule
+        ) { item in
+            Button(SettingsWindowModel.removeAppButtonTitle, role: .destructive) {
+                engine.setAppRule(for: item.app, workspace: nil)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text(SettingsWindowModel.removeAppDetail)
         }
     }
 
@@ -511,8 +526,12 @@ struct SettingsWindowView: View {
         }
     }
 
+    /// The slot rule whose removal waits for its confirmation, with the
+    /// profile that was active when its button was clicked.
+    @State private var removingSlotRule: (profile: String, slot: String)?
+
     /// The active profile's slot rules, each with its match and a remove
-    /// button (`koko display-rule remove`), and "Add Rule…", which opens the
+    /// button that asks first (`koko display-rule remove`), and "Add Rule…", which opens the
     /// slot rule dialog empty; disabled, with the reason, while no profile is active.
     private func slotRulesSection(_ model: SettingsWindowModel) -> some View {
         Section {
@@ -522,8 +541,7 @@ struct SettingsWindowView: View {
                         Text(rule.match)
                         Button {
                             guard let profile = model.activeProfile else { return }
-                            changeProfile(
-                                .removeRule(profile: profile, slot: rule.slot), from: .removeRule(rule.slot))
+                            removingSlotRule = (profile, rule.slot)
                         } label: {
                             Image(systemName: "minus.circle")
                         }
@@ -549,6 +567,18 @@ struct SettingsWindowView: View {
                 profileRefusalText(for: .addRule)
             }
             .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .alert(
+            removingSlotRule.map { SettingsWindowModel.removeRuleQuestion($0.slot) } ?? "",
+            isPresented: Binding(get: { removingSlotRule != nil }, set: { if !$0 { removingSlotRule = nil } }),
+            presenting: removingSlotRule
+        ) { rule in
+            Button(SettingsWindowModel.removeRuleButtonTitle, role: .destructive) {
+                changeProfile(.removeRule(profile: rule.profile, slot: rule.slot), from: .removeRule(rule.slot))
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { rule in
+            Text(SettingsWindowModel.removeRuleDetail(rule.slot))
         }
     }
 

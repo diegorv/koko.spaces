@@ -483,7 +483,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 3. Click "Name This Display…" again, leave the fields as they are, and click Add. Then run `koko display-rule list check14`.
 4. Open Profiles. Click "Add Rule…", type `externo 01` in Slot and `DELL` in the match field, and click Add.
 5. Click "Add Rule…", type `externo 02` in Slot, choose UUID, type `not-a-uuid`, and click Add.
-6. On the `externo 01` row, click the remove button. Open Displays.
+6. On the `externo 01` row, click the remove button, read the alert, and click Cancel. Click the remove button again and click Remove. Open Displays.
 7. Leave no profile active: `koko profile remove check14`. Hover over the AW2724HF's "Name This Display…" button, then open Profiles and hover over "Add Rule…". Then run `koko profile use <the profile noted in Setup>`.
 
 **Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
@@ -493,7 +493,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 - After step 3 the AW2724HF's row reads `externo 01` without reopening the window and its button goes away; `koko display-rule list check14` lists `externo 01` matching name text `AW2724HF`. No window moves.
 - After step 4 "check14 has a rule for externo 01; use koko display-rule add-uuid, or remove it first" shows in red under "Add Rule…", and nothing is added.
 - After step 5 "not a UUID: not-a-uuid" shows in red under "Add Rule…".
-- After step 6 the rule's row goes away, and the AW2724HF reads `unclassified` with "Name This Display…" again.
+- Step 6's alert reads "Remove the slot rule externo 01?" and "A display it matches becomes unclassified until another rule names it. Workspaces that prefer externo 01 keep that preference."; Cancel keeps the row. After Remove the rule's row goes away, and the AW2724HF reads `unclassified` with "Name This Display…" again.
 - In step 7 both buttons are disabled, and each shows "No active profile. Choose one on the Profiles page to name a display." as its help text.
 
 **Record:** what the dialog, the rows and the help texts showed after each step, in the Comments of settings-profiles-ui Issue 03.
@@ -602,9 +602,9 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Why by hand:** the E2E catalogue's app rule scenario (presets-03) has no scenario file yet, and the HUD, the Apps page and a real app opening a window need a person to look ([arrangement-app-rules spec, Testing](../.scratch/arrangement-app-rules/spec.md#testing)).
 
-**Points here:** [arrangement-app-rules Issue 01](../.scratch/arrangement-app-rules/issues/01-saving-an-arrangement-writes-the-app-rules.md) (the hand step); [A ruled app's new window opens in its workspace](spec/windows-come-and-go.md#a-ruled-apps-new-window-opens-in-its-workspace); [koko arrangement](spec/cli.md#koko-arrangement).
+**Points here:** [arrangement-app-rules Issue 01](../.scratch/arrangement-app-rules/issues/01-saving-an-arrangement-writes-the-app-rules.md) (the hand step); [menu-settings-usability Issue 01](../.scratch/menu-settings-usability/issues/01-removing-an-app-rule-or-a-slot-rule-asks-first.md) (the Apps page step); [A ruled app's new window opens in its workspace](spec/windows-come-and-go.md#a-ruled-apps-new-window-opens-in-its-workspace); [koko arrangement](spec/cli.md#koko-arrangement).
 
-**Setup:** arrangement A, with a profile active (`koko profile list`). Note the app rules with `koko rules`: the save in this check replaces them with the desk's. If `koko rules` lists Spotify with `switch`, run `koko rule-set com.spotify.client 5` without `--switch` first (step 5 restores it): a save keeps a kept rule's `switch`. Spotify is running with its one window alone in workspace 5 (`koko send 5 --window <key>`), and workspace 5 is hidden. Chrome has windows in two workspaces.
+**Setup:** arrangement A, with a profile active (`koko profile list`). Note the app rules with `koko rules`: the save in this check replaces them with the desk's. If `koko rules` lists Spotify with `switch`, run `koko rule-set com.spotify.client 5` without `--switch` first (step 6 restores it): a save keeps a kept rule's `switch`. Spotify is running with its one window alone in workspace 5 (`koko send 5 --window <key>`), and workspace 5 is hidden. Chrome has windows in two workspaces.
 
 **Steps:**
 
@@ -612,7 +612,8 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 2. Open koko's menu › Settings… › Apps.
 3. Quit Spotify. Keep workspace 5 hidden, then open Spotify.
 4. Press ⌃⌥⌘5.
-5. Restore the app rules: `koko rule-set <bundle-id> <workspace>` (with `--switch` where noted) for each rule noted in Setup, and `koko rule-remove <bundle-id>` for each rule `koko rules` lists that was not noted.
+5. On the Apps page's Spotify row, click the remove button, read the alert, and click Cancel. Click the remove button again and click Remove.
+6. Restore the app rules: `koko rule-set <bundle-id> <workspace>` (with `--switch` where noted) for each rule noted in Setup, and `koko rule-remove <bundle-id>` for each rule `koko rules` lists that was not noted.
 
 **Expected:** as built, from [koko arrangement](spec/cli.md#koko-arrangement) and [A ruled app's new window opens in its workspace](spec/windows-come-and-go.md#a-ruled-apps-new-window-opens-in-its-workspace):
 
@@ -620,8 +621,9 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 - In step 2 the Apps page has a Spotify row with workspace 5 and "Switch to its workspace" off, and no Chrome row.
 - In step 3 the HUD says "Spotify opened in <workspace 5 name> (hidden)", no display switches and no Spotify window is visible.
 - In step 4 the display shows workspace 5 with the Spotify window.
-- After step 5 `koko rules` lists the rules noted in Setup.
+- Step 5's alert reads "Remove the rule for Spotify?" and "Its new windows open where they appear. Windows already open stay where they are."; Cancel keeps the row and `koko rules` still lists Spotify. After Remove the Spotify row goes away and `koko rules` no longer lists it.
+- After step 6 `koko rules` lists the rules noted in Setup.
 
-**Record:** the HUD lines, the Apps page rows and where Spotify's window went, in the Comments of arrangement-app-rules Issue 01.
+**Record:** the HUD lines, the Apps page rows and where Spotify's window went, in the Comments of arrangement-app-rules Issue 01; the alert and the rows after Cancel and Remove, in the Comments of menu-settings-usability Issue 01.
 
 **Last done:** not recorded.
