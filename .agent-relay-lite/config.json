@@ -19,5 +19,6 @@
   ],
   "rules": [
     "Code to copy (MIT, keep attribution) lives outside the repo: Plonk (original, with its tests) at /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/references/Plonk and AeroSpace at /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/references/AeroSpace. Read them there; never add them to this repo."
-  ]
+  ],
+  "ledgerBranch": "relay-ledger"
 }
