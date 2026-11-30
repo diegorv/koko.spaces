@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** needs-triage
+**Status:** wontfix
 
 **Notes:**
 
@@ -21,3 +21,4 @@
 ## Comments
 
 - 2026-11-29: opened while settling arrangement-app-rules Issue 01. The owner chose "no rule" for a split app for now and asked to revisit it: "talvez eu queira ter duas janelas do mesmo app em workspaces diferentes".
+- 2026-11-30: decided with the owner: keep Issue 01's behaviour. A save writes no rule for an app whose windows are in several workspaces, and keeps a rule set by hand for it (settings-ux-redesign Issue 02). Any one rule would send new windows, torn-off tabs included, away from the workspace the owner is in, against keeping windows of one app in several workspaces. What the owner wants instead, a place that waits for its app's window after a quit and a reopen, is the archived "apps come back" plan (`docs/decisions/future-candidates.md`, D1 and D4), not an app rule; nothing new is opened for it now.
