@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -16,10 +16,10 @@
 - Update `docs/spec/cli.md`, `docs/spec/displays.md` and the `koko` skill (`skills/koko`) for the new command.
 - No `E2E:` line: nothing moves on the desk.
 
-- [ ] Test first: in `home`, renaming `Alienware` to `Mesa` makes the AW2724HF `Mesa`, turns the preference `2 → Alienware` into `2 → Mesa`, and re-keys `Alienware,built-in` to `Mesa,built-in`, whose shown map names `Mesa`.
-- [ ] Test first: another profile's rule, preferences and saved arrangements with `Alienware` stay as they were.
-- [ ] Test first: each refusal above, with its message.
-- [ ] The CLI command round-trips through the Engine and both files; docs and the skill updated.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: in `home`, renaming `Alienware` to `Mesa` makes the AW2724HF `Mesa`, turns the preference `2 → Alienware` into `2 → Mesa`, and re-keys `Alienware,built-in` to `Mesa,built-in`, whose shown map names `Mesa`.
+- [x] Test first: another profile's rule, preferences and saved arrangements with `Alienware` stay as they were.
+- [x] Test first: each refusal above, with its message.
+- [x] The CLI command round-trips through the Engine and both files; docs and the skill updated.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
