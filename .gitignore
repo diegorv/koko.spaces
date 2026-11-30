@@ -27,3 +27,6 @@ e2e/node_modules/
 e2e/out/
 # The build-NN scenario family, not a build folder.
 !e2e/scenarios/build/
+
+# relay-lite ledgers live on the relay-ledger branch (ledgerBranch in .agent-relay-lite/config.json).
+.scratch/**/ledger.md
