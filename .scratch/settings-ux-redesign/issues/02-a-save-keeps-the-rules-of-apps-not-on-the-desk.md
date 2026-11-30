@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -14,9 +14,9 @@
 - The Apps page note says a save replaces its rules. Reword it ("Saving an arrangement updates the rules of the apps on the desk."). Issue 05 moves the rules to the Workspaces page and carries the note there.
 - No `E2E:` line: no scenario saves an arrangement. Add the hand check to `docs/manual-checks.md`: a rule for a closed app survives a menu save, and a rule for an app moved to another workspace follows it.
 
-- [ ] Test first, in `AppRulesFromDeskTests`: with rules Spotify → 5 and Slack → 3 (switch on), Spotify's window in workspace 4 and Slack not running, the save gives Spotify → 4 and keeps Slack → 3 with its switch.
-- [ ] Test first: an app whose windows are in workspaces 2 and 3 keeps its rule unchanged, and an app on the desk with no rule gets one, appended.
-- [ ] Docs and the glossary updated; manual check added.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first, in `AppRulesFromDeskTests`: with rules Spotify → 5 and Slack → 3 (switch on), Spotify's window in workspace 4 and Slack not running, the save gives Spotify → 4 and keeps Slack → 3 with its switch.
+- [x] Test first: an app whose windows are in workspaces 2 and 3 keeps its rule unchanged, and an app on the desk with no rule gets one, appended.
+- [x] Docs and the glossary updated; manual check added.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
