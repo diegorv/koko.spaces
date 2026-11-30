@@ -688,6 +688,15 @@ def menu_click(title):
                f'{MENU} to click menu item "{title}" of menu 1 of menu bar item 1 of menu bar 2')
 
 
+def rename_title(key):
+    """The menu's Rename… title while the display with this key is the
+    focused one: it names the workspace that display shows, as
+    'Rename “Code”…'."""
+    d = snap()
+    shown = next(x["active"] for x in d["displays"] if x["id"] == key)
+    return f'Rename “{next(w["name"] for w in d["workspaces"] if w["id"] == shown)}”…'
+
+
 def click_alert_button(title):
     return osa(MENU, "repeat with w in windows", f'if exists button "{title}" of w then click button "{title}" of w',
                "end repeat", "end tell")

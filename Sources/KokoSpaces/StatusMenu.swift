@@ -75,8 +75,8 @@ struct StatusMenu: View {
                     .disabled(!isEnabled)
             case .profiles:
                 Button(StatusMenuModel.profilesTitle) { openSettings(.profiles) }
-            case .rename:
-                Button(StatusMenuModel.renameTitle, action: rename)
+            case .rename(let title):
+                Button(title, action: rename)
             case .deleteMenu(let rows, let isEnabled):
                 Menu(StatusMenuModel.deleteMenuTitle) {
                     ForEach(rows, id: \.id) { row in

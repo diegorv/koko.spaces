@@ -13,12 +13,15 @@ export function statusItems(root: AxNode): AxNode[] {
   return [root, ...(root.children ?? [])].filter((n) => /menu ?(bar ?)?item|status/i.test(n.role ?? "") && shown(n));
 }
 
+/** Rename…'s row: its title names the workspace it renames, as `Rename “Code”…`, so match its ends only. */
+const isRenameRow = (n: AxNode) => (n.name ?? "").startsWith("Rename") && (n.name ?? "").endsWith("…");
+
 /** AXPress on the item, read the menu it opened for "Rename…", open the prompt and cancel it by AX. */
 async function rename(ctx: ProbeContext, item: AxNode): Promise<Record<string, unknown>> {
   if (item.ref_id === undefined) return { rename: "no answer: the status item has no ref" };
   await desktopCall(ctx, ["click", item.ref_id]);
   const menu = axRoot(await desktopCall(ctx, ["snapshot", "--app", "koko.spaces", "--surface", "menu", "-i"]).catch(() => null));
-  const row = menu === null ? undefined : [...axWalk(menu)].find((n) => (n.name ?? "").startsWith("Rename"));
+  const row = menu === null ? undefined : [...axWalk(menu)].find(isRenameRow);
   if (row?.ref_id === undefined) return { renameReached: false, menu: menu === null ? [] : [...axWalk(menu)].map(axLine).slice(0, 30) };
   await desktopCall(ctx, ["click", row.ref_id]);
   const kokoPid = (await ctx.koko.ping()).pid;

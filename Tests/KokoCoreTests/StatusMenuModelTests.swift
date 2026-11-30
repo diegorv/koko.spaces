@@ -48,6 +48,13 @@ struct StatusMenuModelTests {
         .deleteMenu(rows: [deleteRow(1, "Workspace 1", number: 1, isEnabled: false)], isEnabled: false)
     }
 
+    /// The Rename… item while the target display shows Workspace 1.
+    private var renameWorkspace1: StatusMenuModel.Item { .rename(title: "Rename “Workspace 1”…") }
+
+    private func renameTitle(_ model: StatusMenuModel) -> String? {
+        model.items.lazy.compactMap { item in if case .rename(let title) = item { title } else { nil } }.first
+    }
+
     /// The Delete submenu of `stateWithFiveWorkspaces`, in the switch rows' order.
     private var fiveDeleteMenu: StatusMenuModel.Item {
         .deleteMenu(
@@ -93,7 +100,7 @@ struct StatusMenuModelTests {
 
         #expect(
             model.items == [
-                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, .rename,
+                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, renameWorkspace1,
                 onlyDeleteMenu, .arrangeWorkspace, .showAll,
             ] + noProfileItems + [.settings, .quit])
     }
@@ -111,7 +118,7 @@ struct StatusMenuModelTests {
                 row(2, "Music · 0 windows", number: 3),
                 row(3, "Scratch · 0 windows", number: nil),
                 row(5, "Later · 0 windows", number: nil),
-                .newWorkspace, .rename, fiveDeleteMenu, .arrangeWorkspace, .showAll,
+                .newWorkspace, .rename(title: "Rename “Code”…"), fiveDeleteMenu, .arrangeWorkspace, .showAll,
             ] + noProfileItems + [.settings, .quit])
         #expect(model.label == "Code")
     }
@@ -155,7 +162,7 @@ struct StatusMenuModelTests {
         #expect(
             model.items == [
                 .accessibilityNeeded(detail: nil), row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
-                .newWorkspace, .rename, onlyDeleteMenu, .arrangeWorkspace, .showAll,
+                .newWorkspace, renameWorkspace1, onlyDeleteMenu, .arrangeWorkspace, .showAll,
             ] + noProfileItems + [.settings, .quit])
         #expect(StatusMenuModel.accessibilityNeededTitle == "Accessibility Permission Needed")
     }
@@ -198,7 +205,7 @@ struct StatusMenuModelTests {
             model.items == [
                 .accessibilityNeeded(detail: nil), .nativeTilingOn,
                 row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true),
-                .newWorkspace, .rename, onlyDeleteMenu, .arrangeWorkspace, .showAll,
+                .newWorkspace, renameWorkspace1, onlyDeleteMenu, .arrangeWorkspace, .showAll,
             ] + noProfileItems + [.settings, .quit])
     }
 
@@ -273,6 +280,42 @@ struct StatusMenuModelTests {
         #expect(StatusMenuModel.renameTitle == "Rename…")
         #expect(StatusMenuModel.deleteWorkspaceTitle == "Delete workspace…")
         #expect(StatusMenuModel.deleteMenuTitle == "Delete Workspace")
+    }
+
+    @Test func `Rename… names the workspace the target display shows, in typographic quotes`() {
+        var state = Fixtures.launchedState()
+        for step: Event in [.newWorkspace, .rename(WorkspaceID(rawValue: 2), to: "Workspace 2"), .setBuildMode(false)] {
+            _ = state.handle(step)
+            expectInvariantsHold(state)
+        }
+        #expect(state.targetWorkspace?.id == WorkspaceID(rawValue: 2))
+
+        #expect(
+            renameTitle(StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false))
+                == "Rename “Workspace 2”…")
+        #expect(
+            renameTitle(StatusMenuModel(state: stateWithFiveWorkspaces, trust: .trusted, isNativeTilingOn: false))
+                == "Rename “Code”…")
+    }
+
+    @Test(arguments: [false, true])
+    func `on two displays Rename… names the workspace of the focused display`(isTheExternalFocused: Bool) {
+        var state = Fixtures.launchedState(displays: Fixtures.arrangementA)
+        _ = state.handle(.rename(state.shownID(on: Fixtures.externalID), to: "Mail"))
+        if isTheExternalFocused { _ = state.handle(.pointer(.down(location: CGPoint(x: 1500, y: -100), window: nil))) }
+        expectInvariantsHold(state)
+        #expect(state.targetDisplay == (isTheExternalFocused ? Fixtures.externalID : Fixtures.macBookID))
+
+        #expect(
+            renameTitle(StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false))
+                == (isTheExternalFocused ? "Rename “Mail”…" : "Rename “Workspace 1”…"))
+    }
+
+    @Test func `with no workspace shown, before the first launch while untrusted, Rename… names none`() {
+        let state = WorkspaceState()
+        #expect(state.targetWorkspace == nil)
+
+        #expect(renameTitle(StatusMenuModel(state: state, trust: .untrusted, isNativeTilingOn: false)) == "Rename…")
     }
 
     @Test func `the Delete submenu is enabled only while more than one workspace is left`() {
@@ -378,7 +421,7 @@ struct StatusMenuModelTests {
 
     @Test func `the other items carry no event`() {
         let items: [StatusMenuModel.Item] = [
-            .accessibilityNeeded(detail: nil), .nativeTilingOn, .rename, fiveDeleteMenu,
+            .accessibilityNeeded(detail: nil), .nativeTilingOn, renameWorkspace1, fiveDeleteMenu,
             .settings, .debug, .quit,
         ]
 
@@ -397,7 +440,7 @@ struct StatusMenuModelTests {
 
         #expect(
             model.items == [
-                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, .rename,
+                row(1, "Workspace 1 · 0 windows", number: 1, isChecked: true), .newWorkspace, renameWorkspace1,
                 onlyDeleteMenu, .arrangeWorkspace, .showAll,
             ] + noProfileItems + [.unavailableHotkeys(count: 2), .settings, .quit])
         #expect(StatusMenuModel.Item.unavailableHotkeys(count: 2).action == nil)

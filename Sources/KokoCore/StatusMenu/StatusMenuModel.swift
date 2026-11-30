@@ -74,9 +74,10 @@ package struct StatusMenuModel: Equatable, Sendable {
         case saveArrangement(title: String, isEnabled: Bool)
         /// "Profiles…", which opens the Settings window's Profiles page.
         case profiles
-        /// "Rename…", which opens the name prompt for the workspace shown on
-        /// the target display (story 73).
-        case rename
+        /// "Rename “Code”…", which opens the name prompt for the workspace
+        /// shown on the target display (story 73), the one its title names;
+        /// "Rename…" while that display shows none.
+        case rename(title: String)
         /// The "Delete Workspace" submenu, one row per workspace in the order of the
         /// workspace rows; a row asks to confirm deleting its workspace
         /// (story 74). Disabled while there are no more workspaces than
@@ -116,6 +117,7 @@ package struct StatusMenuModel: Equatable, Sendable {
     package static let newWorkspaceTitle = "New Workspace"
     package static let arrangeWorkspaceTitle = "Arrange This Workspace"
     package static let showAllTitle = "Show All Windows"
+    /// The Rename… item's title while the target display shows no workspace.
     package static let renameTitle = "Rename…"
     package static let noActiveProfileTitle = "No active profile"
     package static let saveArrangementTitle = "Save Arrangement"
@@ -202,6 +204,10 @@ package struct StatusMenuModel: Equatable, Sendable {
         name.count > width ? String(name.prefix(max(width - 1, 0))) + "…" : name
     }
 
+    /// The Rename… item's title for the workspace named `name`, in the
+    /// typographic quotes of the macOS convention, as Finder's Rename “file”….
+    package static func renameTitle(name: String) -> String { "Rename “\(name)”…" }
+
     /// The title of the row counting the hotkeys that failed to register.
     package static func unavailableHotkeysTitle(count: Int) -> String {
         "\(count) \(count == 1 ? "Hotkey" : "Hotkeys") Unavailable…"
@@ -248,8 +254,11 @@ package struct StatusMenuModel: Equatable, Sendable {
                         KeyCombination($0, modifiers: hotkeys.switchModifiers)
                     }))
         }
+        // `targetWorkspace` is the workspace `Engine.openRename()` opens the
+        // prompt for, so the title and the prompt agree.
+        let renameTitle = state.targetWorkspace.map { Self.renameTitle(name: $0.name) } ?? Self.renameTitle
         items += [
-            .newWorkspace, .rename,
+            .newWorkspace, .rename(title: renameTitle),
             .deleteMenu(
                 rows: ordered.map { workspace in
                     DeleteRow(

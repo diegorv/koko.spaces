@@ -35,7 +35,7 @@ const menuBarExtras = (): AxNode => ({
           bounds: { x: 0, y: 956, width: 0, height: 0 },
           children: [
             { role: "menuitem", name: "Workspace 1 · 0 windows", ref_id: "@s:e2", bounds: { x: 683, y: -1053, width: 220, height: 22 } },
-            { role: "menuitem", name: "Rename…", ref_id: "@s:e9", bounds: { x: 683, y: -900, width: 220, height: 22 } },
+            { role: "menuitem", name: "Rename “Workspace 1”…", ref_id: "@s:e9", bounds: { x: 683, y: -900, width: 220, height: 22 } },
           ],
         },
       ],
@@ -202,7 +202,7 @@ describe("probe bodies", () => {
     const bar = menuBarExtras();
     const item = bar.children?.[0] as AxNode;
     item.bounds = { x: -4190, y: 4.5, width: 64, height: 24 };
-    const opened = { role: "menu", children: [{ role: "menuitem", name: "Rename…", ref_id: "@m:e9" }] };
+    const opened = { role: "menu", children: [{ role: "menuitem", name: "Rename “Workspace 1”…", ref_id: "@m:e9" }] };
     const { calls, ctx } = p06Ctx(bar, opened);
     const a = await p06.run(ctx);
     expect(a.facts.items).toEqual([{ item: 'menuitem "koko.spaces, 1 | 2" @s:e1', bounds: { x: -4190, y: 4.5, width: 64, height: 24 }, display: "none" }]);
@@ -225,6 +225,21 @@ describe("probe bodies", () => {
     expect(b.facts.rename).toBe("no answer: agent-desktop click failed");
     expect(b.facts.hidden).toBeUndefined();
     expect(b.summary).toBe("1 koko status item(s): none; Rename… not reached");
+  });
+
+  test("P06 finds Rename… by its prefix and its ellipsis, whatever workspace its title names", async () => {
+    const opened = {
+      role: "menu",
+      children: [
+        { role: "menuitem", name: "Renamed · 0 windows", ref_id: "@m:e2" },
+        { role: "menuitem", name: "Rename “Code”…", ref_id: "@m:e9" },
+      ],
+    };
+    const { calls, ctx } = p06Ctx(menuBarExtras(), opened);
+    const a = await p06.run(ctx);
+    expect(a.facts.renameReached).toBe(true);
+    expect(calls).toContain("agent-desktop click @m:e9");
+    expect(calls).not.toContain("agent-desktop click @m:e2");
   });
 
   test("P06 counts the root's own status items, not the rows of the menu under them", () => {
