@@ -373,6 +373,134 @@ struct SavedArrangementTests {
         #expect(state.savedArrangements == ["casa": casa])
     }
 
+    // MARK: Renaming a slot rule
+
+    /// `name` with an `Alienware` rule for the AW2724HF, preferred by workspace 2.
+    private func alienwareProfile(_ name: String) -> DisplayProfile {
+        DisplayProfile(
+            name: name, rules: [SlotRule(slot: "Alienware", nameContains: "AW")], preferredDisplays: [2: "Alienware"])
+    }
+
+    /// `change` resolved as `koko display-rule` resolves it, and its events handled.
+    private func change(_ change: ProfileChange, in state: inout WorkspaceState) throws {
+        let resolved = try CommandResolver.resolveProfileChange(
+            change, profiles: state.displayProfiles, active: state.activeProfile
+        ).get()
+        for event in resolved.events { _ = state.handle(event) }
+        expectInvariantsHold(state)
+    }
+
+    @Test func `renaming a slot renames the display, its preference and its saved arrangement, in that profile only`()
+        throws
+    {
+        let (home, office) = (alienwareProfile("home"), alienwareProfile("office"))
+        var state = state([panel, aw], active: "office", profiles: [home, office])
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
+        _ = state.handle(.displayProfilesChanged(profiles: [home, office], active: "home"))
+        _ = state.handle(.createWorkspace(name: "Home", display: aw.id))
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
+        let onPanel = state.shownID(on: panel.id)
+        let onAW = state.shownID(on: aw.id)
+        let saved = try #require(state.savedArrangements["home"]?["Alienware,built-in"])
+        let officeSaved = try #require(state.savedArrangements["office"])
+
+        try change(.renameRule(profile: "home", slot: "Alienware", to: "Mesa"), in: &state)
+
+        #expect(state.slots[aw.id] == "Mesa")
+        #expect(state.preferredSlots == [2: "Mesa"])
+        #expect(state.combination == "Mesa,built-in")
+        var renamed = saved
+        renamed.shown = ["built-in": onPanel, "Mesa": onAW]
+        renamed.displays = ["built-in": panel.id, "Mesa": aw.id]
+        #expect(state.savedArrangements["home"] == ["Mesa,built-in": renamed])
+        #expect(state.displayProfiles[1] == office)
+        #expect(state.savedArrangements["office"] == officeSaved)
+
+        // The re-keyed arrangement is the connected combination's, so an apply finds it.
+        _ = state.handle(.swapShownWorkspaces(from: aw.id, to: panel.id))
+        _ = state.handle(.applyArrangement)
+        #expect(state.desk.shown == [panel.id: onPanel, aw.id: onAW])
+    }
+
+    @Test
+    func `a renamed combination is sorted again, and a slot's numbered monitors follow but a longer name does not`()
+        throws
+    {
+        var state = state([panel, aw], active: "home", profiles: [alienwareProfile("home")])
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
+        let saved = try #require(state.savedArrangement)
+        let pair = SavedArrangement(
+            shown: ["Alienware#0": saved.shown["built-in"]!, "Alienware#1": saved.shown["Alienware"]!],
+            displays: ["Alienware#0": panel.id, "Alienware#1": aw.id], workspaces: saved.workspaces)
+        let longer = SavedArrangement(
+            shown: ["Alienware 2": saved.shown["Alienware"]!], displays: ["Alienware 2": aw.id],
+            workspaces: saved.workspaces)
+        state.savedArrangements["home"]?["Alienware#0,Alienware#1"] = pair
+        state.savedArrangements["home"]?["Alienware 2"] = longer
+
+        try change(.renameRule(profile: "home", slot: "alienware", to: "zeta"), in: &state)
+
+        let rekeyed = try #require(state.savedArrangements["home"])
+        #expect(rekeyed.keys.sorted() == ["Alienware 2", "built-in,zeta", "zeta#0,zeta#1"])
+        #expect(rekeyed["built-in,zeta"]?.shown.keys.sorted() == ["built-in", "zeta"])
+        #expect(
+            rekeyed["zeta#0,zeta#1"]?.shown == [
+                "zeta#0": pair.shown["Alienware#0"]!, "zeta#1": pair.shown["Alienware#1"]!,
+            ])
+        #expect(rekeyed["zeta#0,zeta#1"]?.displays == ["zeta#0": panel.id, "zeta#1": aw.id])
+        #expect(rekeyed["Alienware 2"] == longer)
+    }
+
+    @Test
+    func `renaming onto the name of a removed rule keeps the renamed slot's saved arrangement, not the stale one`()
+        throws
+    {
+        let home = DisplayProfile(
+            name: "home",
+            rules: [SlotRule(slot: "Mesa", nameContains: "LG"), SlotRule(slot: "Alienware", nameContains: "AW")])
+        var state = state([panel, aw], active: "home", profiles: [home])
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
+        let mine = try #require(state.savedArrangements["home"]?["Alienware,built-in"])
+        var stale = mine
+        stale.savedAt = Fixtures.savedAt.addingTimeInterval(-3600)
+        state.savedArrangements["home"]?["Mesa,built-in"] = stale
+
+        try change(.removeRule(profile: "home", slot: "Mesa"), in: &state)
+        try change(.renameRule(profile: "home", slot: "Alienware", to: "Mesa"), in: &state)
+
+        #expect(state.savedArrangements["home"]?["Mesa,built-in"]?.savedAt == mine.savedAt)
+        #expect(state.savedArrangements["home"]?.count == 1)
+    }
+
+    @Test func `a collision is resolved for the renamed combination whatever the dictionary order`() {
+        let stale = SavedArrangement(shown: [:], displays: [:], workspaces: [], savedAt: nil)
+        var arrangements: [String: SavedArrangement] = [:]
+        for index in 0..<30 {
+            let mine = SavedArrangement(
+                shown: [:], displays: ["built-in": panel.id, "A\(index)": aw.id],
+                workspaces: [], savedAt: Fixtures.savedAt)
+            arrangements["A\(index),built-in"] = mine
+            arrangements["M\(index),built-in"] = stale
+        }
+        for index in 0..<30 {
+            arrangements = SavedArrangement.renamingSlot("A\(index)", to: "M\(index)", in: arrangements)
+        }
+        #expect(arrangements.count == 30)
+        #expect(arrangements.values.allSatisfy { $0.savedAt == Fixtures.savedAt })
+    }
+
+    @Test func `a slot name with a comma keeps its combination's key, whichever slot is renamed`() {
+        let comma = SavedArrangement(
+            shown: [:], displays: ["Left, Dell": dell.id, "built-in": panel.id],
+            workspaces: [], savedAt: Fixtures.savedAt)
+        let saved = ["Left, Dell,built-in": comma]
+
+        #expect(SavedArrangement.renamingSlot("Alienware", to: "Mesa", in: saved) == saved)
+        let renamed = SavedArrangement.renamingSlot("Left, Dell", to: "Mesa", in: saved)
+        #expect(renamed.keys.sorted() == ["Mesa,built-in"])
+        #expect(renamed["Mesa,built-in"]?.displays.keys.sorted() == ["Mesa", "built-in"])
+    }
+
     // MARK: The save at a quit
 
     @Test func `quitting replaces the connected combination's saved arrangement with what a save stores then`() throws {

@@ -3,7 +3,8 @@ import Foundation
 /// The desk `koko arrangement save` saved for one profile and one monitor
 /// combination (`WorkspaceState.combination`): the workspace each slot
 /// showed, and each workspace's arrangement there. It changes only by
-/// another save (`.scratch/display-profiles/spec.md`).
+/// another save, and by a rename of one of its slots
+/// (`renamingSlot(_:to:in:)`) (`.scratch/display-profiles/spec.md`).
 package struct SavedArrangement: Codable, Equatable, Sendable {
     /// The workspace each slot showed, by slot (an unclassified display by its key).
     package var shown: [String: WorkspaceID]
@@ -28,6 +29,43 @@ package struct SavedArrangement: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case shown, displays, workspaces, savedAt
+    }
+
+    /// A profile's saved arrangements, by combination, once its slot `old`
+    /// is renamed `new` (`koko display-rule rename`): a combination that
+    /// holds the slot is re-keyed from the slots the arrangement was saved
+    /// with (`displays`, since a slot name may contain a comma), renamed as
+    /// `SlotRule.renamed` renames them and sorted again, and so are the keys
+    /// of `shown` and `displays`. Every other combination is left as it is.
+    /// A re-keyed arrangement can meet a stale one under the new name (a
+    /// removed rule's saved arrangements stay, so `new` may be a removed
+    /// slot's name); the re-keyed one is kept.
+    package static func renamingSlot(
+        _ old: String, to new: String, in saved: [String: SavedArrangement]
+    ) -> [String: SavedArrangement] {
+        func renamed<Value>(_ map: [String: Value]) -> [String: Value] {
+            Dictionary(
+                map.map { (SlotRule.renamed($0.key, from: old, to: new), $0.value) }, uniquingKeysWith: { a, _ in a })
+        }
+        var result: [String: SavedArrangement] = [:]
+        var rekeyed: [(String, SavedArrangement)] = []
+        for (combination, arrangement) in saved {
+            let held = arrangement.displays.keys.sorted()
+            let pieces =
+                held.joined(separator: ",") == combination
+                ? held : combination.split(separator: ",", omittingEmptySubsequences: false).map(String.init)
+            let slots = pieces.map { SlotRule.renamed($0, from: old, to: new) }
+            guard slots != pieces else {
+                result[combination] = arrangement
+                continue
+            }
+            var arrangement = arrangement
+            arrangement.shown = renamed(arrangement.shown)
+            arrangement.displays = renamed(arrangement.displays)
+            rekeyed.append((slots.sorted().joined(separator: ","), arrangement))
+        }
+        for (combination, arrangement) in rekeyed { result[combination] = arrangement }
+        return result
     }
 
     /// `savedAt` is an optional key holding an ISO 8601 UTC string, such

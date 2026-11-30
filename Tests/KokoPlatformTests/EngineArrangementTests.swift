@@ -265,6 +265,39 @@ struct EngineArrangementTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func `koko display-rule rename writes the new slot to settings.json and its saved arrangement to state.json`()
+        async throws
+    {
+        let (settingsFile, folder) = settingsFile()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var preferring = trabalho
+        preferring.preferredDisplays = [2: "externo 01"]
+        let engine = await launchedEngine(
+            settings: UserSettings(profiles: [preferring], activeProfile: "trabalho"),
+            saveSettings: { try await settingsFile.save($0, fields: $1) })
+        defer { engine.finish() }
+        _ = try await mutation(["arrangement", "save"], on: engine)
+        let saved = try #require(try await written(by: engine)?["trabalho"]?[both])
+
+        let renamed = try await mutation(["display-rule", "rename", "trabalho", "externo 01", "Mesa"], on: engine)
+
+        #expect(renamed?.changed == true)
+        var rekeyed = saved
+        rekeyed.shown = ["built-in": saved.shown["built-in"]!, "Mesa": saved.shown["externo 01"]!]
+        rekeyed.displays = ["built-in": macBook.id, "Mesa": dell.id]
+        #expect(try await written(by: engine) == ["trabalho": ["Mesa,built-in": rekeyed]])
+        let written = try SettingsCodec.decode(#require(await contents(of: settingsFile, by: engine)))
+        #expect(
+            written.profiles == [
+                DisplayProfile(
+                    name: "trabalho", rules: [SlotRule(slot: "Mesa", nameContains: "DELL")],
+                    preferredDisplays: [2: "Mesa"])
+            ])
+        #expect(engine.state.slots[dell.id] == "Mesa")
+        #expect(engine.state.savedArrangement == rekeyed)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func `the menu's Save Arrangement writes what the window's Save writes and announces it on the HUD`() async throws {
         let hud = FakeHUD()
         let engine = await launchedEngine(hud: hud)

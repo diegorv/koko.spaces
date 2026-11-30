@@ -1,6 +1,8 @@
 # Issue 03 discovery: renaming a display carries its preferences and saved arrangements
 
-Pre-written against main at 7d2af8c6. Line numbers are from that commit; re-check them in the worktree, earlier Issues may have moved them.
+Pre-written against main at 7d2af8c6; re-checked against 89775153 (after Issues 01 and 02), which touched none of these files: every file:line below still holds.
+
+Default for the Issue's "another rule's slot" refusal text, which it leaves open: `<profile> has a rule for <new slot>; choose another name` (`refused`, exit 1), in the style of `addRule`'s.
 
 Blocked by none. Issue 06 will call this change from the Displays page through `Engine.changeProfile` (`Engine+Settings.swift:121`). Nothing in Issue 03 touches SwiftUI or the window model.
 

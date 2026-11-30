@@ -1160,6 +1160,19 @@ struct CommandParserTests {
                     .addUUID(profile: "trabalho", slot: "externo 01", uuid: dellUUID), isDryRun: false, ifRevision: nil),
                 json: false)
         ),
+        (
+            ["display-rule", "rename", "home", "Alienware", "Mesa", "--if-rev", "r7"],
+            .socket(
+                .profile(
+                    .renameRule(profile: "home", slot: "Alienware", to: "Mesa"), isDryRun: false, ifRevision: "r7"),
+                json: false)
+        ),
+        (
+            ["display-rule", "rename", "home", "built-in", "Mesa"],
+            .socket(
+                .profile(.renameRule(profile: "home", slot: "built-in", to: "Mesa"), isDryRun: false, ifRevision: nil),
+                json: false)
+        ),
         (["profile", "--help"], .help),
         (["display-rule", "add", "-h"], .help),
     ])
@@ -1176,7 +1189,7 @@ struct CommandParserTests {
         (["profile", "add"], "profile add needs a profile name"),
         (["profile", "use", " "], "profile use needs a profile name that is not blank"),
         (["profile", "use", "casa", "trabalho"], "profile use takes one profile name: casa trabalho"),
-        (["display-rule"], "display-rule needs list, add, remove or add-uuid"),
+        (["display-rule"], "display-rule needs list, add, remove, add-uuid or rename"),
         (["display-rule", "list"], "display-rule list takes one profile name"),
         (
             ["display-rule", "add", "trabalho", "externo 01"],
@@ -1205,6 +1218,15 @@ struct CommandParserTests {
             "display-rule add-uuid takes a profile, a slot and a UUID"
         ),
         (["display-rule", "add-uuid", "trabalho", "externo 01", "nope"], "not a UUID: nope"),
+        (
+            ["display-rule", "rename", "home", "Alienware"],
+            "display-rule rename takes a profile, a slot and a new slot name"
+        ),
+        (
+            ["display-rule", "rename", "home", "Alienware", "Unclassified"],
+            "Unclassified is a slot name koko keeps for itself"
+        ),
+        (["display-rule", "rename", "home", "Alienware", " "], "a slot name cannot be blank"),
     ])
     func `a missing subcommand, name, rule or UUID, a reserved slot name and a stray flag are usage errors`(
         arguments: [String], problem: String

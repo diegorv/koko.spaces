@@ -601,7 +601,7 @@ package enum KokoCommandHelp {
         "display-rule": Page(
             summary: "Name a display's slot in a profile",
             usage:
-                "display-rule list <profile> | add <profile> <slot> --name <text>|--uuid <uuid> | remove <profile> <slot> | add-uuid <profile> <slot> <uuid> [options]",
+                "display-rule list <profile> | add <profile> <slot> --name <text>|--uuid <uuid> | remove <profile> <slot> | add-uuid <profile> <slot> <uuid> | rename <profile> <slot> <new slot> [options]",
             details: """
                 A rule names a slot, such as "externo 01", and matches a display whose name
                 contains <text> (without case) or whose UUID is in its list. A UUID match wins
@@ -609,12 +609,15 @@ package enum KokoCommandHelp {
                 matching one rule are "externo 01#0" and "externo 01#1", left to right. The
                 built-in panel is always "built-in". koko state and koko rules print each
                 display's slot, or "unclassified" with its UUID to copy. One rule per slot:
-                add-uuid adds a UUID to it. An unknown profile or slot is a usage error (exit 2).
+                add-uuid adds a UUID to it. rename gives the rule a new slot name, and the
+                profile's preferred displays and saved arrangements follow it; another rule's
+                slot is refused. An unknown profile or slot is a usage error (exit 2).
                 Changing the active profile's rules classifies the displays again; no window moves.
                 """,
             examples: """
                   koko display-rule add trabalho "externo 01" --name DELL
                   koko display-rule add-uuid trabalho "externo 01" 37D8832A-2D66-02CA-B9F7-8F30A301B230
+                  koko display-rule rename trabalho "externo 01" Mesa
                   koko display-rule list trabalho
                 """),
         "arrangement": Page(

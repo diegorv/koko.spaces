@@ -344,6 +344,10 @@ struct CommandRequestTests {
                 isDryRun: false, ifRevision: nil),
             #"{"command":"display-rule-add-uuid","dryRun":false,"profile":"trabalho","protocol":1,"slot":"externo 01","uuid":"5E3B2C1A-0F9D-4E8B-A7C6-1D2E3F4A5B6C"}"#
         ),
+        (
+            .profile(.renameRule(profile: "home", slot: "Alienware", to: "Mesa"), isDryRun: true, ifRevision: "r7"),
+            #"{"command":"display-rule-rename","dryRun":true,"ifRevision":"r7","newSlot":"Mesa","profile":"home","protocol":1,"slot":"Alienware"}"#
+        ),
     ])
     func `profile and display-rule requests encode as one sorted line`(request: CommandRequest, expected: String)
         throws

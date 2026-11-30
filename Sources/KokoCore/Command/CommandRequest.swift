@@ -91,7 +91,7 @@ package enum CommandRequest: Equatable, Sendable {
     /// as typed; a read.
     case displayRules(profile: String)
     /// `koko profile add`, `remove` and `use`, and `koko display-rule add`,
-    /// `remove` and `add-uuid`.
+    /// `remove`, `add-uuid` and `rename`.
     case profile(ProfileChange, isDryRun: Bool, ifRevision: String?)
     /// `koko arrangement list`: the saved arrangements of every profile; a
     /// read, like `profiles`.
@@ -139,7 +139,7 @@ extension CommandRequest: Codable {
     private enum CodingKeys: String, CodingKey {
         case bundleId, command, display, gather, ifRevision, into, name, number, off, overwrite, seat, `switch`,
             variant,
-            window, workspace, zone, profile, slot, nameContains, uuid, combination
+            window, workspace, zone, profile, slot, newSlot, nameContains, uuid, combination
         case isDryRun = "dryRun"
         case protocolVersion = "protocol"
     }
@@ -164,6 +164,7 @@ extension CommandRequest: Codable {
         case displayRuleAdd = "display-rule-add"
         case displayRuleRemove = "display-rule-remove"
         case displayRuleAddUUID = "display-rule-add-uuid"
+        case displayRuleRename = "display-rule-rename"
         case arrangementList = "arrangement-list"
         case arrangementShow = "arrangement-show"
         case arrangementSave = "arrangement-save"
@@ -347,6 +348,12 @@ extension CommandRequest: Codable {
                     profile: container.decode(String.self, forKey: .profile),
                     slot: container.decode(String.self, forKey: .slot),
                     uuid: container.decode(String.self, forKey: .uuid)), in: container)
+        case .displayRuleRename:
+            self = try Self.profile(
+                .renameRule(
+                    profile: container.decode(String.self, forKey: .profile),
+                    slot: container.decode(String.self, forKey: .slot),
+                    to: container.decode(String.self, forKey: .newSlot)), in: container)
         case .arrangementList: self = .arrangements
         case .arrangementShow:
             self = .arrangementShow(combination: try container.decodeIfPresent(String.self, forKey: .combination))
@@ -561,6 +568,11 @@ extension CommandRequest: Codable {
                 try container.encode(profile, forKey: .profile)
                 try container.encode(slot, forKey: .slot)
                 try container.encode(uuid, forKey: .uuid)
+            case .renameRule(let profile, let slot, let new):
+                try container.encode(Command.displayRuleRename, forKey: .command)
+                try container.encode(profile, forKey: .profile)
+                try container.encode(slot, forKey: .slot)
+                try container.encode(new, forKey: .newSlot)
             }
             try container.encode(isDryRun, forKey: .isDryRun)
             try container.encodeIfPresent(ifRevision, forKey: .ifRevision)

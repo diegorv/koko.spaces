@@ -657,10 +657,12 @@ package enum CommandParser {
     }
 
     /// `display-rule list <profile>`, `display-rule add <profile> <slot> --name <text>|--uuid <uuid>`,
-    /// `display-rule remove <profile> <slot>` and `display-rule add-uuid <profile> <slot> <uuid>`,
-    /// each but `list` with `[--dry-run] [--if-rev <revision>] [--json]`. A
-    /// UUID must read as one and is sent in capitals, as CoreGraphics gives
-    /// it; a slot name `ProfileChange.slotNameProblem` refuses is a usage error.
+    /// `display-rule remove <profile> <slot>`, `display-rule add-uuid <profile> <slot> <uuid>` and
+    /// `display-rule rename <profile> <slot> <new slot>`, each but `list` with
+    /// `[--dry-run] [--if-rev <revision>] [--json]`. A UUID must read as one
+    /// and is sent in capitals, as CoreGraphics gives it; a slot name
+    /// `ProfileChange.slotNameProblem` refuses is a usage error: for `rename`
+    /// the new one, so that an unknown old slot gets the app's reply.
     private static func parseDisplayRule(_ arguments: [String]) -> Parsed {
         if arguments.prefix(while: { $0 != "--" }).contains(where: { $0 == "--help" || $0 == "-h" }) { return .help }
         let rest = Array(arguments.dropFirst())
@@ -670,8 +672,8 @@ package enum CommandParser {
             guard rest.count == 1 else { return .usage(problem: "display-rule list takes one profile name") }
             return .socket(.displayRules(profile: rest[0]), json: false)
         case "add", "remove": operandCount = 2
-        case "add-uuid": operandCount = 3
-        default: return .usage(problem: "display-rule needs list, add, remove or add-uuid")
+        case "add-uuid", "rename": operandCount = 3
+        default: return .usage(problem: "display-rule needs list, add, remove, add-uuid or rename")
         }
         let command = "display-rule \(arguments[0])"
         let isAdd = arguments[0] == "add"
@@ -683,11 +685,19 @@ package enum CommandParser {
         case .failure(let problem): return .usage(problem: problem.text)
         }
         guard flags.operands.count == operandCount else {
-            let wanted = operandCount == 2 ? "a profile and a slot" : "a profile, a slot and a UUID"
+            let wanted =
+                switch arguments[0] {
+                case "add-uuid": "a profile, a slot and a UUID"
+                case "rename": "a profile, a slot and a new slot name"
+                default: "a profile and a slot"
+                }
             return .usage(problem: "\(command) takes \(wanted)")
         }
         let (profile, slot) = (flags.operands[0], flags.operands[1])
-        if let problem = ProfileChange.slotNameProblem(slot) { return .usage(problem: problem) }
+        let isRename = arguments[0] == "rename"
+        if let problem = ProfileChange.slotNameProblem(isRename ? flags.operands[2] : slot) {
+            return .usage(problem: problem)
+        }
         let change: ProfileChange
         switch arguments[0] {
         case "add":
@@ -703,6 +713,7 @@ package enum CommandParser {
             default: return .usage(problem: "display-rule add needs --name <text> or --uuid <uuid>, not both")
             }
         case "remove": change = .removeRule(profile: profile, slot: slot)
+        case "rename": change = .renameRule(profile: profile, slot: slot, to: flags.operands[2])
         default:
             guard let uuid = UUID(uuidString: flags.operands[2]) else {
                 return .usage(problem: "not a UUID: \(flags.operands[2])")

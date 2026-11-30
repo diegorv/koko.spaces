@@ -218,6 +218,11 @@ package enum CommandLogLine {
                     name: "display-rule-add-uuid",
                     hidden: pair("profile", profile) + pair("slot", slot) + pair("uuid", uuid), isDryRun: isDryRun,
                     ifRevision: ifRevision)
+            case .renameRule(let profile, let slot, let new):
+                Parts(
+                    name: "display-rule-rename",
+                    hidden: pair("profile", profile) + pair("slot", slot) + pair("newSlot", new), isDryRun: isDryRun,
+                    ifRevision: ifRevision)
             }
         case .arrangements: Parts(name: "arrangement-list")
         case .arrangementShow(let combination):

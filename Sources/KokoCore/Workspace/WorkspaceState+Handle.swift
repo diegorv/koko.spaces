@@ -147,6 +147,20 @@ extension WorkspaceState {
             for removed in displayProfiles.map(\.name) where !names.contains(removed) {
                 savedArrangements[removed] = nil
             }
+            // A rule whose slot changed in place, in a profile kept with as
+            // many rules, is a rename (`koko display-rule rename`): the
+            // profile's saved arrangements follow the new name. Every other
+            // change adds or removes a rule, or keeps every slot.
+            for profile in profiles {
+                guard let old = displayProfiles.first(where: { $0.name == profile.name }),
+                    old.rules.count == profile.rules.count
+                else { continue }
+                for (before, after) in zip(old.rules.map(\.slot), profile.rules.map(\.slot)) where before != after {
+                    savedArrangements[profile.name] = savedArrangements[profile.name].map {
+                        SavedArrangement.renamingSlot(before, to: after, in: $0)
+                    }
+                }
+            }
             displayProfiles = profiles
             activeProfile = active
             guard isFirst else { return [] }

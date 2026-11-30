@@ -16,6 +16,11 @@ package enum ProfileChange: Equatable, Sendable {
     case removeRule(profile: String, slot: String)
     /// `koko display-rule add-uuid`: `uuid` joins the UUIDs of the slot's rule.
     case addUUID(profile: String, slot: String, uuid: String)
+    /// `koko display-rule rename`: the slot's rule takes the name `to`, and
+    /// the profile's preferences of the slot (`slot#n` too) follow it. The
+    /// core re-keys the profile's saved arrangements when the profiles
+    /// arrive (`SavedArrangement.renamingSlot`).
+    case renameRule(profile: String, slot: String, to: String)
 
     /// What a slot name cannot be, nil for a name it can: blank, with a `#`
     /// (which tells monitors of one rule apart), or a name koko prints for
@@ -32,8 +37,8 @@ package enum ProfileChange: Equatable, Sendable {
 
     /// The profiles and active profile once the change is made. An unknown
     /// profile or slot is a `usage` failure whose choices are the names that
-    /// exist; a profile or a slot rule that exists already, a name
-    /// `slotNameProblem` refuses, a rule with neither name text nor a UUID,
+    /// exist; a profile or a slot rule that exists already (for a rename,
+    /// another rule's slot), a name `slotNameProblem` refuses, a rule with neither name text nor a UUID,
     /// and a UUID that does not read as one are `refused`. The parser checks
     /// these too, but a socket request reaches here without it.
     package func applied(
@@ -99,6 +104,24 @@ package enum ProfileChange: Equatable, Sendable {
                     profiles[profile].rules[rule].uuids.append(uuid)
                 }
             case .failure(let failure): return .failure(failure)
+            }
+        case .renameRule(let name, let slot, let new):
+            if let problem = Self.slotNameProblem(new) { return .failure(Self.refused(problem)) }
+            let (profile, rule): (Int, Int)
+            switch Self.rule(slot, ofProfile: name, in: profiles) {
+            case .success(let found): (profile, rule) = found
+            case .failure(let failure): return .failure(failure)
+            }
+            let new = Self.trimmed(new)
+            var others = profiles[profile].rules.map(\.slot)
+            others.remove(at: rule)
+            guard Self.index(of: new, in: others) == nil else {
+                return .failure(Self.refused("\(profiles[profile].name) has a rule for \(new); choose another name"))
+            }
+            let old = profiles[profile].rules[rule].slot
+            profiles[profile].rules[rule].slot = new
+            profiles[profile].preferredDisplays = profiles[profile].preferredDisplays.mapValues {
+                SlotRule.renamed($0, from: old, to: new)
             }
         }
         return .success((profiles, active))

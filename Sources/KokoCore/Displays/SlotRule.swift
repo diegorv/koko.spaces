@@ -65,6 +65,19 @@ package struct SlotRule: Codable, Equatable, Sendable {
         return slots
     }
 
+    /// `key` once the slot `old` is renamed `new`: `old` itself, and a
+    /// monitor of its rule numbered `old#<n>` (`slots(of:rules:)`), take the
+    /// new name; any other key, such as a longer name that starts with
+    /// `old`, is returned as it is. Compared with case, as a slot is stored.
+    package static func renamed(_ key: String, from old: String, to new: String) -> String {
+        if key == old { return new }
+        let prefix = old + "#"
+        guard key.hasPrefix(prefix) else { return key }
+        let number = key.dropFirst(prefix.count)
+        guard !number.isEmpty, number.allSatisfy({ $0.isASCII && $0.isNumber }) else { return key }
+        return new + "#" + number
+    }
+
     /// The slots a workspace may prefer in a profile with `rules`, which
     /// `koko prefer` accepts and the Settings window offers: `built-in`, the
     /// rules' slots in order, then each of `displays`' slots (`externo

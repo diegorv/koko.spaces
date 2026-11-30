@@ -105,7 +105,7 @@ Everything a variant remembers for one display configuration: its zone layout an
 _Avoid_: layout (alone), setup, scene
 
 **Saved arrangement**:
-The desk `koko arrangement save` saved for one profile and one combination: the workspace each slot showed and every workspace's active variant and its arrangement there. Written only by a save, replaced only by another, and applied exactly when that combination comes back in that profile; nothing is copied from another combination. A save by the CLI, the menu or the Settings window also updates the app rules of the apps on the desk and keeps the others.
+The desk `koko arrangement save` saved for one profile and one combination: the workspace each slot showed and every workspace's active variant and its arrangement there. Written only by a save, replaced only by another, kept under the new combination when one of its slots is renamed, and applied exactly when that combination comes back in that profile; nothing is copied from another combination. A save by the CLI, the menu or the Settings window also updates the app rules of the apps on the desk and keeps the others.
 _Avoid_: snapshot, memory, preset
 
 **Variant**:
