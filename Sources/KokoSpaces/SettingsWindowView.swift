@@ -216,7 +216,7 @@ struct SettingsWindowView: View {
     /// The app rule whose removal waits for its confirmation.
     @State private var removingAppRule: SettingsWindowModel.AppRuleItem?
 
-    /// One row per app rule with a workspace picker from 1 to 9, a "Switch
+    /// One row per app rule, on one line, with a workspace picker from 1 to 9, a "Switch
     /// to its workspace" toggle and a button that removes it after asking, a note while
     /// there is none, and Add App…, which adds a rule to workspace 1 for an
     /// app chosen in /Applications.
@@ -228,34 +228,51 @@ struct SettingsWindowView: View {
             }
             // Rows, not a List: a List inside the grouped form gets a scroll
             // view of its own.
+            // An HStack, not LabeledContent: the grouped form moves a
+            // LabeledContent's controls under its label when they do not fit,
+            // so a long name gave its row two lines. Here the controls keep
+            // their size (the picker up to its cap) and only the name gives
+            // way, truncated.
             ForEach(model.appRules, id: \.app) { item in
-                LabeledContent(item.name) {
-                    HStack {
-                        Picker(
-                            item.name,
-                            selection: Binding(
-                                get: { item.workspace }, set: { engine.setAppRule(for: item.app, workspace: $0) })
-                        ) {
-                            ForEach(Array(zip(AppRule.numbers, model.workspaceTitles)), id: \.0) { number, title in
-                                Text(title).tag(number)
-                            }
+                HStack {
+                    Text(item.name)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .help(item.name)
+                    Spacer()
+                    Picker(
+                        SettingsWindowModel.workspacePickerLabel(item.name),
+                        selection: Binding(
+                            get: { item.workspace }, set: { engine.setAppRule(for: item.app, workspace: $0) })
+                    ) {
+                        ForEach(Array(zip(AppRule.numbers, model.workspaceTitles)), id: \.0) { number, title in
+                            Text(title).tag(number)
                         }
-                        .labelsHidden()
-                        .fixedSize()
-                        Toggle(
-                            SettingsWindowModel.switchToggleTitle,
-                            isOn: Binding(
-                                get: { item.switch },
-                                set: { engine.setAppRule(for: item.app, workspace: item.workspace, switch: $0) }))
-                        Button {
-                            removingAppRule = item
-                        } label: {
-                            Image(systemName: "minus.circle")
-                        }
-                        .buttonStyle(.borderless)
-                        .help(SettingsWindowModel.removeAppLabel(item.name))
-                        .accessibilityLabel(SettingsWindowModel.removeAppLabel(item.name))
                     }
+                    .labelsHidden()
+                    // Capped, not fixedSize: workspace names are free text, and a
+                    // long one would push the row's controls past its edge. The
+                    // priority keeps the picker's width ahead of the name's.
+                    .frame(maxWidth: 160)
+                    .layoutPriority(1)
+                    .accessibilityLabel(SettingsWindowModel.workspacePickerLabel(item.name))
+                    Toggle(
+                        SettingsWindowModel.switchToggleTitle,
+                        isOn: Binding(
+                            get: { item.switch },
+                            set: { engine.setAppRule(for: item.app, workspace: item.workspace, switch: $0) })
+                    )
+                    .toggleStyle(.checkbox)
+                    .fixedSize()
+                    .accessibilityLabel(SettingsWindowModel.switchToggleLabel(item.name))
+                    Button {
+                        removingAppRule = item
+                    } label: {
+                        Image(systemName: "minus.circle")
+                    }
+                    .buttonStyle(.borderless)
+                    .help(SettingsWindowModel.removeAppLabel(item.name))
+                    .accessibilityLabel(SettingsWindowModel.removeAppLabel(item.name))
                 }
             }
         } header: {

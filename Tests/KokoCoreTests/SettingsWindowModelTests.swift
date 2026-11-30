@@ -283,7 +283,7 @@ struct SettingsWindowModelTests {
     @Test func `the apps and workspace displays notes, and the switch toggle`() {
         #expect(
             SettingsWindowModel.appsNote
-                == "A new window of each app joins its workspace without switching to it. Turn on Switch to its workspace to show that workspace and focus the window."
+                == "A new window of each app joins its workspace without switching to it. Turn on Switch to its workspace to show that workspace and focus the window. Saving an arrangement replaces these rules with the apps on the desk."
         )
         #expect(SettingsWindowModel.switchToggleTitle == "Switch to its workspace")
         #expect(
@@ -297,6 +297,11 @@ struct SettingsWindowModelTests {
             SettingsWindowModel.appsEmptyNote == "No app rules yet. Add an app to open its new windows in a workspace.")
         #expect(SettingsWindowModel.addAppTitle == "Add App…")
         #expect(SettingsWindowModel.removeAppLabel("Google Chrome") == "Remove Google Chrome")
+    }
+
+    @Test func `each control of an app rule row names its app and what it does`() {
+        #expect(SettingsWindowModel.workspacePickerLabel("Google Chrome") == "Workspace for Google Chrome")
+        #expect(SettingsWindowModel.switchToggleLabel("Google Chrome") == "Switch to its workspace, Google Chrome")
     }
 
     @Test func `removing an app rule asks first, saying what happens to its windows`() {

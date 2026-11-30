@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -15,10 +15,12 @@
 - Update the Apps paragraph of `docs/spec/menu-bar-and-login.md`.
 - No `E2E:` line: nothing moves on the desk.
 
-- [ ] Test first, in `Tests/KokoCoreTests/SettingsWindowModelTests.swift`: the Apps note names the save replacing the rules (assert on the new constant).
+- [x] Test first, in `Tests/KokoCoreTests/SettingsWindowModelTests.swift`: the Apps note names the save replacing the rules (assert on the new constant).
 - [ ] By hand: with the owner's rules (Google Chrome, GitHub Desktop, Herdr, Claude, KokoBrain, Spotify) every row has the same height at the default width.
 - [ ] By hand with VoiceOver: each row's three controls are read with the app's name and what they do.
-- [ ] `docs/spec/menu-bar-and-login.md` updated.
-- [ ] The typecheck check and the full suite pass.
+- [x] `docs/spec/menu-bar-and-login.md` updated.
+- [x] The typecheck check and the full suite pass.
 
 ## Comments
+
+- 2026-11-29, branch `issue/02-the-apps-page-says-a-save-replaces-its-rules`: docs(menu-settings-usability): Issue 02 discovery; feat: the Apps note says an arrangement save replaces the rules; feat: an app rule row stays on one line and its controls name the app; docs: the Apps page's note names the save, and its rows keep one line; docs(menu-settings-usability): Issue 02 review; fix: cap the app rule row's workspace picker width; docs(menu-settings-usability): Issue 02 re-review round 2. Deliver: Review round 1: APPROVED (.scratch/menu-settings-usability/work/02/review.md, by claude), with 2 minor findings and 1 nit. A fix round ran afterwards. - Finding 1 (minor, SettingsWindowView.swift:252) fixed: `fixedSize()` on the workspace picker is now `.frame(maxWidth: 160)` with `.layoutPriority(1)`. A long free-text workspace name is cut short inside the picker and no longer pushes the row's controls past its edge. The spec's Apps paragraph (docs/spec/menu-bar-and-login.md) now describes this. - Finding 2 (minor, name truncation at 680 pt) rejected as a code change: the review asked for none. The Issue accepts truncation with the full name shown on hover. Whether it reads well is the owner's by-hand check. - Finding 3 (nit, docs) fixed: the Apps paragraph's Evidence now names the test "each control of an app rule row names its app and what it does". Checks: typecheck (`swift build --build-tests && scripts/lint.sh`) exit 0. Nobody has looked at the capped picker on screen. It still needs the owner's by-hand check, ideally with a long workspace name. Tests: exit=0 at a75ddd32 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/menu-settings-usability/02-deliver.log). Reviews: round 1: APPROVED (.scratch/menu-settings-usability/work/02/review.md, by claude); round 2: APPROVED (.scratch/menu-settings-usability/work/02/review-2.md, by claude). Left open: minor, Sources/KokoSpaces/SettingsWindowView.swift:256-257: `.frame(maxWidth: 160)` with `.layoutPriority(1)` likely makes every workspace picker 160 pt wide, even for a short title, so app names truncate sooner than under `fixedSize()`. The Issue still allows truncation, and only the owner's on-screen check can confirm it. Optional fix if names look cut too short: keep the picker at its ideal width (e.g. `fixedSize()` and shorten long workspace titles in the menu) or lower the cap..

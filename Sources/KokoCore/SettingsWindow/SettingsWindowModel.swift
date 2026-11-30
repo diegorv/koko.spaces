@@ -287,10 +287,16 @@ package struct SettingsWindowModel: Equatable, Sendable {
     package static let recordingPrompt = "Press keys…"
     package static let hotkeysNote =
         "Click a hotkey, then press its new keys; Esc cancels. Switch and send keep the digits 1–9, zones keep F1–F9, and each takes the modifiers you press."
+    /// The save on quit writes no rule, so the last sentence names only the
+    /// saves a person makes (menu, Settings window, `koko arrangement save`).
     package static let appsNote =
-        "A new window of each app joins its workspace without switching to it. Turn on Switch to its workspace to show that workspace and focus the window."
+        "A new window of each app joins its workspace without switching to it. Turn on Switch to its workspace to show that workspace and focus the window. Saving an arrangement replaces these rules with the apps on the desk."
     /// The title of a rule's toggle for `AppRule.switch`.
     package static let switchToggleTitle = "Switch to its workspace"
+    /// What VoiceOver reads for a rule's workspace picker and toggle; every
+    /// row has both, so each names its app.
+    package static func workspacePickerLabel(_ name: String) -> String { "Workspace for \(name)" }
+    package static func switchToggleLabel(_ name: String) -> String { "\(switchToggleTitle), \(name)" }
     /// Shown on the Apps page in place of the rows while there is no rule.
     package static let appsEmptyNote = "No app rules yet. Add an app to open its new windows in a workspace."
     package static let addAppTitle = "Add App…"
