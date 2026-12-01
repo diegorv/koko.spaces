@@ -135,7 +135,8 @@ describe("drivers/koko", () => {
   });
 
   test("the CLI must be the installed app's binary", async () => {
-    const paths = pathsOf(mkdtempSync(join(tmpdir(), "koko-cli-")));
+    const home = mkdtempSync(join(tmpdir(), "koko-cli-"));
+    const paths = pathsOf(home, join(home, "Applications"));
     mkdirSync(dirname(paths.kokoCli), { recursive: true });
     writeFileSync(join(paths.home, "elsewhere-koko"), "");
     symlinkSync(join(paths.home, "elsewhere-koko"), paths.kokoCli);

@@ -73,6 +73,7 @@ function setup(mac = new FakeMac()) {
         },
       }),
     home: mac.home,
+    applications: mac.applications,
     latestLink: join(mac.home, "out", "latest"),
     repoRoot: "/repo",
     harnessPid,

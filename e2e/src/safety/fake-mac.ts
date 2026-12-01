@@ -69,7 +69,8 @@ export type DefaultsExportFailure = (typeof defaultsExportFailures)[number];
 
 export class FakeMac {
   readonly home = mkdtempSync(join(tmpdir(), "koko-e2e-mac-"));
-  readonly paths: Paths = pathsOf(this.home);
+  readonly applications = join(this.home, "Applications");
+  readonly paths: Paths = pathsOf(this.home, this.applications);
   readonly clock = new FakeClock(new Date(2026, 10, 24, 10, 15, 0).getTime());
   readonly calls: string[][] = [];
   readonly koko = {

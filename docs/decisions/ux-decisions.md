@@ -44,7 +44,7 @@ Note: an earlier answer put the zone editor in MVP 02; the user then accepted th
 
 ## Technical decisions
 - Bundle id: dev.diegorv.koko-spaces (permanent).
-- Dev signing identity: Apple Development (auto-detected, KOKO_SIGN_IDENTITY override; no names/team ids committed).
+- Dev signing identity: Developer ID Application when the keychain has one, so a local build keeps the Nightly's Accessibility grant, else Apple Development (auto-detected, KOKO_SIGN_IDENTITY override; no names/team ids committed). Installed in /Applications, where the Nightly .dmg goes.
 - Language: 100% Swift. The TS/Tauri PoC is a source of requirements and lessons only, never code.
 
 ## Assumed defaults (not asked; flag if the reviewers disagree)

@@ -139,26 +139,26 @@ All of it is also in the menu bar, so no action needs a hotkey. The full table i
 
 There is no stable release yet. Grab the **`.dmg`** from the [latest Nightly](https://github.com/diegorv/koko.spaces/releases/latest): a build of `main`, signed with a Developer ID and notarized, for **Apple silicon** on **macOS 26 or later**. Each push to `main` that changes the app publishes a new one, so it may be broken or incomplete.
 
-1. Open it and drag `koko.spaces.app` to `/Applications` (or `~/Applications`).
+1. Open it and drag `koko.spaces.app` to `/Applications`.
 2. Open it and grant **Accessibility** when the setup window asks. koko needs nothing else.
 3. Turn off macOS's own window tiling if the setup window warns about it: it fights koko's zones.
 
 The `koko` command lives inside the app at `koko.spaces.app/Contents/MacOS/koko`. Link it onto your `PATH` to use it from a shell:
 
 ```sh
-ln -s ~/Applications/koko.spaces.app/Contents/MacOS/koko ~/.local/bin/koko
+ln -s /Applications/koko.spaces.app/Contents/MacOS/koko ~/.local/bin/koko
 koko ping
 ```
 
 ### Build from source
 
-Needs macOS 26, Xcode with Swift 6.4, and an Apple Development certificate in the keychain. A stable signing identity keeps the Accessibility grant across rebuilds, so the script refuses to sign ad hoc.
+Needs macOS 26, Xcode with Swift 6.4, and a Developer ID Application or Apple Development certificate in the keychain. A stable signing identity keeps the Accessibility grant across rebuilds, so the script refuses to sign ad hoc. It prefers Developer ID: that signature matches the Nightly's, so a local build and a Nightly share one grant, where an Apple Development build makes macOS ask again each time you switch.
 
 ```sh
 scripts/install.sh
 ```
 
-It builds and signs the app, installs it in `~/Applications`, relaunches it, links `koko` into `~/.local/bin` and the koko skill into `~/.claude/skills`. Set `KOKO_SIGN_IDENTITY` to pick a certificate.
+It builds and signs the app, installs it in `/Applications`, relaunches it, links `koko` into `~/.local/bin` and the koko skill into `~/.claude/skills`. Set `KOKO_SIGN_IDENTITY` to pick a certificate.
 
 > [!NOTE]
 > **macOS only, built for one person.** koko.spaces is a personal project, made to replace AeroSpace on one Mac. Bug reports are welcome as issues.

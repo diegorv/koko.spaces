@@ -31,6 +31,7 @@ export function setup(mac = new FakeMac(), reply?: (argv: string[]) => Spawned |
       return proc;
     },
     home: mac.home,
+    applications: mac.applications,
     latestLink: join(mac.home, "out", "latest"),
     repoRoot: "/repo",
     harnessPid,

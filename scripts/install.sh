@@ -1,12 +1,16 @@
 #!/bin/sh
-# Builds, signs and installs koko.spaces into ~/Applications, then relaunches it.
+# Builds, signs and installs koko.spaces into /Applications, where the nightly
+# .dmg puts it too, then relaunches it.
 # Links the bundled `koko` command-line tool as ~/.local/bin/koko, and the
 # bundled koko skill as ${CLAUDE_CONFIG_DIR:-~/.claude}/skills/koko.
 # Run by a human only: it touches the keychain and the Applications folder.
 #
 # The signing identity is KOKO_SIGN_IDENTITY when set, otherwise the first valid
-# "Apple Development" identity in the keychain. A stable identity keeps the
-# Accessibility grant across rebuilds, so ad-hoc signing is never used.
+# "Developer ID Application" identity in the keychain, otherwise the first
+# "Apple Development" one. macOS ties the Accessibility grant to the signature:
+# a stable identity keeps it across rebuilds, so ad-hoc signing is never used,
+# and Developer ID gives the same designated requirement as the nightly builds,
+# so switching between a local build and a nightly keeps it as well.
 set -eu
 
 cd "$(dirname "$0")/.."
@@ -22,7 +26,7 @@ step_done() {
 }
 
 bundle_id="dev.diegorv.koko-spaces"
-target_dir="$HOME/Applications"
+target_dir="/Applications"
 installed="$target_dir/koko.spaces.app"
 link_dir="$HOME/.local/bin"
 link="$link_dir/koko"
@@ -31,10 +35,14 @@ app=$(scripts/bundle.sh)
 
 identity="${KOKO_SIGN_IDENTITY:-}"
 if [ -z "$identity" ]; then
-    identity=$(security find-identity -v -p codesigning | awk '/"Apple Development/ { print $2; exit }')
+    identities=$(security find-identity -v -p codesigning)
+    identity=$(printf '%s\n' "$identities" | awk '/"Developer ID Application/ { print $2; exit }')
+    if [ -z "$identity" ]; then
+        identity=$(printf '%s\n' "$identities" | awk '/"Apple Development/ { print $2; exit }')
+    fi
 fi
 if [ -z "$identity" ]; then
-    echo "error: no signing identity. Set KOKO_SIGN_IDENTITY or add an Apple Development certificate to the keychain." >&2
+    echo "error: no signing identity. Set KOKO_SIGN_IDENTITY or add a Developer ID Application or Apple Development certificate to the keychain." >&2
     exit 1
 fi
 if [ "$identity" = "-" ]; then

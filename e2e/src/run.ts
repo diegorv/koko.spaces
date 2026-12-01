@@ -32,6 +32,8 @@ export type MainDeps = {
   loadScenarios?: () => Promise<ScenarioEntry[]>;
   /** Every path of the safety layer and the reports folder comes from it (safety/paths.ts). */
   home?: string;
+  /** Where koko is installed; /Applications unless a self-test passes its temp one. */
+  applications?: string;
   latestLink?: string;
   repoRoot?: string;
   harnessPid?: number;
@@ -131,7 +133,7 @@ export async function liveRun(o: {
   const { protectedBundles } = await import("./drivers/app-catalog");
   const clock = deps.clock ?? realClock;
   const repoRoot = deps.repoRoot ?? resolve(e2eRoot, "..");
-  const paths = pathsOf(deps.home ?? homedir());
+  const paths = pathsOf(deps.home ?? homedir(), deps.applications);
   const latestLink = deps.latestLink ?? join(e2eRoot, "out", "latest");
   const harnessPid = deps.harnessPid ?? process.pid;
 
