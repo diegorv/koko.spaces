@@ -35,7 +35,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 00 | [Experiments on the real Mac before the border moves into the window stack](issues/00-experiments-on-the-real-mac.md) | none | in-progress | | |
+| 00 | [Experiments on the real Mac before the border moves into the window stack](issues/00-experiments-on-the-real-mac.md) | none | done | issue/00-experiments-on-the-real-mac (cfc4c957) | 2026-12-01 |
 | 01 | [The drag tracker skips the focus border's own window](issues/01-the-drag-tracker-skips-the-border.md) | none | todo | | |
 | 02 | [The e2e harness and the smoke scripts find the border without relying on its layer](issues/02-e2e-and-smoke-find-the-border-without-its-layer.md) | none | todo | | |
 | 03 | [The focus border sits in the window stack directly above the window it outlines](issues/03-the-border-sits-directly-above-its-window.md) | 00, 01, 02 | todo | | |
@@ -45,3 +45,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 - 2026-12-01 17:27 — ledger created (5 Issues)
 - 2026-12-01 17:29 — 00 — start — launched by /relay-lite:run — 6ddcc4d5
+- 2026-12-01 17:57 — 00 — deliver — no findings to fix Review rounds: round 1 CHANGES_REQUESTED (work/00/review.md, by claude), then a fix round ran; round 2 APPROVED with no findings (work/00/review-2.md, by claude). Full suite failure: one test in KokoPlatformTests failed, LiveCommandSocketTests "more simultaneous clients than core… — cfc4c957
