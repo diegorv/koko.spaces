@@ -22,6 +22,8 @@ import type { GuardState } from "./safety/session";
 
 export type RestoreCliDeps = {
   home?: string;
+  /** Where koko is installed; /Applications unless a self-test passes its temp one. */
+  applications?: string;
   proc?: (guard: () => GuardContext) => Proc;
   clock?: Clock;
   writeRecord?: typeof import("./safety/fs").writeAtomic;
@@ -56,7 +58,7 @@ export async function main(argv: string[], deps: RestoreCliDeps = {}): Promise<n
     return 2;
   }
   const clock = deps.clock ?? realClock;
-  const paths = pathsOf(deps.home ?? homedir());
+  const paths = pathsOf(deps.home ?? homedir(), deps.applications);
   const guard: GuardState = { backupHeld: false, pendingDir: paths.pending, arrangementArgs: null };
   // Holds the restore file's pids and windows once the plan runs; read lazily per spawn, as run.ts does.
   let registry: Registry | null = null;

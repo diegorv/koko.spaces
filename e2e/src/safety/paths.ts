@@ -1,5 +1,6 @@
-// Every path the safety modules touch, from one injected home folder (the real one is `os.homedir()`;
-// the self-tests pass a temp folder), so no test can reach the owner's real files.
+// Every path the safety modules touch, from one injected home folder and Applications folder (the
+// real ones are `os.homedir()` and /Applications; the self-tests pass temp folders), so no test can
+// reach the owner's real files.
 import { join } from "node:path";
 
 export const kokoBundleId = "dev.diegorv.koko-spaces";
@@ -31,9 +32,10 @@ export type Paths = {
   stop: string;
 };
 
-export function pathsOf(home: string): Paths {
+/** `applications` is where scripts/install.sh and the .dmg put koko; the self-tests pass one in their temp home. */
+export function pathsOf(home: string, applications = "/Applications"): Paths {
   const kokoFolder = join(home, "Library", "Application Support", kokoBundleId);
-  const kokoApp = join(home, "Applications", "koko.spaces.app");
+  const kokoApp = join(applications, "koko.spaces.app");
   const e2eRoot = join(home, "Library", "Application Support", "koko-spaces-e2e");
   const pending = join(e2eRoot, "pending");
   const backup = join(pending, "backup");

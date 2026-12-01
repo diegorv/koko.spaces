@@ -345,7 +345,7 @@ describe("a crash", () => {
       await crashAt(mac, at);
       expect({ at, pending: existsSync(mac.paths.pending) }).toEqual({ at, pending: true });
       const out: string[] = [];
-      const code = await restoreCli(["--yes"], { home: mac.home, proc: (g) => mac.proc(g), clock: mac.clock, out: (l) => void out.push(l), err: (l) => void out.push(l) });
+      const code = await restoreCli(["--yes"], { home: mac.home, applications: mac.applications, proc: (g) => mac.proc(g), clock: mac.clock, out: (l) => void out.push(l), err: (l) => void out.push(l) });
       expect({ at, code, out }).toEqual({ at, code: 0, out });
       expect({ at, files: [mac.file("state.json"), mac.file("settings.json"), mac.file("snapshot.json"), mac.file("old/state.json.bad")] }).toEqual({
         at,
@@ -547,7 +547,7 @@ describe("relaunching the owner's apps and re-homing", () => {
     const cli = async () => {
       const out: string[] = [];
       const before = mac.calls.length;
-      const code = await restoreCli(["--dry-run"], { home: mac.home, proc: (g) => mac.proc(g), clock: mac.clock, out: (l) => void out.push(l), err: (l) => void out.push(l) });
+      const code = await restoreCli(["--dry-run"], { home: mac.home, applications: mac.applications, proc: (g) => mac.proc(g), clock: mac.clock, out: (l) => void out.push(l), err: (l) => void out.push(l) });
       return { code, out, sent: mac.calls.slice(before) };
     };
 
@@ -647,7 +647,7 @@ describe("re-homing's failures and wiring", () => {
     term.zone = null;
     const out: string[] = [];
     // --yes: the run's own koko files are newer than the fake's frozen heartbeat.
-    const code = await restoreCli(["--yes"], { home: mac.home, proc: (g) => mac.proc(g), clock: mac.clock, out: (l) => void out.push(l), err: (l) => void out.push(l) });
+    const code = await restoreCli(["--yes"], { home: mac.home, applications: mac.applications, proc: (g) => mac.proc(g), clock: mac.clock, out: (l) => void out.push(l), err: (l) => void out.push(l) });
     expect(desk.mutations()).toEqual([]);
     expect(term.placement).toBe("free");
     expect(out.join("\n")).toContain("--resolve run-1 rehome");
@@ -666,7 +666,7 @@ describe("re-homing's failures and wiring", () => {
     writeFileSync(mac.paths.manifest, JSON.stringify({ ...manifest, extra: [{ name: "rehome.json", sha256: sha256(JSON.stringify(rec)) }] }));
     desk.state.source = "file";
     const out: string[] = [];
-    const code = await restoreCli(["--dry-run"], { home: mac.home, proc: (g) => mac.proc(g), clock: mac.clock, out: (l) => void out.push(l), err: (l) => void out.push(l) });
+    const code = await restoreCli(["--dry-run"], { home: mac.home, applications: mac.applications, proc: (g) => mac.proc(g), clock: mac.clock, out: (l) => void out.push(l), err: (l) => void out.push(l) });
     expect(code).toBe(0);
     expect(out.filter((l) => l.startsWith("re-home:"))).toEqual(["re-home: after koko is relaunched, 1 recorded windows will be joined"]);
   });

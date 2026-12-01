@@ -15,7 +15,7 @@ import { sha256, type Manifest } from "./safety/backup";
 async function cli(mac: FakeMac, argv: string[], deps: Partial<RestoreCliDeps> = {}) {
   const out: string[] = [];
   const err: string[] = [];
-  const code = await main(argv, { home: mac.home, proc: (g) => mac.proc(g), clock: mac.clock, out: (l) => void out.push(l), err: (l) => void err.push(l), ...deps });
+  const code = await main(argv, { home: mac.home, applications: mac.applications, proc: (g) => mac.proc(g), clock: mac.clock, out: (l) => void out.push(l), err: (l) => void err.push(l), ...deps });
   return { code, out, err };
 }
 

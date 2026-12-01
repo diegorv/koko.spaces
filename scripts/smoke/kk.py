@@ -27,7 +27,7 @@ SNAP = os.path.expanduser("~/Library/Application Support/dev.diegorv.koko-spaces
 STATE = os.path.expanduser("~/Library/Application Support/dev.diegorv.koko-spaces/state.json")
 SETTINGS = os.path.expanduser("~/Library/Application Support/dev.diegorv.koko-spaces/settings.json")
 KOKO_CLI = [os.path.expanduser("~/.local/bin/koko"),
-            os.path.expanduser("~/Applications/koko.spaces.app/Contents/MacOS/koko")]
+            "/Applications/koko.spaces.app/Contents/MacOS/koko"]
 BUNDLE = "dev.diegorv.koko-spaces"
 MODS = "{control down, option down, command down}"
 SHIFT_MODS = "{control down, option down, command down, shift down}"
@@ -276,7 +276,7 @@ def relaunch():
     osa(f'tell application id "{BUNDLE}" to quit')
     if not wait(lambda: not is_running(), timeout=10, step=0.2):
         return False
-    subprocess.run(["open", os.path.expanduser("~/Applications/koko.spaces.app")], check=True)
+    subprocess.run(["open", "/Applications/koko.spaces.app"], check=True)
     ok = wait(is_running, timeout=10, step=0.2)
     time.sleep(3)
     return ok

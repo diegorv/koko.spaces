@@ -23,7 +23,7 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
    ```sh
    for f in state.json settings.json snapshot.json; do command cp -p "$B/$f" "$D/$f"; cmp "$B/$f" "$D/$f"; done
    defaults import dev.diegorv.koko-spaces "$B/defaults.plist"
-   open "$HOME/Applications/koko.spaces.app"
+   open /Applications/koko.spaces.app
    ```
 
 5. **Keys go only where you mean them.** Before pressing any key, click the window it is for and see that it has the keyboard. On 2026-11-23 a stray ⌃⌥⌘F2 snapped the owner's Chrome.
@@ -676,7 +676,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 1. Run `koko profile add check20 && koko display-rule add check20 "externo 01" --name AW2724HF && koko profile use check20 && koko arrangement save`. Note the workspace the AW2724HF shows (`koko state`).
 2. Switch the AW2724HF to another workspace, and note it.
-3. Quit koko from its menu. Start it again: `open "$HOME/Applications/koko.spaces.app"`. Run `koko arrangement list`.
+3. Quit koko from its menu. Start it again: `open /Applications/koko.spaces.app`. Run `koko arrangement list`.
 4. Close the lid, wait about 10 s, and open it. Wait about 10 s.
 5. Run `koko profile remove check20`, then `koko profile use <the profile noted in Setup>`. Restore the app rules: `koko rule-set <bundle-id> <workspace>` (with `--switch` where noted) for each rule noted in Setup, and `koko rule-remove <bundle-id>` for each rule `koko rules` lists that was not noted.
 
