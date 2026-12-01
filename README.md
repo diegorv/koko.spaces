@@ -11,7 +11,7 @@ A menu-bar app that groups your windows by task, switches between them with one 
 [![Nightly][nightly-badge]][nightly-url]
 [![Platform][platform-badge]][platform-url]
 [![License][license-badge]][license-url]
-[![CI][ci-badge]][ci-url]
+[![Main][ci-badge]][ci-url]
 [![Built with Claude Code][claude-badge]][claude-url]
 
 [**Download**](#-download) &nbsp;·&nbsp;
@@ -218,7 +218,7 @@ Licensed under the [MIT License](LICENSE).
 
 <!-- Badge reference definitions -->
 
-[ci-badge]: https://img.shields.io/github/actions/workflow/status/diegorv/koko.spaces/main.yml?branch=main&label=CI&logo=github&logoColor=white
+[ci-badge]: https://img.shields.io/github/actions/workflow/status/diegorv/koko.spaces/main.yml?branch=main&label=Main&logo=github&logoColor=white
 [ci-url]: https://github.com/diegorv/koko.spaces/actions/workflows/main.yml
 [pr-badge]: https://img.shields.io/github/actions/workflow/status/diegorv/koko.spaces/pr.yml?label=PR&logo=github&logoColor=white
 [pr-url]: https://github.com/diegorv/koko.spaces/actions/workflows/pr.yml

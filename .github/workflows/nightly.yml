@@ -21,12 +21,14 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: write
-    # Never cancel a running build: pushes come faster than a build finishes,
-    # so cancelling would kill most builds near the end. The running build
-    # finishes and GitHub keeps only the newest one pending, so an older build
-    # never publishes after a newer one and takes Latest back.
+    # One build at a time, so the publish step's check for a newer nightly
+    # cannot race another publish. Never cancel a running build: pushes come
+    # faster than a build finishes, so cancelling would kill most builds near
+    # the end; GitHub keeps only the newest one pending. A build joins this
+    # queue when its CI passes, not when it was pushed, so the queue does not
+    # keep push order: the version decides which nightly is Latest.
     concurrency:
-      group: nightly-publish
+      group: nightly
       cancel-in-progress: false
     steps:
       # gh creates the tag through the API, not git push, so the write token stays
@@ -70,10 +72,13 @@ jobs:
           set -euo pipefail
           short_sha=$(git rev-parse --short HEAD)
           tag="nightly-${VERSION}"
-          # The newest earlier nightly (checkout's fetch-depth: 0 brings the
-          # tags). The list covers every commit since then, including those
-          # that did not start a nightly of their own.
-          prev_tag=$(git tag --list 'nightly-*' --sort=-version:refname | grep -vx "$tag" | head -n 1 || true)
+          # The nightly with the highest version below this one (checkout's
+          # fetch-depth: 0 brings the tags); a newer one may already be out
+          # when builds finish out of push order. The list covers every
+          # commit since then, including those that did not start a nightly
+          # of their own.
+          prev_tag=$({ git tag --list 'nightly-*'; echo "$tag"; } | sort -V -u \
+            | awk -v tag="$tag" '$0 == tag { print prev; exit } { prev = $0 }')
           range="${prev_tag:+${prev_tag}..}HEAD"
           # GitHub rejects a release body over 125000 characters.
           commits=$(git log --no-merges --pretty=format:"- %s (%h)" "$range" | awk -v max=100000 '
@@ -107,8 +112,8 @@ jobs:
 
       # The version counts the commits, so it is new for every push. Only a
       # rerun of an already published commit finds its release in place.
-      # Until there is a stable release, each nightly is marked Latest so the
-      # repo home and releases/latest show it; a pre-release can never be
+      # Until there is a stable release, the newest nightly is marked Latest so
+      # the repo home and releases/latest show it; a pre-release can never be
       # Latest. Once release.yml has published one, publish nightlies with
       # --prerelease instead so they do not take Latest from it.
       - name: Publish the nightly release
@@ -122,8 +127,16 @@ jobs:
             echo "::notice::${tag} is already published; nothing to do."
             exit 0
           fi
+          # Builds finish out of push order, and an old run can be re-run, so
+          # this one is Latest only if no nightly with a higher version is out.
+          newest=$({ gh release list --limit 100 --json tagName --jq '.[].tagName' | grep '^nightly-' || true; echo "$tag"; } | sort -V | tail -n 1)
+          latest=true
+          if [ "$newest" != "$tag" ]; then
+            latest=false
+            echo "::notice::${newest} is already published, so ${tag} is not marked Latest."
+          fi
           gh release create "$tag" "koko.spaces-${VERSION}.dmg" checksums-sha256.txt \
-            --target "$GITHUB_SHA" --title "Nightly ${VERSION}" --notes-file release-notes.md --latest
+            --target "$GITHUB_SHA" --title "Nightly ${VERSION}" --notes-file release-notes.md --latest="$latest"
           echo "Published ${VERSION} at https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}"
 
       - name: Delete the temporary keychain
