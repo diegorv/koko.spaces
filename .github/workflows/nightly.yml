@@ -1,7 +1,7 @@
 name: Nightly
 
 # Every push to main that changes the app builds it, signs it with the
-# Developer ID, notarizes it and publishes it as a pre-release of its own,
+# Developer ID, notarizes it and publishes it as a release of its own,
 # tagged nightly-<version>. Earlier nightlies stay. The nightly- prefix keeps
 # the plain X.Y.Z tags for release.yml, and tags created with GITHUB_TOKEN do
 # not start other workflows. It does not wait for CI (main-checks.yml runs
@@ -141,7 +141,11 @@ jobs:
 
       # The version counts the commits, so it is new for every push. Only a
       # rerun of an already published commit finds its release in place.
-      - name: Publish the nightly pre-release
+      # Until there is a stable release, each nightly is marked Latest so the
+      # repo home and releases/latest show it; a pre-release can never be
+      # Latest. Once release.yml has published one, publish nightlies with
+      # --prerelease instead so they do not take Latest from it.
+      - name: Publish the nightly release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.bundle.outputs.version }}
@@ -153,7 +157,7 @@ jobs:
             exit 0
           fi
           gh release create "$tag" "koko.spaces-${VERSION}.dmg" checksums-sha256.txt \
-            --target "$GITHUB_SHA" --title "Nightly ${VERSION}" --notes-file release-notes.md --prerelease
+            --target "$GITHUB_SHA" --title "Nightly ${VERSION}" --notes-file release-notes.md --latest
           echo "Published ${VERSION} at https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}"
 
       - name: Delete the temporary keychain
