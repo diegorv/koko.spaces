@@ -55,5 +55,9 @@ package enum AccessibilityPlan {
     }
 
     /// The window is raised first, so it is already on top when its app comes forward.
-    package static let focus: [AccessibilityStep] = [.raise, .activateApp]
+    /// A minimized window gets no step: a raise takes it out of the Dock, and a
+    /// focus the core asked for before it saw the minimize would undo it.
+    package static func focus(isMinimized: Bool) -> [AccessibilityStep] {
+        isMinimized ? [] : [.raise, .activateApp]
+    }
 }

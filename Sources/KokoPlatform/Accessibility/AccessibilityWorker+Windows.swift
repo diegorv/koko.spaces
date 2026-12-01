@@ -59,12 +59,11 @@ extension AccessibilityWorker {
 
     /// Raises one of the app's windows and activates the app.
     package func focus(window windowID: UInt32) async throws {
-        try await perform(AccessibilityPlan.focus, onWindow: windowID)
-    }
-
-    private func perform(_ steps: [AccessibilityStep], onWindow windowID: UInt32) async throws {
         try await run { [pid] app in
-            _ = try AccessibilityElement.perform(steps, onWindow: windowID, inApp: app, pid: pid)
+            let window = try AccessibilityElement.window(windowID, inApp: app)
+            let isMinimized = try AccessibilityElement.isMinimized(window)
+            try AccessibilityElement.perform(
+                AccessibilityPlan.focus(isMinimized: isMinimized), onWindow: window, inApp: app, pid: pid)
         }
     }
 

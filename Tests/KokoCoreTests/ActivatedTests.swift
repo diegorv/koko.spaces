@@ -138,6 +138,58 @@ struct ActivatedTests {
         #expect(state.shownWorkspace(on: main)?.lastFocused == member(3))
     }
 
+    /// Minimizing the app's focused window makes macOS hand the app's focus
+    /// to another of its windows, here window 11, parked in workspace 1.
+    @Test
+    func `the app's focus handed to a parked window after a minimize goes to the most recent window shown here`() {
+        var state = twoWorkspaces()
+        let mail32 = LiveBinding(pid: 503, processStart: 5_030, windowID: 32)
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([Fixtures.window(11, parked(terminalFrame)), Fixtures.window(12, vimFrame)]),
+                    mail([Fixtures.window(31, parked(mailFrame)), Fixtures.window(32, mailFrame)]),
+                ])))
+        _ = state.handle(.activated(pid: 503, focusedWindow: 32))
+        _ = state.handle(.activated(pid: 501, focusedWindow: 12))
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([
+                        Fixtures.window(11, parked(terminalFrame)), Fixtures.window(12, vimFrame, isMinimized: true),
+                    ]),
+                    mail([Fixtures.window(31, parked(mailFrame)), Fixtures.window(32, mailFrame)]),
+                ])))
+
+        let effects = state.handle(.activated(pid: 501, focusedWindow: 11))
+
+        expectInvariantsHold(state)
+        #expect(effects == [.focus(window: key(4), binding: mail32)])
+        #expect(state.desk.shown[main] == workspace2)
+        #expect(state.windows[key(1)]?.visibility == .parked(lastShown: terminalFrame))
+        #expect(state.focusedWindow == key(4))
+    }
+
+    @Test
+    func `the app's focus handed to a parked window after a minimize leaves an empty workspace shown`() {
+        var state = twoWorkspaces()
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([
+                        Fixtures.window(11, parked(terminalFrame)), Fixtures.window(12, vimFrame, isMinimized: true),
+                    ]),
+                    mail([Fixtures.window(31, parked(mailFrame))]),
+                ])))
+
+        let effects = state.handle(.activated(pid: 501, focusedWindow: 11))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.desk.shown[main] == workspace2)
+        #expect(state.windows[key(1)]?.visibility == .parked(lastShown: terminalFrame))
+    }
+
     @Test
     func `activating a parked window whose app has a shown member here makes that member's window the focused one`() {
         var state = twoWorkspaces()

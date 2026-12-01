@@ -104,7 +104,11 @@ struct AccessibilityPlanTests {
     }
 
     @Test func `a focus raises the window, then activates its app`() {
-        #expect(AccessibilityPlan.focus == [.raise, .activateApp])
+        #expect(AccessibilityPlan.focus(isMinimized: false) == [.raise, .activateApp])
+    }
+
+    @Test func `a focus of a minimized window does nothing, since a raise would take it out of the Dock`() {
+        #expect(AccessibilityPlan.focus(isMinimized: true) == [])
     }
 }
 

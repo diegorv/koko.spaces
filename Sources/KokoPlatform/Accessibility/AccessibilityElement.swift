@@ -98,6 +98,11 @@ enum AccessibilityElement {
 
     private static let enhancedUserInterface = "AXEnhancedUserInterface"
 
+    /// Whether the window is in the Dock. Throws only when the app did not answer in time.
+    static func isMinimized(_ window: AXUIElement) throws -> Bool {
+        try bool(window, kAXMinimizedAttribute)
+    }
+
     private static func perform(
         _ step: AccessibilityStep, onWindow window: AXUIElement, inApp app: AXUIElement, pid: Int32
     ) throws(AccessibilityError) {
