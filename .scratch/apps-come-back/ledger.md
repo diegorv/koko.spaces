@@ -35,7 +35,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [An app that quits leaves a waiting place](issues/01-a-quit-leaves-a-waiting-place.md) | none | todo | | |
+| 01 | [An app that quits leaves a waiting place](issues/01-a-quit-leaves-a-waiting-place.md) | none | in-progress | | |
 | 02 | [A window closed just before its app quits, and a window lost across a reboot, leave a place](issues/02-places-survive-a-close-before-quit-and-a-reboot.md) | 01 | todo | | |
 | 03 | [Apps opened before koko come back at koko's launch](issues/03-apps-opened-before-koko-come-back-at-launch.md) | 02 | todo | | |
 | 04 | [Windows that reopen while koko runs fill their places](issues/04-windows-that-reopen-while-koko-runs-fill-their-places.md) | 03, 08 | todo | | |
@@ -49,3 +49,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 - 2026-11-30 23:01 — ledger created (9 Issues)
 - 2026-11-30 23:08 — ledger updated (blocked by of 04, 07, 09)
+- 2026-12-01 11:21 — 01 — start — launched by /relay-lite:run — 616dae27
