@@ -24,3 +24,5 @@ From memory, not checked against Apple's documentation: since macOS 14, `NSAppli
 - Or, when it cannot, which visible window should get the keyboard instead.
 
 ## Comments
+
+- 2026-12-01, research: cause confirmed and options measured in `../research.md`. A koko hotkey takes the keyboard (2/2); `koko switch` from the CLI does not (2/2). In a harness, `kAXFrontmostAttribute` set on the app's own element took the keyboard from Chrome 3/3, with public API.
