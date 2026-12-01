@@ -11,6 +11,16 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
+started=$(date +%s)
+step() {
+    step_label=$1
+    step_started=$(date +%s)
+    echo "==> $step_label"
+}
+step_done() {
+    echo "    $step_label: $(($(date +%s) - step_started))s"
+}
+
 bundle_id="dev.diegorv.koko-spaces"
 target_dir="$HOME/Applications"
 installed="$target_dir/koko.spaces.app"
@@ -32,10 +42,12 @@ if [ "$identity" = "-" ]; then
     exit 1
 fi
 
+step "Signing with $identity"
 # Nested code is signed before the app that contains it, or --verify --strict fails.
 codesign --force --sign "$identity" "$app/Contents/MacOS/koko"
 codesign --force --sign "$identity" "$app"
 codesign --verify --strict "$app"
+step_done
 
 # The designated requirement is what macOS ties the Accessibility grant to.
 if [ -d "$installed" ]; then
@@ -50,6 +62,7 @@ fi
 # process name but is not the app being replaced.
 running="^$installed/Contents/MacOS/KokoSpaces"
 if pgrep -f "$running" >/dev/null; then
+    step "Quitting the running koko.spaces"
     osascript -e "tell application id \"$bundle_id\" to quit" || true
     attempts=0
     while pgrep -f "$running" >/dev/null && [ "$attempts" -lt 50 ]; do
@@ -60,12 +73,15 @@ if pgrep -f "$running" >/dev/null; then
         echo "error: $installed did not quit; still running as pid $(pgrep -f "$running" | paste -sd ' ' -)" >&2
         exit 1
     fi
+    step_done
 fi
 
+step "Installing and launching"
 mkdir -p "$target_dir"
 rm -rf "$installed"
 ditto "$app" "$installed"
 open "$installed"
+step_done
 echo "installed $installed"
 
 mkdir -p "$link_dir"
@@ -93,3 +109,5 @@ else
     ln -sfn "$skill_target" "$skill_link"
     echo "linked $skill_link -> $skill_target"
 fi
+
+echo "done in $(($(date +%s) - started))s"
