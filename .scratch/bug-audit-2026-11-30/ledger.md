@@ -41,7 +41,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 04 | [04. Recover from duplicate workspace numbers in state.json](issues/04-duplicate-workspace-recovery.md) | none | todo | | |
 | 05 | [05 Two different monitor combinations can overwrite the same saved arrangement](issues/05-display-combination-collision.md) | none | todo | | |
 | 06 | [Keep the current workspace when a saved variant is missing](issues/06-missing-variant-apply.md) | none | done | issue/06-missing-variant-apply (53b1d367) | 2026-11-30 |
-| 07 | [07. Give windows admitted together their final accordion frames](issues/07-accordion-batched-newcomers.md) | none | todo | | |
+| 07 | [07. Give windows admitted together their final accordion frames](issues/07-accordion-batched-newcomers.md) | none | in-progress | | |
 | 08 | [08. Escape cancels a variant name prompt while the workspace stays in build mode](issues/08-variant-prompt-escape.md) | none | done | issue/08-variant-prompt-escape (4a54ca73) | 2026-11-30 |
 | 09 | [09. Cancel a provisional workspace when a new monitor has taken its return workspace](issues/09-cancel-workspace-hotplug.md) | none | todo | | |
 | 10 | [10. Include the four desk checks in the production scenario report](issues/10-unwired-desk-oracles.md) | none | done | issue/10-unwired-desk-oracles (c4da727e) | 2026-11-30 |
@@ -61,3 +61,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-11-30 23:53 — 10 — deliver — Review round 1 (claude): APPROVED with one minor finding and one nit. A fix round ran and fixed both. - Minor (e2e/src/safety/session.ts:281), fixed: afterEachStep now returns [] right after `fresh = false` when guard.abortReason or owner.aborting is set. Before, a stop that landed while the author… — c4da727e
 - 2026-11-30 23:53 — 03 — start — launched by /relay-lite:run — c4da727e
 - 2026-12-01 00:20 — 03 — deliver — Review round 1: APPROVED (by claude, .scratch/bug-audit-2026-11-30/work/03/review.md) with 4 minor findings. A fix round then fixed all 4: 1. Fixed: the nil-windowIDs guard in Engine+Observing.swift had no test. FakeWindowSystem now has an `unavailableWindowIDReads` counter. A new EngineObservingTe… — b12d4a44
+- 2026-12-01 00:20 — 07 — start — launched by /relay-lite:run — b12d4a44
