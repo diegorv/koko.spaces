@@ -1,5 +1,5 @@
-/// What koko remembers to recognise a window once its live binding is gone:
-/// the app and the last non-empty title. MVP 02 adds fields.
+/// The app and the last non-empty title koko keeps for a tracked window. A
+/// window that leaves a waiting place copies them onto it.
 package struct Fingerprint: Codable, Equatable, Sendable {
     package var app: BundleID
     package var title: String?

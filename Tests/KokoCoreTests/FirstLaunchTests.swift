@@ -169,8 +169,7 @@ struct FirstLaunchTests {
         #expect(state.desk.shown == [main: workspace.id, side: sideWorkspace.id])
         func member(_ id: Int, _ app: String) -> Member {
             Member(
-                id: MemberID(rawValue: id), app: BundleID(rawValue: app), window: WindowKey(rawValue: id),
-                fingerprint: nil)
+                id: MemberID(rawValue: id), app: BundleID(rawValue: app), window: WindowKey(rawValue: id))
         }
         #expect(
             workspace.members == [

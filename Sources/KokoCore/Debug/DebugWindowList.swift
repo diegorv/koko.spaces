@@ -34,7 +34,7 @@ package struct DebugWindowList: Equatable, Sendable {
         // workspace, so walking the members gives one row per tracked window.
         let sorted = state.workspaces.flatMap { workspace in
             workspace.members.values.compactMap { member -> (Int, Row)? in
-                guard let key = member.window, let window = state.windows[key] else { return nil }
+                guard let window = state.windows[member.window] else { return nil }
                 let row = Row(
                     app: window.fingerprint.app.rawValue, title: window.fingerprint.title,
                     windowID: window.binding.windowID, workspace: workspace.name)

@@ -579,9 +579,9 @@ struct SettingsWindowModelTests {
         state.focusedDisplay = Fixtures.externalID
         state.workspaces[two].members = [
             MemberID(rawValue: 1): Member(
-                id: MemberID(rawValue: 1), app: githubDesktop, window: WindowKey(rawValue: 1), fingerprint: nil),
+                id: MemberID(rawValue: 1), app: githubDesktop, window: WindowKey(rawValue: 1)),
             MemberID(rawValue: 3): Member(
-                id: MemberID(rawValue: 3), app: herdr, window: WindowKey(rawValue: 3), fingerprint: nil),
+                id: MemberID(rawValue: 3), app: herdr, window: WindowKey(rawValue: 3)),
         ]
         state.waitingPlaces = [place(2, app: githubDesktop, workspace: state.workspaces[two].id)]
         state.workspaces[two].variants.append(Variant(name: "Stacked", arrangements: [:]))

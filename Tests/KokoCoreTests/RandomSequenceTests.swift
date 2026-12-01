@@ -241,7 +241,7 @@ struct RandomSequenceTests {
                     // Each record is a waiting place of its workspace, or a
                     // window of the launch observation filled it there.
                     let records = before.workspaces.flatMap { workspace in
-                        workspace.members.values.filter { $0.window.map { before.windows[$0] != nil } ?? false }
+                        workspace.members.values.filter { before.windows[$0.window] != nil }
                             .map { (workspace: workspace.id, member: $0.id) }
                     }
                     #expect(
@@ -568,12 +568,13 @@ struct RandomSequenceTests {
                     let stack = Set(
                         workspace.members.values.compactMap { member -> WindowKey? in
                             guard case .zone(zone.id, _)? = arrangement.placements[member.id],
-                                let key = member.window, state.windows[key]?.isLeftAlone == false
+                                state.windows[member.window]?.isLeftAlone == false
                             else { return nil }
-                            return key
+                            return member.window
                         })
                     for member in workspace.members.values {
-                        guard let key = member.window, stack.contains(key),
+                        let key = member.window
+                        guard stack.contains(key),
                             case .shown? = state.windows[key]?.visibility,
                             let placement = arrangement.placements[member.id]
                         else { continue }
@@ -793,7 +794,7 @@ struct RandomSequenceTests {
         after.workspaces.reduce(0) { count, workspace in
             count
                 + workspace.members.values.count { member in
-                    guard let key = member.window, before.windows[key] == nil,
+                    guard before.windows[member.window] == nil,
                         case .zone? = workspace.arrangements[after.currentConfiguration]?.placements[member.id]
                     else { return false }
                     return true
@@ -918,7 +919,7 @@ struct RandomSequenceTests {
         func owners(_ state: WorkspaceState) -> [WindowKey: WorkspaceID] {
             var owners: [WindowKey: WorkspaceID] = [:]
             for workspace in state.workspaces {
-                for member in workspace.members.values { member.window.map { owners[$0] = workspace.id } }
+                for member in workspace.members.values { owners[member.window] = workspace.id }
             }
             return owners
         }

@@ -19,13 +19,32 @@ package struct Workspace: Codable, Equatable, Identifiable, Sendable {
     package var variants: [Variant]
     /// The index in `variants` of the one the workspace is arranged by now.
     package var activeVariant: Int
-    package var closedAppPolicy: ClosedAppPolicy
     package var lastFocused: MemberID?
 
     /// `arrangements` is computed from the active variant, so it is not a
     /// key (state.json schema 4).
     private enum CodingKeys: String, CodingKey {
-        case id, number, name, members, variants, activeVariant, closedAppPolicy, lastFocused
+        case id, number, name, members, variants, activeVariant, lastFocused
+    }
+
+    /// Writes the constant `"closedAppPolicy": "showMissing"` besides the
+    /// stored keys, which decoding ignores: older builds require the key and
+    /// would set state.json aside as `.bad` without it (ADR-0015). A later
+    /// release removes it.
+    package func encode(to encoder: any Encoder) throws {
+        enum LegacyKeys: String, CodingKey {
+            case closedAppPolicy
+        }
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encodeIfPresent(number, forKey: .number)
+        try container.encode(name, forKey: .name)
+        try container.encode(members, forKey: .members)
+        try container.encode(variants, forKey: .variants)
+        try container.encode(activeVariant, forKey: .activeVariant)
+        try container.encodeIfPresent(lastFocused, forKey: .lastFocused)
+        var legacy = encoder.container(keyedBy: LegacyKeys.self)
+        try legacy.encode("showMissing", forKey: .closedAppPolicy)
     }
 
     /// The active variant's arrangements: every rule that reads or writes
@@ -39,8 +58,7 @@ package struct Workspace: Codable, Equatable, Identifiable, Sendable {
     /// A workspace with one variant, "Variant 1", holding `arrangements`.
     package init(
         id: WorkspaceID, number: Int?, name: String, members: [MemberID: Member] = [:],
-        arrangements: [DisplayConfigurationID: Arrangement], closedAppPolicy: ClosedAppPolicy = .showMissing,
-        lastFocused: MemberID? = nil
+        arrangements: [DisplayConfigurationID: Arrangement], lastFocused: MemberID? = nil
     ) {
         self.id = id
         self.number = number
@@ -48,7 +66,6 @@ package struct Workspace: Codable, Equatable, Identifiable, Sendable {
         self.members = members
         self.variants = [Variant(name: "Variant 1", arrangements: arrangements)]
         self.activeVariant = 0
-        self.closedAppPolicy = closedAppPolicy
         self.lastFocused = lastFocused
     }
 

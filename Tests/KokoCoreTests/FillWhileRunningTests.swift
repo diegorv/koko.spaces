@@ -98,7 +98,7 @@ struct FillWhileRunningTests {
         ])
         func members(_ id: Int) -> [MemberID: Member] {
             chosen.contains(id)
-                ? [member(id): Member(id: member(id), app: chrome, window: key(id), fingerprint: nil)] : [:]
+                ? [member(id): Member(id: member(id), app: chrome, window: key(id))] : [:]
         }
         func placements(_ id: Int, _ placement: Placement) -> [MemberID: Placement] {
             chosen.contains(id) ? [member(id): placement] : [:]
@@ -665,7 +665,7 @@ struct FillWhileRunningTests {
         let notes = state.nextIDs.mintWindowKey()
         let notesMember = state.nextIDs.mintMemberID()
         state.workspaces[0].members[notesMember] = Member(
-            id: notesMember, app: notesApp, window: notes, fingerprint: nil)
+            id: notesMember, app: notesApp, window: notes)
         state.workspaces[0].arrangements[configuration]?.placements[notesMember] = .zone(
             id: ZoneID(rawValue: 1), display: external.id)
         state.windows[notes] = TrackedWindow(

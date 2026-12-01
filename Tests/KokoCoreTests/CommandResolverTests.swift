@@ -1980,11 +1980,11 @@ struct CommandResolverTests {
         case .activeVariant: expected = [active]
         case .inactiveVariant: (variant, expected) = ("2", [inactive])
         case .leftAlone:
-            state.windows[try #require(member.window)]?.isLeftAlone = true
+            state.windows[member.window]?.isLeftAlone = true
             expected = [active]
         case .noWindow: (app, expected) = (slackID, [])
         case .missingMember:
-            state.workspaces[index].members[member.id]?.window = nil
+            state.workspaces[index].members[member.id] = nil
             expected = []
         case .unseat: expected = []
         }
@@ -2359,9 +2359,9 @@ struct CommandResolverTests {
                 id: workspace2, number: 2, name: "Workspace 2",
                 members: [
                     MemberID(rawValue: 1): Member(
-                        id: MemberID(rawValue: 1), app: terminal, window: WindowKey(rawValue: 1), fingerprint: nil),
+                        id: MemberID(rawValue: 1), app: terminal, window: WindowKey(rawValue: 1)),
                     MemberID(rawValue: 2): Member(
-                        id: MemberID(rawValue: 2), app: notes, window: WindowKey(rawValue: 2), fingerprint: nil),
+                        id: MemberID(rawValue: 2), app: notes, window: WindowKey(rawValue: 2)),
                 ],
                 arrangements: [
                     configuration: Arrangement(

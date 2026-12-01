@@ -181,7 +181,7 @@ extension WorkspaceState {
         else { return [] }
         let empty = Arrangement(zoneLayout: nil, placements: [:])
         for member in workspaces[index].members.values {
-            guard let key = member.window, let window = windows[key] else { continue }
+            guard let window = windows[member.window] else { continue }
             let frame =
                 switch window.visibility {
                 case .shown(let frame): frame
@@ -243,12 +243,12 @@ extension WorkspaceState {
         guard let workspace = workspaces.first(where: { $0.id == desk.shown[display.id] }) else { return [] }
         let arrangement = workspace.arrangements[currentConfiguration]
         let members = Dictionary(
-            workspace.members.values.compactMap { member in member.window.map { ($0, member.id) } },
+            workspace.members.values.map { ($0.window, $0.id) },
             uniquingKeysWith: { first, _ in first })
         let shownWorkspaces = Set(desk.shown.values)
         var owners: [WindowKey: WorkspaceID] = [:]
         for workspace in workspaces {
-            for member in workspace.members.values { member.window.map { owners[$0] = workspace.id } }
+            for member in workspace.members.values { owners[member.window] = workspace.id }
         }
 
         var restores: [Effect] = []

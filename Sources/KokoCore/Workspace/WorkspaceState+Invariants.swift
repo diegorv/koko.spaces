@@ -36,13 +36,10 @@ extension WorkspaceState {
         var memberships: [WindowKey: Int] = [:]
         for workspace in workspaces {
             for member in workspace.members.values {
-                guard let key = member.window else {
-                    report(.everyWindowInExactlyOneWorkspace, "member \(member.id) has no window")
-                    continue
-                }
-                memberships[key, default: 0] += 1
-                if windows[key] == nil {
-                    report(.everyWindowInExactlyOneWorkspace, "member \(member.id) points at untracked \(key)")
+                memberships[member.window, default: 0] += 1
+                if windows[member.window] == nil {
+                    report(
+                        .everyWindowInExactlyOneWorkspace, "member \(member.id) points at untracked \(member.window)")
                 }
             }
         }
@@ -67,7 +64,7 @@ extension WorkspaceState {
         var shownOn: [WindowKey: DisplayID] = [:]
         for (display, id) in desk.shown {
             guard let workspace = workspaces.first(where: { $0.id == id }) else { continue }
-            for member in workspace.members.values { member.window.map { shownOn[$0] = display } }
+            for member in workspace.members.values { shownOn[member.window] = display }
         }
         for window in windows.values {
             let isParked = if case .parked = window.visibility { true } else { false }

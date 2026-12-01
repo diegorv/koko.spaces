@@ -59,7 +59,7 @@ struct OwnerDisplayChangeTests {
     private func memberships(_ state: WorkspaceState) -> [WindowKey: WorkspaceID] {
         var memberships: [WindowKey: WorkspaceID] = [:]
         for workspace in state.workspaces {
-            for member in workspace.members.values { member.window.map { memberships[$0] = workspace.id } }
+            for member in workspace.members.values { memberships[member.window] = workspace.id }
         }
         return memberships
     }

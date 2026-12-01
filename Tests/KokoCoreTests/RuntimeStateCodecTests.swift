@@ -37,7 +37,7 @@ struct RuntimeStateCodecTests {
                 id: WorkspaceID(rawValue: 1), number: 1, name: "Workspace 1",
                 members: [
                     MemberID(rawValue: 1): Member(
-                        id: MemberID(rawValue: 1), app: terminal, window: WindowKey(rawValue: 1), fingerprint: nil)
+                        id: MemberID(rawValue: 1), app: terminal, window: WindowKey(rawValue: 1))
                 ],
                 arrangements: [
                     laptopOnly: Arrangement(
@@ -48,13 +48,12 @@ struct RuntimeStateCodecTests {
                         zoneLayout: halves,
                         placements: [MemberID(rawValue: 1): .free(frame: shownFrame, display: main.id)]),
                 ],
-                closedAppPolicy: .forget, lastFocused: MemberID(rawValue: 1)),
+                lastFocused: MemberID(rawValue: 1)),
             Workspace(
                 id: WorkspaceID(rawValue: 2), number: 2, name: "Music",
                 members: [
                     MemberID(rawValue: 2): Member(
-                        id: MemberID(rawValue: 2), app: terminal, window: WindowKey(rawValue: 2),
-                        fingerprint: Fingerprint(app: terminal, title: "Radio"))
+                        id: MemberID(rawValue: 2), app: terminal, window: WindowKey(rawValue: 2))
                 ],
                 arrangements: [
                     withSide: Arrangement(
@@ -156,7 +155,7 @@ struct RuntimeStateCodecTests {
         #expect((desk["shown"] as? [String: Any])?[main.id.key] as? Int == 1)
         #expect(desk["view"] as? String == "building")
         let workspaces = try #require(root["workspaces"] as? [[String: Any]])
-        #expect(workspaces.first?["closedAppPolicy"] as? String == "forget")
+        #expect(workspaces.first?["closedAppPolicy"] as? String == "showMissing")
     }
 
     @Test func `the drag state and the eligibility decisions are not in the JSON`() throws {
@@ -257,6 +256,50 @@ struct RuntimeStateCodecTests {
 
         #expect(decoded.waitingPlaces.isEmpty)
         #expect(decoded.workspaces == state.workspaces)
+    }
+
+    @Test func `a schema-6 file in the old shape, with a closed-app policy and null fingerprints, decodes`() throws {
+        var root = try object(RuntimeStateCodec.encode(state))
+        #expect(root["schemaVersion"] as? Int == 6)
+        root["waitingPlaces"] = nil
+        var workspaces = try #require(root["workspaces"] as? [[String: Any]])
+        for index in workspaces.indices {
+            workspaces[index]["closedAppPolicy"] = "forget"
+            let members = try #require(workspaces[index]["members"] as? [String: [String: Any]])
+            workspaces[index]["members"] = members.mapValues { $0.merging(["fingerprint": NSNull()]) { $1 } }
+        }
+        root["workspaces"] = workspaces
+
+        let decoded = try RuntimeStateCodec.decode(data(root))
+
+        #expect(decoded.workspaces.map(\.id) == state.workspaces.map(\.id))
+        #expect(
+            decoded.workspaces.map { $0.members.mapValues(\.app) }
+                == state.workspaces.map { $0.members.mapValues(\.app) })
+        #expect(
+            decoded.workspaces.map { $0.members.mapValues(\.window) }
+                == state.workspaces.map { $0.members.mapValues(\.window) })
+        #expect(decoded.workspaces.map(\.variants) == state.workspaces.map(\.variants))
+        #expect(decoded.waitingPlaces.isEmpty)
+    }
+
+    @Test func `every workspace writes the closed-app constant, and no member a fingerprint or a null key`()
+        throws
+    {
+        var unnumbered = state
+        unnumbered.workspaces[1].number = nil
+        let root = try object(RuntimeStateCodec.encode(unnumbered))
+
+        let workspaces = try #require(root["workspaces"] as? [[String: Any]])
+        #expect(workspaces.count == 2)
+        #expect(workspaces.allSatisfy { $0["closedAppPolicy"] as? String == "showMissing" })
+        let members = try workspaces.flatMap { try #require($0["members"] as? [String: [String: Any]]).values }
+        #expect(members.count == 2)
+        #expect(members.allSatisfy { $0["fingerprint"] == nil })
+        #expect(workspaces[0]["number"] as? Int == 1)
+        #expect(workspaces[0]["lastFocused"] as? Int == 1)
+        #expect(workspaces[1]["number"] == nil)
+        #expect(workspaces[1]["lastFocused"] == nil)
     }
 
     @Test func `a malformed waiting place is dropped and the others are kept`() throws {

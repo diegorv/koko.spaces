@@ -25,14 +25,12 @@ struct DebugWindowListTests {
                 id: WorkspaceID(rawValue: id), number: number, name: name,
                 arrangements: [configuration: Arrangement(zoneLayout: nil, placements: [:])])
             let memberID = state.workspaces[0].members.first { member in
-                member.value.window.flatMap { state.windows[$0]?.binding.windowID } == windowID
+                state.windows[member.value.window]?.binding.windowID == windowID
             }?.key
-            if let memberID, let member = state.workspaces[0].members.removeValue(forKey: memberID),
-                let key = member.window
-            {
+            if let memberID, let member = state.workspaces[0].members.removeValue(forKey: memberID) {
                 workspace.members[memberID] = member
                 // Invariant 4: a window outside the active workspace is parked.
-                state.windows[key]?.visibility = .parked(lastShown: frame)
+                state.windows[member.window]?.visibility = .parked(lastShown: frame)
                 let placement = state.workspaces[0].arrangements[configuration]?.placements.removeValue(
                     forKey: memberID)
                 workspace.arrangements[configuration]?.placements[memberID] = placement

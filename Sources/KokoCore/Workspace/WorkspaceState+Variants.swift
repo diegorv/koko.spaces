@@ -48,7 +48,7 @@ extension WorkspaceState {
             if let seat = incoming.zoneLayout?.zones.first(where: {
                 incoming.seats[$0.id]?.contains(member.app) == true
             }),
-                let display = member.window.flatMap({ windows[$0]?.display })
+                let display = windows[member.window]?.display
             {
                 incoming.placements[id] = .zone(id: seat.id, display: display)
             }
@@ -72,7 +72,7 @@ extension WorkspaceState {
             case nil:
                 break
             }
-            guard incoming.placements[id] == nil, let key = member.window, let window = windows[key] else { continue }
+            guard incoming.placements[id] == nil, let window = windows[member.window] else { continue }
             let frame =
                 switch window.visibility {
                 case .shown(let frame): frame
@@ -87,9 +87,7 @@ extension WorkspaceState {
             let display = displays.first(where: { $0.id == shownOn })
         else { return [] }
         var restores: [Effect] = []
-        let members = workspaces[workspace].members.values.compactMap { member in
-            member.window.map { (key: $0, id: member.id) }
-        }
+        let members = workspaces[workspace].members.values.map { (key: $0.window, id: $0.id) }
         for (key, id) in members.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
             guard let window = windows[key], !window.isLeftAlone, case .shown = window.visibility,
                 let placement = incoming.placements[id],

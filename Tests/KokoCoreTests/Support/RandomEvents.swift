@@ -620,7 +620,7 @@ struct RandomEvents {
         let gatherable = state.workspaces.filter { !shown.contains($0.id) }.flatMap(\.members.values).contains {
             member in
             guard seats.values.contains(where: { $0.contains(member.app) }), !present.contains(member.app),
-                let window = member.window.flatMap({ state.windows[$0] }), !window.isLeftAlone,
+                let window = state.windows[member.window], !window.isLeftAlone,
                 case .parked = window.visibility
             else { return false }
             return true

@@ -14,7 +14,7 @@ struct InvariantTests {
             key: key, binding: LiveBinding(pid: 501, processStart: 1_000, windowID: 42),
             fingerprint: Fingerprint(app: terminal, title: "zsh"), display: Fixtures.mainDisplay.id,
             visibility: .shown(frame: frame), isLeftAlone: false)
-        state.workspaces[0].members[member] = Member(id: member, app: terminal, window: key, fingerprint: nil)
+        state.workspaces[0].members[member] = Member(id: member, app: terminal, window: key)
         state.workspaces[0].arrangements[state.currentConfiguration]?.placements[member] =
             .free(frame: frame, display: Fixtures.mainDisplay.id)
         return state
@@ -162,7 +162,7 @@ struct InvariantTests {
             key: key, binding: LiveBinding(pid: 501, processStart: 1_000, windowID: 42),
             fingerprint: Fingerprint(app: terminal, title: "zsh"), display: Fixtures.sideDisplay.id,
             visibility: .shown(frame: sideFrame), isLeftAlone: false)
-        state.workspaces[1].members[member] = Member(id: member, app: terminal, window: key, fingerprint: nil)
+        state.workspaces[1].members[member] = Member(id: member, app: terminal, window: key)
         state.workspaces[1].arrangements[state.currentConfiguration]?.placements[member] =
             .free(frame: sideFrame, display: Fixtures.sideDisplay.id)
         return state
@@ -198,7 +198,7 @@ struct InvariantTests {
         var state = stateWithOneWindow
         var other = secondWorkspace(in: state, number: 2)
         let otherMember = MemberID(rawValue: 2)
-        other.members[otherMember] = Member(id: otherMember, app: terminal, window: key, fingerprint: nil)
+        other.members[otherMember] = Member(id: otherMember, app: terminal, window: key)
         other.arrangements[state.currentConfiguration]?.placements[otherMember] =
             .free(frame: frame, display: Fixtures.mainDisplay.id)
         state.workspaces.append(other)
@@ -210,7 +210,7 @@ struct InvariantTests {
         var state = stateWithOneWindow
         let stray = MemberID(rawValue: 2)
         state.workspaces[0].members[stray] = Member(
-            id: stray, app: terminal, window: WindowKey(rawValue: 7), fingerprint: nil)
+            id: stray, app: terminal, window: WindowKey(rawValue: 7))
         state.workspaces[0].arrangements[state.currentConfiguration]?.placements[stray] =
             .free(frame: frame, display: Fixtures.mainDisplay.id)
 
@@ -344,7 +344,7 @@ struct InvariantTests {
             fingerprint: Fingerprint(app: terminal, title: "vim"), display: Fixtures.mainDisplay.id,
             visibility: .parked(lastShown: crossedFrame), isLeftAlone: false)
         var other = secondWorkspace(in: state, number: 2)
-        other.members[crossed] = Member(id: crossed, app: terminal, window: crossedKey, fingerprint: nil)
+        other.members[crossed] = Member(id: crossed, app: terminal, window: crossedKey)
         other.arrangements[state.currentConfiguration]?.placements[crossed] =
             .free(frame: crossedFrame, display: Fixtures.mainDisplay.id)
         state.workspaces.append(other)

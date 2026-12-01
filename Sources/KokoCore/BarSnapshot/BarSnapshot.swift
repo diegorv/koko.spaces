@@ -133,7 +133,7 @@ package struct BarSnapshot: Codable, Equatable, Sendable {
                 isMain: $0.isMain, active: state.desk.shown[$0.id]?.rawValue)
         }
         workspaces = state.workspaces.map { workspace in
-            let bundleIDs = Set(workspace.members.values.filter { $0.window != nil }.map(\.app))
+            let bundleIDs = Set(workspace.members.values.map(\.app))
             return Workspace(
                 id: workspace.id.rawValue, number: workspace.number, name: workspace.name,
                 apps: bundleIDs.sorted { $0.rawValue < $1.rawValue }.map {

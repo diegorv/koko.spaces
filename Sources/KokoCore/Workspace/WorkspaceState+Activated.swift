@@ -112,7 +112,7 @@ extension WorkspaceState {
             guard let workspace = shownWorkspace(on: display) else { continue }
             var shown: [MemberID: TrackedWindow] = [:]
             for member in workspace.members.values {
-                guard let key = member.window, let window = windows[key], window.binding.pid == pid,
+                guard let window = windows[member.window], window.binding.pid == pid,
                     !window.isLeftAlone, case .shown = window.visibility
                 else { continue }
                 shown[member.id] = window

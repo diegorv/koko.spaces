@@ -61,9 +61,9 @@ extension WorkspaceState {
             let target = workspaces.firstIndex(where: { $0.id == destination })
         else { return [] }
         let empty = Arrangement(zoneLayout: nil, placements: [:])
-        let moved = workspaces[index].members.values.compactMap(\.window).sorted { $0.rawValue < $1.rawValue }
+        let moved = workspaces[index].members.values.map(\.window).sorted { $0.rawValue < $1.rawValue }
         for member in workspaces[index].members.values {
-            guard let key = member.window, let window = windows[key] else { continue }
+            guard let window = windows[member.window] else { continue }
             let frame =
                 switch window.visibility {
                 case .shown(let frame): frame

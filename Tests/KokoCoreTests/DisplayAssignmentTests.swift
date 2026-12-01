@@ -44,7 +44,7 @@ struct DisplayAssignmentTests {
                 key: key, binding: LiveBinding(pid: 501, processStart: 5_010, windowID: UInt32(100 + key.rawValue)),
                 fingerprint: Fingerprint(app: terminal, title: nil), display: macBook,
                 visibility: .parked(lastShown: frame), isLeftAlone: false)
-            workspace.members[member] = Member(id: member, app: terminal, window: key, fingerprint: nil)
+            workspace.members[member] = Member(id: member, app: terminal, window: key)
             workspace.arrangements[configuration]?.placements[member] = .free(frame: frame, display: macBook)
         }
         let index =
@@ -72,7 +72,7 @@ struct DisplayAssignmentTests {
         let workspace2 = try #require(state.workspaces.last?.id)
         #expect(state.desk.shown == [macBook: workspace1, external: workspace2])
         func windowIDs(_ workspace: Workspace) -> [UInt32?] {
-            workspace.members.values.map { $0.window.flatMap { state.windows[$0]?.binding.windowID } }
+            workspace.members.values.map { state.windows[$0.window]?.binding.windowID }
         }
         #expect(windowIDs(state.workspaces[0]) == [11])
         #expect(windowIDs(state.workspaces[1]) == [12])

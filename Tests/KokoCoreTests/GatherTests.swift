@@ -471,11 +471,11 @@ struct GatherTests {
 
         expectInvariantsHold(state)
         #expect(state.workspaces[0].activeVariant == 0)
-        let newcomer = try #require(state.workspaces[0].members.values.first { $0.window != nil && $0.id != member(1) })
+        let newcomer = try #require(state.workspaces[0].members.values.first { $0.id != member(1) })
         let right = try zones(state)[1]
         #expect(arrangement(state, of: workspace1)?.placements[newcomer.id] == .zone(id: right, display: main))
         #expect(
             effects.contains(
-                .restore(window: try #require(newcomer.window), binding: binding(601, 63), frame: rightHalf)))
+                .restore(window: newcomer.window, binding: binding(601, 63), frame: rightHalf)))
     }
 }

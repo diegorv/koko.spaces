@@ -63,7 +63,7 @@ extension WorkspaceState {
     private mutating func admit(
         _ key: WindowKey, of app: BundleID, at index: Int, frame: Frame, display: DisplayID, reusing member: MemberID?
     ) {
-        let joined = Member(id: member ?? nextIDs.mintMemberID(), app: app, window: key, fingerprint: nil)
+        let joined = Member(id: member ?? nextIDs.mintMemberID(), app: app, window: key)
         workspaces[index].members[joined.id] = joined
         workspaces[index].arrangements[currentConfiguration, default: Arrangement(zoneLayout: nil, placements: [:])]
             .placements[joined.id] = .free(frame: frame, display: display)
@@ -101,7 +101,7 @@ extension WorkspaceState {
         workspaces[target].recall(id)
         workspaces[target].arrangements[currentConfiguration, default: Arrangement(zoneLayout: nil, placements: [:])]
             .placements[id] = placement
-        member.window.map { windows[$0]?.display = display }
+        windows[member.window]?.display = display
     }
 
     /// A shown window now at `frame`, centred on `display`, which is not

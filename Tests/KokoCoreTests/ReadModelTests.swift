@@ -24,8 +24,7 @@ struct ReadModelTests {
         (
             MemberID(rawValue: id),
             Member(
-                id: MemberID(rawValue: id), app: BundleID(rawValue: app), window: WindowKey(rawValue: window),
-                fingerprint: nil)
+                id: MemberID(rawValue: id), app: BundleID(rawValue: app), window: WindowKey(rawValue: window))
         )
     }
 

@@ -392,7 +392,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
             let arrangement = workspace.arrangements[configuration]
             let members = workspace.members.values.sorted { $0.id.rawValue < $1.id.rawValue }
             let windows = members.compactMap { member -> Window? in
-                guard let key = member.window, let window = state.windows[key] else { return nil }
+                guard let window = state.windows[member.window] else { return nil }
                 let placement: Window.Placement?
                 let zone: ZoneID?
                 switch arrangement?.placements[member.id] {
@@ -405,7 +405,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
                 }
                 let zoneIndex = arrangement?.zoneLayout?.zones.firstIndex { $0.id == zone }
                 return Window(
-                    key: key.rawValue, app: appName(member.app), bundleId: member.app.rawValue,
+                    key: member.window.rawValue, app: appName(member.app), bundleId: member.app.rawValue,
                     display: window.display.key, visibility: Window.Visibility(window.visibility),
                     title: window.fingerprint.title, placement: placement, zone: zone?.rawValue,
                     zoneNumber: zoneIndex.map { $0 + 1 }, leftAlone: window.isLeftAlone,

@@ -17,10 +17,10 @@ extension WorkspaceState {
         else { return [] }
         let stacked = workspaces[index].members.values.compactMap { member -> (key: WindowKey, member: MemberID)? in
             guard member.id != front, case .zone(zone, _)? = placements[member.id],
-                let key = member.window, let window = windows[key], !window.isLeftAlone,
+                let window = windows[member.window], !window.isLeftAlone,
                 case .shown = window.visibility
             else { return nil }
-            return (key, member.id)
+            return (member.window, member.id)
         }
         .sorted { $0.key.rawValue < $1.key.rawValue }
         guard let next = stacked.first(where: { $0.key.rawValue > frontKey.rawValue }) ?? stacked.first else {

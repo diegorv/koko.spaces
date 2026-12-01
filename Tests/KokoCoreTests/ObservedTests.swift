@@ -62,7 +62,7 @@ struct ObservedTests {
         let member = MemberID(rawValue: 2)
         #expect(
             state.workspaces.first?.members[member]
-                == Member(id: member, app: BundleID(rawValue: "com.apple.Notes"), window: key, fingerprint: nil))
+                == Member(id: member, app: BundleID(rawValue: "com.apple.Notes"), window: key))
         #expect(placements(state)?[member] == .free(frame: notesFrame, display: main))
         #expect(state.workspaces.first?.members.count == 2)
     }

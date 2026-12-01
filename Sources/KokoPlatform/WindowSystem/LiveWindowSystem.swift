@@ -48,8 +48,8 @@ package final class LiveWindowSystem: WindowSystem {
 
         let observedApps = zip(apps, answers).map { app, answer in
             // An app without a bundle id shares the empty one with every other
-            // such app; accepted while the bundle id only fills fingerprints,
-            // which nothing matches on until MVP 02.
+            // such app. Its windows leave no waiting place when they go, and
+            // never fill one.
             ObservedApp(
                 bundleID: BundleID(rawValue: app.bundleIdentifier ?? ""), pid: app.processIdentifier,
                 processStart: Self.processStart(of: app.processIdentifier), activationPolicy: .regular, isKoko: false,

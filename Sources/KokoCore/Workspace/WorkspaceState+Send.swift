@@ -181,7 +181,7 @@ extension WorkspaceState {
     )? {
         guard let index = workspaces.firstIndex(where: { $0.id == desk.shown[display] }),
             let memberID = workspaces[index].lastFocused, let member = workspaces[index].members[memberID],
-            let key = member.window, let window = windows[key], !window.isLeftAlone,
+            let window = windows[member.window], !window.isLeftAlone,
             case .shown(let frame) = window.visibility
         else { return nil }
         return (index, member, window, frame)
@@ -195,7 +195,7 @@ extension WorkspaceState {
     mutating func focusShownMember(ofWorkspaceAt index: Int, preferring preferred: [MemberID]) -> [Effect] {
         var shown: [MemberID: TrackedWindow] = [:]
         for member in workspaces[index].members.values {
-            guard let key = member.window, let window = windows[key], !window.isLeftAlone,
+            guard let window = windows[member.window], !window.isLeftAlone,
                 case .shown = window.visibility
             else { continue }
             shown[member.id] = window

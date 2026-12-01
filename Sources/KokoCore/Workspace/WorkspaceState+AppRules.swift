@@ -31,7 +31,7 @@ extension WorkspaceState {
         var numbers: [BundleID: Set<Int?>] = [:]
         for workspace in workspaces {
             for member in workspace.members.values where !member.app.rawValue.isEmpty {
-                guard let key = member.window, windows[key] != nil else { continue }
+                guard windows[member.window] != nil else { continue }
                 numbers[member.app, default: []].insert(workspace.number)
             }
         }

@@ -21,15 +21,14 @@ extension WorkspaceState {
     /// configuration, tracked and not left alone, in ascending window key, the
     /// fixed order ⌃⌥⌘C cycles in. Shown or parked does not matter, so the
     /// count holds while `assertDesk` restores a workspace one window at a
-    /// time. A missing app takes no place. This is the one place that decides
-    /// the order.
+    /// time. This is the one place that decides the order.
     func accordionStack(of zone: ZoneID, in workspace: Workspace) -> [WindowKey] {
         guard let placements = workspace.arrangements[currentConfiguration]?.placements else { return [] }
         return workspace.members.values.compactMap { member -> WindowKey? in
-            guard case .zone(zone, _)? = placements[member.id], let key = member.window, let window = windows[key],
+            guard case .zone(zone, _)? = placements[member.id], let window = windows[member.window],
                 !window.isLeftAlone
             else { return nil }
-            return key
+            return member.window
         }
         .sorted { $0.rawValue < $1.rawValue }
     }

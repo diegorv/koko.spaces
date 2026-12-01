@@ -168,7 +168,7 @@ extension WorkspaceState {
             // The other variants place such a member when they are activated.
             let members = variant == workspaces[index].activeVariant ? Array(workspaces[index].members.values) : []
             for member in members where arrangement.placements[member.id] == nil {
-                guard let key = member.window, let window = windows[key] else { continue }
+                guard let window = windows[member.window] else { continue }
                 let frame =
                     switch window.visibility {
                     case .shown(let frame): frame

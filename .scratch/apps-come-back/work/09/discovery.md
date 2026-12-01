@@ -2,6 +2,14 @@
 
 Pre-written against 4c3bf683 before the run; re-check every file:line in the Issue's worktree. Builds on Issues 01 and 08 and changes no behaviour. 01 (from Issue 01) rewrites windows-come-and-go W:97-103/W:165, `WorkspaceState+Membership.swift` (`forgetWindow` doc :114), the codec and Invariants; 08 (from Issue 08) replaces `SettingsWindowModel.swift:723` `missing: members.count { $0.window == nil }` and the windowless member at `SettingsWindowModelTests.swift:582`. All line numbers below are main before 01: re-find each by its code. First step of the run: `grep -rnE '\.window == nil|window: nil' Sources Tests`. If a trace is left, stop and report it in discovery (08's fix, not a deletion here).
 
+## Re-checked at 6a910b31 (main after 01-08)
+
+- 08's trace is gone: the grep finds only unrelated `window: nil` (pointer events, commands, effects) and no `missing:` count; the `SettingsWindowModelTests.swift:582` member has `window: WindowKey(rawValue: 1)`. Nothing to report.
+- Moved sites: `Delete.swift:64` (`compactMap`), `:66`; `AppRules.swift:34`; `Switch.swift:184,246,251`; `Membership.swift:66` (`Member(...)`), `:104` (`member.window.map { windows[$0]?.display = display }`); `ReadModel.swift:395`; `RuntimeStateCodecTests.swift:159` is the "forget" assertion (was :156). `Membership.swift` has no `ClosedAppPolicy` sentence any more (01 removed it).
+- New construction sites from 01-08 (lose `fingerprint: nil` only): `FillAtLaunchTests.swift:119`, `FillWhileRunningTests.swift:101,668`, `FillStrayTests.swift:80`, `GiveBackTests.swift:118`, `InvariantTests.swift:347`. Moved test helpers: `RandomSequenceTests.swift:576,921`, `DebugWindowListTests.swift:31`.
+- Docs moved: the "Not covered" line is now W:183; W:103 ends with the "Every workspace still stores a closed-app policy…" sentence and W:105 cites `ClosedAppPolicy.swift:1-7` and `Workspace.swift:10,:15` for it: both go. W:225 cites `LiveWindowSystem.swift:50-54`, re-pointed after the comment rewrite.
+- Found while building: `CommandResolverTests` row `.missingMember` set `members[id]?.window = nil` (backs the `$0.window != nil` clause at `CommandResolver.swift:713`). It cannot compile now; its setup becomes `members[member.id] = nil` (the app's member is gone, as after a quit), its assertion (`messages == []`) unchanged. Main gained `WorkspaceState+Activated.swift:98` (fe546523) after the branch; the branch was rebased and that site simplified too. `LiveWindowSystem.swift:50-52` stays three lines so the line citations after it in other spec files do not shift.
+
 ## Files that change
 
 - Delete `Sources/KokoCore/Workspace/ClosedAppPolicy.swift`.

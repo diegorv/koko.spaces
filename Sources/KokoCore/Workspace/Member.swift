@@ -3,15 +3,11 @@
 package struct Member: Codable, Equatable, Sendable {
     package let id: MemberID
     package var app: BundleID
-    /// Nil is the one encoding of a missing app (MVP 02); always set in MVP 01.
-    package var window: WindowKey?
-    /// A snapshot kept only while the member is missing.
-    package var fingerprint: Fingerprint?
+    package var window: WindowKey
 
-    package init(id: MemberID, app: BundleID, window: WindowKey?, fingerprint: Fingerprint?) {
+    package init(id: MemberID, app: BundleID, window: WindowKey) {
         self.id = id
         self.app = app
         self.window = window
-        self.fingerprint = fingerprint
     }
 }

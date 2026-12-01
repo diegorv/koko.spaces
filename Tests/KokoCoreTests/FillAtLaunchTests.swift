@@ -116,7 +116,7 @@ struct FillAtLaunchTests {
             Zone(id: ZoneID(rawValue: 2), rect: ZoneRect(0.5, 0, 0.5, 1)),
         ])
         func chromeMember(_ id: Int) -> [MemberID: Member] {
-            [member(id): Member(id: member(id), app: chrome, window: key(id), fingerprint: nil)]
+            [member(id): Member(id: member(id), app: chrome, window: key(id))]
         }
         func tracked(_ id: Int, title: String, display: Display, visibility: Visibility) -> TrackedWindow {
             TrackedWindow(

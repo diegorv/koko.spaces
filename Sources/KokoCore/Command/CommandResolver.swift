@@ -468,7 +468,7 @@ package enum CommandResolver {
             let keepsOne = state.workspaces.count <= state.displays.count
             return .failure(refused(state.namePrompt == nil || keepsOne ? keepsOnePerDisplay : namePromptIsOpen))
         }
-        let count = workspace.members.values.filter { $0.window.map { state.windows[$0] != nil } ?? false }.count
+        let count = workspace.members.values.filter { state.windows[$0.window] != nil }.count
         let moved = "\(count) \(count == 1 ? "window" : "windows") moved to \(into.name)"
         var removed: [String] = []
         if let number = workspace.number {
@@ -710,7 +710,7 @@ package enum CommandResolver {
         }
         guard !isBlank(app) else { return .failure(refused("seat needs a bundle id")) }
         let bundleID = BundleID(rawValue: app)
-        let isOpen = workspace.members.values.contains { $0.app == bundleID && $0.window != nil }
+        let isOpen = workspace.members.values.contains { $0.app == bundleID }
         let advice =
             variant == workspace.activeVariant
             ? "use koko zone --window to move it."

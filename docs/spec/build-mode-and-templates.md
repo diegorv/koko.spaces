@@ -220,7 +220,7 @@ Evidence: `Sources/KokoSpaces/BuildModePanelView.swift:33-101`, `Sources/KokoPla
 - Reordering your templates. They stay in the order saved. (Why: not asked for.)
 - Building two displays at once. Build mode works on one display, the build display; a template sent for another display changes nothing. (Why: owner question 8, MVP 03 scope.)
 - Return to leave build mode, as UX-11 first said. Return is never taken. (Why: OQ-13, so Spotlight keeps working.)
-- A "+" on each zone to add an app, an ✕ to remove a window from the workspace, and a closed-app setting in the panel, as UX-11 and UX-14 describe. None is in the panel. (Why: MVP 01 spec out of scope, MVP 02 and later; OQ-9.)
+- A "+" on each zone to add an app, an ✕ to remove a window from the workspace, and a closed-app setting in the panel, as UX-11 and UX-14 describe. None is in the panel. (Why: MVP 01 spec out of scope, MVP 02 and later; OQ-9. No closed-app setting is planned: [ADR-0015](../adr/0015-waiting-places-live-beside-members.md).)
 - Undoing a template choice. The previous zone layout of the active variant is replaced and zoned windows are re-snapped; picking the old template again restores its zones, but windows land by overlap, not where they were. To come back to a layout as it was, keep it in its own variant (see "Variants"). (Why: the owner chose named variants, daily-workflow-gaps Issue 01.)
 - Reordering the variants in the panel. The order, and with it the default, is changed by hand in `settings.json` while koko is quit (see [Persistence and recovery](persistence-and-recovery.md)). (Why: default taken in daily-workflow-gaps Issue 01.)
 - Esc cancelling a name typed in the panel's field. It leaves build mode and keeps the name instead (see "Renaming from the panel").
@@ -267,7 +267,7 @@ Evidence: `Sources/KokoSpaces/BuildModePanelView.swift:33-101`, `Sources/KokoPla
 ## Divergences
 
 - Issue 09 asks to pick whether duplicate template names are allowed and "say which in the panel". They are refused, and the name prompt says so ("Each template needs a name of its own."), not the panel.
-- Otherwise none found. Issue 16's acceptance items and Issue 27's fix (MVP 01) and Issues 09 and 10 (MVP 02) are in the code as described. The glossary's "template picker per display" and UX-11's "+", ✕, closed-app setting and Return describe more than the code builds; the MVP specs scope them out, so they are listed under Not covered rather than here.
+- Otherwise none found. Issue 16's acceptance items and Issue 27's fix (MVP 01) and Issues 09 and 10 (MVP 02) are in the code as described. The glossary's "template picker per display" and UX-11's "+", ✕, closed-app setting and Return describe more than the code builds; the MVP specs scope them out, and no closed-app setting is planned ([ADR-0015](../adr/0015-waiting-places-live-beside-members.md)), so they are listed under Not covered rather than here.
 
 ## Open points
 

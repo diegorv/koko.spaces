@@ -184,12 +184,12 @@ extension WorkspaceState {
             for app in arrangement.seats[zone.id] ?? [] where !present.contains(app) {
                 let candidates = workspaces.filter { isHidden($0.id) }.flatMap { source in
                     source.members.values.compactMap { member -> GatheredWindow? in
-                        guard member.app == app, let key = member.window, let window = windows[key],
+                        guard member.app == app, let window = windows[member.window],
                             !window.isLeftAlone, case .parked = window.visibility,
-                            !gathered.contains(where: { $0.window == key })
+                            !gathered.contains(where: { $0.window == member.window })
                         else { return nil }
                         return GatheredWindow(
-                            window: key, app: app, source: source.id, member: member.id, zone: zone.id)
+                            window: member.window, app: app, source: source.id, member: member.id, zone: zone.id)
                     }
                 }
                 if let next = candidates.min(by: { $0.window.rawValue < $1.window.rawValue }) { gathered.append(next) }

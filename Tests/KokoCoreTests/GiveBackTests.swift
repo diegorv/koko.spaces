@@ -115,7 +115,7 @@ struct GiveBackTests {
         var tracked: [WindowKey: TrackedWindow] = [:]
         for window in windows {
             let id = Int(window.id) - 60
-            members[member(id)] = Member(id: member(id), app: chrome, window: key(id), fingerprint: nil)
+            members[member(id)] = Member(id: member(id), app: chrome, window: key(id))
             placements[member(id)] = .zone(id: ZoneID(rawValue: id), display: main.id)
             let frame = id == 1 ? leftHalf : rightHalf
             tracked[key(id)] = TrackedWindow(

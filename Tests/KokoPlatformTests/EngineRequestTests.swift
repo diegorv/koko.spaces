@@ -1610,7 +1610,7 @@ struct EngineRequestTests {
         for (id, member) in members {
             #expect(destination.members[id] == member)
             #expect(placements[id].map { if case .free = $0 { true } else { false } } == true)
-            let window = try #require(member.window.flatMap { state.windows[$0] })
+            let window = try #require(state.windows[member.window])
             #expect(window.display == OwnerDisplays.externalID)
         }
     }
