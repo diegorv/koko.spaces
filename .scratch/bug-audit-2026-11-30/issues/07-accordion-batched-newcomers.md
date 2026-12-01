@@ -1,6 +1,6 @@
 # 07. Give windows admitted together their final accordion frames
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 Priority: P2
 **Blocked by:** none
 

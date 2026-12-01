@@ -1,6 +1,6 @@
 # 02: Preserve the active display profile during startup
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 Priority: high
 **Blocked by:** none
 

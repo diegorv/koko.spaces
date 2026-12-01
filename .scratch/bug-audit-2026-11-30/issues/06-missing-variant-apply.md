@@ -1,6 +1,6 @@
 # 06: Keep the current workspace when a saved variant is missing
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 
 Priority: P2
 

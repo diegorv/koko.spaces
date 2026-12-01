@@ -1,6 +1,6 @@
 # 12. Refuse standalone recovery when the harness PID cannot be identified
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 Priority: High
 **Blocked by:** none
 

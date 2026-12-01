@@ -1,6 +1,6 @@
 # 03. Preserve the desk when CoreGraphics cannot enumerate windows
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 
 **Blocked by:** none
 

@@ -1,6 +1,6 @@
 # 05 Two different monitor combinations can overwrite the same saved arrangement
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 
 **Blocked by:** none
 

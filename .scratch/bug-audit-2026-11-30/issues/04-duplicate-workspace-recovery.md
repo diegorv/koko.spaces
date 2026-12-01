@@ -1,6 +1,6 @@
 # 04. Recover from duplicate workspace numbers in state.json
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 
 **Blocked by:** none
 

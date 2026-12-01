@@ -1,6 +1,6 @@
 # 01: Remove a saved arrangement only while its confirmed profile is active
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 Priority: High (possible deletion of another profile's saved arrangement)
 **Blocked by:** none
 

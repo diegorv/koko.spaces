@@ -1,6 +1,6 @@
 # 09. Cancel a provisional workspace when a new monitor has taken its return workspace
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 
 **Blocked by:** none
 

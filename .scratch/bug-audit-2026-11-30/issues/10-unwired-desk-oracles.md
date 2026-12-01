@@ -1,6 +1,6 @@
 # 10. Include the four desk checks in the production scenario report
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 
 **Blocked by:** none
 

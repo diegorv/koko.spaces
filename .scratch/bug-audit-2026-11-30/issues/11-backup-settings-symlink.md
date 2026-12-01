@@ -1,6 +1,6 @@
 # 11: Refuse a harness backup that cannot restore a canonical Koko file
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 Priority: High (owner settings link can disappear after a successful-looking restore)
 **Blocked by:** none
 
