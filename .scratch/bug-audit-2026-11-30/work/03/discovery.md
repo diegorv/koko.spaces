@@ -38,3 +38,10 @@ A dedicated pending-scan flag and retry on equal IDs beyond what step 2 needs, c
 ## Risks / not done
 
 A healthy desktop never returns nil, so only the fake-boundary tests exercise this path. Static discovery; nothing was run.
+
+## Build notes (re-checked at `c4da727e`)
+
+- The file:line references above still hold. Issue 02's guard is `state.isLaunched` at `Engine.swift:498` (profile choice); launch code does not touch it.
+- Fake: `FakeWindowSystem.observe` keeps its non-optional form, which about 35 test call sites use to build observations; the protocol witness returning `Observation?` is a second overload marked `@_disfavoredOverload` (test code only), so no existing call site changes. One counter, `unavailableObservations`, fails the next protocol observations; `windowIDs` is not scripted, so the window-id check ticks never consume a failure meant for a scan or the launch (the nil `windowIDs` guard has no test).
+- Launch wait: the launch task awaits one `windowListCheckInterval` on the engine scheduler between reads; after each wait it re-checks trust and, revoked, sets `launching = nil` and returns, so the next grant starts a fresh launch (as the existing revoked-before-scan branch does). A grant that lands before the wait ends finds `launching` set and the waiting launch continues.
+- Quit while launch waits: covered by a test that state.json stays unwritten.

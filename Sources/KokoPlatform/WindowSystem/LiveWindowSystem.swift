@@ -21,13 +21,13 @@ package final class LiveWindowSystem: WindowSystem {
 
     package init() {}
 
-    package func observe(displays: [Display], time: Duration) async -> Observation {
+    package func observe(displays: [Display], time: Duration) async -> Observation? {
         let running = NSWorkspace.shared.runningApplications
         let ownPID = ProcessInfo.processInfo.processIdentifier
         // koko itself is not read: its windows are never managed, and an
         // Accessibility call into its own process can deadlock.
         let apps = running.filter { $0.activationPolicy == .regular && $0.processIdentifier != ownPID }
-        let windowList = await WindowListReader.entries()
+        guard let windowList = await WindowListReader.entries() else { return nil }
         destroyedWindowIDs.formIntersection(windowList.map(\.windowID))
         var layers: [Int32: [UInt32: Int]] = [:]
         for entry in windowList {
@@ -73,8 +73,8 @@ package final class LiveWindowSystem: WindowSystem {
         destroyedWindowIDs.insert(windowID)
     }
 
-    package func windowIDs() async -> Set<UInt32> {
-        Set(await WindowListReader.entries().map(\.windowID))
+    package func windowIDs() async -> Set<UInt32>? {
+        await WindowListReader.entries().map { Set($0.map(\.windowID)) }
     }
 
     package func onScreenWindowList() async -> [WindowListEntry] {

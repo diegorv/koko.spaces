@@ -7,9 +7,17 @@ import KokoCore
 /// call with no round trip into any app. Titles are not read here: without
 /// Screen Recording they can be empty, so they come from Accessibility.
 package enum WindowListReader {
-    /// Every window CoreGraphics lists, on and off screen, of every app and layer.
-    @concurrent package static func entries() async -> [WindowListEntry] {
-        let info = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] ?? []
+    /// Every window CoreGraphics lists, on and off screen, of every app and
+    /// layer; nil when the query fails.
+    @concurrent package static func entries() async -> [WindowListEntry]? {
+        entries(fromAnswer: CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID))
+    }
+
+    /// The entries of a `CGWindowListCopyWindowInfo` answer, nil when there is
+    /// none or it is not a list of windows. A failed query must not read as a
+    /// desk with no windows: every tracked window would then count as closed.
+    package static func entries(fromAnswer answer: CFArray?) -> [WindowListEntry]? {
+        guard let info = answer as? [[String: Any]] else { return nil }
         return entries(from: info)
     }
 

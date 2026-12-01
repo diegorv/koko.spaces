@@ -130,4 +130,125 @@ struct EngineRelaunchResolutionTests {
         #expect(third.state.windows[key]?.display == compact.id)
         #expect(windows.frame(of: 11) == expected)
     }
+
+    /// Terminal 11 in zone 2 of the laptop's workspace, saved by a quit, so a
+    /// relaunch in the same boot session has a binding to keep or lose.
+    private func savedTerminalDesk() async throws -> (FakeWindowSystem, WindowKey, Display) {
+        let laptop = display(1000, 800)
+        let windows = FakeWindowSystem(apps: [
+            ObservedApp(
+                bundleID: BundleID(rawValue: "com.apple.Terminal"), pid: binding.pid,
+                processStart: binding.processStart, activationPolicy: .regular, isKoko: false,
+                answer: .answered([
+                    WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: 11, frame: original)
+                ]))
+        ])
+        let first = await launch([laptop], windows: windows)
+        let key = try #require(first.state.windows.values.first?.key)
+        await first.process(.putWindowInZone(key, zone: 2))
+        await first.process(.quit(at: .distantPast))
+        return (windows, key, laptop)
+    }
+
+    /// An Engine launching with `scheduler` and `trust`, not waited for.
+    private func startLaunch(
+        _ displays: [Display], windows: FakeWindowSystem, scheduler: FakeScheduler, trust: FakeTrustSource
+    ) -> Engine {
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: displays), windowSystem: windows,
+            runtimeStateFile: file, bootSession: BootSessionID(rawValue: 1), trustSource: trust,
+            nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
+            scheduler: scheduler)
+        engine.watchTrustAndTiling()
+        return engine
+    }
+
+    /// Lets the main actor run other tasks until `condition` holds, or the
+    /// test's time limit cancels the wait.
+    private func waitUntil(_ condition: () -> Bool) async {
+        while !condition(), !Task.isCancelled { await Task.yield() }
+    }
+
+    /// A relaunch that read no windows would drop every binding it could not see.
+    @Test(.timeLimit(.minutes(1)))
+    func `a launch that cannot read the window list sends and writes nothing and reads again until it can`()
+        async throws
+    {
+        let (windows, key, laptop) = try await savedTerminalDesk()
+        let saved = try #require(try file.writtenState())
+        let bytes = file.contents
+        let writes = file.writeCount
+        let observations = windows.observationCount
+        let scheduler = FakeScheduler()
+        windows.unavailableObservations = 2
+
+        let engine = startLaunch(
+            [laptop], windows: windows, scheduler: scheduler, trust: FakeTrustSource(initial: true))
+        await waitUntil { windows.observationCount == observations + 1 }
+        scheduler.advance(by: Engine.windowListCheckInterval - .milliseconds(1))
+        #expect(windows.observationCount == observations + 1)
+        scheduler.advance(by: .milliseconds(1))
+        await waitUntil { windows.observationCount == observations + 2 }
+        #expect(engine.queuedEventCount == 0)
+        #expect(file.writeCount == writes)
+        #expect(file.contents == bytes)
+
+        scheduler.advance(by: Engine.windowListCheckInterval)
+        await engine.launching?.value
+        engine.finish()
+        await engine.run()
+
+        #expect(windows.observationCount == observations + 3)
+        #expect(engine.state.isLaunched)
+        #expect(engine.state.windows[key]?.binding == binding)
+        #expect(engine.state.workspaces.map(\.members) == saved.workspaces.map(\.members))
+        #expect(engine.state.invariantViolations() == [])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a revocation while the launch waits for the window list ends the wait, and the next grant launches`()
+        async throws
+    {
+        let (windows, key, laptop) = try await savedTerminalDesk()
+        let observations = windows.observationCount
+        let scheduler = FakeScheduler()
+        let trust = FakeTrustSource(initial: true)
+        windows.unavailableObservations = 1
+
+        let engine = startLaunch([laptop], windows: windows, scheduler: scheduler, trust: trust)
+        await waitUntil { windows.observationCount == observations + 1 }
+        trust.report(false)
+        scheduler.advance(by: Engine.windowListCheckInterval)
+        await waitUntil { engine.launching == nil }
+        #expect(windows.observationCount == observations + 1)
+        #expect(engine.queuedEventCount == 0)
+
+        trust.report(true)
+        await engine.launching?.value
+        engine.finish()
+        await engine.run()
+
+        #expect(windows.observationCount == observations + 2)
+        #expect(engine.state.isLaunched)
+        #expect(engine.state.windows[key]?.binding == binding)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `quitting while the launch waits for the window list leaves the saved state as it was`() async throws {
+        let (windows, _, laptop) = try await savedTerminalDesk()
+        let bytes = file.contents
+        let writes = file.writeCount
+        let observations = windows.observationCount
+        windows.unavailableObservations = 1
+
+        let engine = startLaunch(
+            [laptop], windows: windows, scheduler: FakeScheduler(), trust: FakeTrustSource(initial: true))
+        await waitUntil { windows.observationCount == observations + 1 }
+        engine.send(.quit(at: .distantPast))
+        engine.finish()
+        await engine.run()
+
+        #expect(file.writeCount == writes)
+        #expect(file.contents == bytes)
+    }
 }

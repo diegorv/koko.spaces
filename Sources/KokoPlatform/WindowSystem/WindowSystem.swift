@@ -8,12 +8,14 @@ import KokoCore
 package protocol WindowSystem: AnyObject {
     /// Takes one observation of every window. The Engine passes in the
     /// displays and the observation time, and they come back in the
-    /// observation unchanged, so the core reads no clock (SW-43).
-    func observe(displays: [Display], time: Duration) async -> Observation
+    /// observation unchanged, so the core reads no clock (SW-43). Nil when
+    /// the CoreGraphics window list cannot be read: then no app is asked.
+    func observe(displays: [Display], time: Duration) async -> Observation?
 
     /// The CoreGraphics id of every window, read without asking any app: the
     /// cheap check that tells whether a full observation is worth taking.
-    func windowIDs() async -> Set<UInt32>
+    /// Nil when the window list cannot be read.
+    func windowIDs() async -> Set<UInt32>?
 
     /// The windows on screen, front to back, read from the CoreGraphics
     /// window list without asking any app, so a hung app costs nothing: the

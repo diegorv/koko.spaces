@@ -78,6 +78,24 @@ final class FakeWindowSystem: WindowSystem {
         held[index] = nil
     }
 
+    /// How many of the next observations asked through the protocol fail, as
+    /// when CoreGraphics returns no window list. The window-id reads stay
+    /// unaffected, so the window-id check's ticks never consume one.
+    var unavailableObservations = 0
+
+    /// The protocol's observation: nil while a scripted failure is left, the
+    /// table's observation otherwise. Disfavoured, so tests that build an
+    /// observation from the table get the non-optional one.
+    @_disfavoredOverload
+    func observe(displays: [Display], time: Duration) async -> Observation? {
+        if unavailableObservations > 0 {
+            unavailableObservations -= 1
+            observationTimes.append(time)
+            return nil
+        }
+        return await observe(displays: displays, time: time) as Observation
+    }
+
     /// The table as an observation, read through the same scan as the live
     /// window system: every window of the table is in the CoreGraphics window
     /// list, whether or not its app answers, and every app is running.
@@ -102,8 +120,16 @@ final class FakeWindowSystem: WindowSystem {
         return observation
     }
 
-    func windowIDs() async -> Set<UInt32> {
+    /// How many of the next window-id reads fail, as when CoreGraphics
+    /// returns no window list. Observations stay unaffected.
+    var unavailableWindowIDReads = 0
+
+    func windowIDs() async -> Set<UInt32>? {
         windowIDReadCount += 1
+        if unavailableWindowIDReads > 0 {
+            unavailableWindowIDReads -= 1
+            return nil
+        }
         return Set(windowList.map(\.windowID))
     }
 

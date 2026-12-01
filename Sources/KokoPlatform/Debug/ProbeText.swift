@@ -5,6 +5,7 @@ import ApplicationServices
 package enum ProbeText {
     package static let mouseTapNotCreated = "Mouse tap not created"
     package static let noFrontWindow = "No tracked window in front"
+    package static let windowListUnavailable = "Window list unavailable"
 
     /// A registered hotkey was pressed; `name` is its keys, as "⌃⌥⌘1".
     package static func pressed(_ name: String) -> String {

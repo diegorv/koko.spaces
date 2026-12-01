@@ -27,5 +27,6 @@ struct ProbeTextTests {
         #expect(ProbeText.moveFailed(.failed(code: -25200)) == "Move failed: AX error -25200")
         #expect(ProbeText.moveFailed(.cannotComplete) == "Move failed: AX error -25204")
         #expect(ProbeText.noFrontWindow == "No tracked window in front")
+        #expect(ProbeText.windowListUnavailable == "Window list unavailable")
     }
 }

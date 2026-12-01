@@ -79,6 +79,14 @@ extension Engine {
             let observation = await observeNow()
             guard !Task.isCancelled else { return }
             isScanInFlight = false
+            guard let observation else {
+                // The window list could not be read: the core hears nothing,
+                // and a pending activation waits for the next scan. A real
+                // Mac always lists some windows (menu bar, Dock), so no read
+                // matches an empty set and the next window-id check asks again.
+                if observedWindowIDs != nil { observedWindowIDs = [] }
+                return
+            }
             willSend(observation)
             send(.observed(observation), scanAskedAt: activationAskedAt, foreground: activationNoticeAfterScan)
             activationNoticeAfterScan = nil
@@ -91,8 +99,9 @@ extension Engine {
         }
     }
 
-    /// One observation of the current displays at the scheduler's time.
-    func observeNow() async -> Observation {
+    /// One observation of the current displays at the scheduler's time; nil
+    /// when the window list cannot be read.
+    func observeNow() async -> Observation? {
         await windowSystem.observe(displays: displayProvider.currentDisplays(), time: scheduler.now)
     }
 
@@ -139,7 +148,8 @@ extension Engine {
         windowListCheck = Task {
             // Cancelled before it started, by a revocation or a newer tick: it reads nothing.
             guard !Task.isCancelled else { return }
-            let windowIDs = await windowSystem.windowIDs()
+            // No list this tick is no answer: the next tick asks again.
+            guard let windowIDs = await windowSystem.windowIDs() else { return }
             // Before the launch's observation there is nothing to compare with.
             guard !Task.isCancelled, !isScanInFlight, let observedWindowIDs, windowIDs != observedWindowIDs else {
                 return

@@ -106,7 +106,11 @@ package final class DebugProbes {
     private func moveFrontWindow() async {
         let state = engine.state
         // A fresh observation: the frame the state last saw may be stale.
-        let observation = await engine.windowSystem.observe(displays: state.displays, time: engine.scheduler.now)
+        guard let observation = await engine.windowSystem.observe(displays: state.displays, time: engine.scheduler.now)
+        else {
+            engine.hud.announce(ProbeText.windowListUnavailable)
+            return
+        }
         guard let windowID = observation.frontmostWindow,
             let window = state.windows.values.first(where: { $0.binding.windowID == windowID }),
             let entry = observation.windowList.first(where: {

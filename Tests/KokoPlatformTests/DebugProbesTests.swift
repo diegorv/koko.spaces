@@ -168,6 +168,18 @@ struct DebugProbesTests {
         #expect(hud.announcements == ["No tracked window in front"])
     }
 
+    @Test func `a window list that cannot be read is reported and moves no window`() async {
+        windowSystem.frontmostWindow = 11
+        let probes = await makeProbes()
+        windowSystem.unavailableObservations = 1
+
+        probes.moveTheFrontWindow()
+        await probes.moving?.value
+
+        #expect(windowSystem.positionWrites == [])
+        #expect(hud.announcements == ["Window list unavailable"])
+    }
+
     @Test func `no probe starts while untrusted`() async {
         trustSource.initial = false
         windowSystem.frontmostWindow = 11

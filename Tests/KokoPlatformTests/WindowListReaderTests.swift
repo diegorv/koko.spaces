@@ -41,4 +41,26 @@ struct WindowListReaderTests {
                 WindowListEntry(windowID: 12, pid: 77, layer: 25, bounds: Frame(x: 40, y: 60, width: 800, height: 500)),
             ])
     }
+
+    /// A nil answer is a failed query, which must not read as a desk with no windows.
+    @Test func `no answer from CoreGraphics is no list, and an empty answer is an empty list`() {
+        #expect(WindowListReader.entries(fromAnswer: nil) == nil)
+        #expect(WindowListReader.entries(fromAnswer: [] as CFArray) == [])
+    }
+
+    @Test func `an answer that is a list of windows is read like any list`() {
+        let bounds = ["X": 40.0, "Y": 60.0, "Width": 800.0, "Height": 500.0]
+        let info: [[String: Any]] = [
+            [
+                kCGWindowNumber as String: NSNumber(value: 11), kCGWindowOwnerPID as String: NSNumber(value: 501),
+                kCGWindowLayer as String: NSNumber(value: 0), kCGWindowBounds as String: bounds,
+            ],
+            [kCGWindowOwnerPID as String: NSNumber(value: 501), kCGWindowLayer as String: NSNumber(value: 0)],
+        ]
+
+        #expect(
+            WindowListReader.entries(fromAnswer: info as CFArray) == [
+                WindowListEntry(windowID: 11, pid: 501, layer: 0, bounds: Frame(x: 40, y: 60, width: 800, height: 500))
+            ])
+    }
 }

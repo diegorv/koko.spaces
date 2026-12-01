@@ -38,6 +38,154 @@ struct EngineObservingTests {
         return engine
     }
 
+    /// An Engine trusted from the start whose event loop runs, once its launch is handled.
+    private func runningEngine(runtimeStateFile: FakeRuntimeStateFile) async -> Engine {
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: windowSystem,
+            runtimeStateFile: runtimeStateFile, bootSession: BootSessionID(rawValue: 1), trustSource: trustSource,
+            nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
+            scheduler: scheduler)
+        engine.start()
+        await engine.launching?.value
+        await settle(engine)
+        return engine
+    }
+
+    /// Waits until every queued event is handled and its effects are carried out.
+    private func settle(_ engine: Engine) async {
+        while engine.queuedEventCount > 0 { await Task.yield() }
+        await engine.waitForEffects()
+    }
+
+    /// Terminal 11 in zone 1 of the shown workspace and Notes 21 parked in a
+    /// hidden one: keys, members, placements and a parked window to lose.
+    private func deskWithTwoWorkspaces(file: FakeRuntimeStateFile) async throws -> Engine {
+        windowSystem.apps.append(Self.app(pid: 502, "com.apple.Notes", windowID: 21))
+        let engine = await runningEngine(runtimeStateFile: file)
+        let shown = try #require(engine.state.desk.shown[laptop.id])
+        engine.send(.activated(pid: 501, focusedWindow: 11))
+        engine.send(.putFrontWindowInZone(1))
+        engine.send(.createWorkspace(name: nil, display: nil))
+        await settle(engine)
+        let hidden = try #require(engine.state.desk.shown[laptop.id])
+        let notes = try #require(engine.state.windows.values.first { $0.binding.windowID == 21 }?.key)
+        engine.send(.switchTo(shown))
+        engine.send(.sendWindow(notes, to: hidden))
+        await settle(engine)
+        guard case .parked = engine.state.windows[notes]?.visibility else {
+            Issue.record("Notes is not parked: \(String(describing: engine.state.windows[notes]?.visibility))")
+            return engine
+        }
+        return engine
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a scan that cannot read the window list keeps the desk and moves nothing, and the next check scans again`()
+        async throws
+    {
+        let file = FakeRuntimeStateFile()
+        let engine = try await deskWithTwoWorkspaces(file: file)
+        let before = engine.state
+        let written = file.contents
+        let writes = file.writeCount
+        let calls = windowSystem.calls
+        let observations = windowSystem.observationCount
+
+        windowSystem.unavailableObservations = 1
+        engine.requestScan(thenActivate: 501)
+        await engine.scanning?.value
+        await settle(engine)
+
+        #expect(windowSystem.observationCount == observations + 1)
+        #expect(engine.state == before)
+        #expect(file.writeCount == writes)
+        #expect(file.contents == written)
+        #expect(windowSystem.calls == calls)
+        #expect(windowSystem.positionWrites == [])
+
+        scheduler.advance(by: Engine.windowListCheckInterval)
+        await engine.windowListCheck?.value
+        await engine.scanning?.value
+        await settle(engine)
+
+        #expect(windowSystem.observationCount == observations + 2)
+        #expect(Set(engine.state.windows.keys) == Set(before.windows.keys))
+        #expect(engine.state.workspaces.map(\.members) == before.workspaces.map(\.members))
+        #expect(engine.state.workspaces.map(\.arrangements) == before.workspaces.map(\.arrangements))
+        #expect(engine.state.windows.mapValues(\.visibility) == before.windows.mapValues(\.visibility))
+        #expect(engine.state.invariantViolations() == [])
+        engine.finish()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a read window list without a window removes only that window, and an empty one removes every window`()
+        async throws
+    {
+        let engine = try await deskWithTwoWorkspaces(file: FakeRuntimeStateFile())
+
+        // Notes keeps running and answering, with window 21 gone.
+        let notes = try #require(windowSystem.apps.firstIndex { $0.pid == 502 })
+        windowSystem.apps[notes].answer = .answered([])
+        engine.requestScan()
+        await engine.scanning?.value
+        await settle(engine)
+        #expect(windowSystem.lastObservation?.runningPIDs.contains(502) == true)
+        #expect(trackedWindowIDs(engine) == [11])
+
+        windowSystem.apps = []
+        engine.requestScan()
+        await engine.scanning?.value
+        await settle(engine)
+        #expect(trackedWindowIDs(engine) == [])
+        #expect(engine.state.workspaces.allSatisfy { $0.members.isEmpty })
+        #expect(engine.state.invariantViolations() == [])
+        engine.finish()
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `an activation asked with a scan that cannot read the window list is sent by the next scan`() async {
+        let engine = await launchedEngine()
+        windowSystem.apps.append(Self.app(pid: 502, "com.apple.Notes", windowID: 21))
+        windowSystem.frontmostWindow = 21
+
+        windowSystem.unavailableObservations = 1
+        engine.requestScan(thenActivate: 502)
+        await engine.scanning?.value
+        engine.requestScan()
+        await engine.scanning?.value
+        engine.finish()
+        await engine.run()
+
+        #expect(windowSystem.observationCount == 3)
+        let workspace = engine.state.workspaces.first
+        let focused = workspace?.lastFocused.flatMap { workspace?.members[$0]?.window }
+        #expect(focused.flatMap { engine.state.windows[$0]?.binding.windowID } == 21)
+    }
+
+    @Test func `a window-id check tick that cannot read the window list asks for no scan, and the next tick does`()
+        async
+    {
+        let engine = await launchedEngine()
+        windowSystem.apps.append(Self.app(pid: 502, "com.apple.Notes", windowID: 21))
+
+        windowSystem.unavailableWindowIDReads = 1
+        scheduler.advance(by: Engine.windowListCheckInterval)
+        await engine.windowListCheck?.value
+        #expect(windowSystem.windowIDReadCount == 1)
+        #expect(windowSystem.observationCount == 1)
+        #expect(engine.scanning == nil)
+
+        scheduler.advance(by: Engine.windowListCheckInterval)
+        await engine.windowListCheck?.value
+        await engine.scanning?.value
+        #expect(windowSystem.windowIDReadCount == 2)
+        #expect(windowSystem.observationCount == 2)
+
+        engine.finish()
+        await engine.run()
+        #expect(trackedWindowIDs(engine) == [11, 21])
+    }
+
     /// Lets the main actor run other tasks until `condition` holds.
     private func waitUntil(_ condition: () -> Bool) async {
         while !condition() { await Task.yield() }

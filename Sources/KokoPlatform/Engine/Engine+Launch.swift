@@ -8,7 +8,10 @@ extension Engine {
     /// The task is kept in `launching` and never cancelled: it ends on its own,
     /// and a revocation during the scan still yields an observation (with apps
     /// not answering), which the core handles like any other. Revoked before
-    /// the scan starts, it reads no window and the next grant launches.
+    /// the scan starts, it reads no window and the next grant launches. While
+    /// the window list cannot be read, it sends and writes nothing and reads
+    /// again every `windowListCheckInterval`; revoked during that wait, it
+    /// ends there and the next grant launches.
     func launchOnce() {
         guard launching == nil else { return }
         launching = Task { await self.launch() }
@@ -26,7 +29,10 @@ extension Engine {
             launching = nil
             return
         }
-        let observation = await observeNow()
+        guard let observation = await launchObservation() else {
+            launching = nil
+            return
+        }
         willSend(observation)
         send(.setAccordionPadding(settings.accordionPadding))
         send(
@@ -37,5 +43,22 @@ extension Engine {
         sendAppRules()
         send(profilesEvent)
         mirrors.preparation = nil
+    }
+
+    /// The launch's observation: a failed read is never a desk with no
+    /// windows, which would drop every saved binding, so it reads again
+    /// every `windowListCheckInterval` until the window list answers. Nil
+    /// when trust is revoked during a wait.
+    private func launchObservation() async -> Observation? {
+        while true {
+            if let observation = await observeNow() { return observation }
+            await withCheckedContinuation { continuation in
+                // The handle is not kept: cancelling the call would leave the
+                // continuation unresumed and the launch stuck, so a revocation
+                // ends the wait when the interval fires, at most one interval late.
+                _ = scheduler.schedule(after: Self.windowListCheckInterval) { continuation.resume() }
+            }
+            guard trust == .trusted else { return nil }
+        }
     }
 }
