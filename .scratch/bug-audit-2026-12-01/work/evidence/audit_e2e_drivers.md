@@ -1,0 +1,22 @@
+# Auditoria dos drivers E2E, helpers e probes
+
+Commit `8a893529`, macOS arm64, Bun 1.4.5. A reprodução usa os drivers reais, relógio determinístico e dependências de processo e de janela em memória.
+
+## P1 — O E2E pode registrar e fechar uma janela preexistente do Chrome
+
+1. A janela 41 do Chrome do usuário já existe com o título `koko-e2e-B.tab`. Este é o título que o projeto dá à aba ativa quando cria abas de teste (`e2e/src/drivers/apps.ts:362-366`). A recuperação explicitamente conserva janelas restauradas com esses títulos (`e2e/src/safety/restore.ts:574-583`), portanto uma janela de um teste anterior pode ainda existir e conter outras abas do usuário.
+2. O cenário `day-02` pede uma nova janela Chrome-B (`e2e/scenarios/day/day-02-a-focus-hour-and-a-second-chrome.scenario.ts:583`). Na leitura inicial, `CGWindowListCopyWindowInfo` falha. O helper converte o erro em `[]` (`e2e/native/kh/Windows.swift:40-43`), que o driver aceita como inventário de referência (`e2e/src/drivers/apps.ts:218`).
+3. A receita cria a janela 42. Enquanto o Chrome ainda não mostra o título da sua página na 42, uma leitura seguinte recuperada vê a janela 41. A correspondência por substring inclui `koko-e2e-B.tab`, antes invisível para o driver. Duas leituras seguidas da 41 em 200 ms bastam para registrá-la na lista persistente da execução (`e2e/src/drivers/apps.ts:221-252`).
+4. O próprio `closeWindow` aceita o CG ID e o PID/start time da janela 41 e a fecha (`e2e/src/drivers/apps.ts:287-305`). Os três identificadores conferem porque o erro foi na aquisição inicial. O helper não precisa errar uma segunda vez. O usuário pode perder a janela inteira, inclusive outras abas, enquanto a janela recém-criada fica aberta.
+
+**Evidência.** `bun tmp/audit-2026-12-01/drivers-inventory-repro.ts` encerra com código 1. Resultado observado: `{"ownerWindow":41,"createdWindow":42,"registered":41,"closeTarget":41,"result":"closed"}`. O fixture reproduz o retorno que o Swift emite quando a enumeração falha e mantém a janela nova em `New Tab` por 800 ms. Nenhuma janela real foi lida, aberta ou fechada. A falha de enumeração é uma precondição injetada e não uma medida de incidência. A correção anterior em `bug-audit-2026-11-30/issues/03` protege a enumeração do aplicativo principal, não o helper E2E compilado em separado.
+
+**Aceite.** Uma falha no inventário anterior deve impedir a criação e o registro. Com uma janela antiga e outra nova no mesmo processo, o driver deve conseguir demonstrar que só a recém-criada pertence à execução e só ela pode ser fechada. A recuperação deve manter a ação pendente quando uma enumeração inconclusiva não permite confirmar o fechamento. Usar testes herméticos que verifiquem o CG ID enviado ao fechamento e respondam distintamente a uma consulta indisponível e a uma consulta válida vazia. A identidade derivada da criação também protege contra inventários parciais.
+
+## P2 — O cleanup de uma aba de teste fecha todas as abas homônimas
+
+`day-02` abre a URL única por execução em `e2e/scenarios/day/day-02-a-focus-hour-and-a-second-chrome.scenario.ts:799` e chama `closeLink` na linha 831. O driver cria uma página de título fixo e não retém identidade de aba (`e2e/src/drivers/apps.ts:369-376`). A rotina de fechamento seleciona `every tab` com esse título em cada janela do Chrome pessoal (`e2e/src/drivers/apps.ts:379-383`). Uma aba do usuário ou de outra execução, mesmo com URL diferente, é fechada pelo script. O título pouco comum restringe incidência, por isso o classifiquei como P2. Identificar a aba pela URL temporária exata e por identidade da aba criada. Uma verificação com duas URLs e títulos iguais deve fechar só a desta execução. Este achado é análise estática, não executei AppleScript no Chrome real.
+
+## Cobertura
+
+Inspecionei criação, identificação e encerramento de janelas/processos, persistência do registro, inventário CG e atributos AX, proteção de foco/teclas e cliques, pacing e destino de drags, probes de reabertura, criação de binários nativos e os limites de tempo do executor. Validei os cenários chamadores e a documentação dos riscos aceitos para Chrome. O encerramento deliberado do Chrome em um teste de reabertura já tem previsão específica. O orçamento para drenagem do processo em `core/proc` já tem tratamento e testes. Não atribuí uma falha crítica adicional a esses fluxos. A restauração geral, o runner e os oráculos são cobertos em análises próprias.

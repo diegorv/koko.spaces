@@ -1,0 +1,31 @@
+bun test v1.4.5 (a7733435c)
+
+tmp/audit-2026-12-01/recovery-manifest.test.ts:
+{
+  retry: 1,
+  manual: 1,
+  pending: true,
+  ownerSettingsActive: false,
+  errors: [ "Recovery refused: Error: recovery evidence changed for koko-files: inspect restore.json and the backup before proceeding. Preserve <fixture>/Library/Application Support/koko-spaces-e2e/pending, inspect restore.json, backup/ and displaced/ before manual recovery.",
+    "Recovery refused: Error: recovery evidence changed for koko-files: inspect restore.json and the backup before proceeding. Preserve <fixture>/Library/Application Support/koko-spaces-e2e/pending, inspect restore.json, backup/ and displaced/ before manual recovery."
+  ],
+}
+19 |   expect(existsSync(mac.paths.displaced)).toBe(false);
+20 |   renameSync(unavailable, mac.paths.manifest);
+21 |   const retry = await cli([]);
+22 |   const manual = await cli(["--resolve","run-1","koko-files","repair","restored original manifest"]);
+23 |   console.log({retry,manual,pending:existsSync(mac.paths.pending),ownerSettingsActive:mac.file("settings.json")===ownerSettings,errors});
+24 |   expect(retry).toBe(0);
+                     ^
+error: expect(received).toBe(expected)
+
+Expected: 0
+Received: 1
+
+      at <anonymous> (/Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github/tmp/audit-2026-12-01/recovery-manifest.test.ts:24:17)
+(fail) recovery resumes after first prevalidation failed and exact original manifest is readable again [49.57ms]
+
+ 0 pass
+ 1 fail
+ 3 expect() calls
+Ran 1 test across 1 file. [165.00ms]

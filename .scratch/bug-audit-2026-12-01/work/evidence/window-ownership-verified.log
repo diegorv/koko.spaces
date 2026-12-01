@@ -1,0 +1,19 @@
+{"ownerWindow":41,"createdWindow":42,"registered":41,"closeTarget":41,"result":"closed"}
+17 | // Only Chrome's direct script is exercised. It needs no temp folder.
+18 | const apps=createApps({proc,kh,clock,which:()=>null,registry:{...registry,runTmp:async()=>'/unused'}});
+19 | const acquired=await apps.newWindow('chrome','B');
+20 | const result=await apps.closeWindow(acquired);
+21 | console.log(JSON.stringify({ownerWindow,createdWindow,registered:acquired.cg,closeTarget:closed,result}));
+22 | assert.notEqual(closed,ownerWindow,'owner Chrome window was closed');
+            ^
+AssertionError: owner Chrome window was closed
+ generatedMessage: false,
+     actual: 41,
+   expected: 41,
+   operator: "notStrictEqual",
+       diff: "simple",
+       code: "ERR_ASSERTION"
+
+      at /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github/tmp/audit-2026-12-01/drivers-inventory-repro.ts:22:8
+
+Bun v1.4.5 (macOS arm64)

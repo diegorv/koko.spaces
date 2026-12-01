@@ -1,0 +1,7 @@
+first: admitted=1 bundle=nil registered=nil
+second: admitted=1 bundle=nil registered=nil
+Traceback (most recent call last):
+  File "/Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github/tmp/audit-2026-12-01/trust-probe/run.py", line 20, in <module>
+    assert "admitted=0" in second, "two independent instances both entered the start closure"
+           ^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: two independent instances both entered the start closure

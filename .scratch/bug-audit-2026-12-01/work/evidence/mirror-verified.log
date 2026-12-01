@@ -1,0 +1,3 @@
+settings mirror attempts failed: 2
+original owner (now #2): Variant 1, other owner (now #1): Layout for original workspace
+unplugged monitor layout in state.json before restart: present, after restart: absent

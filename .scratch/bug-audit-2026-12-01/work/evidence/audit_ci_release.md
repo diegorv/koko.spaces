@@ -1,0 +1,19 @@
+# Auditoria de integração, instalação e distribuição
+
+Commit 8a893529, 2026-12-01. Uma falha grave nova no caminho do Nightly.
+
+## P1 — Publicar como Nightly apenas a revisão de main
+
+**Impacto.** Um mantenedor pode escolher um branch de desenvolvimento na execução manual de Main e a revisão passa pela assinatura Developer ID, notarização e publicação usuais. Se sua versão for a mais recente, a página de download recomendada pelo README passa a oferecer a compilação desse branch como Nightly de main. Como a versão termina na contagem de commits, outra revisão de main com a mesma contagem pode encontrar a tag ocupada e concluir com sucesso sem publicar seu próprio pacote. Esse último efeito depende da colisão. A publicação do branch independe dela.
+
+**Evidência.** O README, linhas 140 e 184, e o comentário na linha 24 de `.github/workflows/main.yml` identificam main como a origem. O filtro `branches` das linhas 11–12 pertence a push. O gatilho manual tem configuração própria na linha 25. Sua saída `app` é sempre verdadeira (linha 39). Após CI, o job das linhas 71–80 aceita essa saída e a ausência de `[skip nightly]`. O GitHub permite selecionar o branch na interface manual ([documentação oficial](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)). Em `.github/workflows/nightly.yml`, o checkout usa a revisão do evento (linhas 33–38), as linhas 45–55 pedem assinatura e notarização, e as linhas 125–139 pulam uma tag existente ou publicam para o SHA do evento. A versão vem da contagem de commits em `scripts/bundle.sh`, linhas 20–26. A validação por ancestralidade da release estável, em `.github/workflows/release.yml`, linhas 57–65, pertence a outro workflow.
+
+**Verificação.** `ruby tmp/audit-2026-12-01/ci-release-check.rb` leu a condição real do YAML e considerou um evento manual com CI aprovado. Resultado para main: elegível, conforme esperado. Resultado para o branch de fixture: elegível, esperado falso. Saída 1. O verificador é uma tabela local de valores para as cláusulas atuais e aborta se encontrar uma cláusula desconhecida. Não executa jobs remotos. A análise demonstra elegibilidade ao job de assinatura e publicação. Não foi observado incidente real, e a permissão de escrita já é pré-requisito da operação manual.
+
+**Correção e aceite.** Vincular toda publicação Nightly à referência de main antes de o job de assinatura começar. Em despacho de outra referência o mantenedor pode receber CI sem criar um artefato oficial. Exercitar a matriz despacho de main, despacho de branch, push de main com alteração relevante e push com `[skip nightly]`. Em reruns de versões existentes, conferir que a tag pertence ao commit esperado antes de tratar como publicada. O ticket se verifica sem certificados ou GitHub Release reais. Nenhuma issue equivalente foi identificada na triagem de `.scratch`.
+
+## Menor gravidade e limites
+
+- O instalador remove a versão anterior antes de copiar a nova (`scripts/install.sh` 87–91). Se a cópia falhar, a aplicação precisa ser reinstalada. Não encontrei evidência de perda dos arquivos de configuração do usuário. P2, fora dos tickets graves.
+- O shell de Nightly só compara tags com prefixo `nightly-` ao definir Latest (linhas 115–139). O commit 6e572d3e documenta uma futura troca manual para prerelease após o primeiro estável. A listagem local não contém tags estáveis e o README ainda identifica a ausência de release estável. Não conto isso como falha grave atual.
+- Foram revisados a filtragem/agregação de CI, fluxos de PR, main, release, segurança e privacidade, Actions de setup, assinatura/notarização e os scripts de montagem/instalação. A execução remota de PR não foi comprovada para o possível requisito de leitura de PR do paths-filter. O repo é público, a documentação da API prevê acesso a recursos públicos e não havia runs do workflow PR na consulta. Essas condições não sustentam a afirmação de que todos os PRs falham.

@@ -1,0 +1,2 @@
+dispatch refs/heads/main: signed nightly eligible=true expected=true
+dispatch refs/heads/fixture: signed nightly eligible=true expected=false

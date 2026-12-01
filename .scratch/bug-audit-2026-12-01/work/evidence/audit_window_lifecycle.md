@@ -1,0 +1,21 @@
+# Audit of observed windows and recovery
+
+Baseline `8a893529923ce3ef7d343f73a1893a4cae272249`. Reviewed window discovery/eligibility, record identity, ordinary disappearance and native-tab replacement, activation/comeback, same-boot relaunch, waiting/provisional places, restore bursts, fills and extended give-back. The regression sources use the existing Core fixtures and pure `handle` entry point. No live desktop trial was made. The root agent owns execution of the staged Swift tests.
+
+## Severe candidate shared with persistence
+
+A locked relaunch can erase saved membership if an app's process is reported running but the successful window inventory omits its window. `Engine+Launch.swift:55–57` accepts this observation, `WorkspaceState+Relaunch.swift:96–114` rejects its binding before the locked guard in `WorkspaceState+Observed.swift:57`, and `WorkspaceState+WaitingPlaces.swift:188–199` forgets it entirely. The next unlocked scan rejoins this window as a different member on the visible workspace. A concrete positive, nonempty lock inventory is exercised in `AuditLockedRelaunchTests.swift`. Prior audit 03 repaired a nil window list, which is a different input. `DisplayAssignmentTests.swift:237–259` also makes a locked relaunch but keeps the original window in the CG list. The repository's physical screen-lock hand check was during a running session. I did not establish how often macOS returns a partial positive window inventory while locked. Persistence owns this finding and its regression test.
+
+## P2 — A browser tab torn off by hand is taken by the extended give-back
+
+1. Workspace 1 holds a Chrome window. Switch to workspace 2, quit Chrome, and reopen it within the waiting-place validity. Chrome's picker takes the old window's place.
+2. The same process returns a second window, first seen with the mouse down. It joins workspace 2 on release. Close the picker immediately. The second window fits the original window's size or is within the default ten-second arrival window.
+3. `WorkspaceState+Observed.swift:202–205` records the torn tab. `WorkspaceState+Fill.swift:139–142` expressly excludes it from a regular fill, but `WorkspaceState+Membership.swift:32` records it among joined windows. The extended give-back at `WorkspaceState+Fill.swift:246–268` considers it without testing the original mouse-down flag and rehomes it to workspace 1, now hidden.
+
+`docs/adr/0016-a-waiting-place-beats-an-app-rule.md` says a window first seen with the mouse down never fills and `.scratch/archived/apps-come-back/spec.md:219` explicitly includes an open restore burst. The accepted cost for deliberate new windows applies to ⌘N. Proposed repair: preserve the torn-off exclusion when keeping candidates for extended give-back. Regression: `AuditGiveBackTests.swift`, `tornOff == true`.
+
+## P2 — A restored browser window permanently misses a returned place if the picker closes during mouse-down
+
+Use the same setup, but the restored window first appears during mouse-up and joins workspace 2 before the picker vanishes. The scan that observes the picker gone runs with a mouse button held (no drag of the restored window is needed). The old waiting place returns at `WorkspaceState+Observed.swift:344–347`. The branch at line 375 returns before calling `moveIntoReturnedPlaces` at line 387. The temporary `givenBack` array is lost at return. The next scan sees the candidate as already joined and has no newly given-back place, regardless of whether the button is up. The window remains in workspace 2. Its original place expires after ten minutes. In the documented picker workflow the rule can instead place it in another hidden workspace. A release should retry the pending move once, subject to validity, ownership and burst restrictions. Regression: `AuditGiveBackTests.swift`, `tornOff == false`.
+
+These two edge sequences affect one window and require the particular picker and input ordering. The application remains usable. Neither raises a distinct P1 by itself. Other exclusions: the 5-second eligibility bound, matching ambiguity for two same-sized documents, late restore arrivals, losing give-back history across process restarts, and refusing fills in build mode are explicit project decisions. Prior nil-inventory handling and recent bounded-burst corrections were present in the inspected code.
