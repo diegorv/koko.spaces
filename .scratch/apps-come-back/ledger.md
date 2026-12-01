@@ -39,7 +39,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 02 | [A window closed just before its app quits, and a window lost across a reboot, leave a place](issues/02-places-survive-a-close-before-quit-and-a-reboot.md) | 01 | wontfix | | |
 | 03 | [Apps opened before koko come back at koko's launch](issues/03-apps-opened-before-koko-come-back-at-launch.md) | 01, 08 | done | issue/03-apps-opened-before-koko-come-back-at-launch (675c9e21) | 2026-12-01 |
 | 04 | [Windows that reopen while koko runs fill their places](issues/04-windows-that-reopen-while-koko-runs-fill-their-places.md) | 03, 08 | done | issue/04-windows-that-reopen-while-koko-runs-fill-their-places (249c97b8) | 2026-12-01 |
-| 05 | [A window that comes back off-screen fills its place, and a torn-off tab never fills](issues/05-strays-and-torn-off-tabs.md) | 04, 06 | todo | | |
+| 05 | [A window that comes back off-screen fills its place, and a torn-off tab never fills](issues/05-strays-and-torn-off-tabs.md) | 04, 06 | in-progress | | |
 | 06 | [A window that fills a place and vanishes during its app's start gives the place back](issues/06-a-filled-window-that-vanishes-during-startup-gives-its-place-back.md) | 04 | done | issue/06-a-filled-window-that-vanishes-during-startup-gives-its-place-back (3099b4c2) | 2026-12-01 |
 | 07 | [A workspace with waiting places stays reserved through display changes, saves and rules](issues/07-a-workspace-with-waiting-places-is-kept.md) | 04 | done | issue/07-a-workspace-with-waiting-places-is-kept (0ddbad48) | 2026-12-01 |
 | 08 | [`koko state` and the Settings window show waiting places](issues/08-koko-state-and-settings-show-waiting-places.md) | 01 | done | issue/08-koko-state-and-settings-show-waiting-places (cfcae549) | 2026-12-01 |
@@ -64,3 +64,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-01 17:38 — ledger updated (blocked by of 05, 07, 09; wontfix 10)
 - 2026-12-01 18:02 — 07 — start — launched by hand at the owner's request: relay next refused while focus-border-crossing/00, with no Files line, was running — 425e6930
 - 2026-12-01 18:02 — 07 — deliver — Review round 1 (claude): APPROVED, with one minor finding. Fixed finding 1 (minor, WaitingPlacesElsewhereTests.swift): the quit case of `a save and koko's quit carry each place's zone and free placement` now asserts `state.savedArrangement?.savedAt == later` after the quit or save. With the save in… — 0ddbad48
+- 2026-12-01 18:32 — 05 — start — launched by /relay-lite:run — 157191ef
