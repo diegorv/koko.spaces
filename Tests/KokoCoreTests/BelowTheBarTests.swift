@@ -279,11 +279,14 @@ struct BelowTheBarTests {
         func textEdit(_ windows: [WindowCandidate], pid: Int32) -> ObservedApp {
             Fixtures.app(pid: pid, bundleID: "com.apple.TextEdit", windows: windows)
         }
-        func observe(_ state: inout WorkspaceState, _ apps: [ObservedApp]) -> [Effect] {
-            let effects = state.handle(.observed(Fixtures.observation(displays: Self.barred, apps: apps)))
+        func observe(_ state: inout WorkspaceState, _ apps: [ObservedApp], time: Duration = .zero) -> [Effect] {
+            let effects = state.handle(.observed(Fixtures.observation(displays: Self.barred, apps: apps, time: time)))
             expectInvariantsHold(state)
             return effects
         }
+        // More than 10 min after the quit: its waiting place has expired, so
+        // the new process's windows do not fill it.
+        let afterPlaceExpired = Duration.seconds(601)
         var state = Fixtures.launchedState(
             displays: Self.barred,
             apps: [textEdit([Fixtures.window(61, Frame(x: 100, y: 200, width: 800, height: 500))], pid: 601)])
@@ -294,16 +297,18 @@ struct BelowTheBarTests {
         let zoneFrame = Frame(ZoneGeometry.frame(for: zone.rect.fraction, in: Self.macBook.visibleFrame.rect))
         _ = observe(&state, [])
         let panel = observe(
-            &state, [textEdit([Fixtures.window(71, Frame(x: 300, y: 200, width: 800, height: 500))], pid: 602)])
+            &state, [textEdit([Fixtures.window(71, Frame(x: 300, y: 200, width: 800, height: 500))], pid: 602)],
+            time: afterPlaceExpired)
         #expect(panel == [.restore(window: WindowKey(rawValue: 2), binding: Self.textEdit(71), frame: zoneFrame)])
-        if !inOneScan { _ = observe(&state, [textEdit([], pid: 602)]) }
+        if !inOneScan { _ = observe(&state, [textEdit([], pid: 602)], time: afterPlaceExpired) }
         let document = Frame(x: 146, y: Self.macBook.visibleFrame.y - Self.inset, width: 586, height: 488)
 
-        let effects = observe(&state, [textEdit([Fixtures.window(72, document)], pid: 602)])
+        let effects = observe(&state, [textEdit([Fixtures.window(72, document)], pid: 602)], time: afterPlaceExpired)
 
         #expect(effects == [.restore(window: WindowKey(rawValue: 3), binding: Self.textEdit(72), frame: zoneFrame)])
         #expect(state.windows[WindowKey(rawValue: 3)]?.visibility == .shown(frame: zoneFrame))
-        #expect(observe(&state, [textEdit([Fixtures.window(72, zoneFrame)], pid: 602)]) == [])
+        #expect(
+            observe(&state, [textEdit([Fixtures.window(72, zoneFrame)], pid: 602)], time: afterPlaceExpired) == [])
     }
 
     private static func textEdit(_ windowID: UInt32) -> LiveBinding {

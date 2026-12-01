@@ -39,11 +39,11 @@
     - A new ⌘Q check holds the steps and snapshots of the spec's Release gate items 1 to 3.
     - The expected HUD of §18 step 3 becomes `Spotify → <workspace 5 name> (hidden)`. The rule's "opened in" line shows only for a reopen after the place expired.
 
-**Files:** Sources/KokoCore/Workspace/WorkspaceState+Fill.swift,Sources/KokoCore/Settings/WaitingPlaceSettings.swift,Sources/KokoCore/Settings/UserSettings.swift,Sources/KokoCore/Settings/UserSettings+Codable.swift,Tests/KokoCoreTests/SettingsCodecTests.swift,Sources/KokoCore/Workspace/WorkspaceState+Observed.swift,Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift,Sources/KokoCore/Workspace/WorkspaceState.swift,Sources/KokoCore/RuntimeState/RuntimeStateChange.swift,Tests/KokoCoreTests/FillWhileRunningTests.swift,Tests/KokoCoreTests/AppRulesTests.swift,Tests/KokoCoreTests/SeatsTests.swift,Tests/KokoPlatformTests/EngineFillTests.swift,docs/spec/windows-come-and-go.md,docs/spec/persistence-and-recovery.md,docs/spec/README.md,docs/spec/build-mode-and-templates.md,docs/spec/switching-and-show-all.md,docs/spec/cli.md,docs/manual-checks.md
+**Files:** Sources/KokoCore/Workspace/WorkspaceState+Fill.swift,Sources/KokoCore/Settings/WaitingPlaceSettings.swift,Sources/KokoCore/Settings/UserSettings.swift,Sources/KokoCore/Settings/UserSettings+Codable.swift,Tests/KokoCoreTests/SettingsCodecTests.swift,Sources/KokoCore/Workspace/WorkspaceState+Observed.swift,Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift,Sources/KokoCore/Workspace/WorkspaceState.swift,Sources/KokoCore/RuntimeState/RuntimeStateChange.swift,Tests/KokoCoreTests/FillWhileRunningTests.swift,Tests/KokoCoreTests/AppRulesTests.swift,Tests/KokoCoreTests/SeatsTests.swift,Tests/KokoPlatformTests/EngineFillTests.swift,docs/spec/windows-come-and-go.md,docs/spec/persistence-and-recovery.md,docs/spec/README.md,docs/spec/build-mode-and-templates.md,docs/spec/switching-and-show-all.md,docs/spec/cli.md,docs/manual-checks.md,Sources/KokoCore/Workspace/RestoreBursts.swift,Tests/KokoCoreTests/BelowTheBarTests.swift,Tests/KokoCoreTests/FillAtLaunchTests.swift,Tests/KokoCoreTests/ObservedTests.swift,docs/decisions/future-candidates/classify-a4.md
 
 **Blocked by:** 03, 08
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -66,9 +66,9 @@
 - **E2E.** day-02 c4 and c6 (Claude quit and reopened) now pass through a waiting place and a fill. c6's HUD check still holds because the fill line names no display. day-04 c13 and c14 (Todoist quit and reopened) also now fill instead of being caught by the seat. The recalled zone is writing's zone 3, so c14 should still pass. Both scenarios are in the `day` profile.
 
 - [x] The DebugWindowList result for Chrome's transient window during a Chrome ⌘Q while koko runs is recorded in this Issue's Comments. When the window is managed, the owner's choice of (a) or (b) is recorded too.
-- [ ] Test first (`FillWhileRunningTests`): Chrome quits (pid gone) with windows in workspace 1 (in a zone, shown) and workspace 3 (hidden). 3 s later two windows of a new Chrome pid arrive, and both fill. The workspace 1 window is restored to its zone's frame and the workspace 3 window is parked. No display switches and focus is unchanged. One HUD line names both: `Chrome → <workspace 1 name>, Chrome → <workspace 3 name> (hidden)`. The places and their clocks are gone, and the members have their old ids.
-- [ ] Test first: a new-process window that opens on the AW2724HF, for a waiting place whose workspace the MacBook shows, is restored to its placement on the MacBook. Its `TrackedWindow.display` is the MacBook, and invariants 4 and 8 hold. The same window for a hidden place is parked on the display it opened on.
-- [ ] Test first, burst bounds:
+- [x] Test first (`FillWhileRunningTests`): Chrome quits (pid gone) with windows in workspace 1 (in a zone, shown) and workspace 3 (hidden). 3 s later two windows of a new Chrome pid arrive, and both fill. The workspace 1 window is restored to its zone's frame and the workspace 3 window is parked. No display switches and focus is unchanged. One HUD line names both: `Chrome → <workspace 1 name>, Chrome → <workspace 3 name> (hidden)`. The places and their clocks are gone, and the members have their old ids.
+- [x] Test first: a new-process window that opens on the AW2724HF, for a waiting place whose workspace the MacBook shows, is restored to its placement on the MacBook. Its `TrackedWindow.display` is the MacBook, and invariants 4 and 8 hold. The same window for a hidden place is parked on the display it opened on.
+- [x] Test first, burst bounds:
   - a process listed but not answering at first starts its burst when it answers;
   - windows arriving 9 s apart keep the burst open past 60 s;
   - a window 11 s after the last arrival, and past 60 s, does not fill;
@@ -77,24 +77,24 @@
   - a window that stays untracked over several observations (button down, then up) extends the burst once, not on every sighting;
   - a stray (a window on no display) extends the burst and fills nothing, and still goes to `handle`'s rescue;
   - a fill still happens in an unsettled observation (a display change).
-- [ ] Test first (SettingsCodecTests): `restoreBurstSeconds` and `restoreBurstGapSeconds` that are missing, negative, not finite, not a number or 86 401 read as 60 and 10, valid values (20 and 3) read as given, and encoding writes both keys.
-- [ ] Test first: with `waitingPlaceSettings` set to a 20 s burst and a 3 s gap, a window of a new process that arrives 21 s after its burst started, with no arrival since the start, does not fill. After an arrival at 19 s, a window at 21 s fills, because the gap keeps the burst open until 22 s.
-- [ ] Test first, gate while running:
+- [x] Test first (SettingsCodecTests): `restoreBurstSeconds` and `restoreBurstGapSeconds` that are missing, negative, not finite, not a number or 86 401 read as 60 and 10, valid values (20 and 3) read as given, and encoding writes both keys.
+- [x] Test first: with `waitingPlaceSettings` set to a 20 s burst and a 3 s gap, a window of a new process that arrives 21 s after its burst started, with no arrival since the start, does not fill. After an arrival at 19 s, a window at 21 s fills, because the gap keeps the burst open until 22 s.
+- [x] Test first, gate while running:
   - a ⌘N window of the same process that left the place does not fill;
   - nothing fills from a provisional place or an expired one;
   - a candidate seen during show all, in build mode or with a name prompt open joins as today and does not fill on a later observation.
-- [ ] Test first, place before rule:
+- [x] Test first, place before rule:
   - a ruled app (Chrome→1, quiet) gets a restored window back into its place in hidden workspace 3, parked, and its extra window follows the rule;
   - a `switch` rule switches no display for the filled window;
   - a seated app's filled window keeps its recalled placement, not the seat's zone.
-- [ ] Test first: a quit and the new process's windows seen in the same observation are captured, then filled.
-- [ ] Test first: both start orders give the same desk: apps first at a relaunch (03's path), and koko first with the apps after (this Issue's path).
-- [ ] Test first: with a fill and a quiet rule's newcomer in one observation, `observe` returns one announcement, the fill line, then `<app> opened in <workspace name> (hidden)`. No filled window gets two restores in that observation, or in one with a display change.
-- [ ] Test first (`EngineFillTests`): a fill's park followed by the same scan's activation of the app does not switch the desk.
-- [ ] `SeatsTests.swift:247` and the launch-panel test after it reopen after the place expired and keep their assertions. Other rule and seat tests change only where a place now exists for the reopened app or where the merged announcement moves an `.announce`, and none is weakened.
-- [ ] `docs/spec/windows-come-and-go.md` is updated: W:4's reopen half, W:12, W:16, W:45, the W:97 section with its heading unchanged, W:105-111, W:141, W:171-172, W:178, W:180-182, W:186 and Fixed values.
-- [ ] `docs/spec/persistence-and-recovery.md` (P:135 for the two burst keys, P:97 and P:105 with their headings unchanged, P:253-254 removed), `docs/spec/README.md` (:54, :60 and their counts), `build-mode-and-templates.md:137`, `switching-and-show-all.md:40`, `cli.md:647` and `:665`, and `docs/manual-checks.md` (§8, the new ⌘Q check, §18 step 3) are updated.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first: a quit and the new process's windows seen in the same observation are captured, then filled.
+- [x] Test first: both start orders give the same desk: apps first at a relaunch (03's path), and koko first with the apps after (this Issue's path).
+- [x] Test first: with a fill and a quiet rule's newcomer in one observation, `observe` returns one announcement, the fill line, then `<app> opened in <workspace name> (hidden)`. No filled window gets two restores in that observation, or in one with a display change.
+- [x] Test first (`EngineFillTests`): a fill's park followed by the same scan's activation of the app does not switch the desk.
+- [x] `SeatsTests.swift:247` and the launch-panel test after it reopen after the place expired and keep their assertions. Other rule and seat tests change only where a place now exists for the reopened app or where the merged announcement moves an `.announce`, and none is weakened.
+- [x] `docs/spec/windows-come-and-go.md` is updated: W:4's reopen half, W:12, W:16, W:45, the W:97 section with its heading unchanged, W:105-111, W:141, W:171-172, W:178, W:180-182, W:186 and Fixed values.
+- [x] `docs/spec/persistence-and-recovery.md` (P:135 for the two burst keys, P:97 and P:105 with their headings unchanged, P:253-254 removed), `docs/spec/README.md` (:54, :60 and their counts), `build-mode-and-templates.md:137`, `switching-and-show-all.md:40`, `cli.md:647` and `:665`, and `docs/manual-checks.md` (§8, the new ⌘Q check, §18 step 3) are updated.
+- [x] The typecheck check and the full suite pass.
 
 E2E: day, day-02, day-04
 
@@ -106,3 +106,5 @@ E2E: day, day-02, day-04
 
 - 2026-12-01, owner: the HUD merge may reorder the `.announce` that `SeatsTests.swift:1162-1173` pins before the park, when `git log -S` shows that order was incidental. If the order matters to the HUD, stop and ask, as the Notes say.
 - 2026-12-01, main session: Chrome probe, koko running, Chrome quit with AppleScript `quit` and reopened with `open -a`, CG windows and `koko state` polled every 100 ms. At +1.48 s the original window (1920 × 939, workspace 1, parked) is gone with the old pid. Chrome reopened at about +2.6 s. At +3.44 s a 1024 × 822 window of the new pid appears in CG, and at +3.64 s koko tracks it (managed); Chrome's quiet rule puts it in workspace 1, parked. It does not vanish on its own: the owner confirmed it is Chrome's profile picker. It stayed about 21 s, until the owner clicked a profile; then Chrome restored its previous window (1920 × 939, the original's size) and the picker went. At about +24 s the AW2724HF switched to workspace 1 unasked: the activation of the parked ruled window brought the desk to it (`WorkspaceState+Activated.swift:52-58`, the spec's activation-guard trigger). The window is managed, so the owner chose (a), the extended give-back (06). The tie-hold (b) would not have helped: the restored window came about 20 s after the picker, past a hold of about 5 s.
+
+- 2026-12-01, branch `issue/04-windows-that-reopen-while-koko-runs-fill-their-places`: docs(apps-come-back): Issue 04 discovery re-checked after 03; feat: restoreBurstSeconds and restoreBurstGapSeconds settings; feat: windows of a new process fill waiting places while koko runs; test: reopen past the place's validity where a test pins the seat, and follow the merged announcement; docs: observe's comments describe the running fill and the merged announcement; test: a fill's park is not undone by its scan's activation; style: wrap a long line in EngineFillTests; docs: windows that reopen while koko runs fill their places; docs: the burst keys, both start orders, the fill before rules and seats, and the hand checks; docs(apps-come-back): Issue 04 lists the tests and files outside its Files; docs(apps-come-back): Issue 04 review; test: a running fill into an accordion zone takes the last edge; docs(apps-come-back): Issue 04 re-review, round 2. Deliver: Review round 1 (claude, .scratch/apps-come-back/work/04/review.md): APPROVED with one minor finding and one nit. Both are fixed. 1. minor, fixed: FillWhileRunningTests now has "a window filled into an accordion zone takes the last edge, restored once". In it, Chrome and Notes share vertical zone 1 of workspace 1. Chrome quits and its new process reopens the window, which takes member 1, gets one restore and lands on the last edge at (-242, -1020, 960 x 1020). Notes stays at the first edge. The Evidence line in docs/spec/windows-come-and-go.md now names this test. 2. nit (docs only), fixed: docs/spec/windows-come-and-go.md:115 now says "the seat and rule lines", which matches the order apply emits them in (seated + rule.moves). Checks: scripts/test-file.sh Tests/KokoCoreTests/FillWhileRunningTests.swift passed 22/22. The typecheck (swift build --build-tests && scripts/lint.sh) exited 0. Not checked: I did not mutate the code to see the new test fail. Its expected frames come from ZoneGeometry.accordionFrame with the default 30 pt padding. Tests: exit=0 at 47d918df (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/apps-come-back/04-deliver.log). Reviews: round 1: APPROVED (.scratch/apps-come-back/work/04/review.md, by claude); round 2: APPROVED (.scratch/apps-come-back/work/04/review-2.md, by claude).

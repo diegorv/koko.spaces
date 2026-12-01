@@ -11,19 +11,37 @@ extension WorkspaceState {
         let app: String
     }
 
-    /// Starts the restore bursts of a relaunch at the launch observation's
-    /// time, one per process whose app answers in it. A process with a
-    /// window record re-matched by live binding (`reMatched`, by pid) gets
-    /// none, and that is recorded whether or not it answers: koko knew it
-    /// before the relaunch. A process that does not answer gets nothing.
-    mutating func startRestoreBursts(at observation: Observation, reMatched: Set<Int32>) {
+    /// At a relaunch, before the launch observation starts any burst: each
+    /// process with a window record re-matched by live binding (`reMatched`,
+    /// by pid) gets no burst, whether or not it answers, since koko knew it
+    /// before the relaunch.
+    mutating func withholdRestoreBursts(at observation: Observation, reMatched: Set<Int32>) {
+        for app in observation.apps where reMatched.contains(app.pid) {
+            restoreBursts.none.insert(RestoreBursts.Key(pid: app.pid, processStart: app.processStart))
+        }
+    }
+
+    /// Follows the restore bursts through `observation` (the spec's "The
+    /// fill gate"): the entries of processes that stopped and of windows no
+    /// longer listed go, each process whose app answers starts its burst
+    /// unless it has one or gets none, then each of `arrivals`, the windows
+    /// seen for the first time untracked and managed that are not a
+    /// native-tab swap, counts once toward its process's burst while it is
+    /// open (`RestoreBursts.arrive`).
+    mutating func followRestoreBursts(
+        through observation: Observation, arrivals: [(app: ObservedApp, candidate: WindowCandidate)]
+    ) {
+        restoreBursts.prune(
+            running: observation.runningPIDs, listed: Set(observation.windowList.map(\.windowID)))
         for app in observation.apps {
-            let process = RestoreBursts.Key(pid: app.pid, processStart: app.processStart)
-            if reMatched.contains(app.pid) {
-                restoreBursts.none.insert(process)
-            } else if case .answered = app.answer {
-                restoreBursts.startedAt[process] = observation.time
-            }
+            guard case .answered = app.answer else { continue }
+            restoreBursts.start(RestoreBursts.Key(pid: app.pid, processStart: app.processStart), at: observation.time)
+        }
+        for arrival in arrivals {
+            restoreBursts.arrive(
+                RestoreBursts.Sighting(pid: arrival.app.pid, windowID: arrival.candidate.windowID),
+                of: RestoreBursts.Key(pid: arrival.app.pid, processStart: arrival.app.processStart),
+                at: observation.time, burst: waitingPlaceSettings.burst, gap: waitingPlaceSettings.burstGap)
         }
     }
 
@@ -31,9 +49,10 @@ extension WorkspaceState {
     /// match", "Where a filled window goes"): `newcomers` fill the waiting
     /// places of their apps. Nothing fills outside the normal view or while
     /// the name prompt is open. A newcomer is a candidate when its app has a
-    /// bundle id, it is not left alone and its process is inside its restore
-    /// burst; a place, when it is waiting, not provisional, and still valid
-    /// at the observation's time. A pair is a candidate and a place of its
+    /// bundle id, it is not left alone and its process's restore burst is
+    /// open at the observation's time (`RestoreBursts.isOpen`); a place,
+    /// when it is waiting, not provisional, and still valid at the
+    /// observation's time. A pair is a candidate and a place of its
     /// app whose process differs from the window's (`isOtherProcess`).
     ///
     /// Pairs are taken greedily, best first, ordered by these keys in turn
@@ -60,7 +79,9 @@ extension WorkspaceState {
             let app = newcomer.app
             let candidate = newcomer.candidate
             guard !app.bundleID.rawValue.isEmpty, !candidate.isLeftAlone,
-                restoreBursts.hasStarted(RestoreBursts.Key(pid: app.pid, processStart: app.processStart))
+                restoreBursts.isOpen(
+                    RestoreBursts.Key(pid: app.pid, processStart: app.processStart), at: observation.time,
+                    burst: waitingPlaceSettings.burst, gap: waitingPlaceSettings.burstGap)
             else { continue }
             for place in places
             where place.bundleID == app.bundleID

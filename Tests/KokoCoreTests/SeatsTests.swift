@@ -108,9 +108,9 @@ struct SeatsTests {
 
     private func observe(
         _ state: inout WorkspaceState, _ apps: [ObservedApp], displays: [Display]? = nil,
-        isLeftMouseDown: Bool = false
+        isLeftMouseDown: Bool = false, time: Duration = .zero
     ) -> [Effect] {
-        var observation = Fixtures.observation(displays: displays ?? [Fixtures.mainDisplay], apps: apps)
+        var observation = Fixtures.observation(displays: displays ?? [Fixtures.mainDisplay], apps: apps, time: time)
         observation.isLeftMouseDown = isLeftMouseDown
         let effects = state.handle(.observed(observation))
         expectInvariantsHold(state)
@@ -244,6 +244,9 @@ struct SeatsTests {
         #expect(arrangement(state)?.seats == [right: [chrome]])
     }
 
+    /// More than 10 min after a quit seen at time 0: its waiting places have expired.
+    private let afterPlaceExpired = Duration.seconds(601)
+
     @Test func `a seat outlives its window: after the app quits, its next window opens in the zone`() throws {
         var state = desk()
         put(&state, window: 61, inZone: 1, seats: true)
@@ -253,7 +256,8 @@ struct SeatsTests {
         #expect(state.windows.isEmpty)
         #expect(arrangement(state)?.seats == [left: [chrome]])
 
-        let effects = observe(&state, [chromeApp([Fixtures.window(63, otherFrame)], pid: 602)])
+        // After the quit's waiting place expired, so the window does not fill it.
+        let effects = observe(&state, [chromeApp([Fixtures.window(63, otherFrame)], pid: 602)], time: afterPlaceExpired)
 
         #expect(placement(state, 2) == .zone(id: left, display: main))
         #expect(effects == [.restore(window: key(2), binding: chrome(63, pid: 602), frame: leftHalf)])
@@ -273,11 +277,13 @@ struct SeatsTests {
         put(&state, window: 61, inZone: 1, seats: true)
         let left = try zones(state)[0]
         _ = observe(&state, [])
-        let panel = observe(&state, [chromeApp([Fixtures.window(71, otherFrame)], pid: 602)])
+        // After the quit's waiting place expired, so the panel does not fill it.
+        let panel = observe(&state, [chromeApp([Fixtures.window(71, otherFrame)], pid: 602)], time: afterPlaceExpired)
         #expect(panel == [.restore(window: key(2), binding: chrome(71, pid: 602), frame: leftHalf)])
-        if !inOneScan { _ = observe(&state, [chromeApp([], pid: 602)]) }
+        if !inOneScan { _ = observe(&state, [chromeApp([], pid: 602)], time: afterPlaceExpired) }
 
-        let effects = observe(&state, [chromeApp([Fixtures.window(72, documentFrame)], pid: 602)])
+        let effects = observe(
+            &state, [chromeApp([Fixtures.window(72, documentFrame)], pid: 602)], time: afterPlaceExpired)
 
         #expect(state.windows.mapValues(\.binding) == [key(3): chrome(72, pid: 602)])
         #expect(placement(state, 3) == .zone(id: left, display: main))
@@ -1159,7 +1165,8 @@ struct SeatsTests {
         #expect(state.desk.shown[TwoDisplayDesk.external.id] == aw)
         if case .parked = state.windows[seated]?.visibility {} else { Issue.record("the seated window is not parked") }
         #expect(effects.allSatisfy { if case .focus(seated, _) = $0 { false } else { true } })
-        // The announce goes out before the ruled one's switch parks the window.
+        // The restore, then the ruled one's switch parks the window; the
+        // announcement comes last, with every other HUD line.
         let seatedEffects = effects.compactMap { effect -> String? in
             switch effect {
             case .restore(seated, _, _): "restore"
@@ -1170,7 +1177,7 @@ struct SeatsTests {
         }
         #expect(
             seatedEffects == [
-                "restore", "com.apple.Terminal opened in Workspace 1 on \(TwoDisplayDesk.macBook.id.key)", "park",
+                "restore", "park", "com.apple.Terminal opened in Workspace 1 on \(TwoDisplayDesk.macBook.id.key)",
             ])
     }
 

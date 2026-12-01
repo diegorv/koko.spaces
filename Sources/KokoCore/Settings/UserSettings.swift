@@ -42,11 +42,18 @@ package struct UserSettings: Equatable, Sendable {
     /// the fill's frame and size tiers (`WaitingPlaceSettings`). No Settings
     /// window row either.
     package var fillFrameTolerance: Double
+    /// How long a process's restore burst lasts at least, in seconds
+    /// (`WaitingPlaceSettings`). No Settings window row either.
+    package var restoreBurstSeconds: Double
+    /// How long a restore burst stays open after its last arrival, in
+    /// seconds (`WaitingPlaceSettings`). No Settings window row either.
+    package var restoreBurstGapSeconds: Double
 
     /// The built-in settings by default: no border, a width of 3, no inset,
     /// an accordion padding of 30, no templates of your own, today's
     /// hotkeys, no variants, no app rules, no profiles, and the waiting
-    /// place times and fill tolerance of `WaitingPlaceSettings`.
+    /// place times, fill tolerance and restore burst times of
+    /// `WaitingPlaceSettings`.
     package init(
         focusBorderColor: FocusBorderSettings.Color? = nil, focusBorderWidth: Double = FocusBorderSettings.defaultWidth,
         barTopInset: Double = 0, accordionPadding: Double = AccordionPadding.defaultPoints, templates: [Template] = [],
@@ -54,7 +61,9 @@ package struct UserSettings: Equatable, Sendable {
         appRules: [AppRule] = [], profiles: [DisplayProfile] = [], activeProfile: String? = nil,
         waitingPlaceSeconds: Double = WaitingPlaceSettings.defaultWaitingPlaceSeconds,
         provisionalPlaceSeconds: Double = WaitingPlaceSettings.defaultProvisionalPlaceSeconds,
-        fillFrameTolerance: Double = WaitingPlaceSettings.defaultFrameTolerance
+        fillFrameTolerance: Double = WaitingPlaceSettings.defaultFrameTolerance,
+        restoreBurstSeconds: Double = WaitingPlaceSettings.defaultRestoreBurstSeconds,
+        restoreBurstGapSeconds: Double = WaitingPlaceSettings.defaultRestoreBurstGapSeconds
     ) {
         self.focusBorderColor = focusBorderColor
         self.focusBorderWidth = focusBorderWidth
@@ -69,14 +78,17 @@ package struct UserSettings: Equatable, Sendable {
         self.waitingPlaceSeconds = waitingPlaceSeconds
         self.provisionalPlaceSeconds = provisionalPlaceSeconds
         self.fillFrameTolerance = fillFrameTolerance
+        self.restoreBurstSeconds = restoreBurstSeconds
+        self.restoreBurstGapSeconds = restoreBurstGapSeconds
     }
 
-    /// The waiting place times and fill tolerance the core reads
+    /// The waiting place times, fill tolerance and restore burst times the core reads
     /// (`setWaitingPlaceSettings`).
     package var waitingPlaceSettings: WaitingPlaceSettings {
         WaitingPlaceSettings(
             waitingPlaceSeconds: waitingPlaceSeconds, provisionalPlaceSeconds: provisionalPlaceSeconds,
-            frameTolerance: fillFrameTolerance)
+            frameTolerance: fillFrameTolerance, restoreBurstSeconds: restoreBurstSeconds,
+            restoreBurstGapSeconds: restoreBurstGapSeconds)
     }
 
     /// The border the focus border draws; nil without a colour, so no

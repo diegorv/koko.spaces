@@ -1,11 +1,13 @@
 /// The times and the tolerance that drive waiting places, from the
-/// `settings.json` keys `waitingPlaceSeconds`, `provisionalPlaceSeconds`
-/// and `fillFrameTolerance`, which have no Settings window row. Read once
-/// at launch.
+/// `settings.json` keys `waitingPlaceSeconds`, `provisionalPlaceSeconds`,
+/// `fillFrameTolerance`, `restoreBurstSeconds` and `restoreBurstGapSeconds`,
+/// which have no Settings window row. Read once at launch.
 package struct WaitingPlaceSettings: Equatable, Sendable {
     package static let defaultWaitingPlaceSeconds: Double = 600
     package static let defaultProvisionalPlaceSeconds: Double = 30
     package static let defaultFrameTolerance: Double = 8
+    package static let defaultRestoreBurstSeconds: Double = 60
+    package static let defaultRestoreBurstGapSeconds: Double = 10
     /// The most a time key may hold: one day. `Duration.seconds` traps on a
     /// huge value such as 1e300, and no real time needs more.
     package static let maximumSeconds: Double = 86_400
@@ -23,13 +25,20 @@ package struct WaitingPlaceSettings: Equatable, Sendable {
     /// How far, in points, each of a window's x, y, width and height may be
     /// from a place's last shown frame for the match's frame and size tiers.
     package let frameTolerance: Double
+    /// How long a process's restore burst lasts at least, from its start.
+    package let restoreBurstSeconds: Double
+    /// How long a restore burst stays open after the last window that
+    /// arrived in it.
+    package let restoreBurstGapSeconds: Double
 
     /// A value `isValid` refuses is the key's default, so a value read here
     /// never traps when it becomes a `Duration`.
     package init(
         waitingPlaceSeconds: Double = defaultWaitingPlaceSeconds,
         provisionalPlaceSeconds: Double = defaultProvisionalPlaceSeconds,
-        frameTolerance: Double = defaultFrameTolerance
+        frameTolerance: Double = defaultFrameTolerance,
+        restoreBurstSeconds: Double = defaultRestoreBurstSeconds,
+        restoreBurstGapSeconds: Double = defaultRestoreBurstGapSeconds
     ) {
         self.waitingPlaceSeconds =
             Self.isValid(waitingPlaceSeconds) ? waitingPlaceSeconds : Self.defaultWaitingPlaceSeconds
@@ -38,6 +47,10 @@ package struct WaitingPlaceSettings: Equatable, Sendable {
         self.frameTolerance =
             Self.isValid(frameTolerance, atMost: Self.maximumFrameTolerance)
             ? frameTolerance : Self.defaultFrameTolerance
+        self.restoreBurstSeconds =
+            Self.isValid(restoreBurstSeconds) ? restoreBurstSeconds : Self.defaultRestoreBurstSeconds
+        self.restoreBurstGapSeconds =
+            Self.isValid(restoreBurstGapSeconds) ? restoreBurstGapSeconds : Self.defaultRestoreBurstGapSeconds
     }
 
     /// Finite, not negative and at most `cap`; the decoder reads any other
@@ -48,6 +61,8 @@ package struct WaitingPlaceSettings: Equatable, Sendable {
 
     package var validity: Duration { .seconds(waitingPlaceSeconds) }
     package var provisionalWindow: Duration { .seconds(provisionalPlaceSeconds) }
+    package var burst: Duration { .seconds(restoreBurstSeconds) }
+    package var burstGap: Duration { .seconds(restoreBurstGapSeconds) }
 
     /// The event log's text for `setWaitingPlaceSettings`.
     package var logText: String {

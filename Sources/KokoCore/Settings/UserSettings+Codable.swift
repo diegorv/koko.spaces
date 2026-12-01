@@ -9,7 +9,7 @@ extension UserSettings: Codable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, focusBorderColor, focusBorderWidth, barTopInset, accordionPadding, templates, hotkeys,
             variants, variantMirrorReceipt, appRules, preferredDisplays, profiles, activeProfile, waitingPlaceSeconds,
-            provisionalPlaceSeconds, fillFrameTolerance
+            provisionalPlaceSeconds, fillFrameTolerance, restoreBurstSeconds, restoreBurstGapSeconds
     }
 
     package init(from decoder: any Decoder) throws {
@@ -61,6 +61,13 @@ extension UserSettings: Codable {
             (try? container.decodeIfPresent(Double.self, forKey: .fillFrameTolerance))
             .flatMap { WaitingPlaceSettings.isValid($0, atMost: WaitingPlaceSettings.maximumFrameTolerance) ? $0 : nil }
             ?? builtIn.fillFrameTolerance
+        // The burst times are read as the place times are.
+        restoreBurstSeconds =
+            (try? container.decodeIfPresent(Double.self, forKey: .restoreBurstSeconds))
+            .flatMap { WaitingPlaceSettings.isValid($0) ? $0 : nil } ?? builtIn.restoreBurstSeconds
+        restoreBurstGapSeconds =
+            (try? container.decodeIfPresent(Double.self, forKey: .restoreBurstGapSeconds))
+            .flatMap { WaitingPlaceSettings.isValid($0) ? $0 : nil } ?? builtIn.restoreBurstGapSeconds
     }
 
     /// `profiles` with an older build's preferred displays moved in: each
@@ -112,6 +119,8 @@ extension UserSettings: Codable {
         try container.encode(waitingPlaceSeconds, forKey: .waitingPlaceSeconds)
         try container.encode(provisionalPlaceSeconds, forKey: .provisionalPlaceSeconds)
         try container.encode(fillFrameTolerance, forKey: .fillFrameTolerance)
+        try container.encode(restoreBurstSeconds, forKey: .restoreBurstSeconds)
+        try container.encode(restoreBurstGapSeconds, forKey: .restoreBurstGapSeconds)
     }
 
     /// `#RRGGBB` when opaque, else `#RRGGBBAA`: what `FocusBorderSettings.color` reads.

@@ -24,11 +24,11 @@ extension WorkspaceState {
     /// becomes waiting, in the same boot one whose process is gone becomes
     /// waiting and one whose process runs is dropped. Every place is then
     /// valid until `WaitingPlaceSettings.validity` after the launch
-    /// observation's time (`settlePlacesAtLaunch`). Each process whose app
-    /// answers starts its restore burst at that time, except one with a
-    /// re-matched record, which gets none (`startRestoreBursts`). The
-    /// `observed` rule then refreshes the matched windows, has the unknown
-    /// managed windows fill the waiting places of their apps
+    /// observation's time (`settlePlacesAtLaunch`). A process with a
+    /// re-matched record gets no restore burst (`withholdRestoreBursts`).
+    /// The `observed` rule then starts the burst of each other process whose
+    /// app answers at that time, refreshes the matched windows, has the
+    /// unknown managed windows fill the waiting places of their apps
     /// (`fillPlaces`), and has the others join the workspace shown on their
     /// display, under new member ids.
     ///
@@ -94,7 +94,7 @@ extension WorkspaceState {
             return observation.windowList.contains { $0.pid == binding.pid && $0.windowID == binding.windowID }
         }
         // Before the drop below, which takes away the records that did not re-match.
-        startRestoreBursts(
+        withholdRestoreBursts(
             at: observation,
             reMatched: Set(windows.values.filter { isSameBoot && isLive($0.binding) }.map(\.binding.pid)))
         for window in windows.values.sorted(by: { $0.key.rawValue < $1.key.rawValue })

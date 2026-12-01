@@ -741,7 +741,10 @@ struct AppRulesTests {
         #expect(owner(of: spotifyKey, in: state) == workspace4)
         #expect(state.windows[chromeKey]?.visibility == .parked(lastShown: chromeFrame))
         #expect(state.windows[spotifyKey]?.visibility == .shown(frame: spotifyFrame))
-        #expect(effects.last == .focus(window: spotifyKey, binding: spotify(41)))
+        // The announcement, when Chrome's rule is quiet, comes after the focus.
+        #expect(
+            effects.last { if case .announce = $0 { false } else { true } }
+                == .focus(window: spotifyKey, binding: spotify(41)))
         #expect(
             effects.filter { $0.window == chromeKey } == [
                 .park(

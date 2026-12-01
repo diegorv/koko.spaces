@@ -968,7 +968,10 @@ struct ObservedTests {
                     alsoListed: [Fixtures.listed(12, pid: 501, bounds: notesFrame)])))
 
         expectInvariantsHold(state)
-        #expect(state == before)
+        // The observation starts Terminal's restore burst, and changes nothing else.
+        var expected = before
+        expected.restoreBursts = state.restoreBursts
+        #expect(state == expected)
     }
 
     // MARK: Locks and wake glitches
@@ -1165,7 +1168,10 @@ struct ObservedTests {
                 ])))
         expectInvariantsHold(state)
         #expect(state.windows[key]?.isLeftAlone == false)
-        #expect(state == before)
+        // The observations start Terminal's restore burst, and change nothing else.
+        var expected = before
+        expected.restoreBursts = state.restoreBursts
+        #expect(state == expected)
     }
 
     @Test func `hiding the app or entering native fullscreen marks the window left alone`() {

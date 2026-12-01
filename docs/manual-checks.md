@@ -298,39 +298,41 @@ for k in EnableTilingByEdgeDrag EnableTopTilingByEdgeDrag EnableTilingOptionAcce
 
 **Why by hand:** a restart ends the session that runs any script, and only the owner chooses when the Mac restarts.
 
-**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 12; [After the Mac restarts](spec/persistence-and-recovery.md#after-the-mac-restarts); [Logging back in is like a restart for window membership](spec/persistence-and-recovery.md#logging-back-in-is-like-a-restart-for-window-membership) ("no test or hand check names the logout-and-login case").
+**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 12; [apps-come-back Release gate](../.scratch/apps-come-back/spec.md#release-gate) items 4 and 5; [After the Mac restarts](spec/persistence-and-recovery.md#after-the-mac-restarts); [Logging back in is like a restart for window membership](spec/persistence-and-recovery.md#logging-back-in-is-like-a-restart-for-window-membership).
 
-**Setup:** the owner alone, at a time the owner chooses. The logout and the restart quit every app, Herdr and T3 Code included, so this check is the one exception to rule 1, and no agent runs it from a live session. Several workspaces hold windows, some of them parked. Write down the folder `$B` names after rule 3's backup: `B` and `D` are shell variables and are gone after a logout, so after each login set `B` to that same folder and `D` as rule 3 does, before the next step.
+**Setup:** the owner alone, at a time the owner chooses. The logout and the restart quit every app, Herdr and T3 Code included, so this check is the one exception to rule 1, and no agent runs it from a live session. Chrome has three windows: one in a zone of workspace 1, one in workspace 3, hidden, and one in workspace 5 on the built-in display; other workspaces hold windows of other apps, some of them parked. Write down the folder `$B` names after rule 3's backup: `B` and `D` are shell variables and are gone after a logout, so after each login set `B` to that same folder and `D` as rule 3 does, before the next step. A window's key changes when it fills a place, so this check's desk snapshot lists each workspace's windows by app, title and placement, and its waiting places:
+
+```sh
+koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bundleId, title, placement, visibility}] | sort_by(.bundleId, .title)), waiting: [.waiting[].bundleId]}]' > "$B/<name>.json"
+```
 
 **Steps:**
 
-1. Take a membership snapshot `before-logout`.
+1. Take a desk snapshot `before-logout`.
 2. Run `koko state | jq '[.workspaces[] | {number, name, zones: [.zones[].number]}]' > "$B/workspaces-before.json"`.
 3. Log out.
-4. Log back in, and set `B` and `D` again.
-5. Take a snapshot `after-logout`.
+4. Log back in, and set `B` and `D` again. Note whether koko or Chrome started first, and whether Chrome reopened its windows by itself.
+5. Wait 60 s, then take a desk snapshot `after-logout`.
 6. Look at each display's bottom corners for a window sitting at a park point.
 7. Run `diff "$B/before-logout.json" "$B/after-logout.json"`.
-8. Set the desk up again: open windows of apps you launch into several workspaces, then switch so some of those workspaces are hidden with their windows parked.
-9. Take a snapshot `before-reboot`.
-10. Restart the Mac.
-11. Log in, and set `B` and `D` again.
-12. Take a snapshot `after-reboot`.
-13. Look at each display's bottom corners for a window sitting at a park point.
-14. Run `diff "$B/before-reboot.json" "$B/after-reboot.json"`.
-15. Run `koko state | jq '[.workspaces[] | {number, name, zones: [.zones[].number]}]' | diff "$B/workspaces-before.json" -`.
+8. Set the desk up again as in Setup, and take a desk snapshot `before-reboot`.
+9. Restart the Mac.
+10. Log in, and set `B` and `D` again. Note which started first, koko or Chrome.
+11. Wait 60 s, then take a desk snapshot `after-reboot`.
+12. Look at each display's bottom corners for a window sitting at a park point.
+13. Run `diff "$B/before-reboot.json" "$B/after-reboot.json"`.
+14. Run `koko state | jq '[.workspaces[] | {number, name, zones: [.zones[].number]}]' | diff "$B/workspaces-before.json" -`.
 
-**Expected:** as built, from [Logging out, restarting or shutting down](spec/persistence-and-recovery.md#logging-out-restarting-or-shutting-down), [After the Mac restarts](spec/persistence-and-recovery.md#after-the-mac-restarts), [Logging back in is like a restart for window membership](spec/persistence-and-recovery.md#logging-back-in-is-like-a-restart-for-window-membership):
+**Expected:** as built, from [Logging out, restarting or shutting down](spec/persistence-and-recovery.md#logging-out-restarting-or-shutting-down), [After the Mac restarts](spec/persistence-and-recovery.md#after-the-mac-restarts), [Logging back in is like a restart for window membership](spec/persistence-and-recovery.md#logging-back-in-is-like-a-restart-for-window-membership) and [An app that relaunches while koko runs fills its waiting places](spec/windows-come-and-go.md#an-app-that-relaunches-while-koko-runs-fills-its-waiting-places):
 
 - koko holds the logout back until every parked window is restored, so no window sits at a park point after login.
 - Workspaces, their numbers, names and zone layouts, and the active workspace are kept.
-- Every managed window open on the main display joins the active workspace with a free placement where it is, and nothing is parked or moved. The other workspaces come back empty.
+- Whichever starts first, koko or the apps, each window an app reopens within 10 min of the login goes back to its workspace: Chrome's zoned window in its zone of workspace 1, its workspace 3 window parked, and its workspace 5 window on the built-in display. The HUD names the fills, for example `Chrome → Workspace 1, Chrome → Workspace 3 (hidden), Chrome → Workspace 5`: at koko's launch when the apps came first, or as each app's windows arrive when koko came first. The `diff` lists only the windows an app did not reopen, as waiting places (or gone once 10 min passed), and the windows beyond an app's places, which join the workspace shown where they opened.
+- Chrome's profile picker may take a place before Chrome restores its windows; note it.
 
-Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Out of Scope](../.scratch/archived/real-e2e/spec.md#out-of-scope)), so the empty workspaces are the as-built result, not a bug.
+**Record:** the four snapshots, both `diff` outputs, which started first after each login, whether Chrome reopened its windows by itself and whether any window sat at a park point after each login, in the release-gate record of the release that runs it. Restoring `state.json` after a reboot gives the same result, because the file is from the earlier boot: restore only what the check changed.
 
-**Record:** the four snapshots, both `diff` outputs and whether any window sat at a park point after each login, in the release-gate record of the release that runs it. Restoring `state.json` after a reboot gives the same result, because the file is from the earlier boot: restore only what the check changed.
-
-**Last done:** the MVP 01 release gate passed on 2026-11-19, item 12 included (the logout and the reboot), with no notes per item ([MVP 01 ledger](../.scratch/mvp-01-one-display/ledger.md)).
+**Last done:** the MVP 01 release gate passed on 2026-11-19, item 12 included (the logout and the reboot), with no notes per item ([MVP 01 ledger](../.scratch/mvp-01-one-display/ledger.md)). The apps-come-back result (both start orders) is not recorded yet.
 
 ## 9. A real ⌘Tab
 
@@ -628,7 +630,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 - In step 1 the HUD shows, on two lines, "Saved the arrangement of <combination> in profile <profile>" and "App rules: <n> from the desk".
 - In step 2 `koko rules` still lists Slack with workspace 3 and `switch`, though Slack is not running, and lists Spotify with workspace 5. Under "New windows of these apps open here", workspace 5 lists Spotify with "Switch to it" off, workspace 3 lists Slack (its name, else `com.tinyspeck.slackmacgap`) with the switch on, and Chrome is listed only when one was noted in Setup, under the noted workspace.
-- In step 3 the HUD says "Spotify opened in <workspace 5 name> (hidden)", no display switches and no Spotify window is visible.
+- In step 3 the HUD says "Spotify → <workspace 5 name> (hidden)": Spotify's window fills the waiting place it left in workspace 5 ([An app that relaunches while koko runs fills its waiting places](spec/windows-come-and-go.md#an-app-that-relaunches-while-koko-runs-fills-its-waiting-places)). No display switches and no Spotify window is visible. The rule's "Spotify opened in <workspace 5 name> (hidden)" line shows only for a reopen more than 10 min after the quit, once the place expired.
 - In step 4 the display shows workspace 5 with the Spotify window.
 - In step 5 `koko rules` lists Spotify with workspace 4, in the place it had in step 2, and Slack still with workspace 3 and `switch`.
 - Step 6's alert reads "Remove the rule for Spotify?" and "Its new windows open where they appear. Windows already open stay where they are."; Cancel keeps the rule and `koko rules` still lists Spotify. After Remove workspace 4 no longer lists Spotify and `koko rules` no longer lists it.
@@ -753,5 +755,34 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 - In step 10, within 10 min, the hidden workspace's detail shows a TextEdit row that reads "1 waiting" and no window count, and `koko state` lists `{"app": "TextEdit", "bundleId": "com.apple.TextEdit", "title": …}` in that workspace's `waiting`. After 10 min and the window event, the row and the entry are gone.
 
 **Record:** each step's result, with the `koko state`, `koko rules` and `settings.json` lines read, in the Comments of settings-ux-redesign Issue 05. Step 10's result, with the hidden workspace's `waiting` from `koko state` before and after the 10 min, in the Comments of apps-come-back Issue 08.
+
+**Last done:** not recorded.
+
+## 23. ⌘Q and reopen, and a simulated reboot in both orders
+
+**Why by hand:** real apps restore their own windows at their own frames and times after a ⌘Q, which no fake app does, and Chrome's profile picker shows only on the owner's profiles ([apps-come-back spec, Testing](../.scratch/apps-come-back/spec.md#testing)).
+
+**Points here:** [apps-come-back Release gate](../.scratch/apps-come-back/spec.md#release-gate) items 1 to 3; [An app that relaunches while koko runs fills its waiting places](spec/windows-come-and-go.md#an-app-that-relaunches-while-koko-runs-fills-its-waiting-places); [After the Mac restarts](spec/persistence-and-recovery.md#after-the-mac-restarts).
+
+**Setup:** arrangement A. Chrome has three windows: one in a zone of workspace 1, one in workspace 3, hidden, and one in workspace 5 on the built-in display. Slack, kitty and Terminal have one window each in a hidden workspace. Take check 8's desk snapshot as `before` (its `jq` line, from check 8's Setup).
+
+**Steps:**
+
+1. ⌘Q Chrome. Within 10 min, open Chrome. If its profile picker shows, pick the profile. Read the HUD.
+2. Take a desk snapshot `after-chrome`, and run `diff "$B/before.json" "$B/after-chrome.json"`.
+3. ⌘Q Slack, kitty and Terminal, then open each again within 10 min. Take a desk snapshot `after-apps` and `diff` it with `before`.
+4. In Chrome, after its windows came back, press ⌘N. Note where the window opens.
+5. Close the ⌘N window. Simulated reboot, apps first: ⌘Q Chrome, quit koko from its menu, open Chrome, wait until its windows show, then open koko. Take a desk snapshot `apps-first` and `diff` it with `before`.
+6. Simulated reboot, koko first: ⌘Q Chrome, quit koko, open koko, then open Chrome. If its profile picker shows, pick the profile. Take a desk snapshot `koko-first` and `diff` it with `before`.
+
+**Expected:** as built, from [An app that relaunches while koko runs fills its waiting places](spec/windows-come-and-go.md#an-app-that-relaunches-while-koko-runs-fills-its-waiting-places) and [After the Mac restarts](spec/persistence-and-recovery.md#after-the-mac-restarts):
+
+- In steps 1 and 2 each Chrome window goes back to its workspace: the zoned one in its zone, the workspace 3 one parked, the workspace 5 one on the built-in display. No display switches and nothing is focused by koko. One HUD line names them, for example `Chrome → Workspace 1, Chrome → Workspace 3 (hidden), Chrome → Workspace 5`. The `diff` is empty.
+- In step 3 each app's window is parked back in its hidden workspace, and the `diff` is empty.
+- In step 4 the ⌘N window opens where it opens, or follows Chrome's app rule: it fills no place.
+- In steps 5 and 6 the `diff` is empty in both orders: the fills happen at koko's launch in step 5, and as Chrome's windows arrive in step 6.
+- Chrome's profile picker (1024 × 822) may take a place before the window that needs it comes back; then that window follows Chrome's rule or joins where it opened. Note it (apps-come-back Give-back).
+
+**Record:** the HUD lines, the `diff` outputs, where the ⌘N window went and whether the profile picker took a place, in the apps-come-back release-gate record.
 
 **Last done:** not recorded.

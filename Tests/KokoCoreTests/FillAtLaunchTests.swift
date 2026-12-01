@@ -496,7 +496,7 @@ struct FillAtLaunchTests {
         #expect(announces(effects).isEmpty)
     }
 
-    @Test func `after a relaunch a new window of a new process routes as today and the place keeps waiting`() throws {
+    @Test func `after a relaunch a window of a new process fills the place while koko runs`() throws {
         var (state, _) = relaunch(try oneChrome(), apps: [])
 
         _ = state.handle(
@@ -506,8 +506,8 @@ struct FillAtLaunchTests {
                     time: launchTime + .seconds(1))))
 
         expectInvariantsHold(state)
-        #expect(state.waitingPlaces.map(\.member) == [member(1)])
-        #expect(filled(state, member(2)) == Filled(workspace(1), 71))
+        #expect(state.waitingPlaces.isEmpty)
+        #expect(filled(state, member(1)) == Filled(workspace(1), 71))
     }
 
     // MARK: - The same boot

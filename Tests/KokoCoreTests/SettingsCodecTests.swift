@@ -461,6 +461,44 @@ struct SettingsCodecTests {
         #expect(try object(SettingsCodec.encode(UserSettings()))["fillFrameTolerance"] as? Double == 8)
     }
 
+    @Test(arguments: [
+        #""#, #", "restoreBurstSeconds": -4, "restoreBurstGapSeconds": -4"#,
+        #", "restoreBurstSeconds": "Infinity", "restoreBurstGapSeconds": "Infinity""#,
+        #", "restoreBurstSeconds": 1e999, "restoreBurstGapSeconds": 1e999"#,
+        #", "restoreBurstSeconds": "sixty", "restoreBurstGapSeconds": [1]"#,
+        #", "restoreBurstSeconds": 86401, "restoreBurstGapSeconds": 86401"#,
+    ])
+    func `restore burst times that are missing, negative, not finite, not a number or above a day read as 60 and 10`(
+        times: String
+    ) throws {
+        let data = Data(#"{"schemaVersion": 1, "barTopInset": 30\#(times)}"#.utf8)
+
+        let decoded = try SettingsCodec.decode(data)
+
+        #expect(decoded.restoreBurstSeconds == 60)
+        #expect(decoded.restoreBurstGapSeconds == 10)
+        #expect(decoded.barTopInset == 30)
+        #expect(decoded.waitingPlaceSettings.burst == .seconds(60))
+        #expect(decoded.waitingPlaceSettings.burstGap == .seconds(10))
+    }
+
+    @Test func `valid restore burst times read as given and both keys are written`() throws {
+        let data = Data(#"{"schemaVersion": 1, "restoreBurstSeconds": 20, "restoreBurstGapSeconds": 3}"#.utf8)
+
+        let decoded = try SettingsCodec.decode(data)
+        let encoded = try object(SettingsCodec.encode(decoded))
+        let defaults = try object(SettingsCodec.encode(UserSettings()))
+
+        #expect(decoded.restoreBurstSeconds == 20)
+        #expect(decoded.restoreBurstGapSeconds == 3)
+        #expect(decoded.waitingPlaceSettings.burst == .seconds(20))
+        #expect(decoded.waitingPlaceSettings.burstGap == .seconds(3))
+        #expect(encoded["restoreBurstSeconds"] as? Double == 20)
+        #expect(encoded["restoreBurstGapSeconds"] as? Double == 3)
+        #expect(defaults["restoreBurstSeconds"] as? Double == 60)
+        #expect(defaults["restoreBurstGapSeconds"] as? Double == 10)
+    }
+
     @Test func `the accordion padding is written and read back, and the schema version stays 1`() throws {
         let encoded = try object(SettingsCodec.encode(UserSettings(accordionPadding: 18)))
 
