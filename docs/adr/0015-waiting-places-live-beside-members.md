@@ -4,7 +4,7 @@ Status: accepted, 2026-11-30. Supersedes the "one encoding" of a missing app (th
 
 ## Context
 
-The apps-come-back feature (`.scratch/apps-come-back/spec.md`) has koko remember where each window of an app was when the app's process ended, so a window of the app's next process can go back there. The glossary and the code had already reserved an encoding for it since MVP 01:
+The apps-come-back feature (`.scratch/archived/apps-come-back/spec.md`) has koko remember where each window of an app was when the app's process ended, so a window of the app's next process can go back there. The glossary and the code had already reserved an encoding for it since MVP 01:
 - a **missing app** was a member with no window and a fingerprint snapshot;
 - `Member.window` is optional, with the comment "Nil is the one encoding of a missing app";
 - `Member.fingerprint` and `Workspace.closedAppPolicy` exist.

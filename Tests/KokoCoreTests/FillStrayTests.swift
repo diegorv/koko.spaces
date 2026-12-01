@@ -4,7 +4,7 @@ import Testing
 
 /// A window that comes back off every display, a stray `rescue` would move,
 /// fills its app's waiting place instead, at its placement's frame and
-/// display (`.scratch/apps-come-back/spec.md`, "Where a filled window goes"
+/// display (`.scratch/archived/apps-come-back/spec.md`, "Where a filled window goes"
 /// step 3, "Running path", "Launch path").
 struct FillStrayTests {
     private let chromeID = "com.google.Chrome"

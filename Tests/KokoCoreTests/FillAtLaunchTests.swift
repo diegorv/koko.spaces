@@ -3,7 +3,7 @@ import KokoCore
 import Testing
 
 /// At koko's launch the windows of the launch observation fill the waiting
-/// places their apps left (`.scratch/apps-come-back/spec.md`, "The fill
+/// places their apps left (`.scratch/archived/apps-come-back/spec.md`, "The fill
 /// gate", "The match", "Where a filled window goes", "Launch path").
 struct FillAtLaunchTests {
     private let chromeID = "com.google.Chrome"

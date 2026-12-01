@@ -82,7 +82,7 @@ extension WorkspaceState {
         }
     }
 
-    /// The fill (`.scratch/apps-come-back/spec.md`, "The fill gate", "The
+    /// The fill (`.scratch/archived/apps-come-back/spec.md`, "The fill gate", "The
     /// match", "Where a filled window goes"): `newcomers` and `strays`, the
     /// windows `rescue` would move, fill the waiting places of their apps in
     /// one match. Nothing fills outside the normal view or while the name

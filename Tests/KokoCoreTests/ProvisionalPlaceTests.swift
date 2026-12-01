@@ -3,7 +3,7 @@ import KokoCore
 import Testing
 
 /// A window that goes while its process still runs leaves a provisional
-/// place (`.scratch/apps-come-back/spec.md`, "Provisional places").
+/// place (`.scratch/archived/apps-come-back/spec.md`, "Provisional places").
 struct ProvisionalPlaceTests {
     private let terminalFrame = Frame(x: 40, y: 60, width: 800, height: 500)
     private let vimFrame = Frame(x: 700, y: 300, width: 600, height: 400)

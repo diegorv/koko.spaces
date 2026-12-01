@@ -41,7 +41,7 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
 
 **Why by hand:** the cable has to come out of the Mac; no script can unplug a display.
 
-**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 14; [daily-workflow-gaps Issue 21](../.scratch/daily-workflow-gaps/issues/21-the-open-hand-checks-of-mvp-02-and-mvp-03.md) criteria 3 and 4, for [MVP 03 Issue 03](../.scratch/mvp-03-multi-display/issues/03-every-display-shows-a-workspace.md) and [MVP 03 Issue 07](../.scratch/mvp-03-multi-display/issues/07-display-changes-keep-each-displays-workspace.md); [MVP 03 Issue 17](../.scratch/mvp-03-multi-display/issues/17-two-display-hand-check-and-spec.md) "Checks to run"; [Displays › Multiple displays](spec/displays.md#multiple-displays) and [Multiple displays at a glance](spec/README.md#multiple-displays-at-a-glance); [apps-come-back Issue 07](../.scratch/apps-come-back/issues/07-a-workspace-with-waiting-places-is-kept.md), steps 17 to 20.
+**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 14; [daily-workflow-gaps Issue 21](../.scratch/daily-workflow-gaps/issues/21-the-open-hand-checks-of-mvp-02-and-mvp-03.md) criteria 3 and 4, for [MVP 03 Issue 03](../.scratch/mvp-03-multi-display/issues/03-every-display-shows-a-workspace.md) and [MVP 03 Issue 07](../.scratch/mvp-03-multi-display/issues/07-display-changes-keep-each-displays-workspace.md); [MVP 03 Issue 17](../.scratch/mvp-03-multi-display/issues/17-two-display-hand-check-and-spec.md) "Checks to run"; [Displays › Multiple displays](spec/displays.md#multiple-displays) and [Multiple displays at a glance](spec/README.md#multiple-displays-at-a-glance); [apps-come-back Issue 07](../.scratch/archived/apps-come-back/issues/07-a-workspace-with-waiting-places-is-kept.md), steps 17 to 20.
 
 **Setup:** arrangement A. The AW2724HF shows a workspace with at least two zoned windows, and the MacBook shows a workspace with members.
 
@@ -303,7 +303,7 @@ for k in EnableTilingByEdgeDrag EnableTopTilingByEdgeDrag EnableTilingOptionAcce
 
 **Why by hand:** a restart ends the session that runs any script, and only the owner chooses when the Mac restarts.
 
-**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 12; [apps-come-back Release gate](../.scratch/apps-come-back/spec.md#release-gate) items 4 and 5; [After the Mac restarts](spec/persistence-and-recovery.md#after-the-mac-restarts); [Logging back in is like a restart for window membership](spec/persistence-and-recovery.md#logging-back-in-is-like-a-restart-for-window-membership).
+**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 12; [apps-come-back Release gate](../.scratch/archived/apps-come-back/spec.md#release-gate) items 4 and 5; [After the Mac restarts](spec/persistence-and-recovery.md#after-the-mac-restarts); [Logging back in is like a restart for window membership](spec/persistence-and-recovery.md#logging-back-in-is-like-a-restart-for-window-membership).
 
 **Setup:** the owner alone, at a time the owner chooses. The logout and the restart quit every app, Herdr and T3 Code included, so this check is the one exception to rule 1, and no agent runs it from a live session. Chrome has three windows: one in a zone of workspace 1, one in workspace 3, hidden, and one in workspace 5 on the built-in display; other workspaces hold windows of other apps, some of them parked. Write down the folder `$B` names after rule 3's backup: `B` and `D` are shell variables and are gone after a logout, so after each login set `B` to that same folder and `D` as rule 3 does, before the next step. A window's key changes when it fills a place, so this check's desk snapshot lists each workspace's windows by app, title and placement, and its waiting places:
 
@@ -730,7 +730,7 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 
 **Why by hand:** the SwiftUI page has no unit test; the tests stop at the model and at the requests the Engine answers ([settings-ux-redesign spec, Testing](../.scratch/settings-ux-redesign/spec.md#testing)). This can also be driven with `agent-desktop` (`agent-desktop snapshot --app koko.spaces`).
 
-**Points here:** [settings-ux-redesign Issue 05](../.scratch/settings-ux-redesign/issues/05-the-workspaces-page-takes-over-the-apps-page.md) (renaming, renumbering, a rule's switch and its removal); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window); [apps-come-back Issue 08](../.scratch/apps-come-back/issues/08-koko-state-and-settings-show-waiting-places.md) (step 10, "N waiting" and `koko state`'s `waiting`).
+**Points here:** [settings-ux-redesign Issue 05](../.scratch/settings-ux-redesign/issues/05-the-workspaces-page-takes-over-the-apps-page.md) (renaming, renumbering, a rule's switch and its removal); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window); [apps-come-back Issue 08](../.scratch/archived/apps-come-back/issues/08-koko-state-and-settings-show-waiting-places.md) (step 10, "N waiting" and `koko state`'s `waiting`).
 
 **Setup:** arrangement A with a profile active, and at least three workspaces, one of them hidden (`koko state`). Note the hidden workspace's id `<id>`, number N (2 to 8) and name, and the app rules with `koko rules`. No workspace has the number N+1, or note the one that has it. No rule names `com.apple.TextEdit`.
 
@@ -765,9 +765,9 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 
 ## 23. ⌘Q and reopen, and a simulated reboot in both orders
 
-**Why by hand:** real apps restore their own windows at their own frames and times after a ⌘Q, which no fake app does, and Chrome's profile picker shows only on the owner's profiles ([apps-come-back spec, Testing](../.scratch/apps-come-back/spec.md#testing)).
+**Why by hand:** real apps restore their own windows at their own frames and times after a ⌘Q, which no fake app does, and Chrome's profile picker shows only on the owner's profiles ([apps-come-back spec, Testing](../.scratch/archived/apps-come-back/spec.md#testing)).
 
-**Points here:** [apps-come-back Release gate](../.scratch/apps-come-back/spec.md#release-gate) items 1 to 3; [An app that relaunches while koko runs fills its waiting places](spec/windows-come-and-go.md#an-app-that-relaunches-while-koko-runs-fills-its-waiting-places); [After the Mac restarts](spec/persistence-and-recovery.md#after-the-mac-restarts).
+**Points here:** [apps-come-back Release gate](../.scratch/archived/apps-come-back/spec.md#release-gate) items 1 to 3; [An app that relaunches while koko runs fills its waiting places](spec/windows-come-and-go.md#an-app-that-relaunches-while-koko-runs-fills-its-waiting-places); [After the Mac restarts](spec/persistence-and-recovery.md#after-the-mac-restarts).
 
 **Setup:** arrangement A. Chrome has three windows: one in a zone of workspace 1, one in workspace 3, hidden, and one in workspace 5 on the built-in display. Slack, kitty and Terminal have one window each in a hidden workspace. Take check 8's desk snapshot as `before` (its `jq` line, from check 8's Setup).
 

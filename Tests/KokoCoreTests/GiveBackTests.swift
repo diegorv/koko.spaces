@@ -5,7 +5,7 @@ import Testing
 /// A window that filled a place and is gone while its process runs, inside
 /// that process's restore burst, gives the place back; a window of the same
 /// process that joined elsewhere in the burst then moves into it once
-/// (`.scratch/apps-come-back/spec.md`, "Give-back", "The fill gate").
+/// (`.scratch/archived/apps-come-back/spec.md`, "Give-back", "The fill gate").
 struct GiveBackTests {
     private let chromeID = "com.google.Chrome"
     private var chrome: BundleID { BundleID(rawValue: chromeID) }

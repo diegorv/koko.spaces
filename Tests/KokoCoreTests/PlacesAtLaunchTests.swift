@@ -2,7 +2,7 @@ import KokoCore
 import Testing
 
 /// At koko's launch, records that do not re-match become waiting places
-/// (`.scratch/apps-come-back/spec.md`, "Capture", "At koko's launch").
+/// (`.scratch/archived/apps-come-back/spec.md`, "Capture", "At koko's launch").
 struct PlacesAtLaunchTests {
     private let terminalFrame = Frame(x: 40, y: 60, width: 800, height: 500)
     private let vimFrame = Frame(x: 700, y: 300, width: 600, height: 400)

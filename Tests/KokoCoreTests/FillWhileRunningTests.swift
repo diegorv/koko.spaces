@@ -4,7 +4,7 @@ import Testing
 
 /// While koko runs, the windows of an app's new process that arrive inside
 /// its restore burst fill the waiting places the app left
-/// (`.scratch/apps-come-back/spec.md`, "The fill gate", "Where a filled
+/// (`.scratch/archived/apps-come-back/spec.md`, "The fill gate", "Where a filled
 /// window goes", "Running path", "Order inside one observation", "What the
 /// owner sees").
 struct FillWhileRunningTests {

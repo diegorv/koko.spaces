@@ -3,7 +3,7 @@ import KokoPlatform
 import Testing
 
 /// A window that fills a waiting place in a hidden workspace while koko runs
-/// is parked by the scan that saw it (`.scratch/apps-come-back/spec.md`,
+/// is parked by the scan that saw it (`.scratch/archived/apps-come-back/spec.md`,
 /// "Where a filled window goes", step 5, the park guard).
 @MainActor
 struct EngineFillTests {

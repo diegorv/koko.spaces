@@ -5,7 +5,7 @@ import Testing
 /// A workspace with a waiting or provisional place is not empty: a display
 /// change, a workspace move and a new display leave it to its windows that
 /// are coming back, and a save carries each place's placement
-/// (`.scratch/apps-come-back/spec.md`, "Places elsewhere in koko",
+/// (`.scratch/archived/apps-come-back/spec.md`, "Places elsewhere in koko",
 /// ADR-0015). On the owner's MacBook and AW2724HF, arrangement A.
 struct WaitingPlacesElsewhereTests {
     private let macBook = Fixtures.macBookID

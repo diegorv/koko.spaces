@@ -2,7 +2,7 @@ import KokoCore
 import Testing
 
 /// A window whose app's process ends leaves a waiting place
-/// (`.scratch/apps-come-back/spec.md`, "Capture" and "Validity and expiry").
+/// (`.scratch/archived/apps-come-back/spec.md`, "Capture" and "Validity and expiry").
 struct WaitingPlaceTests {
     private let terminalFrame = Frame(x: 40, y: 60, width: 800, height: 500)
     private let vimFrame = Frame(x: 700, y: 300, width: 600, height: 400)

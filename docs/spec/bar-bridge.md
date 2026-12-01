@@ -183,7 +183,7 @@ A bar cannot:
 - Changing `barTopInset` without a relaunch, from the Settings window too. The value is read once at launch. (Why: Issue 01, by design; MVP 02 Issue 13 kept the relaunch, since a live change would recompute every zone.)
 - An inset per display, or only on the display that shows the bar. The same inset applies to every display. (Why: not built.)
 - A snapshot file per display. There is one file; its `displays` say what each display shows. (Why: ADR-0010 keeps one pool of workspaces.)
-- Apps whose windows wait to come back. The bar lists apps with windows only, and a waiting place is never listed. (Why: a waiting place shows only in `koko state` and the Settings window; ADR-0015, `.scratch/apps-come-back/spec.md`, "Places elsewhere in koko".)
+- Apps whose windows wait to come back. The bar lists apps with windows only, and a waiting place is never listed. (Why: a waiting place shows only in `koko state` and the Settings window; ADR-0015, `.scratch/archived/apps-come-back/spec.md`, "Places elsewhere in koko".)
 - Authentication of the URL. Any local process can switch workspaces through it, as the hotkey can. (Why: ADR-0009.)
 - Switching through a URL that launches koko. The click starts koko, which opens on the saved workspace and does not switch. (Why: the URL arrives before the launch is handled, see [A click that launches koko does not switch](#a-click-that-launches-koko-does-not-switch); Issue 05 Comments.)
 - Keeping koko's announcement and build mode panels out of the bar's band. They are placed from macOS's own visible frame. (Why: not built; `barTopInset` only reaches the display provider.)

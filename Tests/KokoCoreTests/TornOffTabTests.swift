@@ -5,7 +5,7 @@ import Testing
 /// A window first seen with the left mouse button down is a tab torn out of
 /// a browser: it never fills a waiting place, even inside its process's
 /// restore burst and once the button is up, and routes as any new window
-/// (`.scratch/apps-come-back/spec.md`, "The fill gate").
+/// (`.scratch/archived/apps-come-back/spec.md`, "The fill gate").
 struct TornOffTabTests {
     private let chromeID = "com.google.Chrome"
     private let placeFrame = Frame(x: 40, y: 60, width: 600, height: 400)
