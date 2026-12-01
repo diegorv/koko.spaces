@@ -487,13 +487,15 @@ package final class Engine {
         if mirrorChanged { writeSettings([.variants]) }
         // The displays chose another profile (`WorkspaceState.chooseProfile`):
         // the settings keep it, so a relaunch starts with it. The launch's
-        // profiles event can choose one too.
+        // profiles event can choose one too. The unlaunched core drops these
+        // events and has chosen nothing, so its nil must not replace the
+        // settings' choice, which the launch's profiles event still sends.
         let mayChooseProfile =
             switch event {
             case .observed, .displayProfilesChanged: true
             default: false
             }
-        if mayChooseProfile, state.activeProfile != settings.activeProfile {
+        if mayChooseProfile, state.isLaunched, state.activeProfile != settings.activeProfile {
             settings.activeProfile = state.activeProfile
             writeSettings([.activeProfile])
         }

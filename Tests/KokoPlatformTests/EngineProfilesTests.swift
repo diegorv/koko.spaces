@@ -181,6 +181,73 @@ struct EngineProfilesTests {
         #expect(hud.announcements == ["Profile: trabalho (DELL P2725HE)"])
     }
 
+    /// A display or app notification can ask for a scan while the launch
+    /// waits for its own observation; that scan's `observed` then reaches the
+    /// unlaunched core first, which chooses no profile.
+    @Test(.timeLimit(.minutes(1)))
+    func `a scan that finishes before the launch keeps the saved profile in the Engine and in settings.json`()
+        async throws
+    {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let trabalho = DisplayProfile(name: "trabalho", rules: [SlotRule(slot: "externo 01", nameContains: "DELL")])
+        let casa = DisplayProfile(name: "casa", rules: [SlotRule(slot: "externo 01", nameContains: "LG")])
+        let disk = LiveSettingsFile(folder: folder)
+        try await disk.save(
+            UserSettings(profiles: [trabalho, casa], activeProfile: "casa"), fields: Set(SettingsField.allCases))
+        var writes: [(settings: UserSettings, fields: Set<SettingsField>)] = []
+        var handled: [String] = []
+        let windowSystem = FakeWindowSystem(apps: [])
+        windowSystem.holdsObservations = true
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: [macBook]), windowSystem: windowSystem,
+            runtimeStateFile: file, bootSession: BootSessionID(rawValue: 1),
+            trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
+            services: [], hud: FakeHUD(), scheduler: FakeScheduler(), pid: 68_444, settings: try onDisk(),
+            saveSettings: { settings, fields in
+                writes.append((settings, fields))
+                try await disk.save(settings, fields: fields)
+            })
+        engine.didHandle = { event, _ in
+            switch event {
+            case .observed: handled.append("observed")
+            case .launched: handled.append("launched")
+            default: break
+            }
+        }
+        engine.start()
+        defer {
+            for index in 0..<windowSystem.heldCount { windowSystem.releaseObservation(index) }
+            engine.finish()
+        }
+
+        // The launch holds observation 0; the notification's scan is observation 1.
+        for _ in 0..<10_000 where windowSystem.heldCount == 0 { await Task.yield() }
+        try #require(windowSystem.heldCount == 1)
+        engine.requestScan()
+        for _ in 0..<10_000 where windowSystem.heldCount == 1 { await Task.yield() }
+        try #require(windowSystem.heldCount == 2)
+        windowSystem.releaseObservation(1)
+        await engine.scanning?.value
+        #expect(await engine.read { state, _ in state.isLaunched } == false)
+        #expect(handled == ["observed"])
+
+        await engine.settingsWriting?.value
+        #expect(engine.settings.activeProfile == "casa")
+        #expect(try onDisk().activeProfile == "casa")
+        #expect(!writes.contains { $0.fields.contains(.activeProfile) && $0.settings.activeProfile == nil })
+
+        windowSystem.holdsObservations = false
+        windowSystem.releaseObservation(0)
+        await engine.launching?.value
+        _ = await engine.read { _, _ in 0 }
+        await engine.settingsWriting?.value
+        #expect(handled == ["observed", "launched"])
+        #expect(engine.state.activeProfile == "casa")
+        #expect(engine.settings.activeProfile == "casa")
+        #expect(try onDisk().activeProfile == "casa")
+        #expect(try onDisk().profiles == [trabalho, casa])
+    }
+
     @Test(
         .timeLimit(.minutes(1)),
         arguments: [

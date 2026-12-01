@@ -32,3 +32,5 @@ E2E: quick, build-01
 ## Comments
 
 - 2026-11-30: Three-agent discovery at `4c3bf683480d41c25b445d5cd9ddebd6da56ea2e` traced a reachable queue order. Implementation, unit verification and owner sign-off remain pending.
+
+- 2026-11-30, branch `issue/02-startup-active-profile`: docs(bug-audit): re-check Issue 02 discovery against the worktree; test: a scan before the launch keeps the saved active profile; fix: write a chosen profile back only after the core has launched; docs(bug-audit): review Issue 02. Deliver: no findings to fix. Tests: exit=0 at 9d493081 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/bug-audit-2026-11-30/02-deliver.log). Reviews: round 1: APPROVED (.scratch/bug-audit-2026-11-30/work/02/review.md, by claude).
