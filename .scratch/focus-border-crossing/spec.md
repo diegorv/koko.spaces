@@ -87,7 +87,7 @@ Before any of this is built, a set of standalone experiments on the owner's Mac 
 - Every draw with a new drawing orders the panel directly below the outlined window's id, instead of "front regardless". Windows in front of the outlined window, and its own child windows and popups, are then in front of the border.
 - The ordering goes through one small injected seam (order the panel below a window id; remove the panel; read the on-screen order), so it can be tested without showing windows. Production uses AppKit's relative ordering.
 - The panel's configuration (level, collection behaviour, click-through) moves from the service's initializer into the panel type, so a test can check it on a constructed panel.
-- The service exposes the panel's window number to the composition root for the drag tracker. A panel that was never shown may have no number yet; Issue 00 (E2) logs it before the first show.
+- The service exposes the panel's window number to the composition root for the drag tracker. The panel is created with `defer: false`, so it has its number from creation: Issue 00 (E2) logged the same number before and after the first show.
 - Right after koko activates itself (the Settings or setup window, the "activate koko" effect), the border is ordered below its target again (owner, 2026-12-01). Issue 00 (E8) could not confirm whether koko's own activation moves the panel, because the probe app never became active; the re-order is cheap and harmless if it does not.
 - The frame is outset by the whole border width, so the stroke lies fully outside the window's edge, and kept unconstrained to a screen. The stroke's inner corner radius is 12 (outer radius 12 plus the width). Not under the window's corners: on a translucent window that part shows through (E7).
 - Unchanged: click-through, non-activating, no shadow, restyle on a settings change, hidden on stop.
@@ -119,22 +119,22 @@ Before any of this is built, a set of standalone experiments on the owner's Mac 
 - Not changed: the join oracle's unmanaged windows (no consumer outside its tests) and build-01's window list (read while koko is not running). Both are inferred by the review, and the implementer re-checks them.
 - The level change is already on `main`, so live e2e and the smoke scripts fail until these land (Issue 02 runs first).
 
-**No new ADR.** The ordering uses public AppKit, so no private API is added. That an AppKit window number equals the CoreGraphics window id of another process's window is undocumented: Apple's documentation is contradictory, and three open-source projects rely on it. A manual check records it, to re-verify on each macOS major, beside ADR-0004's own "verify on each macOS major" item.
+**No new ADR.** The ordering uses public AppKit, so no private API is added. That an AppKit window number equals the CoreGraphics window id of another process's window is undocumented: Apple's documentation is contradictory, and three open-source projects rely on it. A manual check (Issue 03) records it, to re-verify on each macOS major. ADR-0004 says its own "verify on each macOS major" item stays in the manual checklist, but `docs/manual-checks.md` has no such item, so this check stands alone.
 
 **Docs updated with the level change.**
-- The focus-border spec:
+- The focus-border spec (Issue 03; Issue 04 adds when the border re-orders):
   - "The border never gets in the way" says the border sits in the stack directly below its window, fully outside its edge, and is skipped by the drag tracker by its window id;
   - "Look of the border" says the stroke lies fully outside the window's edge, so it covers the neighbouring zone's edge by the full width, and a side touching a display edge does not show;
   - the fixed-values row for the level changes;
   - the Open points on Spaces and on the panel's level are rewritten from Issue 00's results;
-  - the multi-display section says what E6 showed (arrangement A: ordering and frame hold; ⌘Tab not measured there).
-- The zone-resize spec's paragraph on overlays above the normal layer: Issue 01 adds that the border is skipped by its window id, and Issue 03 takes the border out of the list of overlays above the normal layer. Its "Not covered" entry on a layer-0 border of another app stays, since that is about JankyBorders.
+  - the multi-display section says what E6 showed (arrangement B of `docs/manual-checks.md`, the AW2724HF main with the MacBook below: ordering and frame hold; ⌘Tab and a click inside the target not measured there).
+- The zone-resize spec's paragraph on overlays above the normal layer (Issue 01): the border leaves the list of overlays above the normal layer and is skipped by its window id. Its "Not covered" entry on a layer-0 border of another app stays, since that is about JankyBorders.
 - The drag-and-snap spec's JankyBorders example stays as written: it is about another app's border.
-- The focus-border spec's "Not covered" entry on activating a parked member says the stale border lasts "until the next focus change". The stale-focus re-check found it lasts about one scan (`evaluation.md`, section 6, H7). The sentence is corrected only after the implementer re-reads that path.
+- The focus-border spec's "Not covered" entry on activating a parked member says the stale border lasts "until the next focus change". The stale-focus re-check found it lasts about one scan (`evaluation.md`, section 6, H7). Issue 03 corrects the sentence, after its implementer re-reads that path.
 
 **Multiple displays, per behaviour.**
-- The ordering: no Swift test uses more than one display for it. Hand-checked on the second display in arrangement A (Issue 00, E6), except ⌘Tab. Arrangement B and three displays are not checked.
-- The panel frame across a display edge: tested in the focus-border tests on fixture A, and hand-checked at the normal level in E6: the frame holds, and the outer part on the MacBook lies under its menu bar.
+- The ordering: no Swift test uses more than one display for it. Every Issue 00 run was on the AW2724HF: E1 to E5, E7 and E8 with the AW2724HF main and the MacBook to its left (neither arrangement of `docs/manual-checks.md`), and E6 in arrangement B (the AW2724HF main, the MacBook directly below), except ⌘Tab and a click inside the target. Not hand-checked on the MacBook's screen, in arrangement A or with three displays.
+- The panel frame across a display edge: tested in the focus-border tests on fixture A, and hand-checked at the normal level in E6 (arrangement B): the frame holds, and the outer part on the MacBook lies under its menu bar.
 - The drag tracker skipping the border: core and platform tests on one display. The e2e drag scenarios cover two screens only as far as the scenarios named in Issue 02 and 03 do.
 - The restack counter: tested on one display. Not hand-checked on the second display.
 - The display spill is now the whole stroke width on the adjacent display, and stays an open point.

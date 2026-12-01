@@ -27,13 +27,17 @@
     - "Look of the border" (`:127-133`): the stroke lies fully outside the window's edge, with an inner corner radius of 12. It covers the neighbouring zone's edge by the full width. A side touching a display edge does not show on that display.
     - Fixed values (`:184-186`): the rows for the radius, the level (`.normal`, CG layer 0, ordered below the window) and the outset (the whole width), plus a row for the 250 ms check.
     - Open points (`:196-199`): rewritten from Issue 00. The panel's configuration is now tested. Spaces: the panel does not join all Spaces, and it is hidden while its window is on another Space (E4, E5). Mission Control showed no ring (E4). Stage Manager was not tried. The display spill is now the whole width. Whether it sits below Spotlight is moot, since every floating window is above it.
+    - Not covered (`:167`): the entry on activating a parked member says the stale border lasts "until the next focus change". The stale-focus re-check found it lasts about one scan (`../evaluation.md`, section 6, H7). Re-read that path (`Sources/KokoCore/Workspace/WorkspaceState+Activated.swift`, `ActivatedTests`), then correct the sentence to what it shows.
     - Not covered (`:168`): "outer half" becomes the whole width.
     - Multiple displays (`:172-177`):
+      - `:172`: "its outer half shows on the MacBook" becomes the whole width.
       - `:174` gets the whole-width outset, the current `FocusBorderTests` names and their frames.
       - `:176` (`canJoinAllSpaces`) is replaced.
       - A bullet on the ordering, per the E6 bullet under Multiple displays below.
-    - Every `FocusBorder.swift` line in the Evidence lines (`:13`, `:29`, `:117`, `:133`, `:141`, `:157`) points at the right lines after this Issue.
-  - `docs/spec/zone-resize.md:136-138`: the border leaves the list of overlays above the normal layer, and its `FocusBorder.swift:36-38` evidence goes. Issue 01's "skipped by its window id" sentence stays. The "Not covered" JankyBorders entry (`:152`) stays.
+    - Every `FocusBorder.swift` line in the Evidence lines (`:13`, `:29`, `:117`, `:133`, `:141`, `:157`) points at the right lines after this Issue, and evidence for the panel's configuration points at `FocusBorderPanel.swift`.
+    - Every `FocusBorderModel.swift` line (`:37` to `:125`) and the `WindowUnderCursor.swift` lines at `:91` and `:141` point at the current code: e908484b shifted them. The `PointerService.swift` lines at `:91` are Issue 04's, whose change shifts them again.
+  - `docs/spec/zone-resize.md`, "koko's own panels are never grabbed": Issue 01 rewrote it. This Issue only re-points its `FocusBorder.swift` evidence after the configuration moves into `FocusBorderPanel`.
+  - `docs/spec/switching-and-show-all.md:236`: its `FocusBorderModel.swift:15` points at the current line (e908484b shifted it).
   - `docs/spec/displays.md:340` and its evidence at `:69`: the same whole-width outset and frames as the focus-border spec.
   - `docs/manual-checks.md`: one check in the house format (`:3-38`) for the border in the window stack, also run on each macOS major:
     - a free window over the edge of the focused zoned window covers the border;
@@ -41,16 +45,17 @@
     - opening Settings does not bring it to the front;
     - it is whole right after a workspace switch and a zone cycle;
     - dragging and resizing the focused window, including from just outside its edge, still work;
-    - on each macOS major: AppKit's window number still equals the CG window id. The window directly behind the outlined one in the CG window list is koko's border. That is undocumented (spec, "No new ADR"). ADR-0004 (`docs/adr/0004-private-axuielementgetwindow-for-identity.md:17`) mentions a "verify on each macOS major" item, but `docs/manual-checks.md` has none today, so this check stands alone.
+    - on each macOS major: AppKit's window number still equals the CG window id. The window directly behind the outlined one in the CG window list is koko's border. That is undocumented (spec, "No new ADR"). ADR-0004 (`docs/adr/0004-private-axuielementgetwindow-for-identity.md:17`) mentions a "verify on each macOS major" item, but `docs/manual-checks.md` has none today, so this check stands alone. It is the only "each macOS major" item this feature adds; no other Issue adds one.
   - Doc comments:
     - `Sources/KokoCore/Drag/FocusBorderModel.swift:9-10` says "ordered directly above". It should say below.
-    - `FocusBorder.swift:78` says "nil before it was first shown". E2 logged the same number before and after the first show.
+    - `FocusBorder.swift:78` says "nil before it was first shown". The panel is created with `defer: false`, and E2 logged the same number before and after the first show: the comment says the panel has its number from creation.
     - `FocusBorderPanel`'s comment covers the configuration it now holds.
 - **Multiple displays.**
   - The new tests use one display.
-  - E6 hand-checked the ordering and the frame with the AW2724HF main and the MacBook directly below it. The owner's local log `../probes/logs/e6-20261201-183000.log` puts the MacBook at AppKit (228, -956). Issue 00 calls that arrangement A, but `docs/manual-checks.md` rule 6 calls the AW2724HF-main layout arrangement B. The spec states the layout in words, and the name only once the owner confirms it.
-  - ⌘Tab and a click inside the target were not measured on the second display.
-  - The other arrangement and three displays are not checked.
+  - E6 hand-checked the ordering and the frame in arrangement B of `docs/manual-checks.md` (the AW2724HF main, the MacBook directly below it; the owner's local log `../probes/logs/e6-20261201-183000.log` puts the MacBook at AppKit (228, -956)). The probe and Issue 00's table call that layout arrangement A; the spec uses the manual checks' name.
+  - E1 to E5, E7 and E8 ran on the AW2724HF as main display with the MacBook to its left, which is neither arrangement. No experiment ran on the MacBook's screen.
+  - ⌘Tab and a click inside the target were not measured in arrangement B.
+  - Arrangement A and three displays are not checked.
   - The restack counter is not hand-checked on the second display.
 - **Why these E2E scenarios.**
   - build-01 and displays-01 find the border through `shownBorders` and `borderProblems` (`e2e/scenarios/fixtures.ts:1065-1079`, made layer-free by Issue 02).
@@ -60,17 +65,17 @@
 
 Not in this Issue (Issue 04): the re-order after an activation that changes no state (G2), with its delayed second order about 100 ms later (G3), the re-order on every mouse-up (G5), and removing the 250 ms timer. Until 04 lands, a click or ⌘Tab that raises the outlined window leaves gaps in the ring for up to 250 ms.
 
-**Files:** Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift,Sources/KokoPlatform/ZoneOverlay/FocusBorderPanel.swift,Sources/KokoPlatform/ZoneOverlay/FocusBorderOrdering.swift,Sources/KokoPlatform/Engine/Engine.swift,Sources/KokoPlatform/Engine/EffectDispatcher.swift,Sources/KokoPlatform/Observing/LiveObservationTriggers.swift,Sources/KokoCore/Drag/FocusBorderModel.swift,Sources/KokoSpaces/KokoSpacesApp.swift,Tests/KokoPlatformTests/FocusBorderTests.swift,Tests/KokoPlatformTests/EngineRestackTests.swift,docs/spec/focus-border.md,docs/spec/zone-resize.md,docs/spec/displays.md,docs/manual-checks.md
+**Files:** Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift,Sources/KokoPlatform/ZoneOverlay/FocusBorderPanel.swift,Sources/KokoPlatform/ZoneOverlay/FocusBorderOrdering.swift,Sources/KokoPlatform/Engine/Engine.swift,Sources/KokoPlatform/Engine/EffectDispatcher.swift,Sources/KokoPlatform/Observing/LiveObservationTriggers.swift,Sources/KokoCore/Drag/FocusBorderModel.swift,Sources/KokoSpaces/KokoSpacesApp.swift,Tests/KokoPlatformTests/,docs/spec/focus-border.md,docs/spec/zone-resize.md,docs/spec/displays.md,docs/spec/switching-and-show-all.md,docs/manual-checks.md
 
 **Blocked by:** 01, 02
 
-Why: 01 edits the same zone-resize paragraph (`docs/spec/zone-resize.md:136`) that this Issue rewrites. 02 makes the e2e harness and the smoke scripts find the border at layer 0; without it the live E2E line below fails on `main` today.
+Why: 01 rewrites the zone-resize paragraph (`docs/spec/zone-resize.md:136`) whose `FocusBorder.swift` evidence this Issue re-points, and adds the Engine tests the focus-border spec's "never gets in the way" cites for the drag-tracker skip. 02 makes the e2e harness and the smoke scripts find the border at layer 0; without it the live E2E line below fails on `main` today.
 
 **Status:** ready-for-agent
 
 - [ ] Border service tests through a fake ordering seam, written first and seen failing. The fake applies each order and removal to its own front-to-back list, as the window server would. A small helper waits for a draw, because no test drives the service's observation loop today. The Engine runs on the existing fakes, as in `EngineObservingTests`, and the 250 ms timer is off. The tests:
   - a drawing with an id asks to order below that id;
-  - a nil model asks for removal;
+  - a nil model asks for removal, and a bump while nothing is outlined asks for removal again (the production side skips it while the panel is not visible);
   - a changed id at the same frame asks to order below the new id;
   - an id missing from the on-screen order asks for removal, and once the id is back, a bump asks to order below it again;
   - after the fake raises the target in front of the panel, a bump with an unchanged model asks to order below it again;
@@ -82,9 +87,9 @@ Why: 01 edits the same zone-resize paragraph (`docs/spec/zone-resize.md:136`) th
   - neither bump writes the runtime state file (`FakeRuntimeStateFile.writeCount`) or changes `state`.
 - [ ] Every order and removal of the panel goes through the seam. `FocusBorder()` still builds the production one, and the 250 ms timer still runs in the app.
 - [ ] The existing `FocusBorderTests`, `FocusBorderModelTests`, `WindowUnderCursorTests` and `EnginePointerTests` pass unchanged. `swift build --build-tests`, `scripts/lint.sh` and `swift test` pass.
-- [ ] `docs/spec/focus-border.md`, `docs/spec/zone-resize.md`, `docs/spec/displays.md`, `docs/manual-checks.md` and the doc comments are updated as listed above.
+- [ ] `docs/spec/focus-border.md`, `docs/spec/zone-resize.md`, `docs/spec/displays.md`, `docs/spec/switching-and-show-all.md`, `docs/manual-checks.md` and the doc comments are updated as listed above, including the H7 sentence at `focus-border.md:167`, corrected after re-reading its path.
 - [ ] No sentence in `docs/spec/` says that koko's own border floats above normal windows, is centred on the window's edge, is outset by half the width or joins all Spaces.
-- [ ] Every `FocusBorder.swift` line reference in `docs/spec/` points at the lines it names.
+- [ ] Every `FocusBorder.swift`, `FocusBorderPanel.swift` and `FocusBorderModel.swift` line reference in `docs/spec/` points at the lines it names.
 - [ ] `docs/spec/focus-border.md` states the multi-display status per behaviour, as listed under Multiple displays above.
 
 E2E: full, build-01, displays-01, zones-01, zones-02
