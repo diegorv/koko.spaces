@@ -37,8 +37,7 @@ Pre-written against 4c3bf683 before the run; re-check every file:line in the Iss
 - `decide` adopts displays (`WorkspaceState+Observed.swift:118`, `assignWorkspacesToDisplays` follows at :120) before `apply` captures gone windows, so an unplug and a quit in one observation takeover-check before the place exists. Only a relaunch (places on disk before `observe`, `WorkspaceState+Relaunch.swift:75-87`) and a place from an earlier observation are covered. Do not reorder; say so in the Comments.
 - `saveArrangement` must not leave a stale `remembered` copy that restore trusts: restore overwrites `remembered` with the live one (:158), so the saved copy is inert. Do not clear it.
 - A place with a nil owner `number` adds `nil` to the app's set (`Set<Int?>`), as an unnumbered member does: the app is split, no rule.
-- The quit-save guard `!windows.isEmpty` means a logout that emptied the whole desk still saves nothing. Left as the Issue says.
-- The quit-save's `!windows.isEmpty` guard means the save helps only while some window remains; the Issue's motivation says so.
+- The quit-save guard `!windows.isEmpty` means the save helps only while some window remains: a logout that emptied the whole desk still saves nothing. Left as the Issue says.
 - Test helpers are `private` in their files (`DisplayChangeKeepsWorkspacesTests`, `SavedArrangementTests`, `DisplayAssignmentTests`): copy the shape into `WaitingPlacesElsewhereTests`, and leave those files out of **Files:**. Issue 09 removes `Member.fingerprint` and makes `Member.window` non-optional, so a copied `Member(... fingerprint: nil)` (`DisplayAssignmentTests.swift:47`) is adjusted there.
 - Other readers of "no members" are not emptiness decisions (grep `members.isEmpty` in Sources finds only the three sites above).
 
