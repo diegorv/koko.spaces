@@ -1,6 +1,6 @@
 # 10. A workspace per display
 
-Status: accepted, 2026-11-21. Supersedes [ADR-0007](0007-one-desk-across-displays.md). Amended by [ADR-0011](0011-a-workspace-may-prefer-a-display.md), [ADR-0014](0014-move-hides-swap-is-explicit.md) and the 2026-11-25 owner decisions on crossings ([below](#amendment-2026-11-25-only-a-drag-moves-a-window-to-another-displays-workspace)) and on replugs ([below](#amendment-2026-11-25-a-replug-takes-back-only-a-hidden-or-held-workspace)).
+Status: accepted, 2026-11-21. Supersedes [ADR-0007](0007-one-desk-across-displays.md). Amended by [ADR-0011](0011-a-workspace-may-prefer-a-display.md), [ADR-0014](0014-move-hides-swap-is-explicit.md) and the 2026-11-25 owner decisions on crossings ([below](#amendment-2026-11-25-only-a-drag-moves-a-window-to-another-displays-workspace)) and on replugs ([below](#amendment-2026-11-25-a-replug-takes-back-only-a-hidden-or-held-workspace)). Amended by [ADR-0015](0015-waiting-places-live-beside-members.md) (an empty workspace has no members and no waiting or provisional place).
 
 ## Context
 

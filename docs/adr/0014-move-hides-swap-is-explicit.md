@@ -1,6 +1,6 @@
 # 14. A move hides, a swap is explicit
 
-Status: accepted, 2026-11-24. Amends [ADR-0010](0010-a-workspace-per-display.md) and [ADR-0011](0011-a-workspace-may-prefer-a-display.md).
+Status: accepted, 2026-11-24. Amends [ADR-0010](0010-a-workspace-per-display.md) and [ADR-0011](0011-a-workspace-may-prefer-a-display.md). Amended by [ADR-0015](0015-waiting-places-live-beside-members.md) (what an empty workspace is).
 
 ## Context
 
