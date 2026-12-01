@@ -25,14 +25,26 @@ struct LiveCommandSocketTests {
             path: path, app: Self.app, handler: { _ in Self.pingReply }, idleTimeout: idleTimeout)
     }
 
-    /// The client blocks, so it runs off the main actor, where the server answers.
-    @concurrent private static func ask(
+    /// Runs `body`, which blocks, on a thread of its own (SW-3). The
+    /// cooperative pool has about one thread per core and the server writes
+    /// its replies there, so clients blocked on pool threads can starve the
+    /// server they wait for.
+    private static func onOwnThread<Result: Sendable>(_ body: @escaping @Sendable () -> Result) async -> Result {
+        await withCheckedContinuation { continuation in
+            Thread { continuation.resume(returning: body()) }.start()
+        }
+    }
+
+    /// The client blocks until the reply or its timeout, so it runs on its own thread.
+    private static func ask(
         _ path: CommandSocketPath, request: CommandRequest = .ping, line: Data? = nil,
         timeout: Duration = .seconds(5)
     ) async -> CommandTransportResult {
-        let client = LiveCommandSocketClient(path: path, timeout: timeout)
-        guard let line else { return client.send(request) }
-        return client.send(line: line)
+        await onOwnThread {
+            let client = LiveCommandSocketClient(path: path, timeout: timeout)
+            guard let line else { return client.send(request) }
+            return client.send(line: line)
+        }
     }
 
     /// A socket bound at `path` in a folder it creates; the caller listens on it or closes it.
@@ -66,6 +78,26 @@ struct LiveCommandSocketTests {
         #expect(server.start())
 
         #expect(await Self.ask(path) == .reply(Self.pingReply))
+    }
+
+    @Test func `more simultaneous clients than cores all get the reply`() async {
+        defer { removeFolder() }
+        let server = server()
+        defer { server.stop() }
+        #expect(server.start())
+        let path = path
+        let clients = 3 * ProcessInfo.processInfo.activeProcessorCount
+
+        let answered = await withTaskGroup(of: CommandTransportResult.self) { group in
+            for _ in 0..<clients {
+                group.addTask { await Self.ask(path, timeout: .seconds(2)) }
+            }
+            var answered = 0
+            for await result in group where result == .reply(Self.pingReply) { answered += 1 }
+            return answered
+        }
+
+        #expect(answered == clients, "\(answered) of \(clients) clients answered")
     }
 
     @Test(arguments: [false, true])
@@ -239,12 +271,15 @@ struct LiveCommandSocketTests {
         #expect(await Self.ask(long) == .pathTooLong(long.path))
     }
 
-    /// `koko state` through the real client, off the main actor, where the server answers.
-    @concurrent private static func runState(_ path: CommandSocketPath) async -> KokoCommand.Outcome {
-        let client = LiveCommandSocketClient(path: path)
-        return KokoCommand.run(
-            arguments: ["state"], stateFilePath: "/nowhere/state.json", readStateFile: { nil }, appName: { _ in nil },
-            version: AppVersion(shortVersion: "0.4.0", build: "57"), ask: { client.send($0) })
+    /// `koko state` through the real client, which blocks, so on its own thread.
+    private static func runState(_ path: CommandSocketPath) async -> KokoCommand.Outcome {
+        await onOwnThread {
+            let client = LiveCommandSocketClient(path: path)
+            return KokoCommand.run(
+                arguments: ["state"], stateFilePath: "/nowhere/state.json", readStateFile: { nil },
+                appName: { _ in nil }, version: AppVersion(shortVersion: "0.4.0", build: "57"),
+                ask: { client.send($0) })
+        }
     }
 
     @Test func `state over the socket returns the engine's read model`() async throws {
@@ -273,14 +308,15 @@ struct LiveCommandSocketTests {
         #expect(outcome.status == 0)
     }
 
-    /// `koko <arguments>` through the real client, off the main actor, where the server answers.
-    @concurrent private static func runKoko(_ arguments: [String], _ path: CommandSocketPath) async
-        -> KokoCommand.Outcome
-    {
-        let client = LiveCommandSocketClient(path: path)
-        return KokoCommand.run(
-            arguments: arguments, stateFilePath: "/nowhere/state.json", readStateFile: { nil }, appName: { _ in nil },
-            version: AppVersion(shortVersion: "0.4.0", build: "57"), ask: { client.send($0) })
+    /// `koko <arguments>` through the real client, which blocks, so on its own thread.
+    private static func runKoko(_ arguments: [String], _ path: CommandSocketPath) async -> KokoCommand.Outcome {
+        await onOwnThread {
+            let client = LiveCommandSocketClient(path: path)
+            return KokoCommand.run(
+                arguments: arguments, stateFilePath: "/nowhere/state.json", readStateFile: { nil },
+                appName: { _ in nil }, version: AppVersion(shortVersion: "0.4.0", build: "57"),
+                ask: { client.send($0) })
+        }
     }
 
     @Test func `koko switch over the socket switches the desk and the windows get their restores`() async throws {
