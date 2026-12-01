@@ -35,7 +35,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 00 | [Experiments on the real Mac before the border moves into the window stack](issues/00-experiments-on-the-real-mac.md) | none | todo | | |
+| 00 | [Experiments on the real Mac before the border moves into the window stack](issues/00-experiments-on-the-real-mac.md) | none | in-progress | | |
 | 01 | [The drag tracker skips the focus border's own window](issues/01-the-drag-tracker-skips-the-border.md) | none | todo | | |
 | 02 | [The e2e harness and the smoke scripts find the border without relying on its layer](issues/02-e2e-and-smoke-find-the-border-without-its-layer.md) | none | todo | | |
 | 03 | [The focus border sits in the window stack directly above the window it outlines](issues/03-the-border-sits-directly-above-its-window.md) | 00, 01, 02 | todo | | |
@@ -44,3 +44,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 ## Log
 
 - 2026-12-01 17:27 — ledger created (5 Issues)
+- 2026-12-01 17:29 — 00 — start — launched by /relay-lite:run — 6ddcc4d5
