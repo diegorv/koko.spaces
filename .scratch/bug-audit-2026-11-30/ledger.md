@@ -37,7 +37,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 |---|---|---|---|---|---|
 | 01 | [Remove a saved arrangement only while its confirmed profile is active](issues/01-arrangement-removal-profile.md) | none | todo | | |
 | 02 | [Preserve the active display profile during startup](issues/02-startup-active-profile.md) | none | done | issue/02-startup-active-profile (a1281ea8) | 2026-11-30 |
-| 03 | [03. Preserve the desk when CoreGraphics cannot enumerate windows](issues/03-unavailable-window-inventory.md) | none | in-progress | | |
+| 03 | [03. Preserve the desk when CoreGraphics cannot enumerate windows](issues/03-unavailable-window-inventory.md) | none | done | issue/03-unavailable-window-inventory (b12d4a44) | 2026-12-01 |
 | 04 | [04. Recover from duplicate workspace numbers in state.json](issues/04-duplicate-workspace-recovery.md) | none | todo | | |
 | 05 | [05 Two different monitor combinations can overwrite the same saved arrangement](issues/05-display-combination-collision.md) | none | todo | | |
 | 06 | [Keep the current workspace when a saved variant is missing](issues/06-missing-variant-apply.md) | none | done | issue/06-missing-variant-apply (53b1d367) | 2026-11-30 |
@@ -60,3 +60,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-11-30 23:36 — 10 — start — launched by /relay-lite:run — 53b1d367
 - 2026-11-30 23:53 — 10 — deliver — Review round 1 (claude): APPROVED with one minor finding and one nit. A fix round ran and fixed both. - Minor (e2e/src/safety/session.ts:281), fixed: afterEachStep now returns [] right after `fresh = false` when guard.abortReason or owner.aborting is set. Before, a stop that landed while the author… — c4da727e
 - 2026-11-30 23:53 — 03 — start — launched by /relay-lite:run — c4da727e
+- 2026-12-01 00:20 — 03 — deliver — Review round 1: APPROVED (by claude, .scratch/bug-audit-2026-11-30/work/03/review.md) with 4 minor findings. A fix round then fixed all 4: 1. Fixed: the nil-windowIDs guard in Engine+Observing.swift had no test. FakeWindowSystem now has an `unavailableWindowIDReads` counter. A new EngineObservingTe… — b12d4a44
