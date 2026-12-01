@@ -29,3 +29,7 @@ Why `ready-for-human`: relay must never launch it, because relay delivers by mer
 - [ ] Under `## Comments`: how to build and run the branch, and what the owner saw (Chrome bubbles and omnibox popup, free windows, a second window of the same app, picture-in-picture, dragging and resizing the focused window, Spaces and Mission Control).
 
 ## Comments
+
+**Built (2026-12-01).** Branch `draft/border-in-the-window-stack`, worktree `koko-spaces-github.worktrees/draft-border-in-the-window-stack`, commits `83f32b19` (core: skip set and window id, with tests) and `91470d3f` (platform: layer 0, ordering above the window id, the pointer skip, the 250 ms re-order check). `swift build --build-tests`, `scripts/lint.sh` and `swift test` pass. Not hand-checked yet.
+
+To try it: from that worktree, `scripts/install.sh` (builds, signs, installs into /Applications and relaunches). To go back: `scripts/install.sh` from `main`, or the nightly .dmg.
