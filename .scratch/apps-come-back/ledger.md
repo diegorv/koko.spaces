@@ -35,18 +35,20 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [An app that quits leaves a waiting place](issues/01-a-quit-leaves-a-waiting-place.md) | none | in-progress | | |
-| 02 | [A window closed just before its app quits, and a window lost across a reboot, leave a place](issues/02-places-survive-a-close-before-quit-and-a-reboot.md) | 01 | todo | | |
-| 03 | [Apps opened before koko come back at koko's launch](issues/03-apps-opened-before-koko-come-back-at-launch.md) | 02 | todo | | |
+| 01 | [An app that quits, a window closed just before its quit, and a window lost across a reboot leave a waiting place](issues/01-a-quit-leaves-a-waiting-place.md) | none | in-progress | | |
+| 02 | [A window closed just before its app quits, and a window lost across a reboot, leave a place](issues/02-places-survive-a-close-before-quit-and-a-reboot.md) | 01 | wontfix | | |
+| 03 | [Apps opened before koko come back at koko's launch](issues/03-apps-opened-before-koko-come-back-at-launch.md) | 01, 08 | todo | | |
 | 04 | [Windows that reopen while koko runs fill their places](issues/04-windows-that-reopen-while-koko-runs-fill-their-places.md) | 03, 08 | todo | | |
-| 05 | [A window that comes back off-screen fills its place, and a torn-off tab never fills](issues/05-strays-and-torn-off-tabs.md) | 04 | todo | | |
+| 05 | [A window that comes back off-screen fills its place, and a torn-off tab never fills](issues/05-strays-and-torn-off-tabs.md) | 04, 06, 10 | todo | | |
 | 06 | [A window that fills a place and vanishes during its app's start gives the place back](issues/06-a-filled-window-that-vanishes-during-startup-gives-its-place-back.md) | 04 | todo | | |
-| 07 | [A workspace with waiting places stays reserved through display changes, saves and rules](issues/07-a-workspace-with-waiting-places-is-kept.md) | 04 | todo | | |
+| 07 | [A workspace with waiting places stays reserved through display changes, saves and rules](issues/07-a-workspace-with-waiting-places-is-kept.md) | 04, 10 | todo | | |
 | 08 | [`koko state` and the Settings window show waiting places](issues/08-koko-state-and-settings-show-waiting-places.md) | 01 | todo | | |
-| 09 | [The dead skeleton goes: a member always has a window](issues/09-the-dead-skeleton-goes.md) | 05, 06, 07, 08 | todo | | |
+| 09 | [The dead skeleton goes: a member always has a window](issues/09-the-dead-skeleton-goes.md) | 05, 06, 07, 08, 10 | todo | | |
+| 10 | [An activation right after koko parks a new window does not bring the desk to it](issues/10-an-activation-right-after-an-arrival-park-is-ignored.md) | 06 | todo | | |
 
 ## Log
 
 - 2026-11-30 23:01 — ledger created (9 Issues)
 - 2026-11-30 23:08 — ledger updated (blocked by of 04, 07, 09)
 - 2026-12-01 11:21 — 01 — start — launched by /relay-lite:run — 616dae27
+- 2026-12-01 11:28 — ledger updated (added 10; title of 01; blocked by of 03, 05, 07, 09; wontfix 02)
