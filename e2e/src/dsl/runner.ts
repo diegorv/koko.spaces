@@ -16,8 +16,8 @@ export type RunnerDeps = {
   runDir: string;
   events?: EventsPort;
   freshStart?(): Promise<void>;
-  /** Checks added to every step that finished: the desk invariants. */
-  afterEachStep?(t: T): Promise<{ name: string; verdict: Verdict }[]>;
+  /** Checks added to every step that finished: the desk invariants. `s` is the running scenario. */
+  afterEachStep?(t: T, s: Scenario): Promise<{ name: string; verdict: Verdict }[]>;
   /** A reason the scenario cannot run here, or null. */
   unmet?(needs: ScenarioDef<object>["needs"]): string | null;
   /** A reason to stop the whole run (owner input, a signal), or null. */
@@ -276,7 +276,7 @@ export async function runScenarios(selected: Scenario[], deps: RunnerDeps): Prom
         const judge = nv.judge;
         if (judge !== undefined) checks.push(await judged(`never.${nv.name}`, nv.text, () => judge(t, ctx)));
       }
-      for (const extra of (await deps.afterEachStep?.(t)) ?? []) checks.push(fromVerdict(extra.name, extra.verdict.expected, extra.verdict));
+      for (const extra of (await deps.afterEachStep?.(t, s)) ?? []) checks.push(fromVerdict(extra.name, extra.verdict.expected, extra.verdict));
       return result(worst(checks.map((c) => c.status)), checks);
     }
 

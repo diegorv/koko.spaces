@@ -19,7 +19,10 @@ export type DeskInputs = {
   alive(pid: number, lstart: string): Promise<boolean>;
 };
 
-const protectedNames: Record<string, string> = { "dev.herdr.app": "Herdr", "com.t3tools.t3code": "T3 Code" };
+/** The rows `check` returns, in its order. */
+export const deskCheckNames = ["desk.parked-not-visible", "desk.on-some-display", "desk.protected-apps-running", "desk.owner-windows-still"] as const;
+
+const protectedNames: Record<string, string> = {"dev.herdr.app": "Herdr", "com.t3tools.t3code": "T3 Code" };
 const seenBy = "kh windows and koko state";
 const stillTolerance = 2;
 

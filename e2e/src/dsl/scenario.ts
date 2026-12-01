@@ -110,6 +110,8 @@ export type ScenarioDef<C extends object> = {
   start: Fixture<C>;
   /** Bundle ids of owner windows the scenario may move. */
   mayMove: string[];
+  /** Why the desk checks (oracles/desk.ts) do not run after this scenario's steps; left out, they run. */
+  deskOff?: string;
   /** The object the steps share, so a later step can use what an earlier one found. */
   context(): C;
   steps: Step<C>[];

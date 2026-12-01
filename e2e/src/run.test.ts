@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from "node:path";
 import type { ProcLogRecord } from "./core/proc";
 import type { RunReport } from "./report/model";
-import { fresh, nothing, pass, scenario } from "./dsl/scenario";
+import { fresh, nothing, pass, scenario, unsure, type T } from "./dsl/scenario";
 import { liveRun, main } from "./run";
 import type { SafetyPort } from "./safety/session";
 import { answered, FakeMac, harnessPid, ownerSettings, ownerState } from "./safety/fake-mac";
@@ -12,8 +12,13 @@ import { khDisplays } from "./scenarios-test/fakes";
 import { deskState, FakeDesk, mainKey } from "./safety/fake-desk";
 import { runDir, setup } from "./safety/run-harness";
 import { calmProbe } from "./safety/session-harness";
+import build01 from "../scenarios/build/build-01-koko-starts-with-nothing.scenario";
+import harness00 from "../scenarios/harness/harness-00-the-report-and-nothing-else.scenario";
 
 const gate = "koko e2e: the live suite drives this Mac's desk. Set E2E_LIVE=1 to run it; a relay build never does. --list works without it.";
+/** The four rows the session adds after each completed step, in order. */
+const desk = ["desk.parked-not-visible", "desk.on-some-display", "desk.protected-apps-running", "desk.owner-windows-still"];
+const deskPass = desk.map((n) => [n, "PASS"]);
 
 /** A runner fixture that meets the daily catalogue's display precondition. */
 function setupCatalogue() {
@@ -162,9 +167,11 @@ describe("run", () => {
     expect(json.scenarios[0]?.start).toEqual({ kind: "fresh", why: "koko restarted on an empty state" });
     expect(json.scenarios[0]?.steps.flatMap((st) => st.checks.map((c) => [c.name, c.status]))).toEqual([
       ["harness01.c1 backup-matches-manifest", "PASS"],
+      ...deskPass,
       ["harness01.c2 koko-ready-and-trusted", "PASS"],
       ["harness01.c3 seeded-settings", "PASS"],
       ["harness01.c4 fresh-desk", "PASS"],
+      ...deskPass,
     ]);
     expect(json.leftovers.restoreMismatch).toEqual([]);
     expect(json.teardown.every((l) => l.startsWith("✔"))).toBe(true);
@@ -235,7 +242,7 @@ describe("run", () => {
     const dir = runDir(h.mac);
     const json = JSON.parse(readFileSync(join(dir, "report.json"), "utf8")) as RunReport;
     expect(json.scenarios[0]?.events).toBe("logs/x-01.events.ndjson");
-    expect(json.scenarios[0]?.steps[0]?.checks.map((c) => [c.name, c.status])).toEqual([["x01.c1 logged", "PASS"]]);
+    expect(json.scenarios[0]?.steps[0]?.checks.map((c) => [c.name, c.status])).toEqual([["x01.c1 logged", "PASS"], ...deskPass]);
     const slice = readFileSync(join(dir, "logs", "x-01.events.ndjson"), "utf8");
     expect(slice).toBe(`${envelope("hotkey switchToNumber 3", h.mac.logTimestamp(loggedAt))}\n`);
     expect(readFileSync(join(dir, "report.md"), "utf8")).toContain("Events: [logs/x-01.events.ndjson](logs/x-01.events.ndjson)");
@@ -598,3 +605,128 @@ for (const abort of [false, true]) {
     expect(readFileSync(h.mac.paths.restoreFile, "utf8")).toBe("next run's record");
   });
 }
+
+describe("the desk checks after each completed step", () => {
+  const notes = { id: 900, pid: 950, bundle: "com.apple.Notes" };
+
+  /** A scenario whose authored checks always pass; each step's `run` gets the FakeMac. */
+  function deskScenario(id: string, steps: ((mac: FakeMac, t: T) => void | Promise<void>)[], over: { mayMove?: string[]; gateFails?: boolean; deskOff?: string; backup?: true; judging?: () => void } = {}) {
+    let mac!: FakeMac;
+    const s = scenario({
+      id,
+      title: "Desk",
+      story: "s",
+      catches: "c",
+      tags: [],
+      start: nothing(),
+      mayMove: over.mayMove ?? [],
+      ...(over.deskOff === undefined ? {} : { deskOff: over.deskOff }),
+      ...(over.backup === undefined ? {} : { needs: { backup: over.backup } }),
+      context: () => ({}),
+      steps: steps.map((run, i) => ({
+        text: `step ${i + 1}`,
+        driver: "none" as const,
+        why: "w",
+        run: async (t: T) => run(mac, t),
+        checks: [{ name: `${id.replace("-", "")}.c${i + 1} ok`, expect: "ok", gate: over.gateFails === true, judge: async () => (over.judging?.(), over.gateFails === true ? unsure({ expected: "", actual: "gate", seenBy: "the test" }) : pass({ expected: "", actual: "", seenBy: "the test" })) }],
+      })),
+      never: [],
+      leaves: "l",
+    });
+    return { s, bind: (m: FakeMac) => void (mac = m) };
+  }
+
+  async function runDesk(scenarios: ReturnType<typeof deskScenario>[], reply?: (argv: string[]) => ReturnType<typeof answered> | undefined, prep?: (h: ReturnType<typeof setup>) => void) {
+    const h = setup(new FakeMac(), reply);
+    prep?.(h);
+    requests = h.requests;
+    h.mac.khWindows.push({ ...notes, frame: { x: 40, y: 60, w: 800, h: 500 } });
+    for (const x of scenarios) x.bind(h.mac);
+    h.deps.loadScenarios = async () => scenarios.map((x) => ({ scenario: x.s, file: "d.scenario.ts" }));
+    const code = await main([], { E2E_LIVE: "1" }, h.deps);
+    const json = JSON.parse(readFileSync(join(runDir(h.mac), "report.json"), "utf8")) as RunReport;
+    return { h, code, json };
+  }
+
+  let requests: { cmd: string[] }[] = [];
+  const moveNotes = (dx: number) => (mac: FakeMac) => void (mac.khWindows[0]!.frame = { x: 40 + dx, y: 60, w: 800, h: 500 });
+  const rows = (json: RunReport, scenario = 0) => json.scenarios[scenario]?.steps.map((st) => st.checks.map((c) => [c.name, c.status]));
+
+  test("an unowned window outside mayMove that moves 10 pt fails desk.owner-windows-still while the authored checks pass, and the failure reaches the run", async () => {
+    const { h, code, json } = await runDesk([deskScenario("desk-01", [() => {}, moveNotes(10)])]);
+    expect(rows(json)).toEqual([
+      [["desk01.c1 ok", "PASS"], ...deskPass],
+      [["desk01.c2 ok", "PASS"], ["desk.parked-not-visible", "PASS"], ["desk.on-some-display", "PASS"], ["desk.protected-apps-running", "PASS"], ["desk.owner-windows-still", "FAIL"]],
+    ]);
+    const still = json.scenarios[0]?.steps[1]?.checks.find((c) => c.name === "desk.owner-windows-still");
+    expect(still?.actual).toContain("com.apple.Notes");
+    expect(still?.actual).toContain("window 900");
+    expect(json.scenarios[0]?.status).toBe("FAIL");
+    expect(json.verdict).toBe("FAIL");
+    expect(code).toBe(1);
+    expect(json.teardown.every((l) => l.startsWith("✔"))).toBe(true);
+    // Title-free: the desk reads kh windows without --titles.
+    expect(h.requests.filter((r) => r.cmd[1] === "windows" && r.cmd[2] === "list").every((r) => !r.cmd.includes("--titles"))).toBe(true);
+  });
+
+  test("the same move inside mayMove passes, and a move of exactly 2 pt passes", async () => {
+    const allowed = await runDesk([deskScenario("desk-01", [() => {}, moveNotes(10)], { mayMove: [notes.bundle] })]);
+    expect(allowed.json.scenarios[0]?.status).toBe("PASS");
+    expect(allowed.code).toBe(0);
+    const tiny = await runDesk([deskScenario("desk-01", [() => {}, moveNotes(2)])]);
+    expect(rows(tiny.json)?.[1]).toContainEqual(["desk.owner-windows-still", "PASS"]);
+    expect(tiny.code).toBe(0);
+  });
+
+  test("desk history does not carry across scenarios", async () => {
+    const { json, code } = await runDesk([deskScenario("desk-01", [() => {}]), deskScenario("desk-02", [moveNotes(10)])]);
+    expect(rows(json, 1)).toEqual([[["desk02.c1 ok", "PASS"], ...deskPass]]);
+    expect(code).toBe(0);
+  });
+
+  test("a skipped step takes no desk sample", async () => {
+    const { h, json } = await runDesk([deskScenario("desk-01", [() => {}, () => {}], { gateFails: true })]);
+    expect(json.scenarios[0]?.steps.map((st) => st.status)).toEqual(["CHECK", "SKIP"]);
+    expect(rows(json)?.[1]).toEqual([["desk01.c2 ok", "SKIP"]]);
+    expect(h.requests.filter((r) => r.cmd[1] === "windows" && r.cmd[2] === "list")).toHaveLength(1);
+  });
+
+  test("a reader error gives CHECK rows naming the reader, and the run goes on", async () => {
+    const { json, code } = await runDesk([deskScenario("desk-01", [() => {}]), deskScenario("desk-02", [() => {}])], (a) =>
+      a[1] === "windows" && a[2] === "list" ? answered('{"error":"no window server"}', 1) : undefined);
+    for (const i of [0, 1]) {
+      const checks = json.scenarios[i]?.steps[0]?.checks ?? [];
+      expect(checks.map((c) => [c.name, c.status])).toEqual([[`desk0${i + 1}.c1 ok`, "PASS"], ...desk.map((n) => [n, "CHECK"])]);
+      expect(checks[1]?.seenBy).toBe("kh windows list");
+      expect(checks[1]?.actual).toContain("no window server");
+    }
+    expect(json.verdict).toBe("CHECK");
+    expect(code).toBe(1);
+  });
+
+  test("a stop latched while the authored checks are judged takes no desk sample", async () => {
+    let signal: ((s: "SIGINT" | "SIGTERM") => Promise<void>) | undefined;
+    let mark = 0;
+    const judging = () => { mark = requests.length; void signal?.("SIGINT"); };
+    const { h, json } = await runDesk([deskScenario("desk-01", [() => {}], { judging })], undefined, (h) => { h.deps.installSignals = (cb) => { signal = cb; }; });
+    expect(json.abortReason).toBe("received SIGINT");
+    expect(rows(json)).toEqual([[["desk01.c1 ok", "PASS"]]]);
+    const after = h.requests.slice(mark).map((r) => r.cmd.slice(1).join(" "));
+    expect(after.filter((a) => a === "state" || a.startsWith("windows") || a === "displays")).toEqual([]);
+  });
+
+  test("a scenario with deskOff takes no desk sample, even with koko quit on purpose, and says why once; harness-00 and build-01 are off", async () => {
+    // The requests from step 1's start to step 3's start hold the samples steps 1 and 2 would take.
+    const marks: number[] = [];
+    const quit = (_mac: FakeMac, t: T) => (marks.push(requests.length), t.ports.safety!.freshStart({ launch: false }));
+    const mark = () => void marks.push(requests.length);
+    const { h, code, json } = await runDesk([deskScenario("desk-01", [quit, () => {}, mark], { deskOff: "koko is quit on purpose", backup: true })]);
+    expect(code).toBe(0);
+    expect(rows(json)).toEqual([[["desk01.c1 ok", "PASS"]], [["desk01.c2 ok", "PASS"]], [["desk01.c3 ok", "PASS"]]]);
+    expect(json.scenarios[0]?.steps.map((st) => st.notes)).toEqual([["desk checks off: koko is quit on purpose"], [], []]);
+    const during = h.requests.slice(marks[0], marks[1]).map((r) => r.cmd.slice(1).join(" "));
+    expect(during.filter((a) => a === "state" || a.startsWith("windows") || a === "displays")).toEqual([]);
+    expect(harness00.deskOff).toBeDefined();
+    expect(build01.deskOff).toBeDefined();
+  });
+});

@@ -7,7 +7,8 @@ import type { Clock } from "../core/clock";
 import type { GuardContext } from "../core/guard";
 import { until } from "../core/poll";
 import type { Proc } from "../core/proc";
-import type { Ports, Scenario, T, Verdict } from "../dsl/scenario";
+import { unsure, type Ports, type Scenario, type T, type Verdict } from "../dsl/scenario";
+import { createDesk, deskCheckNames, type DeskInputs } from "../oracles/desk";
 import type { RunReport, ScenarioResult } from "../report/model";
 import { recover } from "./recovery-scope";
 import { RecoveryProgress } from "./recovery-progress";
@@ -60,7 +61,22 @@ export type RunnerHooks = {
   ports: Ports;
   freshStart(): Promise<void>;
   shouldStop(): string | null;
-  afterEachStep(t: T): Promise<{ name: string; verdict: Verdict }[]>;
+  afterEachStep(t: T, s: Scenario): Promise<{ name: string; verdict: Verdict }[]>;
+};
+
+/** What the desk checks read after each completed step (oracles/desk.ts). */
+export type DeskReaders = {
+  /** `koko state`. */
+  state(): Promise<DeskInputs["state"]>;
+  /** `kh displays`. */
+  displays(): Promise<DeskInputs["displays"]>;
+  /** `kh windows list`, without titles. */
+  windows(): Promise<DeskInputs["windows"]>;
+  owned(): Set<number>;
+  /** Herdr and T3 Code as preflight read them, never re-read. */
+  protectedApps(): DeskInputs["protectedApps"];
+  /** `ps -o lstart`. */
+  alive: DeskInputs["alive"];
 };
 
 export type SessionDeps = {
@@ -88,6 +104,8 @@ export type SessionDeps = {
   relaunchApp?: ExecDeps["relaunchApp"];
   chromeTitles?: ExecDeps["chromeTitles"];
   rehome?: ExecDeps["rehome"];
+  /** Without it, a step gets no desk checks. */
+  desk?: DeskReaders;
   /** Called once preflight passed, before anything is changed: the run folder can be made. */
   onStarted?: () => void;
   runScenarios(hooks: RunnerHooks): Promise<ScenarioResult[]>;
@@ -110,6 +128,14 @@ export type SessionOutcome =
     };
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/** A desk reader's failure, named by the reader, so the desk rows say which one could not answer. */
+class DeskReadFailed extends Error {
+  constructor(readonly reader: string, e: unknown) {
+    super(`${reader} failed: ${message(e)}`);
+  }
+}
+const named = <X>(reader: string, p: Promise<X>): Promise<X> => p.catch((e: unknown) => { throw new DeskReadFailed(reader, e); });
 
 export function createSession(d: SessionDeps): {
   run(): Promise<SessionOutcome>;
@@ -222,6 +248,7 @@ export function createSession(d: SessionDeps): {
       }
       if (owner.aborting === null) {
         let fresh = true;
+        let desk: { scenario: string } & ReturnType<typeof createDesk> | null = null;
         const ports: Ports = {
           safety: {
             paths,
@@ -251,9 +278,26 @@ export function createSession(d: SessionDeps): {
             }
             return owner.aborting;
           },
-          async afterEachStep() {
+          async afterEachStep(t, s) {
             fresh = false;
-            return [];
+            // A latched stop wins: the replay must not wait on desk reads.
+            if (guard.abortReason != null || owner.aborting !== null) return [];
+            const r = d.desk;
+            if (r === undefined) return [];
+            // One desk per scenario: an owner window's last frame never carries into the next scenario.
+            if (desk?.scenario !== s.id) {
+              desk = { scenario: s.id, ...createDesk() };
+              if (s.deskOff !== undefined) t.note(`desk checks off: ${s.deskOff}`);
+            }
+            if (s.deskOff !== undefined) return [];
+            try {
+              const [state, displays, windows] = await Promise.all([named("koko state", r.state()), named("kh displays", r.displays()), named("kh windows list", r.windows())]);
+              const alive = (pid: number, lstart: string) => named("ps -o lstart", r.alive(pid, lstart));
+              return await desk.check({ state, displays, windows, owned: r.owned(), mayMove: s.mayMove, protectedApps: r.protectedApps(), alive });
+            } catch (e) {
+              const seenBy = e instanceof DeskReadFailed ? e.reader : "the desk checks";
+              return deskCheckNames.map((name) => ({ name, verdict: unsure({ expected: "the desk readers answer", actual: message(e), seenBy }) }));
+            }
           },
         });
         await boundary("scenarios");

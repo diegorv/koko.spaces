@@ -12,6 +12,7 @@ export default scenario<Ctx>({
   tags: ["harness"],
   start: nothing(),
   mayMove: [],
+  deskOff: "harness-00 is report-only and spawns no process",
   context: () => ({}),
   steps: [
     {

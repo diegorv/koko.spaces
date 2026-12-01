@@ -36,6 +36,14 @@ Targeted checks from `e2e/`: `bun test src/run.test.ts src/dsl/ src/oracles/desk
 - A latched owner/driver stop wins: when `shouldStop` already has a reason, the hook returns no rows.
 - Desk rows use the runner's existing worst-status rule. No new gate or abort.
 
+## Build re-check (at 53b1d367)
+
+The file:line references above still hold (`session.ts:254-257`, `runner.ts:279`, `run.ts:360`). Choices made at build time:
+
+- The session has no kh or registry, so `SessionDeps` gets an optional `desk` reader set (koko state, kh windows, kh displays, owned CG ids, protected apps, alive), wired in `run.ts` from `kokoCli`, `drivers.kh` and `drivers.registry` (protected apps: `registry.startSnapshot` filtered by `protectedBundles`). The session builds the inputs and owns the per-scenario `createDesk()`. No reader set (session-harness) keeps today's empty hook.
+- Opt-out field: `deskOff?: string` (the reason), noted once on the scenario's first completed step. build-01 opts out (no `desk.ts` change); harness-00 opts out.
+- FakeMac gets a default `kh displays` answer, so existing FakeMac runs through main (harness-01 and test scenarios) get passing desk rows instead of CHECK; their exact-row assertions now list the four desk rows.
+
 ## Deferred (not this Issue)
 
 Per-source availability per row, a shared process census, PID/CG reuse handling, launch-restored owner windows, a pre-action baseline before step one (the first step seeds history, as `desk.ts` does today), nil-vs-empty reporting in the native kh reader (`e2e/native/kh/Windows.swift`), and coordination with Issues 11/12. Write a follow-up Issue if a desk run shows these matter.

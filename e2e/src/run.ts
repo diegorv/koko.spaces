@@ -127,7 +127,8 @@ export async function liveRun(o: {
   const { createEvents } = await import("./oracles/events");
   const { recordOwnerDesk, runRehome } = await import("./safety/rehome");
   const { ownerStateLive } = await import("./safety/restore");
-  const { SEED_TEMPLATES } = await import("../scenarios/fixtures");
+  const { rectOf, SEED_TEMPLATES } = await import("../scenarios/fixtures");
+  const { protectedBundles } = await import("./drivers/app-catalog");
   const clock = deps.clock ?? realClock;
   const repoRoot = deps.repoRoot ?? resolve(e2eRoot, "..");
   const paths = pathsOf(deps.home ?? homedir());
@@ -246,6 +247,15 @@ export async function liveRun(o: {
     relaunchApp: (e) => drivers.apps.relaunch(e),
     chromeTitles: () => drivers.apps.chromeTitles(),
     rehome: (record, relaunch) => runRehome({ koko: kokoCli, kh: drivers.kh, clock }, record, relaunch),
+    desk: {
+      state: () => kokoCli.state(),
+      displays: async () => (await drivers.kh.displays()).map((d) => ({ uuid: d.uuid ?? "", cgId: d.cgId ?? 0, main: d.main, name: d.name, frame: rectOf(d.frame), visible: rectOf(d.visible) })),
+      windows: async () => (await drivers.kh.windows()).map((w) => ({ id: w.id, pid: w.pid, bundle: w.bundle, layer: w.layer, onscreen: w.onscreen, frame: rectOf(w.frame) })),
+      owned: () => new Set(drivers.registry.guardFacts().ownedWindows),
+      // registry.start() read these at preflight; the desk compares against that read for the whole run.
+      protectedApps: () => drivers.registry.startSnapshot.filter((a) => protectedBundles.includes(a.bundleId)),
+      alive: async (pid, lstart) => (await drivers.registry.lstartOf(pid)) === lstart,
+    },
     onStarted() {
       runDir = makeRunDir(paths.runs, runId);
       logFile = join(runDir, "logs", "harness.ndjson");

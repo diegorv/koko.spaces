@@ -218,6 +218,18 @@ describe("runner", () => {
     expect(r?.steps[0]?.checks.map((c) => c.name)).toEqual(["x.c1 one", "desk.no-parked-visible"]);
   });
 
+  test("afterEachStep gets the running scenario, and a skipped or cut step never reaches it", async () => {
+    const seen: string[] = [];
+    await run(
+      [
+        def({ id: "x-01", steps: [step("one", [check("x01.c1 a", () => ok())]), step("two", [check("x01.c2 b", () => bad(), { gate: true })]), step("three")] }),
+        def({ id: "x-02", steps: [step("one", [check("x02.c1 a", () => ok())]), step("two", [], async (t) => t.cut("quick"))] }),
+      ],
+      { cuts: new Set(["x-02"]), afterEachStep: async (_t, s) => (seen.push(s.id), []) },
+    );
+    expect(seen).toEqual(["x-01", "x-01", "x-02"]);
+  });
+
   test("a carried start is used only when the predecessor passed and holds passes, otherwise build runs and the start says why", async () => {
     const built: string[] = [];
     const chained = (id: string, holds: () => Verdict) =>

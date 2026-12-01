@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { FakeClock } from "../core/clock";
 import type { GuardContext } from "../core/guard";
+import type { KhDisplay, KhRect } from "../drivers/kh-types";
 import { makeProc, type Proc, type SpawnRequest, type Spawned, type Spawner } from "../core/proc";
 import { envelope } from "../fixtures/events";
 import { mutationLine } from "../fixtures/koko-replies";
@@ -107,8 +108,10 @@ export class FakeMac {
   /** pid → `ps -o lstart=`. */
   readonly processes = new Map<number, string>([[harnessPid, "Tue Nov 24 10:00:00 2026"]]);
   readonly caffeinates: { pid: number; stopped: boolean }[] = [];
-  /** The windows `kh windows list` shows; `kh windows close <id>` removes one. */
-  readonly khWindows: { id: number; pid: number }[] = [];
+  /** The windows `kh windows list` shows, Chrome at 0,0 800 × 600 unless given; `kh windows close <id>` removes one. */
+  readonly khWindows: { id: number; pid: number; bundle?: string; frame?: KhRect }[] = [];
+  /** What `kh displays` answers: the MacBook alone. */
+  khDisplays: KhDisplay[] = [{ cgId: 1, uuid: "MB", main: true, builtIn: true, name: "Built-in Retina Display", frame: { x: 0, y: 0, w: 1470, h: 956 }, visible: { x: 0, y: 33, w: 1470, h: 857 } }];
   /** What `ps -A -o args=` lists, one process per line. */
   psArgs: string[] = [];
   /** Called before each argv is answered, so a test can change the Mac mid-sequence. */
@@ -225,9 +228,10 @@ export class FakeMac {
     if (program?.endsWith("/kh") === true && args[0] === "windows" && args[1] === "list") {
       const at = args.indexOf("--pid");
       const pid = at === -1 ? undefined : Number(args[at + 1]);
-      const windows = this.khWindows.filter((w) => pid === undefined || w.pid === pid).map((w) => ({ ...w, bundle: "com.google.Chrome", layer: 0, onscreen: true, alpha: 1, frame: { x: 0, y: 0, w: 800, h: 600 } }));
+      const windows = this.khWindows.filter((w) => pid === undefined || w.pid === pid).map((w) => ({ bundle: "com.google.Chrome", layer: 0, onscreen: true, alpha: 1, frame: { x: 0, y: 0, w: 800, h: 600 }, ...w }));
       return answered(`${JSON.stringify({ windows })}\n`);
     }
+    if (program?.endsWith("/kh") === true && a === "displays") return answered(`${JSON.stringify({ displays: this.khDisplays })}\n`);
     if (program?.endsWith("/kh") === true && args[0] === "windows" && args[1] === "close") {
       const at = this.khWindows.findIndex((w) => w.id === Number(args[2]));
       if (at !== -1) this.khWindows.splice(at, 1);

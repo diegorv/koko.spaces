@@ -88,6 +88,7 @@ export default scenario<Ctx>({
   start: nothing(),
   // Every catalog bundle: c7 is the stricter check of what moved.
   mayMove: Object.values(catalog).map((r) => r.bundleId),
+  deskOff: "koko is quit on purpose after step 1, so there is no koko state to judge; c7 checks what moved",
   context: () => ({ f0: [] }),
   steps: [
     {
