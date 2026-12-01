@@ -38,7 +38,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 01 | [An app that quits, a window closed just before its quit, and a window lost across a reboot leave a waiting place](issues/01-a-quit-leaves-a-waiting-place.md) | none | done | issue/01-a-quit-leaves-a-waiting-place (96b039ce) | 2026-12-01 |
 | 02 | [A window closed just before its app quits, and a window lost across a reboot, leave a place](issues/02-places-survive-a-close-before-quit-and-a-reboot.md) | 01 | wontfix | | |
 | 03 | [Apps opened before koko come back at koko's launch](issues/03-apps-opened-before-koko-come-back-at-launch.md) | 01, 08 | done | issue/03-apps-opened-before-koko-come-back-at-launch (675c9e21) | 2026-12-01 |
-| 04 | [Windows that reopen while koko runs fill their places](issues/04-windows-that-reopen-while-koko-runs-fill-their-places.md) | 03, 08 | in-progress | | |
+| 04 | [Windows that reopen while koko runs fill their places](issues/04-windows-that-reopen-while-koko-runs-fill-their-places.md) | 03, 08 | done | issue/04-windows-that-reopen-while-koko-runs-fill-their-places (249c97b8) | 2026-12-01 |
 | 05 | [A window that comes back off-screen fills its place, and a torn-off tab never fills](issues/05-strays-and-torn-off-tabs.md) | 04, 06, 10 | todo | | |
 | 06 | [A window that fills a place and vanishes during its app's start gives the place back](issues/06-a-filled-window-that-vanishes-during-startup-gives-its-place-back.md) | 04 | todo | | |
 | 07 | [A workspace with waiting places stays reserved through display changes, saves and rules](issues/07-a-workspace-with-waiting-places-is-kept.md) | 04, 10 | todo | | |
@@ -58,3 +58,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-01 12:20 — 03 — start — launched by /relay-lite:run — cfcae549
 - 2026-12-01 12:58 — 03 — deliver — Review round 1 (claude, .scratch/apps-come-back/work/03/review.md): APPROVED with 2 minor findings. This fix round fixed one finding and rejected the other. - Finding 2 (fixed): the two reboot tests in Tests/KokoCoreTests/RelaunchTests.swift only checked a prefix of the effects, their count and the… — 675c9e21
 - 2026-12-01 12:58 — 04 — start — launched by /relay-lite:run — 675c9e21
+- 2026-12-01 13:44 — 04 — deliver — Review round 1 (claude, .scratch/apps-come-back/work/04/review.md): APPROVED with one minor finding and one nit. Both are fixed. 1. minor, fixed: FillWhileRunningTests now has "a window filled into an accordion zone takes the last edge, restored once". In it, Chrome and Notes share vertical zone 1 … — 249c97b8
