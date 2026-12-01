@@ -4,9 +4,8 @@
 
 **Blocked by:** None (can start immediately).
 
-Status: needs-triage
+Status: ready-for-agent
 Priority: High — impact and prerequisites described below.
-Draft: pending the to-tickets breakdown review.
 
 ## Problem and evidence
 
@@ -24,3 +23,4 @@ A failed process inventory is treated as empty even when the independent native 
 ## Comments
 
 - 2026-12-01: Audited at 8a893529923ce3ef7d343f73a1893a4cae272249. Reproduction uses synthetic inputs or temporary files. No product fix or live E2E was performed.
+- 2026-12-01: Owner approved the fourteen-ticket breakdown and publication in the conversation ("Publicar os 14 tickets").

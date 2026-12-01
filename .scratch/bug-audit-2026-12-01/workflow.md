@@ -6,7 +6,7 @@
 4. Reproduce with real reducer/Engine/file/driver seams and synthetic inputs; use negative controls where available.
 5. Challenge destructive findings independently and retain exact environmental prerequisites.
 6. Draft one complete behavior fix per ticket with acceptance criteria, E2E coverage where relevant, and real blocking edges only.
-7. Apply the invoked to-tickets breakdown review, then publish approved local tickets. No product implementation or live E2E is included.
+7. The owner approved the to-tickets breakdown; all 14 local tickets were published as ready-for-agent. No product implementation or live E2E is included.
 
 ## Coverage
 

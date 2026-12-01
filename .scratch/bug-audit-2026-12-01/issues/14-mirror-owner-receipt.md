@@ -4,9 +4,8 @@
 
 **Blocked by:** None (can start immediately).
 
-Status: needs-triage
+Status: ready-for-agent
 Priority: High — impact and prerequisites described below.
-Draft: pending the to-tickets breakdown review.
 
 ## Problem and evidence
 
@@ -25,6 +24,9 @@ E2E: quick, koko-01
 
 Use the supported offline regression, not the earlier online-edit exploratory fixture.
 
+**Current E2E gap:** koko-01 exist in the catalogue but have no scenario implementation at the audited revision. The required selection is a future acceptance gate, not a command that passes today. Complete the relevant coverage or obtain the documented owner manual sign-off before resolving this ticket; the isolated regression supports implementation now.
+
 ## Comments
 
 - 2026-12-01: Audited at 8a893529923ce3ef7d343f73a1893a4cae272249. Reproduction uses synthetic inputs or temporary files. No product fix or live E2E was performed.
+- 2026-12-01: Owner approved the fourteen-ticket breakdown and publication in the conversation ("Publicar os 14 tickets").

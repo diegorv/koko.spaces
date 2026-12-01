@@ -36,3 +36,7 @@ The coordinator reran the seven non-Swift-runner probes and the supported mirror
 ## Reproduction artifacts
 
 Run `python3 .scratch/bug-audit-2026-12-01/work/reproduce.py swift` for the retained Swift fixtures, or `.../reproduce.py hermetic` for the CLI/harness/launch probes. The script stages files under the original temporary path so relative imports keep working; it refuses to replace an unrelated fixture and removes only the temporary Swift test-target copies it created. Standalone settings/mirror compilation commands are in the settings evidence report. These regressions are expected to fail until fixed. No live E2E command is part of this runner.
+
+## E2E selection audit
+
+The coordinator ran `--issue <absolute ticket path> --list` for all ten desk tickets, without touching the desk. Tickets 02, 03 and 06 resolve. The remaining seven correctly refuse a requested explicit catalogue row that has no implementation: 01/07/14 (`koko-01`), 04 (`presets-03`, and `displays-02` also absent), 05 (`apps-01`), 08 (`settings-01`) and 13 (`day-05`). Each ticket states this gap; no live sign-off or runnable full E2E coverage is claimed. These are catalogue commitments for eventual acceptance, not blockers to the isolated product correction. Existing tests and the audit regressions remain valid independently.
