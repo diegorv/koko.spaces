@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-human
+**Status:** resolved
 
 ## Rules for every experiment
 
@@ -92,3 +92,5 @@ E7 runs if E1 or E3 puts option 2 in doubt. It is cheap enough to run anyway.
   - **E6: run in arrangement A** (the owner moved the MacBook below the AW2724HF; logs `e6-20261201-183000.log` and `e6-20261201-183100.log`). The ring keeps its frame across the display edge at the normal level: AppKit (325, -3, 566, 406), and the CG list gives the same bounds, so its outer 3 pt reach the MacBook, where they lie under the MacBook's menu bar and do not show. The child window and the sheet behave as in E1 (the ring lands above T's group). probe-T activated from the Dock: as in E2, the order at +50 ms holds by +100 ms. The click inside T could not be done (after the sheet step T sat behind Herdr), and ⌘Tab did not reach probe-T in two tries, so those two are not measured on the second display. **Decision:** same result as on one display; the spec's multi-display line can say "hand-checked in arrangement A" for the ordering and the frame, not for ⌘Tab.
   - **Owner's usage:** three Desktops exist (macOS Spaces), and ⌃→ does not switch them on this Mac. Stage Manager, the window screenshot picker and zone padding 0: not recorded.
   - **Plan change, still to do before Issue 03 starts:** amend `../spec.md` and Issues 02, 03 and 04 for option 3 (order below the window, ring fully outside, so the e2e rule's outset becomes the full border width), no `joinAllSpaces`, the gone-target guard and the delayed second order. Issue 05's draft uses option 2 and needs the same switch before the owner tries it.
+
+- Closed after the session: the outcomes above chose option 3, no `joinAllSpaces`, the gone-target guard and a delayed second order after an activation; `../spec.md` and Issues 01 to 04 were amended for them, starting from the merged draft (Issue 05, e908484b). Left open and carried into the Issues: E8 with koko's real activation (Issue 03 re-orders after it regardless), Stage Manager, scrolling inside the target, and flicker judged by eye.
