@@ -28,7 +28,7 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
 
 5. **Keys go only where you mean them.** Before pressing any key, click the window it is for and see that it has the keyboard. On 2026-11-23 a stray ⌃⌥⌘F2 snapped the owner's Chrome.
 6. **Arrangement A** unless a check says otherwise: the MacBook Air main, the AW2724HF above at (-242,-1080) ([MVP 03 scope](decisions/mvp-03-scope.md)). Arrangement B is the AW2724HF main at (0,0) with the MacBook below at (242,1080). Put the displays back in A at the end.
-7. **Reading the desk.** `koko state` (schema 8) prints the displays with `frame` and `visibleFrame`, and every window's `key`, workspace and placement ([koko state](spec/koko-state.md)). A membership snapshot:
+7. **Reading the desk.** `koko state` (schema 11) prints the displays with `frame` and `visibleFrame`, and every window's `key`, workspace and placement ([koko state](spec/koko-state.md)). A membership snapshot:
 
    ```sh
    koko state | jq -S '[.workspaces[] | {number, name, windows: [.windows[].key]}]' > "$B/<name>.json"
@@ -723,7 +723,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 
 **Why by hand:** the SwiftUI page has no unit test; the tests stop at the model and at the requests the Engine answers ([settings-ux-redesign spec, Testing](../.scratch/settings-ux-redesign/spec.md#testing)). This can also be driven with `agent-desktop` (`agent-desktop snapshot --app koko.spaces`).
 
-**Points here:** [settings-ux-redesign Issue 05](../.scratch/settings-ux-redesign/issues/05-the-workspaces-page-takes-over-the-apps-page.md) (renaming, renumbering, a rule's switch and its removal); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window).
+**Points here:** [settings-ux-redesign Issue 05](../.scratch/settings-ux-redesign/issues/05-the-workspaces-page-takes-over-the-apps-page.md) (renaming, renumbering, a rule's switch and its removal); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window); [apps-come-back Issue 08](../.scratch/apps-come-back/issues/08-koko-state-and-settings-show-waiting-places.md) (step 10, "N waiting" and `koko state`'s `waiting`).
 
 **Setup:** arrangement A with a profile active, and at least three workspaces, one of them hidden (`koko state`). Note the hidden workspace's id `<id>`, number N (2 to 8) and name, and the app rules with `koko rules`. No workspace has the number N+1, or note the one that has it. No rule names `com.apple.TextEdit`.
 
@@ -738,6 +738,7 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 7. Click TextEdit's remove button, read the alert and click Cancel; click it again and click Remove. Run `koko rules`.
 8. Clear the "Name" field and press Return. Then type the name noted in Setup and press Return.
 9. Click "Arrange on Screen…" on the hidden workspace's detail; then pick a shown workspace's box and click it. Leave build mode with ⌃⌥⌘M.
+10. Open TextEdit with a new document (an app the check launched, rule 1). Find its window's key in `koko state` and run `koko send id:<id> --window <key>`. Click TextEdit and quit it with ⌘Q. Within 10 min, pick the hidden workspace's box and read its detail, and run `koko state`. After 10 min, move any window (a window event), then read the detail and `koko state` again.
 
 **Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
 
@@ -749,7 +750,8 @@ Matching windows across a reboot by fingerprint is not built ([real-e2e spec, Ou
 - In step 7 the alert reads "Remove the rule for TextEdit?" and "Its new windows open where they appear. Windows already open stay where they are."; Cancel keeps the rule. After Remove the rule is gone from the page and from `koko rules`.
 - In step 8 the blank name shows "rename needs a name" in red under the field and changes nothing; then the noted name is back.
 - In step 9 "Arrange on Screen…" is disabled with the help text "Show this workspace on a display to arrange it."; on the shown workspace it enters build mode on the display showing it.
+- In step 10, within 10 min, the hidden workspace's detail shows a TextEdit row that reads "1 waiting" and no window count, and `koko state` lists `{"app": "TextEdit", "bundleId": "com.apple.TextEdit", "title": …}` in that workspace's `waiting`. After 10 min and the window event, the row and the entry are gone.
 
-**Record:** each step's result, with the `koko state`, `koko rules` and `settings.json` lines read, in the Comments of settings-ux-redesign Issue 05.
+**Record:** each step's result, with the `koko state`, `koko rules` and `settings.json` lines read, in the Comments of settings-ux-redesign Issue 05. Step 10's result, with the hidden workspace's `waiting` from `koko state` before and after the 10 min, in the Comments of apps-come-back Issue 08.
 
 **Last done:** not recorded.

@@ -157,7 +157,7 @@ struct ReadModelTests {
                   "pid" : null,
                   "ready" : true,
                   "revision" : null,
-                  "schemaVersion" : 10,
+                  "schemaVersion" : 11,
                   "showingAll" : false,
                   "source" : "file",
                   "trust" : null,
@@ -198,6 +198,9 @@ struct ReadModelTests {
                             }
                           ]
                         }
+                      ],
+                      "waiting" : [
+
                       ],
                       "windows" : [
                         {
@@ -284,6 +287,9 @@ struct ReadModelTests {
                           ]
                         }
                       ],
+                      "waiting" : [
+
+                      ],
                       "windows" : [
 
                       ],
@@ -327,6 +333,9 @@ struct ReadModelTests {
                             }
                           ]
                         }
+                      ],
+                      "waiting" : [
+
                       ],
                       "windows" : [
                         {
@@ -397,7 +406,7 @@ struct ReadModelTests {
                   "pid" : null,
                   "ready" : false,
                   "revision" : null,
-                  "schemaVersion" : 10,
+                  "schemaVersion" : 11,
                   "showingAll" : false,
                   "source" : "file",
                   "trust" : null,
@@ -558,7 +567,7 @@ struct ReadModelTests {
                   "pid" : 68444,
                   "ready" : true,
                   "revision" : "68444:13",
-                  "schemaVersion" : 10,
+                  "schemaVersion" : 11,
                   "showingAll" : false,
                   "source" : "live",
                   "trust" : "trusted",
@@ -598,6 +607,9 @@ struct ReadModelTests {
                             }
                           ]
                         }
+                      ],
+                      "waiting" : [
+
                       ],
                       "windows" : [
                         {
@@ -658,6 +670,9 @@ struct ReadModelTests {
 
                           ]
                         }
+                      ],
+                      "waiting" : [
+
                       ],
                       "windows" : [
 
@@ -732,7 +747,7 @@ struct ReadModelTests {
                   "pid" : null,
                   "ready" : true,
                   "revision" : null,
-                  "schemaVersion" : 10,
+                  "schemaVersion" : 11,
                   "showingAll" : true,
                   "source" : "file",
                   "trust" : null,
@@ -790,6 +805,9 @@ struct ReadModelTests {
                             }
                           ]
                         }
+                      ],
+                      "waiting" : [
+
                       ],
                       "windows" : [
                         {
@@ -1169,5 +1187,81 @@ struct ReadModelTests {
         #expect(ReadModel.revisionKey(of: added).changedParts(since: key) == ["workspaces"])
         #expect(key.changedParts(since: ReadModel.revisionKey(of: added)) == ["workspaces"])
         #expect(ReadModel.revisionKey(of: showingAll).changedParts(since: key) == ["showingAll"])
+    }
+
+    // MARK: Waiting places
+
+    /// `state` with a fourth, untitled window of an app with no name in
+    /// "Code"; then that window and Terminal's leave waiting places, in
+    /// that order, and Notes's window a provisional one: "Code" has no
+    /// window left.
+    private func withPlaces(validUntil: Duration = .seconds(600)) -> WorkspaceState {
+        var state = state
+        let unnamed = tracked(
+            4, app: "org.example.Unnamed", title: nil,
+            visibility: .shown(frame: Frame(x: 0, y: 40, width: 600, height: 400)),
+            display: main.id)
+        state.windows[unnamed.key] = unnamed
+        let (id, added) = member(4, app: "org.example.Unnamed", window: 4)
+        state.workspaces[0].members[id] = added
+        state.capturePlace(of: WindowKey(rawValue: 4), as: .waiting(validUntil: validUntil))
+        state.capturePlace(of: WindowKey(rawValue: 3), as: .waiting(validUntil: validUntil))
+        state.capturePlace(of: WindowKey(rawValue: 1), as: .provisional(closedAt: .seconds(0)))
+        return state
+    }
+
+    @Test func `a workspace lists its waiting places in member-id order with every key, and no provisional place`()
+        throws
+    {
+        let state = withPlaces()
+        expectInvariantsHold(state)
+
+        let model = ReadModel(state: state, appName: appName)
+
+        #expect(model.schemaVersion == 11)
+        let code = model.workspaces[0]
+        #expect(code.windows == [])
+        #expect(code.waiting.map(\.bundleId) == ["com.apple.Terminal", "org.example.Unnamed"])
+        #expect(code.waiting.map(\.app) == ["Terminal", nil])
+        #expect(code.waiting.map(\.title) == ["~ — zsh", nil])
+        let json = try JSONSerialization.jsonObject(with: model.encoded()) as? [String: Any]
+        let workspaces = try #require(json?["workspaces"] as? [[String: Any]])
+        let waiting = try #require(workspaces[0]["waiting"] as? [[String: Any]])
+        #expect(waiting.map { Set($0.keys) } == [["app", "bundleId", "title"], ["app", "bundleId", "title"]])
+        #expect(waiting[1]["app"] is NSNull)
+        #expect(waiting[1]["title"] is NSNull)
+        #expect(workspaces.dropFirst().map { ($0["waiting"] as? [Any])?.count } == [0, 0])
+    }
+
+    @Test
+    func `a place that appears or goes changes the revision and names the workspace's waiting, a retitle neither`() {
+        let places = withPlaces()
+        let key = ReadModel.revisionKey(of: places)
+        var gone = places
+        gone.waitingPlaces.removeAll { $0.member == MemberID(rawValue: 3) }
+        let goneKey = ReadModel.revisionKey(of: gone)
+        var retitled = places
+        for index in retitled.waitingPlaces.indices { retitled.waitingPlaces[index].title = "Renamed" }
+
+        #expect(key.workspaces[0].waiting.allSatisfy { $0.app == nil && $0.title == nil })
+        #expect(goneKey != key)
+        #expect(goneKey.changedParts(since: key) == ["workspace:id:1.waiting"])
+        #expect(key.changedParts(since: goneKey) == ["workspace:id:1.waiting"])
+        #expect(ReadModel.revisionKey(of: retitled) == key)
+        #expect(ReadModel.revisionKey(of: retitled).changedParts(since: key) == [])
+    }
+
+    /// The places' validity is transient, so a state read from the file
+    /// has none, and nothing filters its places.
+    @Test func `from the file the places are listed as they are, one past its validity included`() throws {
+        let places = withPlaces(validUntil: .zero)
+        let decoded = try RuntimeStateCodec.decode(RuntimeStateCodec.encode(places))
+
+        let model = ReadModel(state: decoded, appName: appName)
+
+        #expect(model.source == .file)
+        #expect(decoded.placeClock == PlaceClock())
+        #expect(model.workspaces[0].waiting.map(\.bundleId) == ["com.apple.Terminal", "org.example.Unnamed"])
+        #expect(model.workspaces[0].waiting == ReadModel(state: places, appName: appName).workspaces[0].waiting)
     }
 }

@@ -105,26 +105,28 @@ package struct SettingsWindowModel: Equatable, Sendable {
         }
     }
 
-    /// One app's windows in a workspace on the Workspaces page.
+    /// One app's windows and waiting places in a workspace on the
+    /// Workspaces page.
     package struct WindowsItem: Hashable, Sendable {
         package let app: BundleID
         /// The name macOS shows for the app, else its bundle id.
         package let name: String
+        /// The app's members in the workspace.
         package let count: Int
-        /// How many of them are missing: their app closed (`Member.window` nil).
-        package let missing: Int
+        /// The app's waiting places in the workspace, provisional ones left out.
+        package let waiting: Int
 
-        package init(app: BundleID, name: String, count: Int, missing: Int) {
+        package init(app: BundleID, name: String, count: Int, waiting: Int) {
             self.app = app
             self.name = name
             self.count = count
-            self.missing = missing
+            self.waiting = waiting
         }
 
-        /// "1 window", "2 windows".
-        package var countTitle: String { count == 1 ? "1 window" : "\(count) windows" }
-        /// "1 missing"; nil when none is.
-        package var missingTitle: String? { missing == 0 ? nil : "\(missing) missing" }
+        /// "1 window", "2 windows"; nil for a row with only waiting places.
+        package var countTitle: String? { count == 0 ? nil : count == 1 ? "1 window" : "\(count) windows" }
+        /// "1 waiting", "2 waiting"; nil with none.
+        package var waitingTitle: String? { waiting == 0 ? nil : "\(waiting) waiting" }
     }
 
     /// One variant of a workspace on the Workspaces page, listed, not managed.
@@ -717,10 +719,14 @@ package struct SettingsWindowModel: Equatable, Sendable {
                     number: number, preferredSlot: slot, slots: [nil] + (preferable + unknown).map(Optional.some),
                     disabledReason: profile == nil ? Self.noActivePreferenceReason : nil)
             }
-            let windows = Dictionary(grouping: workspace.members.values, by: \.app).map { app, members in
+            let members = Dictionary(grouping: workspace.members.values, by: \.app)
+            let places = Dictionary(
+                grouping: state.waitingPlaces.filter { $0.workspace == workspace.id && !$0.isProvisional },
+                by: \.bundleID)
+            let windows = Set(members.keys).union(places.keys).map { app in
                 WindowsItem(
-                    app: app, name: appNames[app] ?? app.rawValue, count: members.count,
-                    missing: members.count { $0.window == nil })
+                    app: app, name: appNames[app] ?? app.rawValue, count: members[app]?.count ?? 0,
+                    waiting: places[app]?.count ?? 0)
             }
             return WorkspaceItem(
                 id: workspace.id, name: workspace.name, number: workspace.number, display: display,

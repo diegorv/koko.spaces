@@ -29,7 +29,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -42,17 +42,19 @@
 - No `E2E:` line: nothing moves on the desk. build01.c2 reads the schema, and the next live run checks the harness change.
 - Must NOT include: `Member.window` changes (09), the HUD, any fill.
 
-- [ ] Test first (ReadModelTests): a workspace with two waiting places and one provisional place lists two `waiting` entries in member-id order, each with `app`, `bundleId` and `title`, and `app` is `null` when `appName` gives none. A workspace with no place has `"waiting" : []`. `schemaVersion` is 11.
-- [ ] Test first: a place that appears or goes adds `workspace:id:<id>.waiting` to `changedParts` and changes the revision key. A change to a place's title alone changes neither.
-- [ ] Test first: a read model with no live inputs (`source: "file"`) lists the places as they are, one past its validity included.
-- [ ] The exact-JSON tests in ReadModelTests write schema 11 and `waiting`, and the e2e fixtures copied from them match them.
-- [ ] Test first (SettingsWindowModelTests): an app with one window and two waiting places in a workspace shows one row with "1 window" and "2 waiting". An app with only places shows "N waiting" alone, under its app name. A provisional place adds nothing. A workspace with only places has rows, so it does not read "No windows". No row says "missing".
-- [ ] The e2e oracle reads schema 11 and `waiting`, and an oracle test shows that a workspace without `waiting` is a `ContractDrift`. Every fixture, testdata file and fake reads schema 11 with `waiting`, build01.c2 checks 11, and `cd e2e && bun test && bun run typecheck` passes.
-- [ ] Docs updated: `koko-state.md` (`:13`, `:23`, `:25`, `:81`, the file case, the Evidence), `menu-bar-and-login.md:114`, `bar-bridge.md:186`, `cli.md:828`, the glossary's **Read model**, and `manual-checks.md` §22 and rule 7.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first (ReadModelTests): a workspace with two waiting places and one provisional place lists two `waiting` entries in member-id order, each with `app`, `bundleId` and `title`, and `app` is `null` when `appName` gives none. A workspace with no place has `"waiting" : []`. `schemaVersion` is 11.
+- [x] Test first: a place that appears or goes adds `workspace:id:<id>.waiting` to `changedParts` and changes the revision key. A change to a place's title alone changes neither.
+- [x] Test first: a read model with no live inputs (`source: "file"`) lists the places as they are, one past its validity included.
+- [x] The exact-JSON tests in ReadModelTests write schema 11 and `waiting`, and the e2e fixtures copied from them match them.
+- [x] Test first (SettingsWindowModelTests): an app with one window and two waiting places in a workspace shows one row with "1 window" and "2 waiting". An app with only places shows "N waiting" alone, under its app name. A provisional place adds nothing. A workspace with only places has rows, so it does not read "No windows". No row says "missing".
+- [x] The e2e oracle reads schema 11 and `waiting`, and an oracle test shows that a workspace without `waiting` is a `ContractDrift`. Every fixture, testdata file and fake reads schema 11 with `waiting`, build01.c2 checks 11, and `cd e2e && bun test && bun run typecheck` passes.
+- [x] Docs updated: `koko-state.md` (`:13`, `:23`, `:25`, `:81`, the file case, the Evidence), `menu-bar-and-login.md:114`, `bar-bridge.md:186`, `cli.md:828`, the glossary's **Read model**, and `manual-checks.md` §22 and rule 7.
+- [x] The typecheck check and the full suite pass.
 
 ## Manual checks
 
 - `docs/manual-checks.md` §22, the new step: open TextEdit with a new document (an app the check launched, per rule 1), send its window to the hidden workspace with `koko send id:<id> --window <key>`, then quit TextEdit with ⌘Q. Within 10 min the hidden workspace's detail on the Workspaces page shows a TextEdit row that reads "1 waiting" and no window count, and `koko state` lists `{"app": "TextEdit", "bundleId": "com.apple.TextEdit", "title": …}` in that workspace's `waiting`. After 10 min and any window event, the row and the entry are gone.
 
 ## Comments
+
+- 2026-12-01, branch `issue/08-koko-state-and-settings-show-waiting-places`: docs: re-check Issue 08 discovery against main; feat: koko state lists each workspace's waiting places at schema 11; style: wrap the read model's waiting-place tests; feat: the Workspaces page shows N waiting per app in place of missing; test: the e2e oracle and its fixtures read koko state at schema 11 with waiting; docs: koko state's waiting and the Workspaces page's N waiting; docs: review Issue 08; docs: fake desk header names the schema-11 read model; docs: leave the fake desk header nit for later. Deliver: Review round 1: APPROVED (.scratch/apps-come-back/work/08/review.md, by claude), no blocker, major or minor findings. Nothing was fixed. I tried a comment-only fix for nit 3 (the e2e/src/safety/fake-desk.ts header). relay after-review counted it as code, so I undid it rather than trigger a re-review. The three nits are recorded under "## Resolution" in the review file. - not fixed (nit): Sources/KokoCore/ReadModel/ReadModel.swift:446 — the reflowed `revisionKey` doc comment breaks after "It" and leaves a short line ("rebinds a window id moves the revision. It" / "never looks up an app name, ..."). Fix: rewrap the paragraph. - not fixed (nit): e2e/src/oracles/state.test.ts:26 — the test this branch edits to assert `schemaVersion` 11 is still named "the live fixture parses to schema 9 ..."; the name was already stale before the change. Fix: say "schema 11" in the name, or drop the version from it. - not fixed (nit): e2e/src/safety/fake-desk.ts:2 — the header still says "schema-7 read model" while the fake now writes schema 11 (pre-existing, noted by the build report). Fix: say "schema-11", or drop the number. These nits are not tracked further. Checks: relay after-review returned [] (exit 0). No targeted tests ran because no file outside .scratch/ changed after the review. Tests: exit=0 at fd73fc59 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/apps-come-back/08-deliver.log). Reviews: round 1: APPROVED (.scratch/apps-come-back/work/08/review.md, by claude).

@@ -563,8 +563,9 @@ struct SettingsWindowModelTests {
 
     /// The owner's desk on fixture A with `home` active: workspaces 1 to 5,
     /// 2 on the AW2724HF (`Alienware`), which is focused, and 5 on the
-    /// MacBook. Workspace 2 has two GitHub Desktop windows, one of them
-    /// missing, and a Herdr window, and a second variant, the active one.
+    /// MacBook. Workspace 2 has a GitHub Desktop window, a waiting place of
+    /// GitHub Desktop and a Herdr window, and a second variant, the active
+    /// one.
     private func homeDesk() throws -> WorkspaceState {
         var state = Fixtures.launchedState(displays: Self.named(Fixtures.arrangementA))
         state.displayProfiles = [home]
@@ -579,13 +580,24 @@ struct SettingsWindowModelTests {
         state.workspaces[two].members = [
             MemberID(rawValue: 1): Member(
                 id: MemberID(rawValue: 1), app: githubDesktop, window: WindowKey(rawValue: 1), fingerprint: nil),
-            MemberID(rawValue: 2): Member(id: MemberID(rawValue: 2), app: githubDesktop, window: nil, fingerprint: nil),
             MemberID(rawValue: 3): Member(
                 id: MemberID(rawValue: 3), app: herdr, window: WindowKey(rawValue: 3), fingerprint: nil),
         ]
+        state.waitingPlaces = [place(2, app: githubDesktop, workspace: state.workspaces[two].id)]
         state.workspaces[two].variants.append(Variant(name: "Stacked", arrangements: [:]))
         state.workspaces[two].activeVariant = 1
         return state
+    }
+
+    /// A place of `app`'s window `member` in `workspace`, waiting unless
+    /// `provisional`.
+    private func place(_ member: Int, app: BundleID, workspace: WorkspaceID, provisional: Bool = false)
+        -> WaitingPlace
+    {
+        WaitingPlace(
+            member: MemberID(rawValue: member), bundleID: app, workspace: workspace, pid: 700, processStart: 1,
+            frame: Frame(x: 0, y: 0, width: 800, height: 600), display: Fixtures.macBookID, title: nil,
+            isProvisional: provisional)
     }
 
     /// The model of `state` with `rules` and `home` active, as the Settings
@@ -673,18 +685,51 @@ struct SettingsWindowModelTests {
         #expect(three.variants == [SettingsWindowModel.VariantItem(name: "Variant 1", isDefault: true, isActive: true)])
     }
 
-    @Test func `a workspace's windows are listed by app with their count, a missing one marked`() throws {
+    @Test func `a workspace's windows are listed by app with their count, and its waiting places by app beside them`()
+        throws
+    {
         let model = deskModel(try homeDesk())
         let two = try #require(model.workspaceItems.first { $0.number == 2 })
 
         #expect(
             two.windows == [
-                SettingsWindowModel.WindowsItem(app: githubDesktop, name: "GitHub Desktop", count: 2, missing: 1),
-                SettingsWindowModel.WindowsItem(app: herdr, name: "Herdr", count: 1, missing: 0),
+                SettingsWindowModel.WindowsItem(app: githubDesktop, name: "GitHub Desktop", count: 1, waiting: 1),
+                SettingsWindowModel.WindowsItem(app: herdr, name: "Herdr", count: 1, waiting: 0),
             ])
-        #expect(two.windows.map(\.countTitle) == ["2 windows", "1 window"])
-        #expect(two.windows.map(\.missingTitle) == ["1 missing", nil])
+        #expect(two.windows.map(\.countTitle) == ["1 window", "1 window"])
+        #expect(two.windows.map(\.waitingTitle) == ["1 waiting", nil])
         #expect(model.workspaceItems.first { $0.number == 3 }?.windows == [])
+    }
+
+    /// Workspace 2 gets a second GitHub Desktop place and a provisional
+    /// Herdr place; workspace 3, with no member, a Herdr place.
+    @Test func `a window and places read both, places alone read N waiting, a provisional place adds nothing`()
+        throws
+    {
+        var state = try homeDesk()
+        let two = try #require(state.workspaces.first { $0.number == 2 }?.id)
+        let three = try #require(state.workspaces.first { $0.number == 3 }?.id)
+        state.waitingPlaces += [
+            place(4, app: githubDesktop, workspace: two), place(5, app: herdr, workspace: two, provisional: true),
+            place(6, app: herdr, workspace: three),
+        ]
+
+        let model = deskModel(state)
+
+        let twoItem = try #require(model.workspaceItems.first { $0.id == two })
+        #expect(
+            twoItem.windows == [
+                SettingsWindowModel.WindowsItem(app: githubDesktop, name: "GitHub Desktop", count: 1, waiting: 2),
+                SettingsWindowModel.WindowsItem(app: herdr, name: "Herdr", count: 1, waiting: 0),
+            ])
+        #expect(twoItem.windows.map(\.countTitle) == ["1 window", "1 window"])
+        #expect(twoItem.windows.map(\.waitingTitle) == ["2 waiting", nil])
+        let threeItem = try #require(model.workspaceItems.first { $0.id == three })
+        #expect(threeItem.windows == [SettingsWindowModel.WindowsItem(app: herdr, name: "Herdr", count: 0, waiting: 1)])
+        #expect(threeItem.windows.map(\.countTitle) == [nil])
+        #expect(threeItem.windows.map(\.waitingTitle) == ["1 waiting"])
+        let titles = model.workspaceItems.flatMap(\.windows).flatMap { [$0.countTitle, $0.waitingTitle] }
+        #expect(!titles.compactMap { $0 }.contains { $0.contains("missing") })
     }
 
     @Test func `the number reads with the switch hotkey, and an unnumbered workspace says it is reached from the menu`()

@@ -180,12 +180,14 @@ struct WorkspacesPageView: View {
                     appIcon(windows.app)
                     Text(windows.name)
                     Spacer()
-                    if let missing = windows.missingTitle {
-                        Text(missing)
+                    if let waiting = windows.waitingTitle {
+                        Text(waiting)
                             .foregroundStyle(.orange)
                     }
-                    Text(windows.countTitle)
-                        .foregroundStyle(.secondary)
+                    if let count = windows.countTitle {
+                        Text(count)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
         }

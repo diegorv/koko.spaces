@@ -63,7 +63,7 @@ export const liveArrangementA: SwiftFixture = {
   "pid" : 68444,
   "ready" : true,
   "revision" : "68444:13",
-  "schemaVersion" : 10,
+  "schemaVersion" : 11,
   "showingAll" : false,
   "source" : "live",
   "trust" : "trusted",
@@ -103,6 +103,9 @@ export const liveArrangementA: SwiftFixture = {
             }
           ]
         }
+      ],
+      "waiting" : [
+
       ],
       "windows" : [
         {
@@ -163,6 +166,9 @@ export const liveArrangementA: SwiftFixture = {
 
           ]
         }
+      ],
+      "waiting" : [
+
       ],
       "windows" : [
 
@@ -230,7 +236,7 @@ export const twoDisplays: SwiftFixture = {
   "pid" : null,
   "ready" : true,
   "revision" : null,
-  "schemaVersion" : 10,
+  "schemaVersion" : 11,
   "showingAll" : false,
   "source" : "file",
   "trust" : null,
@@ -271,6 +277,9 @@ export const twoDisplays: SwiftFixture = {
             }
           ]
         }
+      ],
+      "waiting" : [
+
       ],
       "windows" : [
         {
@@ -357,6 +366,9 @@ export const twoDisplays: SwiftFixture = {
           ]
         }
       ],
+      "waiting" : [
+
+      ],
       "windows" : [
 
       ],
@@ -400,6 +412,9 @@ export const twoDisplays: SwiftFixture = {
             }
           ]
         }
+      ],
+      "waiting" : [
+
       ],
       "windows" : [
         {
@@ -471,7 +486,7 @@ export const showAll: SwiftFixture = {
   "pid" : null,
   "ready" : true,
   "revision" : null,
-  "schemaVersion" : 10,
+  "schemaVersion" : 11,
   "showingAll" : true,
   "source" : "file",
   "trust" : null,
@@ -529,6 +544,9 @@ export const showAll: SwiftFixture = {
             }
           ]
         }
+      ],
+      "waiting" : [
+
       ],
       "windows" : [
         {

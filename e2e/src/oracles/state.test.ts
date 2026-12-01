@@ -25,7 +25,7 @@ function driftOf(text: string): string {
 describe("oracles/state", () => {
   test("the live fixture parses to schema 9 with source, revision, focused display, workspace numbers, window keys, window ids, pids, visibility and zone numbers", () => {
     const s = parseState(liveArrangementA.text);
-    expect(s.schemaVersion).toBe(10);
+    expect(s.schemaVersion).toBe(11);
     expect(s.source).toBe("live");
     expect(s.revision).toBe("68444:13");
     expect(s.pid).toBe(68444);
@@ -45,6 +45,14 @@ describe("oracles/state", () => {
       [2, 2, macBook, 0.5, 0.5],
     ]);
     expect(s.workspaces[1]?.variants).toEqual([{ active: true, name: "Variant 1", number: 1, zones: [] }]);
+    expect(s.workspaces.map((ws) => ws.waiting)).toEqual([[], []]);
+  });
+
+  test("a workspace's waiting places parse with app, bundle id and title, app and title null when unknown", () => {
+    const place = { app: null, bundleId: "com.apple.TextEdit", title: null };
+    const named = { app: "Terminal", bundleId: "com.apple.Terminal", title: "~" };
+    const s = parseState(edited(liveArrangementA.text, (o) => (o.workspaces[1].waiting = [named, place])));
+    expect(s.workspaces[1]?.waiting).toEqual([named, place]);
   });
 
   test("the file fixture parses with null revision, pid, trust and focused display", () => {
@@ -75,6 +83,8 @@ describe("oracles/state", () => {
     expect(driftOf(edited(liveArrangementA.text, (o) => (o.displays[1].visibleFrame.y = null)))).toContain("displays[1].visibleFrame.y");
     expect(driftOf(edited(liveArrangementA.text, (o) => (o.trust = "maybe")))).toContain("trust");
     expect(driftOf(edited(liveArrangementA.text, (o) => (o.workspaces[0].zones[0].accordion = "diagonal")))).toContain("workspaces[0].zones[0].accordion");
+    expect(driftOf(edited(twoDisplays.text, (o) => delete o.workspaces[1].waiting))).toContain("workspaces[1].waiting is missing");
+    expect(driftOf(edited(twoDisplays.text, (o) => (o.workspaces[0].waiting = [{ app: null, title: null }])))).toContain("workspaces[0].waiting[0].bundleId is missing");
     expect(driftOf("not json")).toContain("not JSON");
     // Unknown keys are ignored.
     expect(parseState(edited(liveArrangementA.text, (o) => (o.newKey = { any: 1 }))).revision).toBe("68444:13");

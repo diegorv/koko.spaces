@@ -1,4 +1,4 @@
-// `koko state` at schema 10, typed and checked at the boundary (cli-evolution spec, Contract `koko state`;
+// `koko state` at schema 11, typed and checked at the boundary (cli-evolution spec, Contract `koko state`;
 // `Sources/KokoCore/ReadModel/ReadModel.swift`, whose `encode(to:)` writes every key and nil as `null`).
 
 /** What koko printed is not what the Contract and the merged code say it prints. */
@@ -43,6 +43,8 @@ export type KWindow = {
 export type KZone = { id: number; number: number; display: string | null; x: number; y: number; width: number; height: number; accordion: Accordion | null; apps: string[] };
 export type KVariantZone = { accordion: Accordion | null; apps: string[]; height: number; number: number; width: number; x: number; y: number };
 export type KVariant = { active: boolean; name: string; number: number; zones: KVariantZone[] };
+/** A waiting place: never a provisional one. `app` is null when macOS gives no name, `title` before any title. */
+export type KWaiting = { app: string | null; bundleId: string; title: string | null };
 export type KWorkspace = {
   id: number;
   number: number | null;
@@ -52,9 +54,11 @@ export type KWorkspace = {
   windows: KWindow[];
   zones: KZone[];
   variants: KVariant[];
+  /** By member id. From the file (`source: "file"`) it can list places past their validity. */
+  waiting: KWaiting[];
 };
 export type KokoState = {
-  schemaVersion: 10;
+  schemaVersion: 11;
   source: "live" | "file";
   revision: string | null;
   pid: number | null;
@@ -154,6 +158,7 @@ const window: Read<KWindow> = obj({
 const zone: Read<KZone> = obj({ id: num, number: num, display: nullable(str), x: num, y: num, width: num, height: num, accordion, apps: arr(str) });
 const variantZone: Read<KVariantZone> = obj({ accordion, apps: arr(str), height: num, number: num, width: num, x: num, y: num });
 const variant: Read<KVariant> = obj({ active: bool, name: str, number: num, zones: arr(variantZone) });
+const waiting: Read<KWaiting> = obj({ app: nullable(str), bundleId: str, title: nullable(str) });
 const workspace: Read<KWorkspace> = obj({
   id: num,
   number: nullable(num),
@@ -162,9 +167,10 @@ const workspace: Read<KWorkspace> = obj({
   windows: arr(window),
   zones: arr(zone),
   variants: arr(variant),
+  waiting: arr(waiting),
 });
 const state: Read<KokoState> = obj({
-  schemaVersion: oneOf(10),
+  schemaVersion: oneOf(11),
   source: oneOf("live", "file"),
   revision: nullable(str),
   pid: nullable(num),
@@ -179,7 +185,7 @@ const state: Read<KokoState> = obj({
 export function parseState(text: string): KokoState {
   const v = json(text, "koko state");
   const schema = (v as { schemaVersion?: unknown } | null)?.schemaVersion;
-  if (schema !== 10) throw new ContractDrift(`koko state is schemaVersion ${JSON.stringify(schema)}; the suite reads schema 10`);
+  if (schema !== 11) throw new ContractDrift(`koko state is schemaVersion ${JSON.stringify(schema)}; the suite reads schema 11`);
   return readAs(state, v, "koko state");
 }
 

@@ -43,7 +43,7 @@
   "pid": 68444,
   "ready": true,
   "revision": "68444:75",
-  "schemaVersion": 10,
+  "schemaVersion": 11,
   "showingAll": false,
   "source": "live",
   "trust": "trusted",
@@ -103,6 +103,7 @@
           ]
         }
       ],
+      "waiting": [],
       "windows": [
         {
           "app": "Google Chrome",
@@ -180,6 +181,7 @@
           ]
         }
       ],
+      "waiting": [],
       "windows": [],
       "zones": [
         {
@@ -243,6 +245,7 @@
           ]
         }
       ],
+      "waiting": [],
       "windows": [
         {
           "app": "Herdr",
@@ -342,6 +345,7 @@
           ]
         }
       ],
+      "waiting": [],
       "windows": [
         {
           "app": "Google Chrome",
@@ -408,6 +412,7 @@
           ]
         }
       ],
+      "waiting": [],
       "windows": [
         {
           "app": "WhatsApp",
@@ -526,6 +531,7 @@
           ]
         }
       ],
+      "waiting": [],
       "windows": [
         {
           "app": "Claude",

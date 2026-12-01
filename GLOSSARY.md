@@ -293,7 +293,7 @@ The pure projection of the state that the menu bar label and the menu are drawn 
 _Avoid_: view state, menu controller
 
 **Read model**:
-What `koko state` prints for agents and scripts: a pure projection of the runtime state with a `schemaVersion` of its own (the workspace each display shows, with its number, and, per workspace, its number, preferred display, windows with app, title, visibility and placement, its zones and its variants), so the runtime state's shape can change without breaking readers. When koko runs, the model comes from the running app, with the revision, trust, readiness and the focused display. Otherwise the `koko` tool reads `state.json` and never writes it, and takes the preferred displays from `settings.json`: koko need not be running, and that data can lag the live desk by one delayed title write.
+What `koko state` prints for agents and scripts: a pure projection of the runtime state with a `schemaVersion` of its own (the workspace each display shows, with its number, and, per workspace, its number, preferred display, windows with app, title, visibility and placement, its zones, its variants and its waiting places), so the runtime state's shape can change without breaking readers. When koko runs, the model comes from the running app, with the revision, trust, readiness and the focused display. Otherwise the `koko` tool reads `state.json` and never writes it, and takes the preferred displays from `settings.json`: koko need not be running, and that data can lag the live desk by one delayed title write.
 _Avoid_: state dump, snapshot (that is the bar's)
 
 **Revision**:

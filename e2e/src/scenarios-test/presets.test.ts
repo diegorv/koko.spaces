@@ -288,7 +288,7 @@ describe("presets-01, presets-02 and presets-04", () => {
 
     expect(await p4.start.holds(deskRun("morning").t(), {})).toMatchObject({ status: "PASS" });
     const full = deskRun("morning", (s) => {
-      for (let n = 4; n <= 9; n++) s.workspaces.push({ id: 10 + n, number: n, preferredDisplay: null, name: `Workspace ${n}`, windows: [], zones: [], variants: [] });
+      for (let n = 4; n <= 9; n++) s.workspaces.push({ id: 10 + n, number: n, preferredDisplay: null, name: `Workspace ${n}`, windows: [], zones: [], variants: [], waiting: [] });
     });
     await rejects((r) => p4.start.holds(r.t(), {}), full, "no workspace number from 1 to 9 is free");
     await rejects((r) => p4.start.holds(r.t(), {}), deskRun("morning", (s) => void Object.assign(s.displays[1] ?? {}, { activeWorkspace: null })), "the AW shows no workspace");

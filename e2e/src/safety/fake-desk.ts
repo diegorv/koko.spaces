@@ -16,7 +16,7 @@ type Win = Partial<KWindow> & Pick<KWindow, "key" | "windowID" | "pid" | "bundle
 const zones = (display: string, ...ids: number[]) =>
   ids.map((id, i) => ({ id, number: i + 1, display, x: i / ids.length, y: 0, width: 1 / ids.length, height: 1, accordion: null, apps: [] }));
 
-const ws = (id: number, number: number | null, name: string, z: KWorkspace["zones"]): KWorkspace => ({ id, number, preferredDisplay: null, name, windows: [], zones: z, variants: [] });
+const ws = (id: number, number: number | null, name: string, z: KWorkspace["zones"]): KWorkspace => ({ id, number, preferredDisplay: null, name, windows: [], zones: z, variants: [], waiting: [] });
 
 /**
  * Sets what koko derives from the desk, in step with it: each display's workspace number, and each window's
@@ -41,7 +41,7 @@ export function settleDerived(state: KokoState): KokoState {
  */
 export function deskState(): KokoState {
   return {
-    schemaVersion: 10,
+    schemaVersion: 11,
     source: "live",
     revision: "68444:13",
     pid: 68444,

@@ -223,6 +223,26 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         }
     }
 
+    /// One waiting place of a workspace (apps-come-back spec, "Visibility").
+    package struct Waiting: Encodable, Equatable, Sendable {
+        /// The name macOS shows for the app; nil, encoded as `null`, when it cannot.
+        package let app: String?
+        package let bundleId: String
+        /// The window's last non-empty title; nil, encoded as `null`, before any.
+        package let title: String?
+
+        private enum CodingKeys: String, CodingKey {
+            case app, bundleId, title
+        }
+
+        package func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(app, forKey: .app)
+            try container.encode(bundleId, forKey: .bundleId)
+            try container.encode(title, forKey: .title)
+        }
+    }
+
     /// One workspace. `id`, `number` and `name` are independent values.
     package struct Workspace: Encodable, Equatable, Sendable {
         package let id: Int
@@ -240,9 +260,12 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         package let zones: [Zone]
         /// In the workspace's variant order.
         package let variants: [Variant]
+        /// The waiting places whose owner is the workspace, ordered by member
+        /// id; never a provisional place.
+        package let waiting: [Waiting]
 
         private enum CodingKeys: String, CodingKey {
-            case id, number, preferredDisplay, name, windows, zones, variants
+            case id, number, preferredDisplay, name, windows, zones, variants, waiting
         }
 
         package func encode(to encoder: any Encoder) throws {
@@ -254,6 +277,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
             try container.encode(windows, forKey: .windows)
             try container.encode(zones, forKey: .zones)
             try container.encode(variants, forKey: .variants)
+            try container.encode(waiting, forKey: .waiting)
         }
     }
 
@@ -304,7 +328,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
         }
     }
 
-    package static let currentSchemaVersion = 10
+    package static let currentSchemaVersion = 11
 
     package let schemaVersion: Int
     package let source: Source
@@ -404,17 +428,22 @@ package struct ReadModel: Encodable, Equatable, Sendable {
                 return Variant(
                     active: index == workspace.activeVariant, name: variant.name, number: index + 1, zones: zones)
             }
+            let waiting = state.waitingPlaces
+                .filter { $0.workspace == workspace.id && !$0.isProvisional }
+                .sorted { $0.member.rawValue < $1.member.rawValue }
+                .map { Waiting(app: appName($0.bundleID), bundleId: $0.bundleID.rawValue, title: $0.title) }
             return Workspace(
                 id: workspace.id.rawValue, number: workspace.number,
                 preferredDisplay: workspace.number.flatMap { state.preferredSlots[$0] }, name: workspace.name,
-                windows: windows, zones: zones, variants: variants)
+                windows: windows, zones: zones, variants: variants, waiting: waiting)
         }
     }
 
     /// What the Engine's revision compares: the file's read model of
-    /// `state`, so no live-only value is in it, with every title and app
-    /// name nil and every window's binding zeroed, so neither a title change
-    /// nor a native-tab swap that rebinds a window id moves the revision. It
+    /// `state`, so no live-only value is in it, with every title of a
+    /// window or a waiting place and every app name nil, and every window's
+    /// binding zeroed, so neither a title change nor a native-tab swap that
+    /// rebinds a window id moves the revision. It
     /// never looks up an app name, so building it on the Engine's loop stays
     /// cheap.
     package static func revisionKey(of state: WorkspaceState) -> ReadModel {
@@ -423,6 +452,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
             state.windows[key]?.fingerprint.title = nil
             state.windows[key]?.binding = LiveBinding(pid: 0, processStart: 0, windowID: 0)
         }
+        for index in state.waitingPlaces.indices { state.waitingPlaces[index].title = nil }
         return ReadModel(state: state, appName: { _ in nil })
     }
 
@@ -432,9 +462,10 @@ package struct ReadModel: Encodable, Equatable, Sendable {
     /// `"showingAll"` and `"ready"` name those keys; `"workspaces"` a
     /// workspace created, deleted or moved in the order; for a workspace in
     /// both, `"workspace:id:<id>"` its number, name or preferred display, and
-    /// that label with `.windows`, `.zones` or `.variants` the list that
-    /// changed. A workspace is named by its id, in the `id:<n>` selector
-    /// form: its number may be missing or differ between the two keys.
+    /// that label with `.windows`, `.zones`, `.variants` or `.waiting` the
+    /// list that changed. A workspace is named by its id, in the `id:<n>`
+    /// selector form: its number may be missing or differ between the two
+    /// keys.
     package func changedParts(since earlier: ReadModel) -> [String] {
         var parts: [String] = []
         if displays != earlier.displays { parts.append("displays") }
@@ -452,6 +483,7 @@ package struct ReadModel: Encodable, Equatable, Sendable {
             if workspace.windows != old.windows { parts.append("\(label).windows") }
             if workspace.zones != old.zones { parts.append("\(label).zones") }
             if workspace.variants != old.variants { parts.append("\(label).variants") }
+            if workspace.waiting != old.waiting { parts.append("\(label).waiting") }
         }
         return parts
     }

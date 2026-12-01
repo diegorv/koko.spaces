@@ -43,7 +43,7 @@
   "pid": 68444,
   "ready": true,
   "revision": "68444:2",
-  "schemaVersion": 10,
+  "schemaVersion": 11,
   "showingAll": false,
   "source": "live",
   "trust": "trusted",
@@ -80,6 +80,7 @@
           ]
         }
       ],
+      "waiting": [],
       "windows": [
         {
           "app": "Herdr",
@@ -167,6 +168,7 @@
           ]
         }
       ],
+      "waiting": [],
       "windows": [
         {
           "app": "GitHub Desktop",

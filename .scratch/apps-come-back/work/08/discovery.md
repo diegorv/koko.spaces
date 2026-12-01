@@ -1,6 +1,6 @@
 # Issue 08 discovery: `koko state` and the Settings window show waiting places
 
-Pre-written against 4c3bf683 before the run; re-check every file:line in the Issue's worktree. Builds on `work/01`: `WorkspaceState.waitingPlaces` and `WaitingPlace` (from Issue 01, `Sources/KokoCore/Workspace/WaitingPlace.swift`: member id, bundle id, owner workspace, last non-empty title, provisional flag; the clock is a transient field on `WorkspaceState`, out of `CodingKeys`). Read the exact field names there; this file uses the spec's. Nothing of 03-07 is needed. Lines below are today's, before 01 moves any of them.
+Pre-written against 4c3bf683 before the run; re-checked against 96b039ce (01 merged): every file:line below holds. Builds on `work/01`: `WorkspaceState.waitingPlaces` and `WaitingPlace` (from Issue 01, `Sources/KokoCore/Workspace/WaitingPlace.swift`: member id, bundle id, owner workspace, last non-empty title, provisional flag; the clock is a transient field on `WorkspaceState`, out of `CodingKeys`). Read the exact field names there; this file uses the spec's. Nothing of 03-07 is needed. Lines below are today's, before 01 moves any of them.
 
 ## Files that change
 
@@ -24,7 +24,7 @@ Pre-written against 4c3bf683 before the run; re-check every file:line in the Iss
 
 ## Plan
 
-1. Tests first, `ReadModelTests` (`Tests/KokoCoreTests/ReadModelTests.swift`): exact-JSON tests at :160, :400, :561, :735 take `"schemaVersion" : 11` and `"waiting" : []` (sorted keys put it last in each workspace); add the two-places-plus-one-provisional test (`app: null` for a bundle `appName` (:9) does not know), the `changedParts` and revision-key tests, the file-source test. Run: fail. Then `ReadModel`. Commit.
+1. Tests first, `ReadModelTests` (`Tests/KokoCoreTests/ReadModelTests.swift`): exact-JSON tests at :160, :400, :561, :735 take `"schemaVersion" : 11` and `"waiting" : []` (sorted keys put it between `variants` and `windows`, not last as the Issue says); add the two-places-plus-one-provisional test (`app: null` for a bundle `appName` (:9) does not know), the `changedParts` and revision-key tests, the file-source test. Run: fail. Then `ReadModel`. Commit.
 2. Tests first, `SettingsWindowModelTests`: rewrite :676-688 and `homeDesk()` (:564-589; member 2 with `window: nil` becomes a waiting place of workspace 2; fix the doc :564-567), add the places-only and provisional cases. Then the model and the two views. Commit.
 3. e2e: oracle test first (a workspace without `waiting` is a `ContractDrift`), then the oracle; copy the Swift JSON of step 1 into `koko-state.ts` as it is; testdata, fake-desk, fakes, build01.c2. `cd e2e && bun test && bun run typecheck`. Commit.
 4. Docs, glossary, manual check. Commit.

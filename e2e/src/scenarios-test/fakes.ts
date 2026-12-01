@@ -464,7 +464,7 @@ export class FakeRun {
       const used = new Set(this.state.workspaces.map((w) => w.number));
       let number = 1;
       while (used.has(number)) number++;
-      const ws: KWorkspace = { id: Math.max(...this.state.workspaces.map((w) => w.id)) + 1, number, preferredDisplay: null, name, windows: [], zones: zonesOf(display, builtIn.Halves?.zones ?? [], []), variants: [] };
+      const ws: KWorkspace = { id: Math.max(...this.state.workspaces.map((w) => w.id)) + 1, number, preferredDisplay: null, name, windows: [], zones: zonesOf(display, builtIn.Halves?.zones ?? [], []), variants: [], waiting: [] };
       variantOf(ws);
       this.state.workspaces.push(ws);
       d.activeWorkspace = ws.id;

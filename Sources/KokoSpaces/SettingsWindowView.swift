@@ -29,8 +29,11 @@ struct SettingsWindowView: View {
             unavailableHotkeys: hotkeys.unavailable, appRules: settings.appRules, state: engine.state,
             workspaces: engine.state.workspaces,
             appNames: Dictionary(
-                Set(settings.appRules.map(\.app) + engine.state.workspaces.flatMap { $0.members.values.map(\.app) })
-                    .compactMap { app in AppDisplayName.of(app).map { (app, $0) } },
+                Set(
+                    settings.appRules.map(\.app) + engine.state.workspaces.flatMap { $0.members.values.map(\.app) }
+                        + engine.state.waitingPlaces.map(\.bundleID)
+                )
+                .compactMap { app in AppDisplayName.of(app).map { (app, $0) } },
                 uniquingKeysWith: { first, _ in first }),
             connectedDisplays: engine.state.displaysInReadingOrder, profiles: settings.profiles,
             activeProfile: settings.activeProfile, arrangements: CommandReply.ArrangementsListing(state: engine.state))

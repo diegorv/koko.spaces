@@ -91,7 +91,7 @@ describe("desk fixtures", () => {
       const v = await fresh.holds(run.t());
       expect({ status: v.status, names: v.actual.includes(needle), actual: v.actual }).toEqual({ status: "FAIL", names: true, actual: v.actual });
     };
-    await rejects((s) => void s.workspaces.push({ id: 9, number: 3, preferredDisplay: null, name: "Workspace 3", windows: [], zones: [], variants: [] }), "3 workspaces");
+    await rejects((s) => void s.workspaces.push({ id: 9, number: 3, preferredDisplay: null, name: "Workspace 3", windows: [], zones: [], variants: [], waiting: [] }), "3 workspaces");
     await rejects((s) => void s.workspaces[0]?.zones[1]?.apps.push("com.google.Chrome"), "workspace 1 zone 2 seats [com.google.Chrome], not []");
     await rejects((s) => void Object.assign(s.workspaces[1]?.zones[0] ?? {}, { width: 0.6 }), "workspace 2 zones (0, 0, 0.6, 1)");
   });
@@ -235,7 +235,7 @@ describe("desk fixtures", () => {
 
   test("twoScreens.holds ignores an extra workspace, an extra template and Claude's absence from Ai", async () => {
     const run = deskRun("after-call", (s) => {
-      s.workspaces.push({ id: 9, number: 6, preferredDisplay: null, name: "Notes", windows: [], zones: [], variants: [] });
+      s.workspaces.push({ id: 9, number: 6, preferredDisplay: null, name: "Notes", windows: [], zones: [], variants: [], waiting: [] });
       const ai = s.workspaces[0];
       ai?.windows.splice(ai.windows.findIndex((w) => w.key === 4), 1);
     });

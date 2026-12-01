@@ -513,7 +513,7 @@ describe("day-04 and zones-02", () => {
     expect((await last?.judge(run.t(), {}))?.status).toBe("PASS");
     expect((await afterNotes.holds(run.t())).status).toBe("PASS");
     const term = notesRun();
-    term.state.workspaces.push({ id: 7, number: 7, preferredDisplay: null, name: "Term", windows: [], zones: [], variants: [] });
+    term.state.workspaces.push({ id: 7, number: 7, preferredDisplay: null, name: "Term", windows: [], zones: [], variants: [], waiting: [] });
     expect(await last?.judge(term.t(), {})).toMatchObject({ status: "FAIL", actual: expect.stringContaining('a workspace named "Term" is left') });
     const moved = notesRun();
     Object.assign(moved.state.workspaces[5]?.windows.find((w) => w.key === 9) ?? {}, { zone: 11 });
