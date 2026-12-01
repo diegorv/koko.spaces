@@ -1,0 +1,46 @@
+# 06: A window that fills a place and vanishes during its app's start gives the place back
+
+**What to build:** Give-back, as a separate rule on the gone-window branch (spec "Give-back", "Capture", "Order inside one observation"). Chrome's transient 1024 × 822 startup window, a splash screen or a profile picker can fill a place and vanish a few seconds later. Without this rule its member becomes a provisional place (02) holding the new process, and the gate's "process differs" check (03, 04) then blocks every later window of that process from filling it. With it, the place comes back as it was before the fill, so a later window of the same new process can still fill it.
+
+- **The copy of the places filled in this run.** At every fill, on the launch path (03) and the running path (04), in `WorkspaceState+Fill.swift`, keep the place's whole record and its end of validity before the place and its clock go. Key it by the filling window's new window key. Window keys are minted once and never reused (`IDCounters.swift:21-24`), so a stale entry cannot match another window. It is transient: it is not in `CodingKeys` and is zeroed in `persistedPart` (`RuntimeStateChange.swift:23-33`). It is a new `package` property of 01's `PlaceClock`, `filled: [WindowKey: …]` (the type is in `WaitingPlace.swift`), held in the `placeClock` field, which `persistedPart` already zeroes as a whole, so `WorkspaceState.swift` and `RuntimeStateChange.swift` do not change. Do not add a separate field.
+- **The rule.** In 01's gone-window branch (`WorkspaceState+WaitingPlaces.swift`, called from the gone loop, today `WorkspaceState+Observed.swift:284-286`, after the tab-swap re-bind at `:184-220`), before 02's provisional branch: a gone window gives its place back when all of these hold:
+  - it has an entry in the copy;
+  - its process still runs (01's process rule: pid present with a start within `processStartTolerance`, `WorkspaceState+Relaunch.swift:6`);
+  - that process's restore burst is still open at this observation's `time` (04's burst state, the same predicate the gate uses);
+  - it is still a member of the place's workspace (the workspace in the copied record).
+
+  Then the place is added back from the copy: old pid and process start, last shown frame, display, title, provisional flag off, member id, and the copied end of validity. It takes nothing from the gone window. The rest is what Capture does, which is what `forgetWindow` does (`WorkspaceState+Membership.swift:115-125`): the window is no longer tracked, the member leaves, `lastFocused` and `focusHistory` drop it, and other workspaces forget their crossing memories of it. The one difference is the owner's placements: `remember(member)` (`Workspace.swift:70-78`) moves them back to `remembered`. No provisional place is made. The copy's entry goes.
+- **Everything else follows Capture as built by 01 and 02:** a filled window that changed workspace since the fill (drag, send), one gone after its process's burst ended, and one whose process is gone.
+- **The burst.** The window's arrival counted toward the burst (04). Its departure does not extend it.
+- **Order.** Give-back is part of capture, so in one observation it comes after provisional settlement and expiry and before the fill. A panel that closes in the same scan as the document window opens gives the place back, and the document window then fills it. This works because 04 matches fills in `apply`, in the newcomer loop (`WorkspaceState+Observed.swift:322-343`), after the gone loop (`:284-286`), so the returned place is visible to the match. `decide` (`:128-229`) only collects the candidates. If 04 matched in `decide`, move the match to `apply` here and say so in the Comments.
+
+**Files:** Sources/KokoCore/Workspace/WaitingPlace.swift,Sources/KokoCore/Workspace/WorkspaceState+WaitingPlaces.swift,Sources/KokoCore/Workspace/WorkspaceState+Fill.swift,Sources/KokoCore/Workspace/WorkspaceState+Observed.swift,Tests/KokoCoreTests/GiveBackTests.swift,docs/spec/windows-come-and-go.md
+
+**Blocked by:** 04
+
+**Status:** needs-info
+
+**Notes:**
+
+- **Why needs-info.** This stays needs-info until 04's Comments hold the DebugWindowList result: is Chrome's transient window managed during a Chrome ⌘Q while koko runs (spec "Give-back", "Before the fill Issue is built")? If it is and the owner picked (a), extended give-back, the main session adds that criterion here before setting ready-for-agent: when a place comes back inside the burst, a window of the same process that joined in this burst without a place (by rule, seat or join) and matches the returned place by frame or size moves into it, once. With (a), amend ADR-0016's Match bullet ("is never moved later") and the glossary's **Fill** entry ("a candidate only on the first observation that would join it") in the same change, and add `docs/adr/0016-a-waiting-place-beats-an-app-rule.md` and `GLOSSARY.md` to Files. With (b), the tie-hold, which is a separate Issue, or with a transient window that is not managed, the Issue stays as written.
+- **Line numbers** are from main (4c3bf683), before 01. 01 to 04 move them; re-read each one when the build runs, and the symbols marked "from Issue NN" in the discovery. Use the seams 01 named (`WorkspaceState+WaitingPlaces.swift`: the capture primitive, the gone-window branch, the settle step) and 04's burst state. Do not add a new hook in `WorkspaceState+Observed.swift` unless the branch cannot reach what it needs.
+- **The tab swap runs first.** A filled window that is gone in the same observation as exactly one new window of its pid with the same size is a native-tab swap (`WorkspaceState+Observed.swift:184-220`). It re-binds the window key and keeps the member, so no give-back is needed and none happens. A parked filled window and a lone stray of its pid are handled the same way.
+- **An expired copy.** The copied validity can already have passed when the window goes. The place still comes back as it was. The gate's validity check keeps it from filling, and the next observation's expiry deletes it with `forgetPlacements`. Add no special case.
+- **No HUD line.** Give-back announces nothing. The spec gives it no HUD line, and the next fill's line names where the window went.
+- **The launch-panel case** (`SeatsTests.swift:262-286` on main): 04 moved its `SeatsTests` versions past expiry so that they keep testing the seat. The fill version, inside validity, is tested here.
+- **Prior art for fixtures.** Use `observe(&state, [chromeApp([...], pid: 602)])` with times on `Observation.time`, as `SeatsTests` and 04's `FillWhileRunningTests` do.
+- **Not here:** the tie-hold, an AXDocument tier (spec "Out of scope"), and any HUD or focus change. Whether real Chrome's transient window takes a place is checked at the Release gate (items 1 and 3), not by this Issue.
+
+- [ ] Test first (GiveBackTests): a new Chrome process's lone first window fills the only place by member id. 2 s later it is gone while the pid runs. The place is waiting again with its original pid, process start, last shown frame, display, title and validity. No provisional place is left, the owner workspace's `remembered` holds the member's placements again, and the window is no longer tracked, a member, `lastFocused` or in `focusHistory`.
+- [ ] Test first: after the give-back, a window of the same new process that arrives inside the burst fills the place with the place's member id and its zone. The process check does not block it.
+- [ ] Test first: a seated app's launch panel fills the place and then closes, once in the same scan as the document window opens and once in an earlier scan. The document window's size differs from the panel's, as in `SeatsTests.swift:262-286` (800 × 500 and 586 × 488): equal sizes are a native-tab swap, which keeps the member and skips give-back. Both times the document window ends in the place with its member id and zone, restored to the zone's frame, and no place is left.
+- [ ] Test first: a window filled at koko's launch that is gone inside its process's burst, with the process still running, gives the place back too.
+- [ ] Test first: these follow Capture, not give-back: a filled window sent to another workspace and then gone while its process runs (a provisional place, in the workspace it was sent to); a filled window gone after its process's burst ended (a provisional place); and a filled window whose process ended (a waiting place holding that process).
+- [ ] Test first: the vanished window's departure does not extend the burst. A burst that started at t0 with one arrival ends at t0 + 60 s, even when the filled window goes at t0 + 55 s. A window of that process that arrives at t0 + 61 s does not fill the returned place and routes as today.
+- [ ] Test first (GiveBackTests): the copy of the places filled in this run is not encoded, and two states that differ only in it give `runtimeStateChange` `.none`.
+- [ ] docs/spec/windows-come-and-go.md: the quit section (heading "An app that quits leaves a waiting place", which stays word for word because day-02's `asBuilt` and `scenario-list.test.ts` pin it) and the reopen section 04 rewrote describe give-back and when it does not apply, with evidence lines naming the GiveBackTests tests.
+- [ ] The typecheck check and the full suite pass.
+
+E2E: day, day-02
+
+## Comments

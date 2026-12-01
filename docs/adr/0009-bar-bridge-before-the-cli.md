@@ -22,4 +22,4 @@ The contract is shared with the dotfiles' `.scratch/sketchybar-v2b/spec.md`; a c
 - The projection is a subset of the CLI's planned read model, and its compare-before-post is where the CLI's revision can start. The CLI can reuse both.
 - If the CLI later serves the same state, the snapshot file and its writer can go, and the bar can read `koko state` instead. The notification stays: it is the only push the bar can use.
 - The URL is unauthenticated: any local process can switch workspaces. It does no more than the hotkey.
-- `apps` lists only apps that have a window. The owner decided on 2026-11-20 that the bar never shows missing apps, even if missing-app members are built later ([MVP 02 scope](../decisions/mvp-02-scope.md)).
+- `apps` lists only apps that have a window. The owner decided on 2026-11-20 that the bar never shows missing apps, even if missing-app members are built later ([MVP 02 scope](../decisions/mvp-02-scope.md)) (ADR-0015 replaced missing-app members with waiting places, which the bar never lists).

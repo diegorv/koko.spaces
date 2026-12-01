@@ -39,7 +39,7 @@ The state of a managed window that is minimized, in native fullscreen, or whose 
 _Avoid_: frozen, skipped, ignored (ignored windows are not managed at all)
 
 **Member**:
-A workspace's entry for one window: "this window belongs here, and here is where it goes". A member keeps the app it came from, so that from MVP 02 on it can outlive its window as a missing app.
+A workspace's entry for one window: "this window belongs here, and here is where it goes". A member always has a window. When its app quits, the member leaves its workspace and a waiting place keeps its member id and placements until a window of the app's next process fills it, or it expires (ADR-0015).
 _Avoid_: item, entry, slot
 
 **Shared window**:
@@ -69,11 +69,11 @@ A reusable zone layout the user picks from (Halves, Thirds, 60 / 40, Quarters…
 _Avoid_: preset, library layout, shared layout
 
 **Seat**:
-An app a variant names for one of its zones, per display configuration. Seats change only when asked: a snap in build mode on the build display seats the window's app there, `koko zone --seat` seats it from anywhere, `koko seat` seats an app with no window, and `koko unseat` removes one; outside build mode a snap or a drop only places the window, and a send or a crossing never changes a seat; a seated app's window that opens in or joins the workspace goes to that zone, and only an explicit gather (`koko variant --gather`, the build panel's Gather) takes one from a hidden workspace; no variant change gathers. A seated app's new window that opens on another display, whose workspace does not seat it, goes to its seat when this workspace is shown and has no window of the app yet. A seat never switches a display. A seat outlives its window.
+An app a variant names for one of its zones, per display configuration. Seats change only when asked: a snap in build mode on the build display seats the window's app there, `koko zone --seat` seats it from anywhere, `koko seat` seats an app with no window, and `koko unseat` removes one; outside build mode a snap or a drop only places the window, and a send or a crossing never changes a seat; a seated app's window that opens in or joins the workspace goes to that zone (a fill wins over a seat: a window that fills a waiting place gets the place's placement back), and only an explicit gather (`koko variant --gather`, the build panel's Gather) takes one from a hidden workspace; no variant change gathers. A seated app's new window that opens on another display, whose workspace does not seat it, goes to its seat when this workspace is shown and has no window of the app yet. A seat never switches a display. A seat outlives its window.
 _Avoid_: slot, pin, preset (alone)
 
 **App rule**:
-An app's bundle id and a workspace number, kept in `settings.json`: a new window of that app joins that workspace instead of the one shown where it opened, without switching any display or taking the keyboard (shown on another display, it moves there; hidden, it is parked). A rule with `switch` also switches a display to that workspace and gives the window the keyboard. It never moves a window koko already tracks. A rule wins over a seat: a ruled app's new window is never moved by a seat elsewhere. Set on the Settings window's Workspaces page, under the workspace it opens in, or by `koko rule-set`, and updated at every save of an arrangement by the rules the desk gives: one per app whose windows are all in one numbered workspace; the rules of other apps (not running, or split across workspaces) are kept.
+An app's bundle id and a workspace number, kept in `settings.json`: a new window of that app joins that workspace instead of the one shown where it opened, without switching any display or taking the keyboard (shown on another display, it moves there; hidden, it is parked). A rule with `switch` also switches a display to that workspace and gives the window the keyboard. It never moves a window koko already tracks. A rule wins over a seat: a ruled app's new window is never moved by a seat elsewhere. A fill wins over a rule: a window of the app's new process that fills a waiting place inside its restore burst ignores the rule, which routes the windows left over (ADR-0016). Set on the Settings window's Workspaces page, under the workspace it opens in, or by `koko rule-set`, and updated at every save of an arrangement by the rules the desk gives: one per app whose windows are all in one numbered workspace; the rules of other apps (not running, or split across workspaces) are kept.
 _Avoid_: window rule, on-window-detected, home workspace
 
 **Placement**:
@@ -169,7 +169,7 @@ Showing a workspace on one display: its members come back to their placements th
 _Avoid_: launch, load, restore (for the whole operation), apply
 
 **Workspace move**:
-`koko move-workspace` of a workspace another display shows, or ⌃⌥⌘⇧→/⌃⌥⌘⇧← for the focused display's: the workspace goes to the display, the workspace that display showed is hidden (⌃⌥⌘B there brings it back), and the display it left shows a hidden workspace that prefers it, else an empty one, else a new one; the keyboard goes with the moved one. Never a swap (ADR-0014). Not a send, which moves one window's membership.
+`koko move-workspace` of a workspace another display shows, or ⌃⌥⌘⇧→/⌃⌥⌘⇧← for the focused display's: the workspace goes to the display, the workspace that display showed is hidden (⌃⌥⌘B there brings it back), and the display it left shows a hidden workspace that prefers it, else an empty one (no members and no waiting or provisional places), else a new one; the keyboard goes with the moved one. Never a swap (ADR-0014). Not a send, which moves one window's membership.
 _Avoid_: move-workspace-to-monitor, summon
 
 **Workspace swap**:
@@ -214,31 +214,35 @@ _Avoid_: dialog, alert
 The full-screen tool (MVP 04) for drawing a zone layout by hand: split, drag dividers, delete. Not the same as build mode, which only picks templates and places windows.
 _Avoid_: build mode, designer
 
-## Apps that come back (MVP 02 on)
+## Apps that come back
 
-**Missing app**:
-A member whose window is gone because its app quit, kept so the workspace still knows "the Chrome goes here". Closing one window of a running app forgets that member instead. It has one encoding: a member with no window and a fingerprint snapshot. It shows in the missing-apps HUD and is filled by the next matching window.
-_Avoid_: ghost, dormant slot, placeholder
+**Waiting place**:
+Where a window was when its app's process ended, kept beside the members (not as a member) so that a window of the app's next process can fill it: the member id, the app, the workspace, the process that owned the window, its last shown frame and display, and its last title. Its placements stay in the workspace's `remembered`. It is left when the process ends with the window open (a quit, a crash, an update relaunch), when a provisional place's process ends within 30 s, and at koko's launch for each window record that cannot be re-matched because the Mac restarted, the session was logged out or the app was restarted while koko was stopped. It is valid for 10 minutes after the quit, or after koko's launch for one known then, and then deleted; deleting its workspace, or cancelling a new workspace's name prompt, deletes it too. A workspace with a place is not empty. `koko state` lists it under `workspaces[].waiting` and the Settings window's Workspaces page counts it as "N waiting" (ADR-0015).
+_Avoid_: missing app, missing member, ghost, placeholder, slot
 
-**Closed-app policy**:
-A per-workspace setting for what happens to a member whose app quits: show as missing (default), reopen automatically, or forget. In MVP 01 every workspace behaves as "forget".
-_Avoid_: quit behaviour
+**Provisional place**:
+The place a window leaves when it is closed while its app keeps running. It becomes a waiting place if the app's process ends within 30 s of the close (apps that quit close their windows a few milliseconds before the process ends), and is deleted otherwise, so a window closed on purpose does not come back. It never fills.
+_Avoid_: closing place, pending close
+
+**Restore burst**:
+The time in which an app's new process may fill waiting places: the first 60 s after koko first sees the process answer, extended for as long as new windows of that process arrive less than 10 s apart. At koko's launch a running process starts its burst then, unless koko re-matched one of its windows by live binding: koko knew that process already, and it gets none. Once it ends it never reopens for that process, so a later ⌘N or torn-off tab routes as any new window does.
+_Avoid_: grace period, gate (alone), launch window
+
+**Fill**:
+A window taking a waiting place: the window comes from a process of the place's app other than the one that left the place, inside that process's restore burst, while the place is valid. Among the windows of one observation and the places of their app, pairs are taken best first by frame within 8 pt of the place's last shown frame, then the same size, then the exact title, then the lowest member id. The window joins the place's workspace with the place's member id and placements, before any app rule or seat (ADR-0016); it is restored to its placement when a display shows that workspace and parked otherwise, and one HUD line says where each went ("Chrome → Workspace 3"). It switches no display. A window is a candidate only on the first observation that would join it (the mouse button up), and never when first seen with the button down (a torn-off tab).
+_Avoid_: re-match (that is by live binding), restore (that moves a window to a frame), claim
+
+**Give-back**:
+A filled window that disappears while its process runs and that process's restore burst is still open gives its place back: the place is waiting again exactly as it was before the fill, with its old process, frame, title and validity, so a window of the same new process can still fill it. It covers windows an app shows only while it starts (Chrome's transient window, a splash screen, a profile picker).
+_Avoid_: undo, release
 
 **Fingerprint**:
-What koko remembers about a window to recognise it after the window's live identity is gone (after the app or the Mac restarts): bundle id and last non-empty title, plus more fields from MVP 02. It is never used while the live binding still works.
+The app (bundle id) and last non-empty title koko keeps for a tracked window. A window that leaves a waiting place copies them onto it, and the title is the fill's third tier. It is never used while the live binding still works.
 _Avoid_: key, signature, window id
 
-**Claim**:
-A pending link between a member and an app koko is launching for it (MVP 02), so the app's next window fills that member even without a title match.
-_Avoid_: reservation, lock
-
-**Guessed**:
-A re-match made only by frame or creation order (MVP 02). It is marked so the user can tell it from a sure match.
-_Avoid_: fuzzy, approximate
-
 **Re-match**:
-Pairing remembered windows with the windows that exist now: by live binding after koko itself restarts (MVP 01), by fingerprint after an app or the Mac restarts (MVP 02).
-_Avoid_: restore (for the matching step), reconcile
+Pairing a window record with a window that exists now by its live binding, at a koko relaunch in the same boot session. A record that cannot be re-matched because its process is gone or the boot session changed becomes a waiting place; a window of a new process comes back by a fill, not by a re-match.
+_Avoid_: restore (for the matching step), reconcile, fill
 
 ## Identity and runtime
 
@@ -259,11 +263,11 @@ The file in Application Support that holds the whole workspace state (workspaces
 _Avoid_: config, settings, cache
 
 **Crash recovery**:
-What koko does at every launch, whether or not the last run quit cleanly: re-match windows, resume the desk, and pull any stray off-screen window back onto a display.
+What koko does at every launch, whether or not the last run quit cleanly: re-match windows by live binding, turn the records it cannot re-match into waiting places (a record whose window closed while its process kept running is forgotten), fill the places the open windows match, resume the desk, and pull any other stray off-screen window back onto a display.
 _Avoid_: restore, repair
 
 **Rescue**:
-Moving a managed window that sits off-screen but is not known to be parked back onto the main display (centred), where it joins the workspace shown there. This happens, for example, when an app reopens a window at the coordinates where koko had parked it.
+Moving a managed window that sits off-screen but is not known to be parked back onto the main display (centred), where it joins the workspace shown there. This happens, for example, when an app reopens a window at the coordinates where koko had parked it. A window that fills a waiting place is not rescued: the fill comes first.
 _Avoid_: recover (for one window), fix
 
 ## Architecture
@@ -345,5 +349,5 @@ The early hand check, on the user's Mac, of the macOS facts later tickets rely o
 _Avoid_: smoke test, spike
 
 **HUD**:
-A small, transient on-screen message that fades by itself ("No workspace 4", "GitHub Desktop doesn't fit its zone: 960 × 803 pt in 735 × 803", "Chrome and Slack missing — Open").
+A small, transient on-screen message that fades by itself ("No workspace 4", "GitHub Desktop doesn't fit its zone: 960 × 803 pt in 735 × 803", "Chrome → Workspace 3, Slack → Workspace 4").
 _Avoid_: toast, notification (that is macOS Notification Center), alert
