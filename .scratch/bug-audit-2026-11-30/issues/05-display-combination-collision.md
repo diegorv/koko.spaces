@@ -2,6 +2,8 @@
 
 Status: ready-for-agent
 
+**Blocked by:** none
+
 Priority: P2 (a valid slot name and a specific pair of topologies can cause persistent data loss)
 
 ## Problem

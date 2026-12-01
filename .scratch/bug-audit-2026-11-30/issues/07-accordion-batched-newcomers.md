@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 Priority: P2
-Dependencies: none
+**Blocked by:** none
 
 ## Problem
 

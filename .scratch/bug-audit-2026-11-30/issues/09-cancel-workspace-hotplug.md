@@ -2,6 +2,8 @@
 
 Status: ready-for-agent
 
+**Blocked by:** none
+
 Priority: P2
 
 ## Problem

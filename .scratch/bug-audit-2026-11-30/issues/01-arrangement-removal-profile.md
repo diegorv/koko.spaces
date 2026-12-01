@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 Priority: High (possible deletion of another profile's saved arrangement)
-Dependencies: None
+**Blocked by:** none
 
 ## Problem
 

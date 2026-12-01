@@ -2,6 +2,8 @@
 
 Status: ready-for-agent
 
+**Blocked by:** none
+
 Priority: high (harness can report success while missing an owner-window violation)
 
 ## Problem

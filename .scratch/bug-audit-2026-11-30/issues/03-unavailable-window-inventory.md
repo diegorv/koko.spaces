@@ -2,6 +2,8 @@
 
 Status: ready-for-agent
 
+**Blocked by:** none
+
 Priority: High (loss of persisted membership and placements)
 
 ## Problem

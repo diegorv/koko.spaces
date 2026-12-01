@@ -2,6 +2,8 @@
 
 Status: ready-for-agent
 
+**Blocked by:** none
+
 Priority: P2 (medium). Requires a damaged file and can prevent each subsequent trusted launch.
 
 ## Problem

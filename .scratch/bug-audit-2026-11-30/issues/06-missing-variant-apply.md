@@ -4,7 +4,7 @@ Status: ready-for-agent
 
 Priority: P2
 
-Blocked by: none
+**Blocked by:** none
 
 ## Problem and expected behavior
 

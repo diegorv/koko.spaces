@@ -1,6 +1,8 @@
 # 08. Escape cancels a variant name prompt while the workspace stays in build mode
 
 Status: ready-for-agent
+
+**Blocked by:** none
 Priority: P2 (medium)
 
 ## Problem
