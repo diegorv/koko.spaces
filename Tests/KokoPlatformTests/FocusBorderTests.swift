@@ -10,12 +10,12 @@ struct FocusBorderTests {
     private let mainDisplayHeight = OwnerDisplays.arrangementA[0].frame.height
     private let width: CGFloat = 4
 
-    @Test func `a window on the MacBook gets a panel outset by half the width around it`() {
+    @Test func `a window on the MacBook gets a panel outset by the whole width around it`() {
         let chrome = CGRect(x: 0, y: 87, width: 1_470, height: 803)
 
         let frame = FocusBorder.panelFrame(around: chrome, width: width, mainDisplayHeight: mainDisplayHeight)
 
-        #expect(frame == CGRect(x: -2, y: 64, width: 1_474, height: 807))
+        #expect(frame == CGRect(x: -4, y: 62, width: 1_478, height: 811))
     }
 
     @Test func `a window on the AW2724HF above the MacBook gets a panel above the MacBook`() {
@@ -23,7 +23,7 @@ struct FocusBorderTests {
 
         let frame = FocusBorder.panelFrame(around: spotify, width: width, mainDisplayHeight: mainDisplayHeight)
 
-        #expect(frame == CGRect(x: -244, y: 954, width: 964, height: 1_000))
+        #expect(frame == CGRect(x: -246, y: 952, width: 968, height: 1_004))
     }
 
     /// AppKit constrains a visible panel's new frame to the screen it is on:

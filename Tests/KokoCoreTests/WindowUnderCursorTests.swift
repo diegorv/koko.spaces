@@ -56,4 +56,21 @@ struct WindowUnderCursorTests {
     ) {
         #expect(windowsNearCursor(point, in: Self.halves).map(\.windowID) == expected)
     }
+
+    /// The focus border at layer 0, directly above Terminal's window 11 that
+    /// it outlines, reaching 3 points outside each edge, then Notes' window 21.
+    private static let bordered = [
+        WindowListEntry(windowID: 99, pid: 400, layer: 0, bounds: Frame(x: 957, y: -3, width: 966, height: 1_006)),
+        WindowListEntry(windowID: 11, pid: 501, layer: 0, bounds: Frame(x: 960, y: 0, width: 960, height: 1_000)),
+        WindowListEntry(windowID: 21, pid: 502, layer: 0, bounds: Frame(x: 0, y: 0, width: 960, height: 1_000)),
+    ]
+
+    @Test func `a skipped window in front of the outlined window is passed over`() {
+        #expect(windowUnderCursor(CGPoint(x: 1_400, y: 500), in: Self.bordered, skipping: [99])?.windowID == 11)
+    }
+
+    @Test func `a press in the ring just outside the outlined window's edge still finds it as a resize candidate`() {
+        // 2 points right of Terminal's right edge, inside the border's ring.
+        #expect(windowsNearCursor(CGPoint(x: 1_922, y: 500), in: Self.bordered, skipping: [99]).map(\.windowID) == [11])
+    }
 }

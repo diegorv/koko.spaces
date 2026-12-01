@@ -38,6 +38,9 @@ package final class PointerService: Service {
     package var onPointer: (@MainActor (PointerEvent) -> Void)?
     /// Called once per mouse-up, after its pointer event.
     package var onMouseUp: (@MainActor () -> Void)?
+    /// koko's own windows a mouse-down never grabs: the focus border, which
+    /// sits at layer 0 directly above the window it outlines.
+    package var skippedWindows: @MainActor () -> Set<UInt32> = { [] }
     /// The handling of the last input queued. Each waits for the one before
     /// it, so the core sees the inputs in order (SW-7); `stop()` turns the
     /// ones still waiting into no-ops.
@@ -171,10 +174,11 @@ package final class PointerService: Service {
         case .down(let location):
             let windowList = await windowSystem.onScreenWindowList()
             guard session == self.session else { return }
-            grabbed = windowUnderCursor(location, in: windowList)
+            let skipped = skippedWindows()
+            grabbed = windowUnderCursor(location, in: windowList, skipping: skipped)
             grabbedStartFrame = grabbed?.bounds
             downLocation = location
-            candidates = windowsNearCursor(location, in: windowList)
+            candidates = windowsNearCursor(location, in: windowList, skipping: skipped)
             shiftSent = false
             onPointer?(.down(location: location, window: grabbed))
         case .dragged(let location):

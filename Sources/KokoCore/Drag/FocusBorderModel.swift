@@ -6,9 +6,13 @@
 package struct FocusBorderModel: Equatable, Sendable {
     /// The window's shown frame, global (SW-41); nil when nothing is outlined.
     package var frame: Frame?
+    /// The outlined window's CoreGraphics window id, which the border is
+    /// ordered directly above; nil when nothing is outlined.
+    package var windowID: UInt32?
 
-    package init(frame: Frame?) {
+    package init(frame: Frame?, windowID: UInt32? = nil) {
         self.frame = frame
+        self.windowID = windowID
     }
 
     package init(_ state: WorkspaceState) {
@@ -23,6 +27,6 @@ package struct FocusBorderModel: Equatable, Sendable {
             self.init(frame: nil)
             return
         }
-        self.init(frame: frame)
+        self.init(frame: frame, windowID: window.binding.windowID)
     }
 }

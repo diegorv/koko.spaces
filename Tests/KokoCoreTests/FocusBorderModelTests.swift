@@ -32,10 +32,10 @@ struct FocusBorderModelTests {
         return state
     }
 
-    @Test func `the focused window placed in a zone is outlined at its shown frame`() throws {
+    @Test func `the focused window placed in a zone is outlined at its shown frame, with its window id`() throws {
         let state = try zonedTerminal()
 
-        #expect(FocusBorderModel(state) == FocusBorderModel(frame: leftHalf))
+        #expect(FocusBorderModel(state) == FocusBorderModel(frame: leftHalf, windowID: 11))
     }
 
     @Test func `a focused free window, an untracked window and no window have no border`() throws {
@@ -156,7 +156,7 @@ struct FocusBorderModelTests {
         _ = state.handle(.activated(pid: 502, focusedWindow: 21))
 
         expectInvariantsHold(state)
-        #expect(FocusBorderModel(state) == FocusBorderModel(frame: externalLeftHalf))
+        #expect(FocusBorderModel(state) == FocusBorderModel(frame: externalLeftHalf, windowID: 21))
     }
 
     @Test func `a focused free window on the AW2724HF has no border`() throws {

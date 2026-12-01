@@ -66,6 +66,7 @@ struct KokoSpacesApp: App {
         triggers.engine = engine
         hotkeys.engine = engine
         pointer.connect(to: engine)
+        pointer.skippedWindows = { [weak focusBorder] in focusBorder?.windowNumber.map { [$0] } ?? [] }
         zoneOverlay.engine = engine
         focusBorder.engine = engine
         AppDelegate.engine = engine
