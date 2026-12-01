@@ -285,11 +285,20 @@ struct FillWhileRunningTests {
         memberID(of: windowID, in: state).map { $0.rawValue <= places } ?? false
     }
 
-    @Test func `a process listed but not answering at first starts its burst when it answers`() throws {
+    @Test func `a process listed but not answering at first fills once it answers with a window`() throws {
         var state = try quitOnMain(1)
         var silent = chromeApp([])
         silent.answer = .notAnswering
         _ = observeOnMain(&state, [silent], at: 10)
+
+        _ = observeOnMain(&state, [newChrome([91])], at: 100)
+
+        #expect(memberID(of: 91, in: state) == member(1))
+    }
+
+    @Test func `a process with no window for 90 s starts its burst at its first window, which fills`() throws {
+        var state = try quitOnMain(1)
+        _ = observeOnMain(&state, [chromeApp([])], at: 10)
 
         _ = observeOnMain(&state, [newChrome([91])], at: 100)
 
@@ -413,15 +422,16 @@ struct FillWhileRunningTests {
         let settings = WaitingPlaceSettings(restoreBurstSeconds: 20, restoreBurstGapSeconds: 3)
         var late = try quitOnMain(2)
         run(&late, .setWaitingPlaceSettings(settings))
-        _ = observeOnMain(&late, [chromeApp([])], at: 10)
+        _ = observeOnMain(&late, [chromeApp([fullScreen(91)])], at: 10)
         var extended = late
 
-        _ = observeOnMain(&late, [newChrome([91])], at: 31)
-        _ = observeOnMain(&extended, [chromeApp([fullScreen(91)])], at: 29)
-        _ = observeOnMain(&extended, [chromeApp([fullScreen(91), Fixtures.window(92, frame(1))])], at: 31)
+        _ = observeOnMain(&late, [chromeApp([fullScreen(91), Fixtures.window(93, frame(2))])], at: 31)
+        _ = observeOnMain(&extended, [chromeApp([fullScreen(91), fullScreen(92)])], at: 29)
+        _ = observeOnMain(
+            &extended, [chromeApp([fullScreen(91), fullScreen(92), Fixtures.window(93, frame(2))])], at: 31)
 
-        #expect(!isFilled(91, late, places: 2))
-        #expect(isFilled(92, extended, places: 2))
+        #expect(!isFilled(93, late, places: 2))
+        #expect(isFilled(93, extended, places: 2))
     }
 
     // MARK: - The gate

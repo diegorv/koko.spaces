@@ -411,6 +411,23 @@ struct FillAtLaunchTests {
         #expect(state.restoreBursts == RestoreBursts())
     }
 
+    /// After a reboot under load an app can answer at koko's launch and show
+    /// its first window more than a minute later (WhatsApp, 2026-12-01).
+    @Test func `an app with no window at launch fills its place with its first window 90 s later`() throws {
+        var (state, _) = relaunch(try oneChrome(), apps: [chromeApp([])])
+        try #require(state.waitingPlaces.map(\.member) == [member(1)])
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    apps: [chromeApp([Fixtures.window(71, docsFrame, title: "Docs")])],
+                    time: launchTime + .seconds(90))))
+        expectInvariantsHold(state)
+
+        #expect(state.waitingPlaces.isEmpty)
+        #expect(filled(state, member(1)) == Filled(workspace(1), 71))
+    }
+
     @Test
     func `a new window of a process with a record re-matched by live binding does not fill, and it gets no burst`()
         throws

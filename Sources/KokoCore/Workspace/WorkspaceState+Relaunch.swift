@@ -26,8 +26,8 @@ extension WorkspaceState {
     /// valid until `WaitingPlaceSettings.validity` after the launch
     /// observation's time (`settlePlacesAtLaunch`). A process with a
     /// re-matched record gets no restore burst (`withholdRestoreBursts`).
-    /// The `observed` rule then starts the burst of each other process whose
-    /// app answers at that time, refreshes the matched windows, has the
+    /// The `observed` rule then starts the burst of each other process that
+    /// has a new window then, refreshes the matched windows, has the
     /// unknown managed windows fill the waiting places of their apps
     /// (`fillPlaces`), and has the others join the workspace shown on their
     /// display, under new member ids.

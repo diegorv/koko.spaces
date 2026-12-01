@@ -497,18 +497,39 @@ struct GiveBackTests {
         try expectNoMove(of: 81, in: &state)
     }
 
-    @Test func `a window whose frame and size both differ from the place's does not move into it`() throws {
+    /// Chrome restored its window 31 pt narrower than the zone it left
+    /// (1889 × 939 for 1920 × 939, the owner's reboot on 2026-12-01).
+    @Test func `a restored window whose size differs from the place's still moves into the returned place`() throws {
         var state = try pickerFilled()
+        let narrower = Frame(x: 0, y: 33, width: 725, height: 949)
+        _ = observe(&state, [chromeApp([try seen(71, in: state), Fixtures.window(72, narrower)])], at: at(103))
+        #expect(membership(of: 72, in: state)?.workspace == workspace(1))
+
+        let effects = observe(&state, [chromeApp([try seen(72, in: state)])], at: at(105))
+
+        #expect(membership(of: 72, in: state) == Membership(workspace(3), member(1)))
+        #expect(
+            arrangement(state, workspace(3))?.placements[member(1)] == .zone(id: ZoneID(rawValue: 1), display: main.id))
+        #expect(state.waitingPlaces.isEmpty)
+        #expect(announces(effects) == ["Chrome → Workspace 3 (hidden)"])
+    }
+
+    @Test func `of two windows of the process that joined, the size match moves before the one that matches nothing`()
+        throws
+    {
+        var state = try pickerFilled()
+        let elsewhere = Frame(x: 100, y: 100, width: 600, height: 400)
+        _ = observe(&state, [chromeApp([try seen(71, in: state), Fixtures.window(72, elsewhere)])], at: at(103))
         _ = observe(
             &state,
-            [
-                chromeApp([
-                    try seen(71, in: state), Fixtures.window(72, Frame(x: 100, y: 100, width: 600, height: 400)),
-                ])
-            ],
-            at: at(103))
+            [chromeApp([try seen(71, in: state), try seen(72, in: state), Fixtures.window(73, placeSized)])],
+            at: at(104))
+        let unmatched = try #require(membership(of: 72, in: state))
 
-        try expectNoMove(of: 72, in: &state)
+        _ = observe(&state, [chromeApp([try seen(72, in: state), try seen(73, in: state)])], at: at(105))
+
+        #expect(membership(of: 73, in: state) == Membership(workspace(3), member(1)))
+        #expect(membership(of: 72, in: state) == unmatched)
     }
 
     @Test func `a window the owner sent to another workspace since it joined does not move into the returned place`()
@@ -545,7 +566,7 @@ struct GiveBackTests {
 
     @Test func `a window that joined before its process's burst does not move into the returned place`() throws {
         // At a first launch no burst starts: Chrome 701's window 81 joins
-        // before its burst, which starts at the next observation.
+        // before its burst, which starts when its picker arrives.
         let docsFrame = Frame(x: 40, y: 60, width: 800, height: 500)
         let earlyFrame = Frame(x: 400, y: 200, width: 800, height: 500)
         var state = Fixtures.launchedState(apps: [

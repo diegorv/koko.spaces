@@ -24,25 +24,24 @@ extension WorkspaceState {
 
     /// Follows the restore bursts through `observation` (the spec's "The
     /// fill gate"): the entries of processes that stopped and of windows no
-    /// longer listed go, each process whose app answers starts its burst
-    /// unless it has one or gets none, then each of `arrivals`, the windows
-    /// seen for the first time untracked and managed that are not a
-    /// native-tab swap, counts once toward its process's burst while it is
-    /// open (`RestoreBursts.arrive`). Last, the joined windows kept for the
-    /// extended give-back (`RestoreBursts.joined`) keep only those still
-    /// tracked, of processes whose burst is still open: a burst never
-    /// reopens, so nothing else could move.
+    /// longer listed go, then each of `arrivals`, the windows seen for the
+    /// first time untracked and managed that are not a native-tab swap,
+    /// starts its process's burst unless it has one or gets none, and counts
+    /// once toward it while it is open (`RestoreBursts.arrive`). The burst
+    /// starts at the first window, not when the app first answers: after a
+    /// reboot under load an app can answer long before it shows a window.
+    /// Last, the joined windows kept for the extended give-back
+    /// (`RestoreBursts.joined`) keep only those still tracked, of processes
+    /// whose burst is still open: a burst never reopens, so nothing else
+    /// could move.
     mutating func followRestoreBursts(
         through observation: Observation, arrivals: [(app: ObservedApp, candidate: WindowCandidate)]
     ) {
         restoreBursts.prune(
             running: observation.runningPIDs, listed: Set(observation.windowList.map(\.windowID)))
-        for app in observation.apps {
-            guard case .answered = app.answer else { continue }
-            restoreBursts.start(RestoreBursts.Key(pid: app.pid, processStart: app.processStart), at: observation.time)
-        }
         for arrival in arrivals {
             let process = RestoreBursts.Key(pid: arrival.app.pid, processStart: arrival.app.processStart)
+            restoreBursts.start(process, at: observation.time)
             restoreBursts.arrive(
                 RestoreBursts.Sighting(pid: arrival.app.pid, windowID: arrival.candidate.windowID), of: process,
                 at: observation.time, burst: waitingPlaceSettings.burst, gap: waitingPlaceSettings.burstGap,
@@ -154,10 +153,12 @@ extension WorkspaceState {
     /// The extended give-back (the spec's "Give-back"): into each place of
     /// `returned`, in order, moves one window of the process whose window
     /// gave it back that joined in its burst without a place
-    /// (`RestoreBursts.joined`), is still a member of the workspace it
-    /// joined, and whose frame is within `WaitingPlaceSettings.frameTolerance`
-    /// of the place's last shown frame or, failing that, whose width and
-    /// height each are: a frame match first, then the lowest window key.
+    /// (`RestoreBursts.joined`) and is still a member of the workspace it
+    /// joined. A window whose frame is within
+    /// `WaitingPlaceSettings.frameTolerance` of the place's last shown frame
+    /// goes first, then one whose width and height each are, then any, the
+    /// lowest window key breaking ties: an app can restore a window at a
+    /// size of its own (Chrome, 31 pt narrower than its zone).
     /// Nothing moves into a place no longer valid at the observation's time,
     /// as `fillPlaces` fills none. Nothing moves outside the normal view or while the name prompt is
     /// open. The move is a fill: the window keeps its key and joins the
@@ -175,7 +176,7 @@ extension WorkspaceState {
                 let end = placeClock.validUntil[place.member], end > observation.time,
                 let target = workspaces.firstIndex(where: { $0.id == place.workspace })
             else { continue }
-            var best: (missesFrame: Int, key: WindowKey, source: Int)?
+            var best: (misses: Int, key: WindowKey, source: Int)?
             for (key, joinedWorkspace) in restoreBursts.joined[given.process] ?? [:] {
                 guard let window = windows[key], let source = owner(of: key), workspaces[source].id == joinedWorkspace
                 else { continue }
@@ -185,9 +186,8 @@ extension WorkspaceState {
                     case .parked(let lastShown): lastShown
                     }
                 let fit = Self.fit(of: frame, to: place.frame, tolerance: tolerance)
-                guard fit.isSize else { continue }
-                let rank = (missesFrame: fit.isFrame ? 0 : 1, key: key, source: source)
-                if let current = best, (current.missesFrame, current.key.rawValue) < (rank.missesFrame, key.rawValue) {
+                let rank = (misses: fit.isFrame ? 0 : fit.isSize ? 1 : 2, key: key, source: source)
+                if let current = best, (current.misses, current.key.rawValue) < (rank.misses, key.rawValue) {
                     continue
                 }
                 best = rank
