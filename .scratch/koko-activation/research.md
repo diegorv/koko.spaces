@@ -57,3 +57,16 @@ koko itself, Chrome frontmost on the AW2724HF, workspace 1 empty:
 4. Keep `NSApp.activate()` and accept the refusal outside hotkeys (AeroSpace's choice).
 
 Not checked: option 1 inside koko, its behaviour with build mode or a name prompt open, and on another macOS version.
+
+## Independent evaluation
+
+A fresh agent judged the options from the code (2026-12-01):
+
+- Option 1, with the call on a dedicated `AccessibilityWorker` for koko's own pid, never on the main thread (`LiveWindowSystem.swift` warns that an Accessibility call into koko's own process can deadlock) and not through `worker(forPID:)`, which would start an AXObserver on koko. The harness made the call on its main thread and it returned in about 80 ms, but that main thread was idle.
+- The call becomes asynchronous (up to the 1 s AX timeout): a newer `.focus` can land first and then lose the keyboard to koko's activation still in flight.
+- Make `activateKoko` throw, so a refusal is logged as "effect not carried out"; that part has a unit seam in `FakeWindowSystem`.
+- When koko does become active, the scan sends `activated(koko, nil)`, the core clears `focusedWindow` and switches nothing, which also ends the stale focused window of the Issue's case 2.
+- Option 2 (SkyLight) is the fallback if option 1 fails live; it needs an ADR, since ADR-0003 turned SkyLight down. Option 3 is rejected (Finder's activation can name a tracked parked window and switch, and Finder posts late focus changes), and so is option 4.
+- Missed by the options: a shown window on another display could take the keyboard, a complement only; the key panel is unsafe, since Chrome stays frontmost and the next scan can switch back.
+
+Live checks before shipping, with Chrome frontmost: a CLI switch to an empty workspace, the minimize case, a `--switch` app rule and a display change, each checked with `lsappinfo front` and a posted key, then ⌘`; no stall with the delete confirmation, the name prompt or build mode open; fast switches between an empty and a non-empty workspace end on the new window; several displays.
