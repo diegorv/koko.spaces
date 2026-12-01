@@ -30,3 +30,6 @@ e2e/out/
 
 # relay-lite ledgers live on the relay-ledger branch (ledgerBranch in .agent-relay-lite/config.json).
 .scratch/**/ledger.md
+
+# The border-crossing probes' logs list the owner names of on-screen apps.
+.scratch/**/probes/logs/

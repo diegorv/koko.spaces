@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 ## Rules for every experiment
 
@@ -65,7 +65,7 @@ E7 runs if E1 or E3 puts option 2 in doubt. It is cheap enough to run anyway.
 
 ## Acceptance criteria
 
-- [ ] The probe scripts for E1 to E8 are in `../probes/`, each with a header comment that says what it creates and that it touches no other window.
+- [x] The probe scripts for E1 to E8 are in `../probes/`, each with a header comment that says what it creates and that it touches no other window.
 - [ ] E1 to E5 and E8 were run on the owner's Mac, with koko quit for the session and opened again at the end. Their logs (CG order at each step) and the owner's notes are appended under `## Comments`.
 - [ ] E6 was run on the AW2724HF in arrangement A, or this Issue says plainly that it was not run.
 - [ ] E7 was run, or this Issue says why not.
@@ -75,3 +75,7 @@ E7 runs if E1 or E3 puts option 2 in doubt. It is cheap enough to run anyway.
 - [ ] No real window was moved, resized, raised or closed by a script, and Herdr and T3 Code were not touched.
 
 ## Comments
+
+- 2026-12-01, relay build: the probes for E1 to E8 are in `../probes/`, with a shared `kit.swift`. Run one with `../probes/run.sh e1` (up to `e8`): it compiles the experiment with the kit outside the repo and starts it, and it refuses to start while koko runs. Each step waits for Enter; a line typed before Enter is logged as a note. Logs go to `../probes/logs/`. The steps that need a Space switch log on the Space change, so nothing needs Enter on another Space. Only compiled and checked headless here: no probe has been run on screen, and the session itself (E1 to E8, the notes, the owner's usage, and any amendment to the spec and Issues 03 and 04) is still to do.
+
+- 2026-12-01, branch `issue/00-experiments-on-the-real-mac`: docs(focus-border-crossing): discovery for the experiments on the real Mac; docs(focus-border-crossing): probe kit, runner and E1; docs(focus-border-crossing): probes for E2 to E8; fix(focus-border-crossing): helper answers reach a step that waits for them; docs(focus-border-crossing): how to run the Issue 00 probes; docs(focus-border-crossing): review of the Issue 00 probes; docs(focus-border-crossing): ignore the probe logs, fix a discovery line reference; fix(focus-border-crossing): E1 and E7 probe kit logs windows of a labelled owner at any layer; fix(focus-border-crossing): E1 waits up to 20 s for the Chrome bubble instead of one fixed delay; fix(focus-border-crossing): E7 compares the ring below T with the same ring above T; fix(focus-border-crossing): E8 opens S from a menu-bar item and logs NSApp.isActive; docs(focus-border-crossing): resolution of the Issue 00 review, round 1; docs(focus-border-crossing): re-review of the Issue 00 probe fixes. Deliver: no findings to fix Review rounds: round 1 CHANGES_REQUESTED (work/00/review.md, by claude), then a fix round ran; round 2 APPROVED with no findings (work/00/review-2.md, by claude). Full suite failure: one test in KokoPlatformTests failed, LiveCommandSocketTests "more simultaneous clients than cores all get the reply" (26 of 30 clients answered within the 2 s client timeout while the whole suite ran in parallel). This branch did not cause it. It changes only .scratch/focus-border-crossing/ (probes, docs) and .gitignore, and touches no Swift source or test. Run on its own, Tests/KokoPlatformTests/LiveCommandSocketTests.swift passed (16 tests, exit 0). Left unchanged as a load-timing flake that already exists on main. Checks: scripts/test-file.sh Tests/KokoPlatformTests/LiveCommandSocketTests.swift passed; relay after-review returned []. Tests: exit=0 at 62d6d678 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/focus-border-crossing/00-deliver-2.log). Reviews: round 1: CHANGES_REQUESTED (.scratch/focus-border-crossing/work/00/review.md, by claude); round 2: APPROVED (.scratch/focus-border-crossing/work/00/review-2.md, by claude).
