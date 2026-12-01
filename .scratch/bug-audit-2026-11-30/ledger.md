@@ -36,7 +36,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
 | 01 | [Remove a saved arrangement only while its confirmed profile is active](issues/01-arrangement-removal-profile.md) | none | todo | | |
-| 02 | [Preserve the active display profile during startup](issues/02-startup-active-profile.md) | none | todo | | |
+| 02 | [Preserve the active display profile during startup](issues/02-startup-active-profile.md) | none | in-progress | | |
 | 03 | [03. Preserve the desk when CoreGraphics cannot enumerate windows](issues/03-unavailable-window-inventory.md) | none | todo | | |
 | 04 | [04. Recover from duplicate workspace numbers in state.json](issues/04-duplicate-workspace-recovery.md) | none | todo | | |
 | 05 | [05 Two different monitor combinations can overwrite the same saved arrangement](issues/05-display-combination-collision.md) | none | todo | | |
@@ -51,3 +51,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 ## Log
 
 - 2026-11-30 23:00 — ledger created (12 Issues)
+- 2026-11-30 23:00 — 02 — start — launched by /relay-lite:run — be51b1d8
