@@ -143,12 +143,19 @@ There is no stable release yet. Grab the **`.dmg`** from the [latest Nightly](ht
 2. Open it and grant **Accessibility** when the setup window asks. koko needs nothing else.
 3. Turn off macOS's own window tiling if the setup window warns about it: it fights koko's zones.
 
-The `koko` command lives inside the app at `koko.spaces.app/Contents/MacOS/koko`. Link it onto your `PATH` to use it from a shell:
+### After installing from the `.dmg`
 
-```sh
-ln -s /Applications/koko.spaces.app/Contents/MacOS/koko ~/.local/bin/koko
-koko ping
-```
+> [!IMPORTANT]
+> The `.dmg` installs only the app. The `koko` command and the koko skill for Claude Code ship inside it, but nothing puts them where your shell and Claude Code look: [`scripts/install.sh`](#build-from-source) does that for a source build. After a `.dmg` install, link them once:
+>
+> ```sh
+> mkdir -p ~/.local/bin ~/.claude/skills
+> ln -sf /Applications/koko.spaces.app/Contents/MacOS/koko ~/.local/bin/koko
+> ln -sfn /Applications/koko.spaces.app/Contents/Resources/skills/koko ~/.claude/skills/koko
+> koko ping
+> ```
+>
+> The links point at the app, not at a version, so they keep working when a newer Nightly replaces it. `~/.local/bin` has to be on your `PATH`. If Claude Code runs with `CLAUDE_CONFIG_DIR` set, link the skill into that folder's `skills` instead.
 
 ### Build from source
 
