@@ -32,7 +32,9 @@
 
 Not in this Issue: re-ordering after an activation that changes no state and on every mouse-up (Issue 04). Until 04 lands, a click or ⌘Tab that raises the outlined window with no change of state leaves the inner half of the stroke hidden until the next change of the drawing. The mouse-up after a press on a tracked window already redraws, because the press hides the border while a drag is armed.
 
-**Blocked by:** 00 (its decisions, and that E1 did not stop the plan), 01 (otherwise a press on the focused window arms nothing), 02 (otherwise the e2e border checks break).
+**Blocked by:** 00, 01, 02
+
+Why: 00 for its decisions, and because E1 must not have stopped the plan; 01 because otherwise a press on the focused window arms nothing; 02 because otherwise the e2e border checks break.
 
 **Status:** ready-for-agent
 

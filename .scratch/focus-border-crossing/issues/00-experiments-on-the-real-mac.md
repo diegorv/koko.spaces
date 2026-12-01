@@ -2,7 +2,7 @@
 
 **What to build:** A set of standalone Swift probe scripts, plus one session on the owner's Mac that answers whether a click-through panel at the normal level, ordered directly above another app's window, behaves as the spec needs. The answers decide the panel's collection behaviour, the Space handling, the guard for a gone target and whether a delayed second order is needed. They also decide whether the plan stays on option 2, falls back to option 3, adds option 5 or stops (see `../spec.md`, "Chosen design", and `../evaluation.md`, section 8). No koko code changes in this Issue.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
 **Status:** ready-for-human
 

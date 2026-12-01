@@ -10,7 +10,9 @@ If Issue 00 (E2) found that an immediate order does not stick after a click or â
 
 A raise with no event at all (G4: an app raising its own window from code with no focus change) stays accepted. It leaves a thin border until the next event.
 
-**Blocked by:** 03 (the border must be in the stack, and the restack counter must exist).
+**Blocked by:** 03
+
+Why: the border must be in the stack, and the restack counter must exist.
 
 **Status:** ready-for-agent
 

@@ -25,7 +25,7 @@ The TypeScript fixtures have it in one place, the native helper has its counterp
 
 **Why this Issue has an E2E line** although it changes only the harness: it changes the oracles and fixtures every listed scenario relies on, so only a live run shows it did not weaken them.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
 **Status:** ready-for-agent
 

@@ -14,7 +14,7 @@ Today the border is at layer 3, so the filter changes nothing a person can see. 
 - The pointer service applies the skip set every time it reads the on-screen list: on mouse-down, on each drag step and on mouse-up.
 - A panel that was never shown may have no window number yet (Issue 00, E2, logs it). In that case, or when the border service is stopped, the set is empty or holds a stale number. Either is harmless. Nothing is persisted.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
 **Status:** ready-for-agent
 
