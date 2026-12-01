@@ -13,9 +13,12 @@ on:
         required: false
         default: false
 
+# A new push to a PR cancels its older run. Elsewhere one run per sha: the
+# paths filter looks only at the pushed range, so a cancelled push to main
+# would never get its Swift job.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:

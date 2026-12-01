@@ -1,4 +1,4 @@
-// swift-tools-version: 6.2
+// swift-tools-version: 6.4
 import PackageDescription
 
 // SW-1: every Swift target runs in Swift 6 mode with nonisolated async functions
