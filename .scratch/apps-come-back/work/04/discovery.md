@@ -1,6 +1,6 @@
 # Issue 04 discovery: windows that reopen while koko runs fill their places
 
-Pre-written against 4c3bf683 before the run; re-check every file:line in the Issue's worktree. Builds on Issues 01 to 03, none built yet. From 01: `WorkspaceState.waitingPlaces`, the transient place clock (zeroed in `persistedPart`), the capture primitive and gone-window branch in `WorkspaceState+WaitingPlaces.swift`. From 02: provisional places and their settling. From 03 (`WorkspaceState+Fill.swift`): the match, the reused-id `joinWorkspace`, the HUD line, the gate, the burst state field and its launch-time start. 04 adds the running path on top: bursts in every observation, the gate without the launch-only tie, the fill in the newcomer loop, `assertDesk` for the filled windows, and the merged HUD. Issue 03's file is `issues/03-apps-opened-before-koko-come-back-at-launch.md`; its symbols are not built yet, so re-read the built names before step 1.
+Pre-written against 4c3bf683 before the run; re-check every file:line in the Issue's worktree. Builds on Issues 01 and 03, none built yet. From 01: `WorkspaceState.waitingPlaces`, the transient place clock (zeroed in `persistedPart`), the capture primitive and gone-window branch in `WorkspaceState+WaitingPlaces.swift`, provisional places and their settling. From 03 (`WorkspaceState+Fill.swift`): the match, the reused-id `joinWorkspace`, the HUD line, the gate, the burst state field and its launch-time start. 04 adds the running path on top: bursts in every observation, the gate without the launch-only tie, the fill in the newcomer loop, `assertDesk` for the filled windows, and the merged HUD. Issue 03's file is `issues/03-apps-opened-before-koko-come-back-at-launch.md`; its symbols are not built yet, so re-read the built names before step 1.
 
 ## Files that change
 
@@ -19,14 +19,14 @@ Pre-written against 4c3bf683 before the run; re-check every file:line in the Iss
 ## Plan
 
 1. `FillWhileRunningTests`, test first, in this order: the two-window Chrome case; burst bounds; gate; place before rule; same-observation quit and reopen; both start orders; the HUD merge with a quiet rule; no double restore (also with a display change). Each fails now, one commit per behaviour group.
-2. Bursts in `decide`: start at first `.answered`, arrival extends, end at max(start+60 s, last+10 s), never reopens. Keep "no burst" for what 03 marked.
+2. Bursts in `decide`: start at first `.answered`, arrival extends, end at max(start + `restoreBurstSeconds`, last + `restoreBurstGapSeconds`) (defaults 60 s and 10 s, read from `waitingPlaceSettings`), never reopens. Keep "no burst" for what 03 marked.
 3. Fill pass in `apply` plus `assertDesk` for the filled keys, effects in `seated`. Then the merged announcement and the `SeatsTests`/`AppRulesTests` position edits.
 4. `EngineFillTests` (park guard; expect no Engine change).
 5. Docs, one commit each file group. Then the typecheck check and the full suite.
 
 ## Prior-art tests
 
-- `EngineObservingTests.swift:291` (park guard template): `FakeWindowSystem`, `engine.requestScan(thenActivate:)`, `engine.setAppRule`, assert `desk.shown` and `focusedDisplay` unchanged. For a fill it needs a quit (remove the app from `windowSystem.apps`) and a reopen under a new pid in the same scan batch, with a place made by 01's capture.
+- `EngineObservingTests.swift:439` (park guard template): `FakeWindowSystem`, `engine.requestScan(thenActivate:)`, `engine.setAppRule`, assert `desk.shown` and `focusedDisplay` unchanged. For a fill it needs a quit (remove the app from `windowSystem.apps`) and a reopen under a new pid in the same scan batch, with a place made by 01's capture.
 - `AppRulesTests.swift:140-172` (quiet rule: effects `[.park, .announce("... opened in Workspace 2 (hidden)")]`, `desk`, `focusedDisplay`, `lastFocused` checks), :514, :713.
 - `SeatsTests.swift`: helper `observe` :109-117 (add `time: Duration = .zero`, pass to `Fixtures.observation(time:)`, `Fixtures.swift:89`); `a seat outlives its window` :247 and the launch-panel test :265-286 reopen under pid 602 and would now fill: move the reopen to 10 min + after the quit. :1162-1173 pins `restore, announce, park`; after the merge it reads `restore, park, announce`.
 - `RelaunchTests.swift:70-126` for same-boot and boot-change observations; `Fixtures.app(pid:bundleID:windows:name:)` (:64), `window` (:74), `launchedState` (:111). `processStart` is `pid * 10`, so a new pid is a new process.
@@ -42,7 +42,7 @@ Pre-written against 4c3bf683 before the run; re-check every file:line in the Iss
 
 ## Defaults taken
 
-- 60 s, 10 s, 8 pt are code constants beside 03's.
+- 60 s and 10 s are the defaults of the `restoreBurstSeconds` and `restoreBurstGapSeconds` settings this Issue adds; 8 pt is 03's `fillFrameTolerance`.
 - Burst arrival time is `observation.time`; the clock restarts with each Engine run (`LiveScheduler.swift:11`), so nothing time-based is persisted.
 - Fill effects use the `seated` slot; the HUD merge strips `.announce` from `seated` and `rule.moves` only, not from `putBacks`.
-- `needs-info` stays until the owner records the DebugWindowList result for Chrome's transient window. The tests, bursts and fill do not depend on it, but option (b) would change the candidate rule, so build only after it is settled.
+- Settled on 2026-12-01 (the Issue's Comments): Chrome's 1024 × 822 window is its profile picker, managed, and the owner chose (a), the extended give-back, which 06 builds with the burst that stays open while a filled window lives. The candidate rule here is built as written.

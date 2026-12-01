@@ -11,7 +11,7 @@ After a reboot, capture empties every workspace before the first observation. To
 
 This amends the "empty" of ADR-0010, of ADR-0011's 2026-11-28 amendment and of ADR-0014. ADR-0015 already records the amendment.
 
-**Saved arrangements.** `saveArrangement(at:)` (`WorkspaceState+SavedArrangements.swift:26-45`) copies each place's placement into the saved workspace's `placements`, under the place's member id: the placement in its owner workspace's active variant for the current configuration, read from that arrangement's `remembered`. The quit's save calls the same function (`WorkspaceState+Relaunch.swift:219`). The restore needs no change: it drops placements of ids that are not members (`:157`) and keeps the live `remembered` (`:158`). `koko arrangement show` already lists such a row with `app`, `bundleId`, `title` and `key` null (`Sources/KokoCore/Command/SavedArrangementDetail.swift:215-232`).
+**Saved arrangements.** `saveArrangement(at:)` (`WorkspaceState+SavedArrangements.swift:26-45`) copies each place's placement into the saved workspace's `placements`, under the place's member id: the placement in its owner workspace's active variant for the current configuration, read from that arrangement's `remembered`. The quit's save calls the same function (`WorkspaceState+Relaunch.swift:219`). The restore needs no change: it drops placements of ids that are not members (`:177`) and keeps the live `remembered` (`:178`). `koko arrangement show` already lists such a row with `app`, `bundleId`, `title` and `key` null (`Sources/KokoCore/Command/SavedArrangementDetail.swift:215-232`).
 
 **App rules from the desk.** In `appRulesFromDesk(mergedInto:)` (`WorkspaceState+AppRules.swift:29-44`), each place adds its workspace's number to its app's set of numbers. A place never creates a desk rule on its own: only an app with at least one live window gets one. So an app with a window in workspace 2 and a place in workspace 4 is split and gets no desk rule. An app with only places gets none either. In both cases its current rule is kept as it is, as for any app the desk gives no rule (settings-ux-redesign Issue 02). The `App rules: <n> from the desk` count (`CommandResolver.swift:962`) follows from this with no change.
 
@@ -19,17 +19,17 @@ This amends the "empty" of ADR-0010, of ADR-0011's 2026-11-28 amendment and of A
 
 **Files:** Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift,Sources/KokoCore/Workspace/WorkspaceState+DisplayAssignment.swift,Sources/KokoCore/Workspace/WorkspaceState+SavedArrangements.swift,Sources/KokoCore/Workspace/WorkspaceState+AppRules.swift,Tests/KokoCoreTests/WaitingPlacesElsewhereTests.swift,Tests/KokoCoreTests/AppRulesFromDeskTests.swift,Tests/KokoCoreTests/StatusMenuModelTests.swift,docs/spec/displays.md,docs/spec/cli.md,docs/manual-checks.md
 
-**Blocked by:** 04
+**Blocked by:** 04, 10
 
 **Status:** ready-for-agent
 
 **Notes:**
 
-- The emptiness helper stays in `WorkspaceState+DisplayAssignment.swift`. Issues 02 and 03 edit `WorkspaceState.swift` and `WorkspaceState+WaitingPlaces.swift`, and this Issue runs alongside them, so it must not touch those files. Read the place's owner workspace through the field Issue 01 gives the record.
+- The emptiness helper stays in `WorkspaceState+DisplayAssignment.swift`. Issue 05 edits `WorkspaceState.swift` and can run alongside this Issue (both wait only for 04, 06 and 10), so this Issue must not touch it, nor `WorkspaceState+WaitingPlaces.swift`. Read the place's owner workspace through the field Issue 01 gives the record.
 - Update the doc comments that define "empty" as "no members": `WorkspaceState+DisplayChange.swift:10-11` ("one showing a workspace with no members"), `WorkspaceState+DisplayAssignment.swift:18` ("the lowest-numbered hidden workspace with no members") and `:74` ("the lowest-numbered empty one").
-- No code creates provisional places before Issue 02. A test that needs one builds it with Issue 01's capture primitive and the provisional kind, so its placements are in `remembered` and invariant 13 holds. A waiting place comes from a quit observation through Issue 01's path.
+- A test that needs a provisional place builds it with Issue 01's capture primitive and the provisional kind, so its placements are in `remembered` and invariant 13 holds. A waiting place comes from a quit observation through Issue 01's path.
 - The save copies only from the owner workspace's active variant for `currentConfiguration`. A place with no placement there adds nothing. The quit's `!windows.isEmpty` guard (`WorkspaceState+Relaunch.swift:219`) and the resolver's empty-desk refusal (`CommandResolver.swift:957-961`) stay as they are. A desk with places and no window is still not saved.
-- There is no fill until Issues 03 and 04. To test a restore that brings the window back to its zone, make the member id a member again by hand: drop the place, `recall` the member, and add a member with that id and a new tracked window.
+- 03 and 04 have merged, so a test can bring the member back with a real fill: a window of the app's new process arriving inside its burst. Making the member id a member again by hand also works (drop the place, `recall` the member, and add a member with that id and a new tracked window); either way, the restore must bring the window back to its zone.
 - Places of both kinds count in `appRulesFromDesk`. Issue 01 gives a window with no bundle id no place, so the existing empty-bundle-id guard does not need to cover places.
 - displays.md: define "empty" once, as a workspace with no members and no waiting or provisional place (ADR-0015). The step list in "Every connected display shows a workspace" (:167-170) is a good home for it. Make the other mentions match it or link to it: :93 and :105 (the move's filler), :167 (step 1's fill), :169 ("with no windows"), and :228-230 (unplug, replug, several displays). In "A saved arrangement per profile and monitor combination" (:39), say that the save, the quit's save included, carries each place's placement, and that the desk's rule needs every window and every place of the app in one numbered workspace.
 - cli.md: in `koko arrangement` `save` (:711), the desk gives a rule only to an app whose windows and places are all in one numbered workspace, and an app with only places gets none. In `show` (:715), "a member gone since" includes a waiting place's member id. The move filler text at :130 and :928 says "empty" and should match displays.md's meaning.
@@ -55,3 +55,5 @@ E2E: day, displays-01
 - `docs/manual-checks.md` check 1, the waiting-place step this Issue adds, after install: the MacBook shows a workspace whose only window was closed by quitting its app with ⌘Q less than 10 min before. On the unplug, the MacBook keeps that workspace and the AW2724HF's workspace hides.
 
 ## Comments
+
+- 2026-12-01, owner: the gap in the Notes (an unplug and a quit in one observation run the takeover check before the place exists) is accepted for v1. Do not reorder `decide` and `apply`.

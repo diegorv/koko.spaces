@@ -1,6 +1,6 @@
 # Issue 05 discovery: strays fill their places and a torn-off tab never fills
 
-Pre-written against 4c3bf683 before the run; re-check every file:line in the Issue's worktree. Line numbers are main's, before Issues 01-04, which move them: find code by name. Builds on 03 (`WorkspaceState+Fill.swift`: the greedy match, the reused-id `joinWorkspace`, the HUD entries, the launch gate and burst) and 04 (the same fill called from `apply` while running, the burst start in every observation, the merged announcement). Symbols marked "(from Issue NN)" do not exist on main. This Issue adds one candidate kind (strays) and one gate condition (first seen with the button up) to that fill; it adds no second match.
+Pre-written against 4c3bf683 before the run; re-check every file:line in the Issue's worktree. Line numbers are main's, before Issues 01, 03, 04, 06 and 10, which move them: find code by name. Builds on 03 (`WorkspaceState+Fill.swift`: the greedy match, the reused-id `joinWorkspace`, the HUD entries, the launch gate and burst) and 04 (the same fill called from `apply` while running, the burst start in every observation, the merged announcement). Symbols marked "(from Issue NN)" do not exist on main. This Issue adds one candidate kind (strays) and one gate condition (first seen with the button up) to that fill; it adds no second match.
 
 ## Files that change
 

@@ -19,7 +19,7 @@
 
 **Files:** Sources/KokoCore/Workspace/WorkspaceState+Fill.swift,Sources/KokoCore/Workspace/WorkspaceState+Observed.swift,Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift,Sources/KokoCore/Workspace/WorkspaceState.swift,Sources/KokoCore/RuntimeState/RuntimeStateChange.swift,Tests/KokoCoreTests/FillStrayTests.swift,Tests/KokoCoreTests/TornOffTabTests.swift,Tests/KokoCoreTests/RelaunchTests.swift,docs/spec/parking-and-rescue.md,docs/spec/persistence-and-recovery.md,docs/spec/windows-come-and-go.md
 
-**Blocked by:** 04
+**Blocked by:** 04, 06, 10
 
 **Status:** ready-for-agent
 

@@ -27,7 +27,7 @@
 
 **Files:** Sources/KokoCore/,Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift,Tests/KokoCoreTests/,Tests/KokoPlatformTests/EngineRequestTests.swift,docs/spec/windows-come-and-go.md,docs/spec/README.md,docs/spec/build-mode-and-templates.md,docs/spec/persistence-and-recovery.md
 
-**Blocked by:** 05, 06, 07, 08
+**Blocked by:** 05, 06, 07, 08, 10
 
 **Status:** ready-for-agent
 

@@ -1,6 +1,6 @@
 # Issue 08 discovery: `koko state` and the Settings window show waiting places
 
-Pre-written against 4c3bf683 before the run; re-check every file:line in the Issue's worktree. Builds on `work/01`: `WorkspaceState.waitingPlaces` and `WaitingPlace` (from Issue 01, `Sources/KokoCore/Workspace/WaitingPlace.swift`: member id, bundle id, owner workspace, last non-empty title, provisional flag; the clock is a transient field on `WorkspaceState`, out of `CodingKeys`). Read the exact field names there; this file uses the spec's. Nothing of 02-07 is needed. Lines below are today's, before 01 moves any of them.
+Pre-written against 4c3bf683 before the run; re-check every file:line in the Issue's worktree. Builds on `work/01`: `WorkspaceState.waitingPlaces` and `WaitingPlace` (from Issue 01, `Sources/KokoCore/Workspace/WaitingPlace.swift`: member id, bundle id, owner workspace, last non-empty title, provisional flag; the clock is a transient field on `WorkspaceState`, out of `CodingKeys`). Read the exact field names there; this file uses the spec's. Nothing of 03-07 is needed. Lines below are today's, before 01 moves any of them.
 
 ## Files that change
 

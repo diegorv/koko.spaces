@@ -32,7 +32,7 @@ Pre-written against 4c3bf683 before the run; re-check every file:line in the Iss
 - `RuntimeStateCodecTests.swift:55-57` builds a member with a non-nil fingerprint; dropping it must not change what the round-trip test asserts.
 - `GatherTests.swift:474` `$0.window != nil` compiles with a warning and is always true; `lint.sh` may flag it. If so, drop the clause (no assertion changes).
 - A hand-written `encode(to:)` that forgets a key fails the round-trip test (:83) but not an older build until it reads the file; check the key list against `CodingKeys` and the old-build requirement in the spec's Codec section.
-- Issues 02-08 may add code reading `member.window` optionally (a fill or place helper): the compiler finds `guard let`/`.map`, grep finds `compactMap`/`!= nil`.
+- Issues 01 and 03-08 may add code reading `member.window` optionally (a fill or place helper): the compiler finds `guard let`/`.map`, grep finds `compactMap`/`!= nil`.
 
 ## Defaults taken
 
