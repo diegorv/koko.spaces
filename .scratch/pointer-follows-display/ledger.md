@@ -35,9 +35,10 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [The pointer follows a switch to another display](issues/01-the-pointer-follows-a-switch-to-another-display.md) | none | in-progress | | |
+| 01 | [The pointer follows a switch to another display](issues/01-the-pointer-follows-a-switch-to-another-display.md) | none | done | issue/01-the-pointer-follows-a-switch-to-another-display (ddef7ff2) | 2026-12-01 |
 
 ## Log
 
 - 2026-12-01 17:34 — ledger created (1 Issues)
 - 2026-12-01 19:47 — 01 — start — launched by /relay-lite:run — 1443c80d
+- 2026-12-01 20:13 — 01 — deliver — Review round 1 (claude): APPROVED, with 1 minor finding and 2 nits. All three are fixed in commit 9ca126dc. - Finding 1 (minor), fixed: the spec said the event log names `movePointer`, but nothing logged it. The EffectDispatcher now writes `movePointer` to the `events` log at notice when it warps t… — ddef7ff2
