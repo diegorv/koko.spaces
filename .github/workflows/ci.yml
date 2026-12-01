@@ -8,7 +8,7 @@ on:
   workflow_call:
     inputs:
       force_all:
-        description: "Bypass the paths filter and run swift + e2e unconditionally"
+        description: "Bypass the paths filter and run every job"
         type: boolean
         required: false
         default: false
@@ -28,6 +28,7 @@ jobs:
     outputs:
       swift: ${{ inputs.force_all == true && 'true' || steps.filter.outputs.swift }}
       e2e: ${{ inputs.force_all == true && 'true' || steps.filter.outputs.e2e }}
+      config: ${{ inputs.force_all == true && 'true' || steps.filter.outputs.config }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -49,6 +50,42 @@ jobs:
               - "e2e/**"
               - ".github/actions/setup/**"
               - ".github/workflows/ci.yml"
+            config:
+              - ".github/**"
+              - "**/*.sh"
+
+  # actionlint also runs shellcheck over every workflow `run:` block. It does
+  # not read composite actions (.github/actions/*/action.yml), so their inline
+  # scripts are checked by neither.
+  config:
+    name: Workflows and scripts (actionlint + shellcheck)
+    needs: changes
+    if: needs.changes.outputs.config == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install actionlint
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTIONLINT_VERSION: "1.7.12"
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          gh release download "v${ACTIONLINT_VERSION}" -R rhysd/actionlint \
+            -p "actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
+            -p "actionlint_${ACTIONLINT_VERSION}_checksums.txt"
+          sha256sum --check --ignore-missing "actionlint_${ACTIONLINT_VERSION}_checksums.txt"
+          tar -xzf "actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" actionlint
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      # Reads .github/actionlint.yaml; shellcheck comes with the runner image.
+      - name: actionlint
+        run: actionlint -color
+
+      - name: shellcheck
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck
 
   # The relay-lite typecheck and suite checks, minus the desk: the e2e
   # scenarios drive real windows and need the Accessibility grant, so they
@@ -98,7 +135,7 @@ jobs:
 
   ci-success:
     name: CI success
-    needs: [changes, swift, e2e]
+    needs: [changes, config, swift, e2e]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 1
@@ -107,14 +144,15 @@ jobs:
         run: |
           set -euo pipefail
           changes="${{ needs.changes.result }}"
+          config="${{ needs.config.result }}"
           swift="${{ needs.swift.result }}"
           e2e="${{ needs.e2e.result }}"
-          echo "changes=$changes swift=$swift e2e=$e2e"
+          echo "changes=$changes config=$config swift=$swift e2e=$e2e"
           if [ "$changes" != "success" ]; then
             echo "::error::changes job did not succeed (result=$changes)"
             exit 1
           fi
-          for pair in "swift:$swift" "e2e:$e2e"; do
+          for pair in "config:$config" "swift:$swift" "e2e:$e2e"; do
             name="${pair%%:*}"
             result="${pair#*:}"
             if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then

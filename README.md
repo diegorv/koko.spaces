@@ -11,7 +11,7 @@ A menu-bar app that groups your windows by task, switches between them with one 
 [![Nightly][nightly-badge]][nightly-url]
 [![Platform][platform-badge]][platform-url]
 [![License][license-badge]][license-url]
-[![CI][ci-badge]][ci-url]
+[![Main][ci-badge]][ci-url]
 [![Built with Claude Code][claude-badge]][claude-url]
 
 [**Download**](#-download) &nbsp;·&nbsp;
@@ -174,14 +174,14 @@ It builds and signs the app, installs it in `/Applications`, relaunches it, link
 
 | Workflow | Status | What it checks |
 |---|---|---|
-| **Main checks** | [![Main checks][ci-badge]][ci-url] | `swift build`, `scripts/lint.sh` (swift-format and module fences) and `swift test`, plus the E2E harness's `bun test` and type check, on every push to `main` that changes code |
+| **Main** | [![Main][ci-badge]][ci-url] | On every push to `main` that is not docs only: `swift build`, `scripts/lint.sh` (swift-format and module fences) and `swift test`, the E2E harness's `bun test` and type check, and actionlint and shellcheck over the workflows and scripts. When the push changes the app, every one of them runs, and the Nightly is built only after they pass |
 | **PR** | [![PR][pr-badge]][pr-url] | The same CI, plus Security and Privacy, on every pull request |
 | **Secret Scan** | [![Secret Scan][secrets-badge]][secrets-url] | gitleaks on every push to `main` and every PR, docs included |
 | **Commit policy** | [![Commit policy][commit-policy-badge]][commit-policy-url] | Flags a `fix:` commit that changes app code without a test or a `Test-Exempt:` trailer |
 | **Security** | [![Security][security-badge]][security-url] | `bun audit` of the E2E harness, and a daily full-history gitleaks scan |
 | **Privacy** | [![Privacy][privacy-badge]][privacy-url] | Fails on any networking API in the shipped code: koko talks to nothing but its own local socket |
 | **Dependabot** | [![Dependabot][dependabot-badge]][dependabot-url] | Update PRs for the GitHub Actions and the E2E harness. `Package.swift` has no dependencies |
-| **Nightly** | [![Nightly][nightly-badge]][nightly-url] | Signed, notarized builds of `main` |
+| **Nightly** | [![Nightly][nightly-badge]][nightly-url] | Signed, notarized builds of `main`, published by **Main** once CI passed. The badge shows the latest one |
 | **Release** | [![Release][release-badge]][release-url] | Signed, notarized builds of `X.Y.Z` tags on `main` |
 
 The checks only a person can run on the real Mac (unplugging a display, the lid, a reboot, the Accessibility grant) are listed in [Manual checks](docs/manual-checks.md).
@@ -218,8 +218,8 @@ Licensed under the [MIT License](LICENSE).
 
 <!-- Badge reference definitions -->
 
-[ci-badge]: https://img.shields.io/github/actions/workflow/status/diegorv/koko.spaces/main-checks.yml?branch=main&label=CI&logo=github&logoColor=white
-[ci-url]: https://github.com/diegorv/koko.spaces/actions/workflows/main-checks.yml
+[ci-badge]: https://img.shields.io/github/actions/workflow/status/diegorv/koko.spaces/main.yml?branch=main&label=Main&logo=github&logoColor=white
+[ci-url]: https://github.com/diegorv/koko.spaces/actions/workflows/main.yml
 [pr-badge]: https://img.shields.io/github/actions/workflow/status/diegorv/koko.spaces/pr.yml?label=PR&logo=github&logoColor=white
 [pr-url]: https://github.com/diegorv/koko.spaces/actions/workflows/pr.yml
 [secrets-badge]: https://img.shields.io/github/actions/workflow/status/diegorv/koko.spaces/secrets.yml?branch=main&label=Secret%20Scan&logo=github&logoColor=white
@@ -232,7 +232,7 @@ Licensed under the [MIT License](LICENSE).
 [privacy-url]: https://github.com/diegorv/koko.spaces/actions/workflows/privacy.yml
 [dependabot-badge]: https://img.shields.io/github/actions/workflow/status/diegorv/koko.spaces/dependabot/dependabot-updates?label=Dependabot&logo=dependabot&logoColor=white
 [dependabot-url]: https://github.com/diegorv/koko.spaces/actions/workflows/dependabot/dependabot-updates
-[nightly-badge]: https://img.shields.io/github/actions/workflow/status/diegorv/koko.spaces/nightly.yml?label=Nightly&logo=github&logoColor=white
+[nightly-badge]: https://img.shields.io/github/v/release/diegorv/koko.spaces?display_name=tag&label=Nightly&logo=github&logoColor=white
 [nightly-url]: https://github.com/diegorv/koko.spaces/releases/latest
 [release-badge]: https://img.shields.io/github/actions/workflow/status/diegorv/koko.spaces/release.yml?event=push&label=Release&logo=github&logoColor=white
 [release-url]: https://github.com/diegorv/koko.spaces/actions/workflows/release.yml
