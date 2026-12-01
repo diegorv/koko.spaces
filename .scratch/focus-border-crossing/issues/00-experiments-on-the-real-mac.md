@@ -4,7 +4,7 @@
 
 **Blocked by:** none
 
-**Status:** ready-for-human
+**Status:** ready-for-agent
 
 ## Rules for every experiment
 
