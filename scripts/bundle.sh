@@ -49,13 +49,20 @@ mkdir -p "$app/Contents/Resources/skills"
 cp -R skills/koko "$app/Contents/Resources/skills/koko"
 # actool compiles the Icon Composer file into Assets.car (CFBundleIconName) and
 # an AppIcon.icns fallback (CFBundleIconFile). --app-icon must match the .icon
-# file name.
-xcrun actool "$PWD/Bundle/AppIcon.icon" --compile "$PWD/$app/Contents/Resources" \
+# file name. actool lists every file it wrote even on success, so its log is
+# shown only when it fails or warns.
+if ! actool_log=$(xcrun actool "$PWD/Bundle/AppIcon.icon" --compile "$PWD/$app/Contents/Resources" \
     --output-format human-readable-text --errors --warnings \
     --output-partial-info-plist /dev/null \
     --app-icon AppIcon --include-all-app-icons --enable-on-demand-resources NO \
     --development-region en --target-device mac --platform macosx \
-    --minimum-deployment-target 26.0 >&2
+    --minimum-deployment-target 26.0 2>&1); then
+    echo "$actool_log" >&2
+    exit 1
+fi
+case $actool_log in
+    *warning*) echo "$actool_log" >&2 ;;
+esac
 # The arm64 linker signs every binary ad hoc; strip it so the app is truly unsigned.
 codesign --remove-signature "$app/Contents/MacOS/KokoSpaces"
 codesign --remove-signature "$app/Contents/MacOS/koko"
