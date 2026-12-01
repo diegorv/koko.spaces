@@ -29,3 +29,9 @@ Future focused verification is `swift test --filter SavedArrangementTests`. Incl
 
 - The ordering is verified by reading source and tests. Actual HUD rendering, AX parking and focus on physical monitors were not observed. No tests or E2E were run for this discovery.
 - The future owner-run `displays-01` scenario covers switching and exchanging workspaces on real displays. The proposed reducer regressions cover Apply or replug after invalidating a saved variant, which the current scenario does not exercise.
+
+## Re-check at build (main `4a54ca73`)
+
+- `git diff 4c3bf683 HEAD` is empty for `Sources/KokoCore/Workspace/`, `SavedArrangementTests.swift` and `docs/spec/displays.md`: every file:line above still holds. Issues 01, 02 and 08 merged since touch none of them.
+- Protected displays: a connected display whose slot's saved target is a deleted workspace or a workspace whose saved variant is missing. A slot with no saved target keeps today's behavior (it is not written directly, and is not newly protected), since the Issue's promise covers skipped entries only.
+- Build mode in tests: `.focusDisplay(panel.id)` then `.setBuildMode(true)`; `desk.buildDisplay` is the observable.

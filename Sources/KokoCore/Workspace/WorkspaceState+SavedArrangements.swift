@@ -99,17 +99,49 @@ extension WorkspaceState {
     /// changed displays ends end (`endModes(changing:)`). Returns one line
     /// per saved workspace that no longer exists, or whose saved variant no
     /// longer exists under its saved name, in saved order: it is skipped,
-    /// and its slot keeps the workspace it shows.
+    /// and its slot keeps the workspace it shows, which no other display
+    /// takes from it, and a display whose saved workspace is the one a
+    /// skipped slot shows keeps what it shows too. The saved layouts of the
+    /// other workspaces still
+    /// come back.
     mutating func restore(_ saved: SavedArrangement) -> [String] {
         guard let main = mainDisplay else { return [] }
+        var lines: [String] = []
+        var resolved: [(entry: SavedWorkspace, index: Int, variant: Int)] = []
+        for entry in saved.workspaces {
+            guard let index = workspaces.firstIndex(where: { $0.id == entry.id }) else {
+                lines.append("Saved arrangement: \(entry.name) no longer exists, skipped")
+                continue
+            }
+            // Variant names are unique per workspace, and deleting an earlier
+            // variant shifts the indices, so the saved name finds the variant.
+            guard let variant = workspaces[index].variants.firstIndex(where: { $0.name == entry.variantName })
+            else {
+                lines.append(
+                    "Saved arrangement: \(entry.name) variant \(entry.variantName) no longer exists, skipped")
+                continue
+            }
+            resolved.append((entry, index, variant))
+        }
+
         let slots = slotKeys
         let existing = Set(workspaces.map(\.id))
+        let skipped = Set(saved.workspaces.map(\.id)).subtracting(resolved.map(\.entry.id))
+        // A display whose saved workspace is skipped keeps the one it shows,
+        // so no other display may take that one from it either.
+        let kept = Set(
+            displays.compactMap { display -> DisplayID? in
+                guard let target = slots[display.id].flatMap({ saved.shown[$0] }) else { return nil }
+                return existing.contains(target) && !skipped.contains(target) ? nil : display.id
+            })
         var changed: [DisplayID] = []
         for display in displays {
-            guard let slot = slots[display.id], let target = saved.shown[slot], existing.contains(target),
+            guard !kept.contains(display.id), let slot = slots[display.id], let target = saved.shown[slot],
                 let current = desk.shown[display.id], current != target
             else { continue }
-            if let other = desk.shown.first(where: { $0.value == target })?.key {
+            let other = desk.shown.first(where: { $0.value == target })?.key
+            if let other, kept.contains(other) { continue }
+            if let other {
                 desk.shown[other] = current
                 desk.held[other] = nil
                 changed.append(other)
@@ -137,20 +169,8 @@ extension WorkspaceState {
             }
         }
         let configuration = currentConfiguration
-        var lines: [String] = []
-        for entry in saved.workspaces {
-            guard let index = workspaces.firstIndex(where: { $0.id == entry.id }) else {
-                lines.append("Saved arrangement: \(entry.name) no longer exists, skipped")
-                continue
-            }
+        for (entry, index, variant) in resolved {
             let variants = workspaces[index].variants
-            // Variant names are unique per workspace, and deleting an earlier
-            // variant shifts the indices, so the saved name finds the variant.
-            guard let variant = variants.firstIndex(where: { $0.name == entry.variantName }) else {
-                lines.append(
-                    "Saved arrangement: \(entry.name) variant \(entry.variantName) no longer exists, skipped")
-                continue
-            }
             let live = workspaces[index].arrangements[configuration]
             var incoming = entry.arrangement
             let members = workspaces[index].members

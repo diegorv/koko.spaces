@@ -234,6 +234,208 @@ struct SavedArrangementTests {
             state.workspaces[home].variants[0].arrangements[configuration]?.zoneLayout == saved.arrangement.zoneLayout)
     }
 
+    private func skippedLine(_ name: String) -> String {
+        "Saved arrangement: \(name) variant Stacked no longer exists, skipped"
+    }
+
+    private func parks(_ key: WindowKey, in effects: [Effect]) -> Bool {
+        effects.contains { if case .park(key, _, _) = $0 { true } else { false } }
+    }
+
+    @Test(arguments: [false, true])
+    func `applying with the saved variant deleted or renamed keeps the slot's workspace and its window shown`(
+        renames: Bool
+    ) throws {
+        var state = state([panel])
+        let savedID = state.shownID(on: panel.id)
+        let home = try index(of: savedID, in: state)
+        let name = state.workspaces[home].name
+        _ = state.handle(.createVariant(named: "Stacked", in: savedID))
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
+        let snapshot = try #require(state.savedArrangements["trabalho"]?["built-in"])
+
+        _ = state.handle(.createWorkspace(name: "Later", display: panel.id))
+        let later = state.shownID(on: panel.id)
+        _ = state.handle(.sendWindow(terminalKey, to: later))
+        _ = state.handle(renames ? .nameVariant(1, to: "Tall", in: savedID) : .removeVariant(1, in: savedID))
+        expectInvariantsHold(state)
+        #expect(later != savedID)
+        #expect(try state.workspaces[index(of: later, in: state)].members.values.contains { $0.window == terminalKey })
+        let previous = state.desk.previous[panel.id]
+        let terminal = try #require(state.windows[terminalKey]?.visibility)
+        guard case .shown = terminal else {
+            Issue.record("Terminal is not shown before the apply")
+            return
+        }
+        let variants = state.workspaces[home].variants
+
+        let effects = state.handle(.applyArrangement)
+        expectInvariantsHold(state)
+
+        #expect(announcements(effects) == [skippedLine(name)])
+        #expect(state.desk.shown[panel.id] == later)
+        #expect(state.desk.previous[panel.id] == previous)
+        #expect(state.windows[terminalKey]?.visibility == terminal)
+        #expect(!parks(terminalKey, in: effects))
+        #expect(state.workspaces[home].variants == variants)
+        #expect(state.savedArrangements["trabalho"]?["built-in"] == snapshot)
+    }
+
+    @Test func `a skipped slot keeps its workspace and build session while the rest of the arrangement comes back`()
+        throws
+    {
+        var state = state([panel, dell])
+        let configuration = state.currentConfiguration
+        let onPanel = state.shownID(on: panel.id)
+        let onDell = state.shownID(on: dell.id)
+        let name = try state.workspaces[index(of: onPanel, in: state)].name
+        let dellHome = try index(of: onDell, in: state)
+        _ = state.handle(.createVariant(named: "Stacked", in: onPanel))
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
+        let snapshot = try #require(state.savedArrangements["trabalho"]?[both])
+        let dellLayout = try #require(snapshot.workspaces.first { $0.id == onDell }?.arrangement.zoneLayout)
+
+        // After the save: the DELL's saved workspace gets another layout,
+        // both displays show new workspaces, the panel's saved variant goes
+        // and the panel is in build mode.
+        _ = state.handle(.applyTemplate(BuiltInTemplates.all[2], to: onDell))
+        _ = state.handle(.createWorkspace(name: "C", display: panel.id))
+        _ = state.handle(.createWorkspace(name: "D", display: dell.id))
+        let c = state.shownID(on: panel.id)
+        let d = state.shownID(on: dell.id)
+        _ = state.handle(.removeVariant(1, in: onPanel))
+        _ = state.handle(.focusDisplay(panel.id))
+        _ = state.handle(.setBuildMode(true))
+        expectInvariantsHold(state)
+        #expect(state.workspaces[dellHome].arrangements[configuration]?.zoneLayout != dellLayout)
+        #expect(state.desk.buildDisplay == panel.id)
+        let previous = state.desk.previous[panel.id]
+        let held = state.desk.held[panel.id]
+
+        let effects = state.handle(.applyArrangement)
+        expectInvariantsHold(state)
+
+        #expect(announcements(effects) == [skippedLine(name)])
+        #expect(state.desk.shown == [panel.id: c, dell.id: onDell])
+        #expect(state.desk.previous[panel.id] == previous)
+        #expect(state.desk.held[panel.id] == held)
+        #expect(state.desk.previous[dell.id] == d)
+        #expect(state.desk.view == .building)
+        #expect(state.desk.buildDisplay == panel.id)
+        #expect(state.workspaces[dellHome].arrangements[configuration]?.zoneLayout == dellLayout)
+        #expect(state.savedArrangements["trabalho"]?[both] == snapshot)
+    }
+
+    @Test(arguments: [false, true])
+    func `a valid slot does not take its workspace from a skipped slot, whichever display is skipped`(
+        skipsDell: Bool
+    ) throws {
+        var state = state([panel, dell])
+        let configuration = state.currentConfiguration
+        let onPanel = state.shownID(on: panel.id)
+        let onDell = state.shownID(on: dell.id)
+        let (skipped, valid) = skipsDell ? (onDell, onPanel) : (onPanel, onDell)
+        let name = try state.workspaces[index(of: skipped, in: state)].name
+        let validHome = try index(of: valid, in: state)
+        _ = state.handle(.createVariant(named: "Stacked", in: skipped))
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
+        let snapshot = try #require(state.savedArrangements["trabalho"]?[both])
+        let validLayout = try #require(snapshot.workspaces.first { $0.id == valid }?.arrangement.zoneLayout)
+
+        _ = state.handle(.applyTemplate(BuiltInTemplates.all[2], to: valid))
+        _ = state.handle(.swapShownWorkspaces(from: dell.id, to: panel.id))
+        _ = state.handle(.removeVariant(1, in: skipped))
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [panel.id: onDell, dell.id: onPanel])
+        #expect(state.workspaces[validHome].arrangements[configuration]?.zoneLayout != validLayout)
+
+        let effects = state.handle(.applyArrangement)
+        expectInvariantsHold(state)
+
+        #expect(announcements(effects) == [skippedLine(name)])
+        #expect(state.desk.shown == [panel.id: onDell, dell.id: onPanel])
+        #expect(Set(state.desk.shown.values).count == state.desk.shown.count)
+        #expect(state.workspaces[validHome].arrangements[configuration]?.zoneLayout == validLayout)
+        #expect(state.savedArrangements["trabalho"]?[both] == snapshot)
+    }
+
+    @Test(arguments: [false, true])
+    func `a valid slot does not take its workspace from a slot whose saved workspace was deleted`(
+        skipsDell: Bool
+    ) throws {
+        var state = state([panel, dell])
+        let (skippedDisplay, otherDisplay) = skipsDell ? (dell, panel) : (panel, dell)
+        let deleted = state.shownID(on: skippedDisplay.id)
+        let otherSaved = state.shownID(on: otherDisplay.id)
+        let name = try state.workspaces[index(of: deleted, in: state)].name
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
+        let snapshot = try #require(state.savedArrangements["trabalho"]?[both])
+
+        _ = state.handle(.swapShownWorkspaces(from: dell.id, to: panel.id))
+        _ = state.handle(.createWorkspace(name: "C", display: otherDisplay.id))
+        let c = state.shownID(on: otherDisplay.id)
+        _ = state.handle(.delete(deleted, display: otherDisplay.id, into: c))
+        expectInvariantsHold(state)
+        #expect(!state.workspaces.contains { $0.id == deleted })
+        #expect(state.desk.shown == [skippedDisplay.id: otherSaved, otherDisplay.id: c])
+
+        let effects = state.handle(.applyArrangement)
+        expectInvariantsHold(state)
+
+        #expect(announcements(effects) == ["Saved arrangement: \(name) no longer exists, skipped"])
+        #expect(state.desk.shown == [skippedDisplay.id: otherSaved, otherDisplay.id: c])
+        #expect(state.savedArrangements["trabalho"]?[both] == snapshot)
+    }
+
+    @Test func `two skipped saved variants are reported once each in saved order and both slots keep their workspaces`()
+        throws
+    {
+        var state = state([panel, dell])
+        let onPanel = state.shownID(on: panel.id)
+        let onDell = state.shownID(on: dell.id)
+        _ = state.handle(.createVariant(named: "Stacked", in: onPanel))
+        _ = state.handle(.createVariant(named: "Stacked", in: onDell))
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
+        let snapshot = try #require(state.savedArrangements["trabalho"]?[both])
+        _ = state.handle(.swapShownWorkspaces(from: dell.id, to: panel.id))
+        _ = state.handle(.removeVariant(1, in: onPanel))
+        _ = state.handle(.removeVariant(1, in: onDell))
+        let names = try snapshot.workspaces.filter { [onPanel, onDell].contains($0.id) }.map {
+            try state.workspaces[index(of: $0.id, in: state)].name
+        }
+
+        let effects = state.handle(.applyArrangement)
+        expectInvariantsHold(state)
+
+        #expect(announcements(effects) == [names.map(skippedLine).joined(separator: "\n")])
+        #expect(state.desk.shown == [panel.id: onDell, dell.id: onPanel])
+    }
+
+    @Test func `on replug a skipped slot keeps the workspace it shows, and the returning display gets its own`()
+        throws
+    {
+        var state = state([panel, dell])
+        let onPanel = state.shownID(on: panel.id)
+        let onDell = state.shownID(on: dell.id)
+        let name = try state.workspaces[index(of: onPanel, in: state)].name
+        _ = state.handle(.createVariant(named: "Stacked", in: onPanel))
+        _ = state.handle(.saveArrangement(at: Fixtures.savedAt))
+        let snapshot = try #require(state.savedArrangements["trabalho"]?[both])
+
+        _ = observe([panel], in: &state)
+        _ = state.handle(.createWorkspace(name: "C", display: panel.id))
+        let c = state.shownID(on: panel.id)
+        _ = state.handle(.removeVariant(1, in: onPanel))
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [panel.id: c])
+
+        let effects = observe([panel, dell], in: &state)
+
+        #expect(announcements(effects) == [skippedLine(name)])
+        #expect(state.desk.shown == [panel.id: c, dell.id: onDell])
+        #expect(state.savedArrangements["trabalho"]?[both] == snapshot)
+    }
+
     @Test func `the HUD names a combination with no saved arrangement by its displays in reading order`() {
         let home = DisplayProfile(name: "home", rules: [SlotRule(slot: "Alienware", nameContains: "AW")])
         var state = state([panel], active: "home", profiles: [home])
