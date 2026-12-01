@@ -1,10 +1,11 @@
-# 05: Retry recovered apps before their waiting places expire
+# 02: Retry recovered apps before their waiting places expire
 
 **What to build:** A reopened window rejoins its saved workspace after a temporary Accessibility timeout, even if its CoreGraphics ID stays unchanged.
 
 **Blocked by:** None (can start immediately).
 
 Status: ready-for-agent
+Original audit number: 05
 Priority: High — impact and prerequisites described below.
 
 ## Problem and evidence

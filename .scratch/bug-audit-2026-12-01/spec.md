@@ -4,6 +4,8 @@ Audit of the whole current project at `8a893529923ce3ef7d343f73a1893a4cae272249`
 
 The published backlog contains **14 High-impact tickets**, each with explicit triggering conditions, independent acceptance criteria and no correctness blockers. None is classified as a demonstrated P0. High priority reflects loss of configuration, wrong-target destructive actions, loss of window recovery, unreliable E2E safeguards, or wrong official distribution; it does not imply common occurrence. All fourteen have deterministic synthetic or isolated evidence. Some require a rare fault or race, stated in their individual tickets.
 
+Execution order follows plausible day-to-day exposure first and rare combinations last. Issue filenames now run from 01 to 14 in that order; the original audit number is retained in each issue. This prioritization is qualitative, not a measured frequency estimate.
+
 - [Numbered ticket breakdown](breakdown.md)
 - [Workflow and 20-lane coverage](workflow.md)
 - [Commands, results and reproduction ledger](work/validation.md)

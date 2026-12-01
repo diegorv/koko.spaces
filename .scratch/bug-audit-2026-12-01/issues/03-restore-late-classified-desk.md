@@ -1,10 +1,11 @@
-# 02: Finish restoring a saved desk when a reconnected monitor is classified late
+# 03: Finish restoring a saved desk when a reconnected monitor is classified late
 
 **What to build:** A live monitor reconnection restores the saved desk even when the monitor name arrives in the next observation.
 
 **Blocked by:** None (can start immediately).
 
 Status: ready-for-agent
+Original audit number: 02
 Priority: High — impact and prerequisites described below.
 
 ## Problem and evidence

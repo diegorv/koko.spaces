@@ -1,10 +1,11 @@
-# 04: Keep app rules and display preferences with their workspace across interrupted renumbering
+# 10: Keep app rules and display preferences with their workspace across interrupted renumbering
 
 **What to build:** After a crash or write failure during a number exchange, app rules and preferred displays still belong to the original workspace.
 
 **Blocked by:** None (can start immediately).
 
 Status: ready-for-agent
+Original audit number: 04
 Priority: High — impact and prerequisites described below.
 
 ## Problem and evidence

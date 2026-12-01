@@ -1,10 +1,11 @@
-# 13: Recover a window still observed parked when showing all or quitting
+# 01: Recover a window still observed parked when showing all or quitting
 
 **What to build:** A window whose earlier restore failed gets another recovery attempt on explicit Show All or Quit.
 
 **Blocked by:** None (can start immediately).
 
 Status: ready-for-agent
+Original audit number: 13
 Priority: High — impact and prerequisites described below.
 
 ## Problem and evidence

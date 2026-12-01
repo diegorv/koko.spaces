@@ -1,10 +1,11 @@
-# 11: Require verified protected-process identity before admitting E2E
+# 12: Require verified protected-process identity before admitting E2E
 
 **What to build:** E2E cannot report that protected apps survived when their initial process identities were never read.
 
 **Blocked by:** None (can start immediately).
 
 Status: ready-for-agent
+Original audit number: 11
 Priority: High — impact and prerequisites described below.
 
 ## Problem and evidence

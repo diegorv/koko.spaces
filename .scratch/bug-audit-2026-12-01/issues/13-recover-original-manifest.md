@@ -1,10 +1,11 @@
-# 09: Resume E2E recovery when the original backup manifest becomes readable
+# 13: Resume E2E recovery when the original backup manifest becomes readable
 
 **What to build:** Restoring the original backup manifest lets the owner complete recovery and start a later E2E session.
 
 **Blocked by:** None (can start immediately).
 
 Status: ready-for-agent
+Original audit number: 09
 Priority: High — impact and prerequisites described below.
 
 ## Problem and evidence

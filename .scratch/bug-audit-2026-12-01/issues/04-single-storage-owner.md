@@ -1,10 +1,11 @@
-# 07: Allow only one process to manage a workspace store
+# 04: Allow only one process to manage a workspace store
 
 **What to build:** Starting a SwiftPM copy before an installed or second development copy never creates two managers for the same desk.
 
 **Blocked by:** None (can start immediately).
 
 Status: ready-for-agent
+Original audit number: 07
 Priority: High — impact and prerequisites described below.
 
 ## Problem and evidence

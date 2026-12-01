@@ -1,10 +1,11 @@
-# 08: Preserve unrelated display profiles when saving an appearance setting
+# 05: Preserve unrelated display profiles when saving an appearance setting
 
 **What to build:** Changing border width cannot erase intact display profiles because another profile contains a malformed rule.
 
 **Blocked by:** None (can start immediately).
 
 Status: ready-for-agent
+Original audit number: 08
 Priority: High — impact and prerequisites described below.
 
 ## Problem and evidence

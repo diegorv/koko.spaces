@@ -1,10 +1,11 @@
-# 01: Preserve workspace membership until launch has a usable observation
+# 07: Preserve workspace membership until launch has a usable observation
 
 **What to build:** The owner gets the same memberships and placements after restarting during a locked or display-less session.
 
 **Blocked by:** None (can start immediately).
 
 Status: ready-for-agent
+Original audit number: 01
 Priority: High — impact and prerequisites described below.
 
 ## Problem and evidence

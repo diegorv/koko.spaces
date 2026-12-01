@@ -1,10 +1,11 @@
-# 10: Refuse E2E ownership and PASS when the native window inventory is unavailable
+# 11: Refuse E2E ownership and PASS when the native window inventory is unavailable
 
 **What to build:** A failed native window read never lets the suite acquire or close an owner window, or certify an unchecked desk.
 
 **Blocked by:** None (can start immediately).
 
 Status: ready-for-agent
+Original audit number: 10
 Priority: High — impact and prerequisites described below.
 
 ## Problem and evidence

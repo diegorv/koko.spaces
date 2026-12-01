@@ -5,6 +5,7 @@
 **Blocked by:** None (can start immediately).
 
 Status: ready-for-agent
+Original audit number: 14
 Priority: High — impact and prerequisites described below.
 
 ## Problem and evidence

@@ -1,10 +1,11 @@
-# 12: Publish official Nightlies only from main
+# 06: Publish official Nightlies only from main
 
 **What to build:** A manual CI run on a development branch cannot sign and publish that branch as the official Nightly of main.
 
 **Blocked by:** None (can start immediately).
 
 Status: ready-for-agent
+Original audit number: 12
 Priority: High — impact and prerequisites described below.
 
 ## Problem and evidence

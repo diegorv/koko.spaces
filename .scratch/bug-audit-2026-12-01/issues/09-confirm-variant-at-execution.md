@@ -1,10 +1,11 @@
-# 03: Delete only the variant that the owner confirmed
+# 09: Delete only the variant that the owner confirmed
 
 **What to build:** Confirming deletion of Personal never deletes Production because another queued command shifted the variant list.
 
 **Blocked by:** None (can start immediately).
 
 Status: ready-for-agent
+Original audit number: 03
 Priority: High — impact and prerequisites described below.
 
 ## Problem and evidence

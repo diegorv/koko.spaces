@@ -1,10 +1,11 @@
-# 06: Replace only the saved arrangement that the owner confirmed
+# 08: Replace only the saved arrangement that the owner confirmed
 
 **What to build:** A saved-arrangement replacement remains bound to the confirmed profile and connected combination until it executes.
 
 **Blocked by:** None (can start immediately).
 
 Status: ready-for-agent
+Original audit number: 06
 Priority: High — impact and prerequisites described below.
 
 ## Problem and evidence
