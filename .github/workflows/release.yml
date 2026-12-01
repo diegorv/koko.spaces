@@ -1,0 +1,253 @@
+name: Release
+
+# A tag X.Y.Z on main builds the app with scripts/bundle.sh, signs it with the
+# Developer ID, notarizes and staples it, and publishes the zip as a GitHub
+# release. bundle.sh sets the version to the Info.plist major.minor plus the
+# commit count, so the tag must be exactly that version: the validate job
+# prints the right one when it is not.
+#
+# Secrets (the same names brain uses):
+#   APPLE_CERTIFICATE           base64 of the Developer ID Application .p12
+#   APPLE_CERTIFICATE_PASSWORD  the .p12 password
+#   APPLE_SIGNING_IDENTITY      e.g. "Developer ID Application: Name (TEAMID)"
+#   APPLE_ID                    Apple account for notarytool
+#   APPLE_PASSWORD              an app-specific password of that account
+#   APPLE_TEAM_ID               the team id
+
+on:
+  push:
+    tags:
+      - "*.*.*"
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Validate tag is X.Y.Z and the version bundle.sh will build
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag '$TAG' is not X.Y.Z."
+            exit 1
+          fi
+          # Same computation as scripts/bundle.sh.
+          base_version=$(python3 -c 'import plistlib; print(plistlib.load(open("Bundle/Info.plist", "rb"))["CFBundleShortVersionString"])')
+          expected="${base_version%.*}.$(git rev-list --count HEAD)"
+          if [ "$TAG" != "$expected" ]; then
+            echo "::error::Tag '$TAG' does not match the version this commit builds: '$expected'. Delete the tag and push '$expected' instead."
+            exit 1
+          fi
+          echo "Tag '$TAG' matches the bundle version."
+
+      - name: Validate tag is on main branch
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::Release tag $TAG is not on the main branch. Aborting."
+            exit 1
+          fi
+          echo "Validated: $TAG is on main branch"
+
+  ci:
+    name: CI
+    needs: validate
+    uses: ./.github/workflows/ci.yml
+    with:
+      force_all: true
+
+  secrets:
+    name: Secret Scan
+    needs: validate
+    uses: ./.github/workflows/secrets.yml
+
+  security:
+    name: Security
+    needs: validate
+    uses: ./.github/workflows/security.yml
+
+  privacy:
+    name: Privacy
+    needs: validate
+    uses: ./.github/workflows/privacy.yml
+
+  # Every check is a gate: nothing is built or published unless all pass.
+  build-macos:
+    name: Build, sign and notarize
+    needs: [ci, secrets, security, privacy]
+    runs-on: macos-26
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      # No git push here: gh publishes with GH_TOKEN, so the job's write token
+      # stays out of .git/config while the Apple secrets are in the job.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup environment
+        uses: ./.github/actions/setup
+
+      - name: Import the Developer ID certificate
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/release.keychain-db"
+          keychain_password=$(openssl rand -base64 24)
+          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
+          # Prepend to the search list so codesign finds the identity.
+          existing=$(security list-keychains -d user | tr -d '"' | xargs)
+          # shellcheck disable=SC2086
+          security list-keychains -d user -s "$keychain" $existing
+          echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
+      - name: Build the app
+        id: bundle
+        run: |
+          set -euo pipefail
+          app=$(scripts/bundle.sh)
+          version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+          if [ "$version" != "$TAG" ]; then
+            echo "::error::bundle.sh built version '$version', the tag is '$TAG'"
+            exit 1
+          fi
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+
+      # Hardened runtime and a secure timestamp are what notarization requires.
+      # Nested code is signed before the app that contains it.
+      - name: Sign with the Developer ID
+        env:
+          APP: ${{ steps.bundle.outputs.app }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          set -euo pipefail
+          for target in "$APP/Contents/MacOS/koko" "$APP"; do
+            codesign --force --options runtime --timestamp \
+              --keychain "$KEYCHAIN" --sign "$APPLE_SIGNING_IDENTITY" "$target"
+          done
+          codesign --verify --strict --verbose=2 "$APP"
+          codesign -d -r- "$APP"
+
+      - name: Notarize and staple
+        env:
+          APP: ${{ steps.bundle.outputs.app }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          submission="$RUNNER_TEMP/notarize.zip"
+          ditto -c -k --keepParent "$APP" "$submission"
+          result=$(xcrun notarytool submit "$submission" \
+            --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID" \
+            --wait --output-format json)
+          echo "$result"
+          status=$(printf '%s' "$result" | jq -r .status)
+          if [ "$status" != "Accepted" ]; then
+            id=$(printf '%s' "$result" | jq -r .id)
+            xcrun notarytool log "$id" \
+              --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID" || true
+            echo "::error::notarization ended with status '$status'"
+            exit 1
+          fi
+          xcrun stapler staple "$APP"
+          spctl --assess --type execute --verbose=2 "$APP"
+
+      - name: Package and hash
+        id: package
+        env:
+          APP: ${{ steps.bundle.outputs.app }}
+        run: |
+          set -euo pipefail
+          zip="koko.spaces-$TAG.zip"
+          ditto -c -k --keepParent "$APP" "$zip"
+          shasum -a 256 "$zip" > checksums-sha256.txt
+          cat checksums-sha256.txt
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+
+      - name: Write the release notes
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # versionsort.suffix=- ranks 1.0.0-beta.1 below 1.0.0, as semver does.
+          prev_tag=$(git -c versionsort.suffix=- tag --list '[0-9]*.[0-9]*.[0-9]*' --sort=version:refname \
+            | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' \
+            | awk -v tag="$TAG" '$0 == tag { print prev; exit } { prev = $0 }')
+          range="${prev_tag:+${prev_tag}..}${TAG}"
+          # GitHub rejects a release body over 125000 characters.
+          commits=$(git log --pretty=format:"- %s (%h)" "$range" | awk -v max=100000 '
+            { size += length($0) + 1 }
+            size <= max { print; next }
+            { omitted++ }
+            END { if (omitted) printf "\n... and %d older commits, see the full diff below.\n", omitted }
+          ')
+          {
+            echo "## What's Changed"
+            echo
+            echo "$commits"
+            echo
+            if [ -n "$prev_tag" ]; then
+              echo "**Full diff:** [${prev_tag}...${TAG}](https://github.com/${REPO}/compare/${prev_tag}...${TAG})"
+              echo
+            fi
+            echo "## Install"
+            echo
+            echo "Unzip, move \`koko.spaces.app\` to Applications and open it. macOS asks for the"
+            echo "Accessibility permission on first launch."
+            echo
+            echo "## Verify download integrity"
+            echo
+            echo '```bash'
+            echo 'shasum -a 256 <downloaded-file>'
+            echo '```'
+            echo
+            echo "## Checksums (SHA256)"
+            echo '```'
+            cat checksums-sha256.txt
+            echo '```'
+          } > release-notes.md
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ZIP: ${{ steps.package.outputs.zip }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" "$ZIP" checksums-sha256.txt \
+            --verify-tag --title "$TAG" --notes-file release-notes.md
+
+      - name: Delete the temporary keychain
+        if: always()
+        run: |
+          if [ -n "${KEYCHAIN:-}" ]; then
+            security delete-keychain "$KEYCHAIN" || true
+          fi

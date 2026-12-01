@@ -1,0 +1,92 @@
+name: PR
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - ".scratch/**"
+      - "docs/**"
+      - "LICENSE"
+
+concurrency:
+  group: pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Detect Changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      security: ${{ steps.filter.outputs.security }}
+      privacy: ${{ steps.filter.outputs.privacy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            security:
+              - "e2e/package.json"
+              - "e2e/bun.lock"
+              - ".github/actions/**"
+              - ".github/workflows/**"
+            privacy:
+              - "Sources/**"
+              - "Bundle/**"
+              - ".github/actions/scan-external-calls/**"
+              - ".github/workflows/privacy.yml"
+
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
+  security:
+    name: Security
+    needs: changes
+    if: needs.changes.outputs.security == 'true'
+    uses: ./.github/workflows/security.yml
+
+  privacy:
+    name: Privacy
+    needs: changes
+    if: needs.changes.outputs.privacy == 'true'
+    uses: ./.github/workflows/privacy.yml
+
+  pr-success:
+    name: PR success
+    needs: [changes, ci, security, privacy]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - name: Aggregate gate results
+        run: |
+          set -euo pipefail
+          changes="${{ needs.changes.result }}"
+          ci="${{ needs.ci.result }}"
+          security="${{ needs.security.result }}"
+          privacy="${{ needs.privacy.result }}"
+          echo "changes=$changes ci=$ci security=$security privacy=$privacy"
+          if [ "$changes" != "success" ]; then
+            echo "::error::changes job did not succeed (result=$changes)"
+            exit 1
+          fi
+          if [ "$ci" != "success" ]; then
+            echo "::error::ci did not pass (result=$ci)"
+            exit 1
+          fi
+          for pair in "security:$security" "privacy:$privacy"; do
+            name="${pair%%:*}"
+            result="${pair#*:}"
+            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
+              echo "::error::$name job did not pass (result=$result)"
+              exit 1
+            fi
+          done
+          echo "All PR gates passed."

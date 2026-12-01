@@ -1,0 +1,24 @@
+# gitleaks configuration.
+#
+# Consumed by .github/workflows/secrets.yml (differential scan of every PR /
+# push commit range, and of the commits since the previous release tag) and
+# the `gitleaks-history` job in .github/workflows/security.yml (full
+# reachable history, daily cron).
+# gitleaks also auto-loads this file when run locally from the repo root:
+#
+#   gitleaks git .            # full history
+#   gitleaks dir .            # working tree only
+
+[extend]
+# Start from gitleaks' bundled ruleset and only add exceptions below.
+useDefault = true
+
+[[allowlists]]
+description = "Build output, vendored dependencies and worktrees"
+# Git mode only sees committed blobs, and these folders are gitignored. This
+# entry is for the local `gitleaks dir .` run documented above.
+paths = [
+    '''(^|/)\.build/''',
+    '''(^|/)node_modules/''',
+    '''^\.worktrees/''',
+]

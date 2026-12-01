@@ -1,0 +1,18 @@
+version: 2
+updates:
+  # Package.swift has no dependencies; the only lockfile is the e2e harness's.
+  - package-ecosystem: "bun"
+    directory: "/e2e"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 5
+
+  - package-ecosystem: "github-actions"
+    directories:
+      - "/"
+      - "/.github/actions/setup"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 14

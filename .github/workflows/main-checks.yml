@@ -1,0 +1,32 @@
+name: Main checks
+
+permissions:
+  contents: read
+
+# Post-merge CI on main. relay-lite merges Issues straight into main, so this
+# is where most changes get their first CI run.
+on:
+  push:
+    branches: [main]
+    # Everything but docs, and under .github/ only what this workflow runs.
+    paths:
+      - "**"
+      - ".*"
+      - ".*/**"
+      - "!**/*.md"
+      - "!.scratch/**"
+      - "!docs/**"
+      - "!LICENSE"
+      - "!.github/**"
+      - ".github/workflows/main-checks.yml"
+      - ".github/workflows/ci.yml"
+      - ".github/actions/setup/**"
+  workflow_dispatch:
+concurrency:
+  group: main-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
