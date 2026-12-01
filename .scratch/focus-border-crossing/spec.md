@@ -18,7 +18,7 @@ The border lives in the window stack next to the window it outlines instead of a
 
 When the outlined window is raised (a click, ⌘Tab, koko's own focus), the border stays behind the windows the outlined window jumped over, and koko orders it directly below the window again at the next event it already receives: the mouse-up, the activation (plus one order about 100 ms later), koko's own focus effect. Until then the ring has gaps where those windows overlap it, but it never crosses another window.
 
-koko's drag tracker skips the border's own window, so pressing on the focused zoned window still arms a drag or a resize exactly as today. The e2e harness and the smoke scripts find the border by its window id and frame instead of its layer.
+koko's drag tracker skips the border's own window, so pressing on the focused zoned window still arms a drag or a resize exactly as today. The e2e harness and the smoke scripts find the border by its owner and frame (a koko window at layer 0 around another window) instead of by layer 3.
 
 Before any of this is built, a set of standalone experiments on the owner's Mac (Issue 00) checks that the window server really keeps the border between the outlined window and the windows in front of it, including Chrome's child windows. They also:
 - measure the raise race, for a click, ⌘Tab and a programmatic raise;
@@ -35,7 +35,7 @@ Before any of this is built, a set of standalone experiments on the owner's Mac 
 5. As the owner, I want windows of apps koko does not manage (dialogs, panels, accessory apps) to cover the border, so that they look like they are in front.
 6. As the owner, I want a second window of the same app in front of the focused one to cover the border, so that the border follows the real stack.
 7. As the owner, I want picture-in-picture and other floating windows to stay above the border, so that a video overlay is never cut by a line.
-8. As the owner, I want the border to keep its colour, width, rounded corners and position centred on the window's edge, so that the fix changes nothing about how it looks when nothing covers it.
+8. As the owner, I want the border to keep its colour, width and rounded corners, so that the fix changes as little as possible about how it looks when nothing covers it. Its position changes from centred on the window's edge to fully outside it (Issue 00, E7).
 9. As the owner, I want the border still shown on the outlined window's edges that nothing covers, so that I can see where my typing goes even when part of the window is covered.
 10. As the owner, I want the border whole again after I click on the outlined window, so that a click never leaves it thinner.
 11. As the owner, I want the border whole again after ⌘Tab or a Dock click back to the outlined window, so that switching apps leaves it whole.
@@ -112,10 +112,10 @@ Before any of this is built, a set of standalone experiments on the owner's Mac 
 - Merged with the level change (e908484b), with its core tests. Issue 01 adds the Engine-level test and the zone-resize spec paragraph.
 
 **The e2e harness and the smoke scripts.**
-- **One rule identifies the border, with no target needed.** Most callers (shown borders, the frame sets, the desk oracle, the native helper's top window, the drag planner, the smoke overlays) do not know which window is outlined. And at layer 0 the rule must tell the border from koko's normal-level Settings and setup windows. The rule: a koko-owned on-screen window whose frame equals some other on-screen layer-0 window's frame outset by the configured border width, ±2 pt. The border check that knows its target keeps checking that exact window.
+- **One rule identifies the border, with no target needed.** Most callers (shown borders, the frame sets, the desk oracle, the native helper's top window, the drag planner, the smoke overlays) do not know which window is outlined. And at layer 0 the rule must tell the border from koko's normal-level Settings and setup windows. The rule: a koko-owned on-screen window at layer 0 whose frame equals some other on-screen layer-0 window's frame outset by the configured border width, ±2 pt. The border check that knows its target keeps checking that exact window.
 - The layer-0 window sets the harness compares exclude that window: the frames-held and window-frames fixtures and the desk oracles (owner windows still, windows off every display).
 - The native helper's top window at a point and its drag planner's neighbour checks skip it.
-- The smoke scripts use the same rule: the koko overlays, the bare-point and covers checks (otherwise the smoke would move koko's border by Accessibility to clear a point), and the displays smoke's frames per screen. The zones smoke's "no overlay" check must not turn true because an open Settings window is at layer 0.
+- The smoke scripts use the same rule: the koko overlays, the bare-point and covers checks (otherwise the smoke would move koko's border by Accessibility to clear a point), and the displays smoke's frames per screen. The zones smoke's "no overlay" check must not fail because an open Settings window is at layer 0.
 - Not changed: the join oracle's unmanaged windows (no consumer outside its tests) and build-01's window list (read while koko is not running). Both are inferred by the review, and the implementer re-checks them.
 - The level change is already on `main`, so live e2e and the smoke scripts fail until these land (Issue 02 runs first).
 
@@ -144,10 +144,10 @@ Before any of this is built, a set of standalone experiments on the owner's Mac 
 A good test here checks what the owner would see or what koko would do: the model a state projects, whether a press arms a drag, which ordering request the border makes. It does not check how the panel stores things internally. Every seam below needs no real desk. The owner confirmed these four seams on 2026-12-01.
 
 1. **The focus border model** (core). The model carries the outlined window's CG id. It is nil when nothing is outlined. Two windows at the same frame give different models, and a native-tab swap (same window key, new id) changes the model. Prior art: the existing focus-border model tests.
-2. **The drag tracker** (core, and platform with fakes). A layer-0 entry with the border's id in front of a tracked window does not stop a press from arming that window. A press in the ring just outside the edge still finds the resize candidate. A press over another koko layer-0 window (Settings) still arms nothing. This is the regression test for the JankyBorders problem, and it can land while the panel is at layer 3. Prior art: the window-under-cursor tests and the Engine pointer tests.
+2. **The drag tracker** (core, and platform with fakes). A layer-0 entry with the border's id in front of a tracked window does not stop a press from arming that window. A press in the ring just outside the edge still finds the resize candidate. A press over another koko layer-0 window (Settings) still arms nothing. This is the regression test for the JankyBorders problem; the skip itself is already on `main` (e908484b). Prior art: the window-under-cursor tests and the Engine pointer tests.
 3. **The border service with an injected ordering seam** (platform):
    - a drawing with an id asks to order below that id;
-   - a drawing whose id is not in the on-screen order asks for removal, and asks to order again once the id is back;
+   - a drawing whose id is not in the on-screen order asks for removal, and the next draw after the id is back asks to order below it again;
    - a bump of the restack counter with an unchanged model asks again;
    - a nil model asks for removal;
    - a changed id at the same frame asks for the new id;
