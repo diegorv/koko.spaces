@@ -10,20 +10,19 @@ At `4c3bf683480d41c25b445d5cd9ddebd6da56ea2e`, `e2e/src/safety/session.ts:254` r
 
 ## Expected behavior
 
-Sample the desk after each completed desk step and retain each named verdict beside the authored checks. Capture a baseline after fixture construction and before the first action. The report shows confirmed violations, unavailable evidence and expected Koko downtime distinctly. Report-only scenarios retain their zero-spawn contract.
+Lean scope, chosen by the owner: after each completed desk step, run the existing `createDesk()` checks with inputs the session already has and add the four named verdicts beside the authored checks. A failed desk row fails the step, scenario and run like any other check. Report-only scenarios keep their zero-spawn contract.
 
 ## Affected files
 
-The fix spans the scenario DSL, runner and entry point, the desk oracle and live data adapter, registry and native inventory readers, and the declarations for harness-00 and build-01. The [discovery](../work/10/discovery.md) names symbols and proposed commits. The [evidence](../work/10/evidence.md) and [validation design](../work/10/validation.md) trace the production route and FakeMac test boundary.
+The scenario DSL and runner (pass the scenario to the hook, opt-out field), `e2e/src/safety/session.ts` (build the inputs, one desk per scenario), and the declarations for harness-00 and build-01. The [discovery](../work/10/discovery.md) has the plan and what is deferred.
 
 ## Acceptance criteria
 
-- [ ] A FakeMac scenario through production main reports each of the four desk checks exactly once per eligible completed step in both report formats. Each independent violation can fail its named row while the authored checkpoint stays PASS. A failure propagates to the step, scenario, overall verdict and exit status.
-- [ ] Moving one unapproved, unmanaged owner window 10 pt on the first step and on a later step is detected. The 2 pt boundary, authorized bundles, suite-opened windows, launch-restored owner windows, ordinary parking, scenario changes and PID/CG reuse have discriminating controls.
-- [ ] The four checks share bounded, title-free observations. A failed reader or uncertain identity produces a diagnostic on affected checks while independent checks and completed results survive. Preflight protected-process identities remain fixed for the run.
-- [ ] The report-only harness-00 adds zero scenario spawns. During build-01's deliberate stop, native checks continue, the inapplicable parked check explains its INFO, and full checks resume at launch.
-- [ ] Skipped, aborted and cut steps initiate no post-action sampling. A fatal stop during sampling preserves the original reason, previous evidence and normal teardown. The existing fresh-start bookkeeping still works.
+- [ ] A FakeMac scenario through production main reports the four desk rows on each completed step in `report.json`. An unowned window outside `mayMove` that moves 10 pt between steps fails `desk.owner-windows-still` while the authored checks stay PASS, and the failure reaches the scenario, the run verdict and the exit status.
+- [ ] Controls: the same move inside `mayMove` passes; a move of exactly 2 pt passes; desk history does not carry across scenarios.
+- [ ] harness-00 adds zero spawns and no desk rows. build-01 does not query `koko state` while Koko is deliberately quit and does not crash (state-dependent rows are INFO, or the scenario opts out).
+- [ ] Skipped and cut steps take no desk sample. A reader error gives CHECK rows naming the reader, without aborting the run. The existing fresh-start bookkeeping still works.
 
 ## Comments
 
-Static discovery only. Fake-based regressions and implementation remain pending. This ticket has no dependency on another app fix.
+Static discovery only. Trimmed to a lean scope before implementation; the fuller design is listed as deferred in the discovery. This ticket has no dependency on another app fix.
