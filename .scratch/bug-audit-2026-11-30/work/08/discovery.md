@@ -8,7 +8,9 @@ The source establishes the outstanding registration and the consequences of invo
 
 - `Sources/KokoPlatform/Hotkeys/HotkeyService.swift:80`, `wanted(of:)`. Supply `isNamingVariant: engine.isNamingVariant` and `renamingVariant: engine.renamingVariant` to the existing `NamePromptModel` initializer. The observable read at line 62 will then follow both fields, and `apply` will unregister the build-mode binding while either prompt is visible. Update the service comment at line 20 to cover a visible name prompt of any kind.
 - `Tests/KokoPlatformTests/EngineHotkeyTests.swift:384`. Add the registry cases beside the workspace and template prompt tests. The suite already has the production build binding table, a trusted one-display Engine fixture, `FakeHotkeyRegistry`, and a bounded `waitUntil`.
-- `docs/spec/build-mode-and-templates.md:25`. Extend the “Esc while a name prompt is open” entry with the two variant prompts and the resulting registry test names. Record separately whether a person has checked physical key delivery.
+- `docs/spec/build-mode-and-templates.md:25`. Extend the “Esc while a name prompt is open” entry with the two variant prompts and the resulting registry test names. Record separately whether a person has checked physical key delivery. Line 19's list of prompts that keep Esc free also gains the two variant prompts.
+
+Re-checked against `b906a40c` (worktree base): every file:line above and below still holds. The stale-rename clear the invalidated-rename case relies on is `Sources/KokoPlatform/Engine/Engine.swift:461`.
 
 Existing contracts used by the change:
 

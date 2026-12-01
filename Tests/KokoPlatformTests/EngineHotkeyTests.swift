@@ -552,6 +552,97 @@ struct EngineHotkeyTests {
         await loop.value
     }
 
+    /// An Engine building on the laptop, its loop running, whose workspace
+    /// has "Variant 1" and "stacked", the active one, and Esc registered.
+    private func buildingWithTwoVariants() async -> (Engine, Task<Void, Never>) {
+        let engine = makeEngine()
+        trustSource.report(true)
+        await engine.launching?.value
+        let loop = Task { await engine.run() }
+        engine.send(.setBuildMode(true))
+        engine.send(.addVariant(named: "stacked", on: laptop.id))
+        await waitUntil { registry.registered.contains(.escape) && engine.state.workspaces.first?.variants.count == 2 }
+        return (engine, loop)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `Esc is not registered while the new variant prompt is open; Cancel keeps the build and registers it`()
+        async
+    {
+        let (engine, loop) = await buildingWithTwoVariants()
+        let before = engine.state
+
+        engine.openNewVariant()
+        #expect(engine.isNamingVariant)
+        await waitUntil { !registry.registered.contains(.escape) }
+        #expect(registry.registered == everyHotkey)
+
+        engine.cancelNewVariant()
+        await waitUntil { registry.registered.contains(.escape) }
+        #expect(!engine.isNamingVariant)
+        #expect(engine.state.desk == before.desk)
+        #expect(engine.state.workspaces == before.workspaces)
+
+        registry.press(.escape)
+        await waitUntil { !registry.registered.contains(.escape) }
+        #expect(engine.state.desk.view == .normal)
+
+        engine.finish()
+        await loop.value
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `Esc is not registered while a variant's rename prompt is open; Cancel keeps the build and registers it`()
+        async
+    {
+        let (engine, loop) = await buildingWithTwoVariants()
+        let before = engine.state
+
+        engine.openRenameVariant(0)
+        #expect(engine.renamingVariant == 0)
+        await waitUntil { !registry.registered.contains(.escape) }
+        #expect(registry.registered == everyHotkey)
+
+        engine.cancelRenameVariant()
+        await waitUntil { registry.registered.contains(.escape) }
+        #expect(engine.renamingVariant == nil)
+        #expect(engine.state.desk == before.desk)
+        #expect(engine.state.workspaces == before.workspaces)
+        #expect(engine.state.workspaces.first?.variants.map(\.name) == ["Variant 1", "stacked"])
+        #expect(engine.state.workspaces.first?.activeVariant == 1)
+
+        registry.press(.escape)
+        await waitUntil { !registry.registered.contains(.escape) }
+        #expect(engine.state.desk.view == .normal)
+
+        engine.finish()
+        await loop.value
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `Esc is registered again when deleting a variant closes its rename prompt, and stays after an invalid rename`()
+        async
+    {
+        let (engine, loop) = await buildingWithTwoVariants()
+
+        engine.openRenameVariant(1)
+        await waitUntil { !registry.registered.contains(.escape) }
+        // The panel stays clickable while the prompt is open; "stacked" is now at index 0.
+        engine.send(.deleteVariant(0, on: laptop.id))
+        await waitUntil { registry.registered.contains(.escape) }
+        #expect(engine.renamingVariant == nil)
+        #expect(engine.state.workspaces.first?.variants.map(\.name) == ["stacked"])
+        #expect(engine.state.desk.view == .building)
+
+        engine.openRenameVariant(1)
+        #expect(engine.renamingVariant == nil)
+        registry.press(.escape)
+        await waitUntil { engine.state.desk.view == .normal }
+
+        engine.finish()
+        await loop.value
+    }
+
     /// ⌃⌥ switches, ⌥⌘T new workspace, the rest as today.
     private let custom = HotkeySettings(
         switchModifiers: [.control, .option], newWorkspace: KeyCombination("T", modifiers: [.option, .command]))
