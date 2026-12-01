@@ -43,7 +43,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 06 | [A window that fills a place and vanishes during its app's start gives the place back](issues/06-a-filled-window-that-vanishes-during-startup-gives-its-place-back.md) | 04 | done | issue/06-a-filled-window-that-vanishes-during-startup-gives-its-place-back (3099b4c2) | 2026-12-01 |
 | 07 | [A workspace with waiting places stays reserved through display changes, saves and rules](issues/07-a-workspace-with-waiting-places-is-kept.md) | 04 | done | issue/07-a-workspace-with-waiting-places-is-kept (0ddbad48) | 2026-12-01 |
 | 08 | [`koko state` and the Settings window show waiting places](issues/08-koko-state-and-settings-show-waiting-places.md) | 01 | done | issue/08-koko-state-and-settings-show-waiting-places (cfcae549) | 2026-12-01 |
-| 09 | [The dead skeleton goes: a member always has a window](issues/09-the-dead-skeleton-goes.md) | 05, 06, 07, 08 | todo | | |
+| 09 | [The dead skeleton goes: a member always has a window](issues/09-the-dead-skeleton-goes.md) | 05, 06, 07, 08 | in-progress | | |
 | 10 | [An activation right after koko parks a new window does not bring the desk to it](issues/10-an-activation-right-after-an-arrival-park-is-ignored.md) | 06 | wontfix | | |
 
 ## Log
@@ -66,3 +66,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-01 18:02 — 07 — deliver — Review round 1 (claude): APPROVED, with one minor finding. Fixed finding 1 (minor, WaitingPlacesElsewhereTests.swift): the quit case of `a save and koko's quit carry each place's zone and free placement` now asserts `state.savedArrangement?.savedAt == later` after the quit or save. With the save in… — 0ddbad48
 - 2026-12-01 18:32 — 05 — start — launched by /relay-lite:run — 157191ef
 - 2026-12-01 19:03 — 05 — deliver — no findings to fix Reviews: round 1: CHANGES_REQUESTED (.scratch/apps-come-back/work/05/review.md, by claude); round 2: APPROVED (.scratch/apps-come-back/work/05/review-2.md, by claude) ticked 10 of 10 criteria sync rebased, merge merged — 6a910b31
+- 2026-12-01 19:03 — 09 — start — launched by /relay-lite:run — 6a910b31
