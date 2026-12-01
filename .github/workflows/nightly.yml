@@ -1,7 +1,7 @@
 name: Nightly
 
 # Every push to main that changes the app builds it, signs it with the
-# Developer ID, notarizes it and publishes it as a pre-release of its own,
+# Developer ID, notarizes it and publishes it as a release of its own,
 # tagged nightly-<version>. Earlier nightlies stay. The nightly- prefix keeps
 # the plain X.Y.Z tags for release.yml, and tags created with GITHUB_TOKEN do
 # not start other workflows. It does not wait for CI (main-checks.yml runs
@@ -103,6 +103,19 @@ jobs:
         run: |
           set -euo pipefail
           short_sha=$(git rev-parse --short HEAD)
+          tag="nightly-${VERSION}"
+          # The newest earlier nightly (checkout's fetch-depth: 0 brings the
+          # tags). The list covers every commit since then, including those
+          # that did not start a nightly of their own.
+          prev_tag=$(git tag --list 'nightly-*' --sort=-version:refname | grep -vx "$tag" | head -n 1 || true)
+          range="${prev_tag:+${prev_tag}..}HEAD"
+          # GitHub rejects a release body over 125000 characters.
+          commits=$(git log --no-merges --pretty=format:"- %s (%h)" "$range" | awk -v max=100000 '
+            { size += length($0) + 1 }
+            size <= max { print; next }
+            { omitted++ }
+            END { if (omitted) printf "\n... and %d older commits, see the full diff below.\n", omitted }
+          ')
           {
             echo "## Nightly build from \`main\` @ \`${short_sha}\`"
             echo
@@ -112,13 +125,14 @@ jobs:
             echo "Signed with the Developer ID and notarized. An automated build of the latest"
             echo "\`main\` that changed the app: it may be broken or incomplete."
             echo
-            echo "### Latest commit"
+            echo "### What's Changed"
             echo
-            echo '```'
-            git log -1 --pretty=format:'%s%n%n%b'
+            echo "$commits"
             echo
-            echo '```'
-            echo
+            if [ -n "$prev_tag" ]; then
+              echo "**Full diff:** [${prev_tag}...${tag}](https://github.com/${REPO}/compare/${prev_tag}...${tag})"
+              echo
+            fi
             echo "### Checksums (SHA256)"
             echo '```'
             cat checksums-sha256.txt
@@ -127,7 +141,11 @@ jobs:
 
       # The version counts the commits, so it is new for every push. Only a
       # rerun of an already published commit finds its release in place.
-      - name: Publish the nightly pre-release
+      # Until there is a stable release, each nightly is marked Latest so the
+      # repo home and releases/latest show it; a pre-release can never be
+      # Latest. Once release.yml has published one, publish nightlies with
+      # --prerelease instead so they do not take Latest from it.
+      - name: Publish the nightly release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ steps.bundle.outputs.version }}
@@ -139,7 +157,7 @@ jobs:
             exit 0
           fi
           gh release create "$tag" "koko.spaces-${VERSION}.dmg" checksums-sha256.txt \
-            --target "$GITHUB_SHA" --title "Nightly ${VERSION}" --notes-file release-notes.md --prerelease
+            --target "$GITHUB_SHA" --title "Nightly ${VERSION}" --notes-file release-notes.md --latest
           echo "Published ${VERSION} at https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag}"
 
       - name: Delete the temporary keychain
