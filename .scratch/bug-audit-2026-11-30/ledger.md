@@ -40,7 +40,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 03 | [03. Preserve the desk when CoreGraphics cannot enumerate windows](issues/03-unavailable-window-inventory.md) | none | todo | | |
 | 04 | [04. Recover from duplicate workspace numbers in state.json](issues/04-duplicate-workspace-recovery.md) | none | todo | | |
 | 05 | [05 Two different monitor combinations can overwrite the same saved arrangement](issues/05-display-combination-collision.md) | none | todo | | |
-| 06 | [Keep the current workspace when a saved variant is missing](issues/06-missing-variant-apply.md) | none | in-progress | | |
+| 06 | [Keep the current workspace when a saved variant is missing](issues/06-missing-variant-apply.md) | none | done | issue/06-missing-variant-apply (53b1d367) | 2026-11-30 |
 | 07 | [07. Give windows admitted together their final accordion frames](issues/07-accordion-batched-newcomers.md) | none | todo | | |
 | 08 | [08. Escape cancels a variant name prompt while the workspace stays in build mode](issues/08-variant-prompt-escape.md) | none | done | issue/08-variant-prompt-escape (4a54ca73) | 2026-11-30 |
 | 09 | [09. Cancel a provisional workspace when a new monitor has taken its return workspace](issues/09-cancel-workspace-hotplug.md) | none | todo | | |
@@ -56,3 +56,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-11-30 23:10 — 08 — start — launched by /relay-lite:run — b906a40c
 - 2026-11-30 23:21 — 08 — deliver — shipped without a re-review: docs/spec/build-mode-and-templates.md, docs/spec/menu-bar-and-login.md, docs/spec/send-and-hotkeys.md, docs/spec/workspaces.md. Review round 1 (claude): APPROVED, with 1 minor finding and 1 nit. Both are fixed in d4ccac08, which changes docs only. - Finding 1 (minor), f… — 4a54ca73
 - 2026-11-30 23:21 — 06 — start — launched by /relay-lite:run — 4a54ca73
+- 2026-11-30 23:36 — 06 — deliver — Review round 1: APPROVED (claude), with 1 minor finding and 2 nits. This fix round fixed all three. - Finding 1 (minor, missing test for the deleted-workspace protection): fixed. Added the test `a valid slot does not take its workspace from a slot whose saved workspace was deleted` in Tests/KokoCor… — 53b1d367
