@@ -137,9 +137,9 @@ All of it is also in the menu bar, so no action needs a hotkey. The full table i
 
 ## 📦 Download
 
-There is no stable release yet. Grab [**`koko.spaces.zip`** from the latest Nightly](https://github.com/diegorv/koko.spaces/releases/download/nightly/koko.spaces.zip): a build of `main`, signed with a Developer ID and notarized, for **Apple silicon** on **macOS 26 or later**. Each push to `main` that changes the app replaces it, so it may be broken or incomplete.
+There is no stable release yet. Grab [**`koko.spaces.dmg`** from the latest Nightly](https://github.com/diegorv/koko.spaces/releases/download/nightly/koko.spaces.dmg): a build of `main`, signed with a Developer ID and notarized, for **Apple silicon** on **macOS 26 or later**. Each push to `main` that changes the app replaces it, so it may be broken or incomplete.
 
-1. Unzip it and move `koko.spaces.app` to `~/Applications` or `/Applications`.
+1. Open it and drag `koko.spaces.app` to `/Applications` (or `~/Applications`).
 2. Open it and grant **Accessibility** when the setup window asks. koko needs nothing else.
 3. Turn off macOS's own window tiling if the setup window warns about it: it fights koko's zones.
 
