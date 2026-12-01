@@ -73,7 +73,9 @@ Before any of this is built, a set of standalone experiments on the owner's Mac 
 
 ## Implementation Decisions
 
-**Chosen design (owner, 2026-12-01).** Option 2 of the independent evaluation (`evaluation.md` in this folder): normal level, public ordering relative to the outlined window's CG window id, ordered above it, stroke centred as today. Fallback: option 3 (ordered below, stroke fully outside the edge). Escalation: option 5 (option 2 plus a cheap order check while a border shows). Rejected: change nothing, a mask at layer 3, and SkyLight ordering. Issue 00 can switch to the fallback or the escalation, or stop the change. If it does, this spec is amended before Issue 03 starts.
+**Chosen design (owner, 2026-12-01, after Issue 00).** Option 3 of the independent evaluation (`evaluation.md` in this folder): normal level, public ordering relative to the outlined window's CG window id, ordered directly **below** it, with the stroke fully outside the window's edge. Option 2 (ordered above, stroke centred) was the first choice; Issue 00 (E1) showed that a panel ordered above a window lands above that window's whole group, so it is drawn across the window's own child windows and Chrome's bubbles and omnibox popup. E7 showed option 3 clean: same colour, clean corners, no visible shadow dulling. Rejected: change nothing, a mask at layer 3, SkyLight ordering, and a periodic order check (option 5) in the final build.
+
+**What is on `main` (e908484b, the Issue 05 draft, merged 2026-12-01).** The model carries the window id; the panel is at the normal level, ordered directly below the window, outset by the whole width, with `{transient, ignoresCycle}`; it hides while the window id is not on screen; the drag tracker skips the panel's window id. Two shortcuts stay until Issues 03 and 04: a 250 ms timer stands in for the restack signal below, and the ordering is not behind a seam yet. Live e2e and the smoke scripts fail until Issue 02 lands.
 
 **The focus border model carries the outlined window's identity.**
 - The model gains the outlined window's CG window id from its live binding (ADR-0004), beside the frame. It is nil when nothing is outlined.
@@ -82,57 +84,60 @@ Before any of this is built, a set of standalone experiments on the owner's Mac 
 
 **The border panel.**
 - The level is the normal window level (CG layer 0) instead of floating.
-- Every draw with a new drawing orders the panel directly above the outlined window's id, instead of "front regardless".
-- The ordering goes through one small injected seam (order the panel above a window id; remove the panel), so it can be tested without showing windows. Production uses AppKit's relative ordering.
+- Every draw with a new drawing orders the panel directly below the outlined window's id, instead of "front regardless". Windows in front of the outlined window, and its own child windows and popups, are then in front of the border.
+- The ordering goes through one small injected seam (order the panel below a window id; remove the panel; read the on-screen order), so it can be tested without showing windows. Production uses AppKit's relative ordering.
 - The panel's configuration (level, collection behaviour, click-through) moves from the service's initializer into the panel type, so a test can check it on a constructed panel.
 - The service exposes the panel's window number to the composition root for the drag tracker. A panel that was never shown may have no number yet; Issue 00 (E2) logs it before the first show.
-- If Issue 00 (E8) shows that koko activating itself (the Settings or setup window, the "activate koko" effect) brings the panel to the front of the normal level, the border is ordered above its target again right after koko's own activation, or hidden while koko is the frontmost app, as E8 decides.
-- Unchanged: click-through, non-activating, no shadow, corner radius 12, the frame (outset by half the width, centred on the edge, kept unconstrained to a screen), restyle on a settings change, hidden on stop.
-- Collection behaviour: the flag set chosen by Issue 00 (E3, E4). Starting candidate: join all Spaces, transient, ignores cycle. A normal-level window does not ignore the cycle by default, so it must be set explicitly.
-- If Issue 00 (E5) shows that ordering relative to a gone or off-screen id puts the panel at the front of the level, the panel is hidden when its target id is not in the on-screen list. Otherwise no guard is added.
+- Right after koko activates itself (the Settings or setup window, the "activate koko" effect), the border is ordered below its target again (owner, 2026-12-01). Issue 00 (E8) could not confirm whether koko's own activation moves the panel, because the probe app never became active; the re-order is cheap and harmless if it does not.
+- The frame is outset by the whole border width, so the stroke lies fully outside the window's edge, and kept unconstrained to a screen. The stroke's inner corner radius is 12 (outer radius 12 plus the width). Not under the window's corners: on a translucent window that part shows through (E7).
+- Unchanged: click-through, non-activating, no shadow, restyle on a settings change, hidden on stop.
+- Collection behaviour: transient and ignores cycle, not join all Spaces. E3 found no side effect of the panel with either flag set (clicks, resizing from outside the edge, the ⌘⇧4 space picker, ⌘`, the Dock menu). E4 found that with join all Spaces an orphan ring floats on other Desktops and on a native-fullscreen Space. A normal-level window does not ignore the cycle by default, so it is set explicitly.
+- The panel is hidden while its target id is not in the on-screen list: ordered relative to a closed, minimized, hidden or other-Space window it lands at the front of the level (E5).
 
 **Re-ordering without a change of state (the restack signal).**
-- The Engine keeps an observed restack counter that is not part of the core state and is not persisted. The border's drawing includes it, so a bump redraws and orders the panel above its current target again even when nothing else changed.
+- The Engine keeps an observed restack counter that is not part of the core state and is not persisted. The border's drawing includes it, so a bump redraws and orders the panel below its current target again even when nothing else changed.
 - It is bumped:
   - after the effect dispatcher completes a focus effect (G1). The model changes when the state changes, before effects run, so without this every koko focus (switch, send, cycle, the sibling branch, bringing a window into the active workspace, focusing the already-focused window) orders the border before koko's own raise and leaves it thin. The dispatcher counts completed focus effects today but has no completion callback, so it gains one. **This trigger lands with the level change (Issue 03)**, so the nightly never ships a thin border after every koko focus;
   - after every handled activation, whether or not it changed the state (G2), from the Engine's processing of an activation;
   - on every mouse-up (G5: a press and release coalesced into one turn would otherwise leave no redraw). Today a mouse-up reaches the Engine only as a scan request, and a pointer-up event only when a window was grabbed, so the pointer service gains a mouse-up entry point on the Engine.
   - G2 and G5 are Issue 04.
-- G3 (an order that lands before the window server finishes a raise): a delayed second order is added only if Issue 00 (E2) shows an immediate order does not stick, using the delay E2 measured.
-- G4 (a raise with no notification at all) is accepted: it leaves a thin border until the next event, never a crossing. Option 5 is added only if E2 shows gaps the owner notices.
-- G6 (Spaces, Mission Control): handled as Issue 00 (E4) decides. Either the panel stops joining all Spaces, or koko observes the active-Space change and re-orders or hides. Nothing public reports Mission Control exit.
+- G3 (an order that lands before the window server finishes a raise): after an activation, one delayed second order about 100 ms later. E2 measured ⌘Tab: at the activation notice T is not raised yet, it rises about 50 ms later and leaves the panel behind, and an order then holds by 100 ms. After koko's own focus effect no delay is needed: the order right after the raise returns held within 50 ms.
+- G4 (a raise with no notification at all) is accepted: with option 3 it leaves gaps in the ring where windows overlap it until the next event, never a crossing.
+- G6 (Spaces, Mission Control): the panel does not join all Spaces, and the gone-target guard hides it while its window is on another Space. Mission Control showed no ring and left the panel in place (E4).
+- The 250 ms timer on `main` goes when these triggers land (Issue 04).
 
 **The drag tracker skips the border's window.**
 - The pointer's reading of the on-screen window list skips the border panel's own window id before the window under the cursor and the windows near the cursor are chosen. The core functions take the ids to skip. The pointer service gets the border's window number through a closure the composition root wires from the focus border service; neither knows the other today.
 - The filter names the border's window id, not koko's pid. A pid filter would change the documented behaviour of a press over the Settings or setup window: today it arms nothing, and with a pid filter it would grab the tracked window underneath.
-- This change is safe while the border is still at layer 3 and lands first.
+- Merged with the level change (e908484b), with its core tests. Issue 01 adds the Engine-level test and the zone-resize spec paragraph.
 
 **The e2e harness and the smoke scripts.**
-- **One rule identifies the border, with no target needed.** Most callers (shown borders, the frame sets, the desk oracle, the native helper's top window, the drag planner, the smoke overlays) do not know which window is outlined. And at layer 0 the rule must tell the border from koko's normal-level Settings and setup windows. The rule: a koko-owned on-screen window whose frame equals some other on-screen layer-0 window's frame outset by half the configured border width, ±2 pt. The border check that knows its target keeps checking that exact window. If Issue 00 switches to option 3 (stroke fully outside), the outset in the rule changes with it.
+- **One rule identifies the border, with no target needed.** Most callers (shown borders, the frame sets, the desk oracle, the native helper's top window, the drag planner, the smoke overlays) do not know which window is outlined. And at layer 0 the rule must tell the border from koko's normal-level Settings and setup windows. The rule: a koko-owned on-screen window whose frame equals some other on-screen layer-0 window's frame outset by the configured border width, ±2 pt. The border check that knows its target keeps checking that exact window.
 - The layer-0 window sets the harness compares exclude that window: the frames-held and window-frames fixtures and the desk oracles (owner windows still, windows off every display).
 - The native helper's top window at a point and its drag planner's neighbour checks skip it.
 - The smoke scripts use the same rule: the koko overlays, the bare-point and covers checks (otherwise the smoke would move koko's border by Accessibility to clear a point), and the displays smoke's frames per screen. The zones smoke's "no overlay" check must not turn true because an open Settings window is at layer 0.
 - Not changed: the join oracle's unmanaged windows (no consumer outside its tests) and build-01's window list (read while koko is not running). Both are inferred by the review, and the implementer re-checks them.
-- These changes are safe at layer 3 and land before the level change.
+- The level change is already on `main`, so live e2e and the smoke scripts fail until these land (Issue 02 runs first).
 
 **No new ADR.** The ordering uses public AppKit, so no private API is added. That an AppKit window number equals the CoreGraphics window id of another process's window is undocumented: Apple's documentation is contradictory, and three open-source projects rely on it. A manual check records it, to re-verify on each macOS major, beside ADR-0004's own "verify on each macOS major" item.
 
 **Docs updated with the level change.**
 - The focus-border spec:
-  - "The border never gets in the way" says the border sits in the stack directly above its window and is skipped by the drag tracker by its window id;
+  - "The border never gets in the way" says the border sits in the stack directly below its window, fully outside its edge, and is skipped by the drag tracker by its window id;
+  - "Look of the border" says the stroke lies fully outside the window's edge, so it covers the neighbouring zone's edge by the full width, and a side touching a display edge does not show;
   - the fixed-values row for the level changes;
   - the Open points on Spaces and on the panel's level are rewritten from Issue 00's results;
-  - the multi-display section says what E6 showed, or that it was not run.
+  - the multi-display section says what E6 showed (arrangement A: ordering and frame hold; ⌘Tab not measured there).
 - The zone-resize spec's paragraph on overlays above the normal layer: Issue 01 adds that the border is skipped by its window id, and Issue 03 takes the border out of the list of overlays above the normal layer. Its "Not covered" entry on a layer-0 border of another app stays, since that is about JankyBorders.
 - The drag-and-snap spec's JankyBorders example stays as written: it is about another app's border.
 - The focus-border spec's "Not covered" entry on activating a parked member says the stale border lasts "until the next focus change". The stale-focus re-check found it lasts about one scan (`evaluation.md`, section 6, H7). The sentence is corrected only after the implementer re-reads that path.
 
 **Multiple displays, per behaviour.**
-- The ordering: no Swift test uses more than one display for it. It is hand-checked on the second display only if Issue 00 runs E6 (arrangement A). Arrangement B and three displays are not checked.
-- The panel frame across a display edge: already tested in the focus-border tests on fixture A, for the frame only. Whether the frame still holds at the normal level is part of E6.
+- The ordering: no Swift test uses more than one display for it. Hand-checked on the second display in arrangement A (Issue 00, E6), except ⌘Tab. Arrangement B and three displays are not checked.
+- The panel frame across a display edge: tested in the focus-border tests on fixture A, and hand-checked at the normal level in E6: the frame holds, and the outer part on the MacBook lies under its menu bar.
 - The drag tracker skipping the border: core and platform tests on one display. The e2e drag scenarios cover two screens only as far as the scenarios named in Issue 02 and 03 do.
-- The restack counter: tested on one display. It is hand-checked on the AW2724HF only if E6 ran.
-- The display spill (the outer half of the stroke on the adjacent display) is unchanged and stays an open point.
+- The restack counter: tested on one display. Not hand-checked on the second display.
+- The display spill is now the whole stroke width on the adjacent display, and stays an open point.
 
 ## Testing Decisions
 
@@ -141,14 +146,15 @@ A good test here checks what the owner would see or what koko would do: the mode
 1. **The focus border model** (core). The model carries the outlined window's CG id. It is nil when nothing is outlined. Two windows at the same frame give different models, and a native-tab swap (same window key, new id) changes the model. Prior art: the existing focus-border model tests.
 2. **The drag tracker** (core, and platform with fakes). A layer-0 entry with the border's id in front of a tracked window does not stop a press from arming that window. A press in the ring just outside the edge still finds the resize candidate. A press over another koko layer-0 window (Settings) still arms nothing. This is the regression test for the JankyBorders problem, and it can land while the panel is at layer 3. Prior art: the window-under-cursor tests and the Engine pointer tests.
 3. **The border service with an injected ordering seam** (platform):
-   - a drawing with an id asks to order above that id;
+   - a drawing with an id asks to order below that id;
+   - a drawing whose id is not in the on-screen order asks for removal, and asks to order again once the id is back;
    - a bump of the restack counter with an unchanged model asks again;
    - a nil model asks for removal;
    - a changed id at the same frame asks for the new id;
-   - the real panel, constructed but never shown, is at the normal level with the chosen collection behaviour.
+   - the real panel, constructed but never shown, is at the normal level with `{transient, ignoresCycle}`.
 
    Prior art: the existing focus-border tests construct a bare panel without showing it. They cover only the frame, so the panel's configuration has to move into the panel type to be testable. No test drives the service through its observation loop yet, so these tests need a small new helper that waits for a draw. The Engine itself is built on the existing fakes, as in the Engine observing tests.
-4. **The restack counter** (platform, Engine with fakes). It is bumped after a completed focus effect (Issue 03), after an activation that changes nothing, and on mouse-up (Issue 04). Prior art: the Engine observing and Engine pointer tests, and the existing fake scheduler for a delayed second order.
+4. **The restack counter** (platform, Engine with fakes). It is bumped after a completed focus effect and after koko's own activation (Issue 03), after an activation that changes nothing, with a second bump about 100 ms later, and on mouse-up (Issue 04). Prior art: the Engine observing and Engine pointer tests, and the existing fake scheduler for the delayed bump.
 
 Only a live check can show:
 - the real stacking and occlusion: a covering window, a Chrome bubble, picture-in-picture, the Settings window brought to the front;
