@@ -534,6 +534,34 @@ struct GiveBackTests {
         #expect(announces(effects).isEmpty)
     }
 
+    @Test(arguments: [(113, true), (114, false)])
+    func `a window that matches nothing moves into the returned place only up to 10 s after it arrived`(
+        goneAt: Int, moves: Bool
+    ) throws {
+        var state = try pickerFilled()
+        let elsewhere = Frame(x: 100, y: 100, width: 600, height: 400)
+        _ = observe(&state, [chromeApp([try seen(71, in: state), Fixtures.window(72, elsewhere)])], at: at(103))
+        let joined = try #require(membership(of: 72, in: state))
+
+        _ = observe(&state, [chromeApp([try seen(72, in: state)])], at: at(goneAt))
+
+        #expect(membership(of: 72, in: state) == (moves ? Membership(workspace(3), member(1)) : joined))
+        #expect(state.waitingPlaces.isEmpty == moves)
+    }
+
+    @Test func `with a 3 s gap a window that matches nothing and arrived 4 s before the give-back stays`() throws {
+        var state = try pickerFilled()
+        run(&state, .setWaitingPlaceSettings(WaitingPlaceSettings(restoreBurstGapSeconds: 3)))
+        let elsewhere = Frame(x: 100, y: 100, width: 600, height: 400)
+        _ = observe(&state, [chromeApp([try seen(71, in: state), Fixtures.window(72, elsewhere)])], at: at(103))
+        let joined = try #require(membership(of: 72, in: state))
+
+        _ = observe(&state, [chromeApp([try seen(72, in: state)])], at: at(107))
+
+        #expect(membership(of: 72, in: state) == joined)
+        #expect(state.waitingPlaces.map(\.member) == [member(1)])
+    }
+
     @Test func `of two windows of the process that joined, the size match moves before the one that matches nothing`()
         throws
     {

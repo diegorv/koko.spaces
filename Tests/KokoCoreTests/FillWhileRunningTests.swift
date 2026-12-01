@@ -305,6 +305,58 @@ struct FillWhileRunningTests {
         #expect(memberID(of: 91, in: state) == member(1))
     }
 
+    @Test(arguments: [(189, true), (190, false)])
+    func `a first window fills only less than 180 s after its process first answered`(arrival: Int, fills: Bool)
+        throws
+    {
+        var state = try quitOnMain(1)
+        _ = observeOnMain(&state, [chromeApp([])], at: 10)
+
+        _ = observeOnMain(&state, [newChrome([91])], at: arrival)
+
+        #expect((memberID(of: 91, in: state) == member(1)) == fills)
+    }
+
+    @Test func `with a 30 s start limit a first window 30 s after its process answered does not fill`() throws {
+        var state = try quitOnMain(1)
+        run(&state, .setWaitingPlaceSettings(WaitingPlaceSettings(restoreBurstStartSeconds: 30)))
+        _ = observeOnMain(&state, [chromeApp([])], at: 10)
+        var early = state
+
+        _ = observeOnMain(&early, [newChrome([91])], at: 39)
+        _ = observeOnMain(&state, [newChrome([91])], at: 40)
+
+        #expect(memberID(of: 91, in: early) == member(1))
+        #expect(memberID(of: 91, in: state) != member(1))
+        #expect(state.waitingPlaces.count == 1)
+    }
+
+    @Test func `the start limit counts from the process's first answer, not from a scan where it did not answer`()
+        throws
+    {
+        var state = try quitOnMain(1)
+        var silent = chromeApp([])
+        silent.answer = .notAnswering
+        _ = observeOnMain(&state, [silent], at: 10)
+        _ = observeOnMain(&state, [chromeApp([])], at: 200)
+
+        _ = observeOnMain(&state, [newChrome([91])], at: 300)
+
+        #expect(memberID(of: 91, in: state) == member(1))
+    }
+
+    @Test func `a stopped process's first answer and its windows' arrival times are forgotten`() throws {
+        var state = try quitOnMain(1)
+        _ = observeOnMain(&state, [newChrome([91])], at: 10)
+        #expect(state.restoreBursts.firstSeenAt[RestoreBursts.Key(pid: 701, processStart: 7_010)] == .seconds(10))
+        #expect(state.restoreBursts.arrivedAt[RestoreBursts.Sighting(pid: 701, windowID: 91)] == .seconds(10))
+
+        _ = observeOnMain(&state, [], at: 20)
+
+        #expect(state.restoreBursts.firstSeenAt.isEmpty)
+        #expect(state.restoreBursts.arrivedAt.isEmpty)
+    }
+
     /// Two Chrome processes (two profiles, `open -n`) adopted at the first
     /// launch: hours later one quits and the other's ⌘N is no restore.
     @Test func `a ⌘N of a process tracked since the first launch does not fill a place another process left`() throws {

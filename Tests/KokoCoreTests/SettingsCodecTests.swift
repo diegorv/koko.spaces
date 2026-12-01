@@ -499,8 +499,14 @@ struct SettingsCodecTests {
         #expect(defaults["restoreBurstGapSeconds"] as? Double == 10)
     }
 
-    @Test(arguments: [#""#, #", "restoreBurstStartSeconds": -4"#, #", "restoreBurstStartSeconds": "three""#])
-    func `a restore burst start limit that is missing or not valid reads as 180`(limit: String) throws {
+    @Test(arguments: [
+        #""#, #", "restoreBurstStartSeconds": -4"#, #", "restoreBurstStartSeconds": "three""#,
+        #", "restoreBurstStartSeconds": "Infinity""#, #", "restoreBurstStartSeconds": 1e999"#,
+        #", "restoreBurstStartSeconds": 86401"#,
+    ])
+    func `a restore burst start limit that is missing, negative, not finite, not a number or above a day reads as 180`(
+        limit: String
+    ) throws {
         let decoded = try SettingsCodec.decode(Data(#"{"schemaVersion": 1\#(limit)}"#.utf8))
 
         #expect(decoded.restoreBurstStartSeconds == 180)
