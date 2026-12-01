@@ -15,7 +15,7 @@ extension WorkspaceState {
     /// slot (`preferredSlots`) is the display's slot, read only when the
     /// active profile has no saved arrangement for the combination (which
     /// then decides, `restoreSavedArrangementOnDisplayChange`); else the
-    /// lowest-numbered hidden workspace with no members; else a new empty
+    /// lowest-numbered empty hidden workspace (`isEmpty`); else a new empty
     /// one, minted as ⌃⌥⌘N mints it. No pick is a `returning` workspace:
     /// shown without the owner putting it there or a hold, its display could
     /// not take it back.
@@ -60,7 +60,7 @@ extension WorkspaceState {
                 lowestHiddenWorkspace(where: { workspace in
                     slot != nil && !isReturning(workspace.id) && workspace.number.flatMap { preferred[$0] } == slot
                 })
-                ?? lowestHiddenWorkspace(where: { $0.members.isEmpty && !isReturning($0.id) }) ?? mintWorkspace()
+                ?? lowestHiddenWorkspace(where: { isEmpty($0) && !isReturning($0.id) }) ?? mintWorkspace()
         }
         for display in desk.shown.keys { desk.returning[display] = nil }
         // The build panel belongs to the workspace the survivor was holding.
@@ -71,7 +71,8 @@ extension WorkspaceState {
     /// The hidden workspace a display left without one by a workspace move
     /// shows (ADR-0014), never `excluded`: the lowest-numbered one whose
     /// preferred display (`preferredDisplays`) is `display`, else the
-    /// lowest-numbered empty one that prefers no other connected display.
+    /// lowest-numbered empty one (`isEmpty`) that prefers no other connected
+    /// display.
     /// Never a `returning` workspace, which its display gets back. Nil when
     /// there is none, for the caller to mint one.
     func fillerWorkspace(for display: DisplayID, excluding excluded: WorkspaceID? = nil) -> WorkspaceID? {
@@ -81,10 +82,17 @@ extension WorkspaceState {
         let preferred = { (workspace: Workspace) in workspace.number.flatMap { preferredDisplays[$0] } }
         return lowestHiddenWorkspace(where: { $0.id != excluded && !isReturning($0.id) && preferred($0) == display })
             ?? lowestHiddenWorkspace(where: { workspace in
-                guard workspace.id != excluded, !isReturning(workspace.id), workspace.members.isEmpty
+                guard workspace.id != excluded, !isReturning(workspace.id), isEmpty(workspace)
                 else { return false }
                 return preferred(workspace).map { $0 == display || !connected.contains($0) } ?? true
             })
+    }
+
+    /// True when `workspace` has no members and no place, waiting or
+    /// provisional (ADR-0015): no window of it is on the desk or coming
+    /// back, so a display may take it.
+    func isEmpty(_ workspace: Workspace) -> Bool {
+        workspace.members.isEmpty && !waitingPlaces.contains { $0.workspace == workspace.id }
     }
 
     /// True when `workspace` is a display's `returning` one.

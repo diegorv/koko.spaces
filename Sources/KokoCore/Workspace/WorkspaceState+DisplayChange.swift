@@ -8,7 +8,7 @@ extension WorkspaceState {
     /// The desk: each display that is gone, in the stored order, keeps the
     /// workspace it showed as its `returning` one. Each display still
     /// connected, in the new order (main first), keeps its workspace, except
-    /// that one showing a workspace with no members takes the first of those
+    /// that one showing an empty workspace (`isEmpty`) takes the first of those
     /// lost workspaces no display took yet, holds it (`Desk.held`) and
     /// remembers its own as its `previous`, as a switch does. A display that
     /// is gone holds nothing. Every other lost workspace hides, and
@@ -70,7 +70,7 @@ extension WorkspaceState {
             lost.append(workspace)
         }
         for display in displays where !lost.isEmpty {
-            guard let own = desk.shown[display.id], workspaces.first(where: { $0.id == own })?.members.isEmpty == true
+            guard let own = desk.shown[display.id], workspaces.first(where: { $0.id == own }).map(isEmpty) == true
             else { continue }
             desk.previous[display.id] = own
             desk.shown[display.id] = lost.removeFirst()

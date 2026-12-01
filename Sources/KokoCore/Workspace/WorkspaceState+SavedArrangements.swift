@@ -18,7 +18,11 @@ extension WorkspaceState {
     /// profile and the connected combination, the workspace each slot shows,
     /// the display that has the slot, and every workspace's active variant's
     /// arrangement for the current display configuration, replacing what was
-    /// saved there. Nothing else is saved, from this or another combination.
+    /// saved there. Each place, waiting or provisional, is saved as a
+    /// placement of its member id in its owner workspace: the one that
+    /// arrangement remembers for it, if any (ADR-0015), so a window that
+    /// fills the place later goes there when the save is applied. Nothing
+    /// else is saved, from this or another combination.
     /// The save is stamped with `time` to the second, as `state.json` and
     /// `koko arrangement list` keep it, so what is saved and what is read
     /// back compare equal. With no active profile nothing changes. No window
@@ -33,10 +37,15 @@ extension WorkspaceState {
             shown[slot] = desk.shown[display]
         }
         let saved = workspaces.map { workspace in
-            SavedWorkspace(
+            var arrangement = workspace.arrangements[configuration] ?? Arrangement(zoneLayout: nil, placements: [:])
+            for place in waitingPlaces where place.workspace == workspace.id {
+                if let placement = arrangement.remembered[place.member] {
+                    arrangement.placements[place.member] = placement
+                }
+            }
+            return SavedWorkspace(
                 id: workspace.id, name: workspace.name, variant: workspace.activeVariant,
-                variantName: workspace.variants[workspace.activeVariant].name,
-                arrangement: workspace.arrangements[configuration] ?? Arrangement(zoneLayout: nil, placements: [:]))
+                variantName: workspace.variants[workspace.activeVariant].name, arrangement: arrangement)
         }
         savedArrangements[profile, default: [:]][combination] = SavedArrangement(
             shown: shown, displays: slotDisplays, workspaces: saved,

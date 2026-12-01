@@ -178,4 +178,44 @@ struct AppRulesFromDeskTests {
                 AppRule(app: live, workspace: 2),
             ])
     }
+
+    // MARK: Waiting places (ADR-0015)
+
+    @Test func `an app with a window in workspace 2 and a place in workspace 4 gets no rule, and its rule is kept`()
+        throws
+    {
+        // Two Chrome processes; the second, with window 12 in workspace 4, quits.
+        let state = try desk(
+            [app(601, chrome, [window(11)]), app(602, chrome, [window(12)]), app(603, spotify, [window(21)])],
+            highest: 4, sent: [11: 2, 12: 4, 21: 2],
+            observedAfter: [app(601, chrome, [window(11)]), app(603, spotify, [window(21)])])
+        #expect(numberOfWorkspace(holding: 11, in: state) == 2)
+        #expect(state.waitingPlaces.map(\.bundleID) == [chrome])
+        #expect(state.waitingPlaces.map(\.workspace) == state.workspaces.filter { $0.number == 4 }.map(\.id))
+        let current = [AppRule(app: chrome, workspace: 1, switch: true)]
+
+        #expect(
+            state.appRulesFromDesk(mergedInto: current) == [
+                AppRule(app: chrome, workspace: 1, switch: true), AppRule(app: spotify, workspace: 2),
+            ])
+    }
+
+    @Test func `an app with only places gets no rule`() throws {
+        let state = try desk(
+            [app(601, chrome, [window(11), window(12)]), app(602, spotify, [window(21)])], highest: 3,
+            sent: [11: 2, 12: 3, 21: 3], observedAfter: [app(602, spotify, [window(21)])])
+        #expect(state.waitingPlaces.map(\.bundleID) == [chrome, chrome])
+
+        #expect(state.appRulesFromDesk(mergedInto: []) == [AppRule(app: spotify, workspace: 3)])
+    }
+
+    @Test func `an app with a window and a place both in workspace 2 gets a rule for it`() throws {
+        let state = try desk(
+            [app(601, chrome, [window(11)]), app(602, chrome, [window(12)])], highest: 3, sent: [11: 2, 12: 2],
+            observedAfter: [app(601, chrome, [window(11)])])
+        #expect(numberOfWorkspace(holding: 11, in: state) == 2)
+        #expect(state.waitingPlaces.map(\.workspace) == state.workspaces.filter { $0.number == 2 }.map(\.id))
+
+        #expect(state.appRulesFromDesk(mergedInto: []) == [AppRule(app: chrome, workspace: 2)])
+    }
 }

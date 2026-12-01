@@ -41,7 +41,7 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
 
 **Why by hand:** the cable has to come out of the Mac; no script can unplug a display.
 
-**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 14; [daily-workflow-gaps Issue 21](../.scratch/daily-workflow-gaps/issues/21-the-open-hand-checks-of-mvp-02-and-mvp-03.md) criteria 3 and 4, for [MVP 03 Issue 03](../.scratch/mvp-03-multi-display/issues/03-every-display-shows-a-workspace.md) and [MVP 03 Issue 07](../.scratch/mvp-03-multi-display/issues/07-display-changes-keep-each-displays-workspace.md); [MVP 03 Issue 17](../.scratch/mvp-03-multi-display/issues/17-two-display-hand-check-and-spec.md) "Checks to run"; [Displays › Multiple displays](spec/displays.md#multiple-displays) and [Multiple displays at a glance](spec/README.md#multiple-displays-at-a-glance).
+**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 14; [daily-workflow-gaps Issue 21](../.scratch/daily-workflow-gaps/issues/21-the-open-hand-checks-of-mvp-02-and-mvp-03.md) criteria 3 and 4, for [MVP 03 Issue 03](../.scratch/mvp-03-multi-display/issues/03-every-display-shows-a-workspace.md) and [MVP 03 Issue 07](../.scratch/mvp-03-multi-display/issues/07-display-changes-keep-each-displays-workspace.md); [MVP 03 Issue 17](../.scratch/mvp-03-multi-display/issues/17-two-display-hand-check-and-spec.md) "Checks to run"; [Displays › Multiple displays](spec/displays.md#multiple-displays) and [Multiple displays at a glance](spec/README.md#multiple-displays-at-a-glance); [apps-come-back Issue 07](../.scratch/apps-come-back/issues/07-a-workspace-with-waiting-places-is-kept.md), steps 17 to 20.
 
 **Setup:** arrangement A. The AW2724HF shows a workspace with at least two zoned windows, and the MacBook shows a workspace with members.
 
@@ -63,16 +63,21 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
 14. Count the `effect not carried out` lines in `log show --last 10m --predicate 'subsystem == "dev.diegorv.koko-spaces"'`.
 15. Switch the MacBook to an empty workspace.
 16. Repeat steps 1 to 14, adding `-empty` to every file name (`before-empty.json`, `displays-a-empty.json` and so on), so the first run's files stay.
+17. Switch the MacBook to a workspace whose only window belongs to an app with no other window on the desk (TextEdit with one document, for example), and quit that app with ⌘Q. The MacBook's workspace now has no members and one waiting place.
+18. Note the MacBook's workspace (the menu's label). Within 10 minutes of the ⌘Q, take a snapshot `before-place`, unplug the AW2724HF's cable and wait about 10 s.
+19. Take a snapshot `unplugged-place` and note which workspace the MacBook shows (the menu's label).
+20. Replug the cable, wait about 10 s and take a snapshot `replugged-place`.
 
 **Expected:** as built, from [Plugging in, unplugging, closing and opening the lid](spec/displays.md#plugging-in-unplugging-closing-and-opening-the-lid):
 
 - On the unplug, the AW2724HF's workspace becomes its returning workspace and hides: its windows, which macOS has moved onto the MacBook, are parked at the MacBook's corner and keep their workspace. The MacBook keeps its own workspace while that one has members.
 - On the replug, the AW2724HF gets its returning workspace back, with its windows restored on it at their zone frames, and the MacBook keeps its own.
 - With the MacBook on an empty workspace, the MacBook takes the AW2724HF's workspace, as a switch would, until the replug gives it back.
+- With the MacBook on a workspace whose only window quit with its app less than 10 minutes before (steps 17 to 20), the MacBook keeps that workspace and the AW2724HF's workspace hides: a workspace with a waiting place is not empty ([Every connected display shows a workspace](spec/displays.md#every-connected-display-shows-a-workspace)). On the replug the AW2724HF gets its workspace back.
 - No membership changes across it: the three snapshots list the same window keys per workspace.
 - At most one `effect not carried out` line per display change.
 
-**Record:** whether macOS came back in arrangement A or B; the `displays` files (A, the AW2724HF gone, after the replug, which is B if macOS came back in B), with the lid-closed one from check 2; both `diff` outputs and the count of `effect not carried out` lines. These replace the visible frames the old `probe` gave. Write them into the Comments of MVP 03 Issues 03 and 07, so Issue 17's Results can cite them.
+**Record:** whether macOS came back in arrangement A or B; the `displays` files (A, the AW2724HF gone, after the replug, which is B if macOS came back in B), with the lid-closed one from check 2; both `diff` outputs and the count of `effect not carried out` lines; from steps 17 to 20, the MacBook's workspace before and the workspace the MacBook showed after the unplug, into apps-come-back Issue 07's Comments. These replace the visible frames the old `probe` gave. Write them into the Comments of MVP 03 Issues 03 and 07, so Issue 17's Results can cite them.
 
 **Last done:** 2026-11-20, an unplug and replug with a window parked, on code before MVP 02 and MVP 03: no parked window showed, workspaces kept their windows, one `effect not carried out: AccessibilityError 0` per change ([MVP 02 scope, Checks on the real Mac](decisions/mvp-02-scope.md#checks-on-the-real-mac-2026-11-20)). With MVP 03's workspace per display: not recorded (MVP 03 Issue 07's Comments, 2026-11-22: "need the owner at the Mac").
 

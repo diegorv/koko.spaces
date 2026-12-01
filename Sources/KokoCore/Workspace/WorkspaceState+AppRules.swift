@@ -19,13 +19,14 @@ extension WorkspaceState {
     /// settings-ux-redesign Issue 02): `current`, the settings' list
     /// (`appRules` can lag behind it), merged with the rules the desk gives.
     /// The desk gives one per app with a bundle id whose windows, left-alone
-    /// and parked ones included, are all in one numbered workspace, naming
-    /// its number. A ruled app's rule is updated in place, keeping its
-    /// `switch`; a new one is appended with `switch` false, the new ones
-    /// sorted by workspace number, then bundle id, since `members` has no
-    /// order. Every other rule (an app with no window, in two workspaces or
-    /// in an unnumbered one) is kept as it is, so merging into `[]` gives
-    /// exactly the desk's rules.
+    /// and parked ones included, and places, waiting and provisional
+    /// (ADR-0015), are all in one numbered workspace, naming its number. A
+    /// place alone gives no rule: the app needs a window. A ruled app's rule
+    /// is updated in place, keeping its `switch`; a new one is appended with
+    /// `switch` false, the new ones sorted by workspace number, then bundle
+    /// id, since `members` has no order. Every other rule (an app with no
+    /// window, in two workspaces or in an unnumbered one) is kept as it is,
+    /// so merging into `[]` gives exactly the desk's rules.
     package func appRulesFromDesk(mergedInto current: [AppRule]) -> [AppRule] {
         var numbers: [BundleID: Set<Int?>] = [:]
         for workspace in workspaces {
@@ -33,6 +34,9 @@ extension WorkspaceState {
                 guard let key = member.window, windows[key] != nil else { continue }
                 numbers[member.app, default: []].insert(workspace.number)
             }
+        }
+        for place in waitingPlaces where numbers[place.bundleID] != nil {
+            numbers[place.bundleID]?.insert(workspaces.first { $0.id == place.workspace }?.number)
         }
         let desk = numbers.compactMap { app, numbers -> (app: BundleID, number: Int)? in
             guard numbers.count == 1, let number = numbers.first ?? nil else { return nil }

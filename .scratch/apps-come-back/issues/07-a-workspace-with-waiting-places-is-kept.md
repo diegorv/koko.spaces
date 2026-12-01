@@ -21,7 +21,7 @@ This amends the "empty" of ADR-0010, of ADR-0011's 2026-11-28 amendment and of A
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -38,15 +38,15 @@ This amends the "empty" of ADR-0010, of ADR-0011's 2026-11-28 amendment and of A
 - `docs/manual-checks.md` check 1 (unplug and replug the AW2724HF) gains a step: before the unplug, the MacBook shows a workspace whose only window was closed by quitting its app with ⌘Q less than 10 min before, and the Expected list says the MacBook keeps that workspace and the AW2724HF's workspace hides. Add this Issue to check 1's **Points here** and the step's result to its **Record**. The repo rule (`docs/agents/issue-tracker.md`) is that desk behaviour only hands can check points at a written check. The file is in 04's and 08's Files too, so 07 does not run beside them.
 - Must not include: any fill, `koko state` or Settings changes (Issue 08), ADR status lines (done in the spec commit).
 
-- [ ] Test first (WaitingPlacesElsewhereTests): when the AW2724HF is unplugged, the MacBook keeps its own workspace if that workspace has no members and one waiting place, and the AW2724HF's workspace hides. With no place, the MacBook takes it, as today.
-- [ ] Test first: a display that arrives, by a plug or at a relaunch, does not get the lowest-numbered hidden workspace when that workspace has no members and only a provisional place. It gets the next empty hidden workspace, or a new one when there is none.
-- [ ] Test first: a workspace move's filler (`fillerWorkspace(for:excluding:)`) skips a hidden workspace that has only a place. It takes the next empty one, or the move mints a new one when there is none.
-- [ ] Test first: `saveArrangement(at:)` and `quit(at:)` record each place's placement in the saved workspace's `placements`: a zone placement and a free one, for the current configuration in the active variant. Applying the save while the id is still a place skips the row and keeps the place's `remembered` entry. `CommandResolver.resolveArrangementShow` lists the row with `app`, `bundleId`, `title` and `key` null. After the member id is made a member of that workspace again, applying the save puts it in the saved zone.
-- [ ] Test first (AppRulesFromDeskTests): an app with a live window in workspace 2 and a place in workspace 4 gets no desk rule, and its current rule is kept as it is. An app with only places gets no rule. An app with a window and a place both in workspace 2 gets → 2.
-- [ ] A test in StatusMenuModelTests pins that a workspace with only places still reads `empty`.
-- [ ] `expectInvariantsHold` passes after each step of these tests.
-- [ ] docs/spec/displays.md and docs/spec/cli.md are updated as the Notes list, and `docs/manual-checks.md` check 1 has the waiting-place step, with this Issue under **Points here**.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first (WaitingPlacesElsewhereTests): when the AW2724HF is unplugged, the MacBook keeps its own workspace if that workspace has no members and one waiting place, and the AW2724HF's workspace hides. With no place, the MacBook takes it, as today.
+- [x] Test first: a display that arrives, by a plug or at a relaunch, does not get the lowest-numbered hidden workspace when that workspace has no members and only a provisional place. It gets the next empty hidden workspace, or a new one when there is none.
+- [x] Test first: a workspace move's filler (`fillerWorkspace(for:excluding:)`) skips a hidden workspace that has only a place. It takes the next empty one, or the move mints a new one when there is none.
+- [x] Test first: `saveArrangement(at:)` and `quit(at:)` record each place's placement in the saved workspace's `placements`: a zone placement and a free one, for the current configuration in the active variant. Applying the save while the id is still a place skips the row and keeps the place's `remembered` entry. `CommandResolver.resolveArrangementShow` lists the row with `app`, `bundleId`, `title` and `key` null. After the member id is made a member of that workspace again, applying the save puts it in the saved zone.
+- [x] Test first (AppRulesFromDeskTests): an app with a live window in workspace 2 and a place in workspace 4 gets no desk rule, and its current rule is kept as it is. An app with only places gets no rule. An app with a window and a place both in workspace 2 gets → 2.
+- [x] A test in StatusMenuModelTests pins that a workspace with only places still reads `empty`.
+- [x] `expectInvariantsHold` passes after each step of these tests.
+- [x] docs/spec/displays.md and docs/spec/cli.md are updated as the Notes list, and `docs/manual-checks.md` check 1 has the waiting-place step, with this Issue under **Points here**.
+- [x] The typecheck check and the full suite pass.
 
 E2E: day, displays-01
 
@@ -58,3 +58,5 @@ E2E: day, displays-01
 
 - 2026-12-01, owner: the gap in the Notes (an unplug and a quit in one observation run the takeover check before the place exists) is accepted for v1. Do not reorder `decide` and `apply`.
 - 2026-12-01: Issue 10 was closed `wontfix`, so this Issue no longer waits on it.
+
+- 2026-12-01, branch `issue/07-a-workspace-with-waiting-places-is-kept`: docs(apps-come-back): re-check Issue 07's discovery against main; feat: a workspace with a place is not empty, and a save keeps each place's placement; feat: a place splits its app's desk rule across workspaces; test: a workspace with only places still reads empty in the status menu; docs: a workspace with a waiting place is not empty, and saves carry places; test: shorten a waiting-place save test name to the line limit; docs(apps-come-back): review Issue 07; test: check that koko's quit replaces the saved arrangement; docs(apps-come-back): resolve Issue 07 review; docs(apps-come-back): re-review Issue 07. Deliver: Review round 1 (claude): APPROVED, with one minor finding. Fixed finding 1 (minor, WaitingPlacesElsewhereTests.swift): the quit case of `a save and koko's quit carry each place's zone and free placement` now asserts `state.savedArrangement?.savedAt == later` after the quit or save. With the save in `quit(at:)` disabled, the quit case fails on that line (mutation reverted afterwards). There were no nits. Checks: WaitingPlacesElsewhereTests 6/6 passed. Typecheck and lint exit 0. Tests: exit=0 at 8971a2f2 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/apps-come-back/07-deliver.log). Reviews: round 1: APPROVED (.scratch/apps-come-back/work/07/review.md, by claude); round 2: APPROVED (.scratch/apps-come-back/work/07/review-2.md, by claude).

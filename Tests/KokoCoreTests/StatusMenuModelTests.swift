@@ -460,6 +460,19 @@ struct StatusMenuModelTests {
         #expect(workspaceRows(model).map(\.title) == ["Workspace 1 · 1 window" + onMain])
     }
 
+    @Test func `a workspace whose windows all left places still reads "empty"`() {
+        var state = launchedState(windows: 2)
+        // The app quits: each window leaves a waiting place (ADR-0015).
+        _ = state.handle(.observed(Fixtures.observation(apps: [])))
+        expectInvariantsHold(state)
+        #expect(state.workspaces.first?.members.isEmpty == true)
+        #expect(state.waitingPlaces.count == 2)
+
+        let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false)
+
+        #expect(workspaceRows(model).map(\.title) == ["Workspace 1 · empty" + onMain])
+    }
+
     /// The owner's two displays in `displays` (arrangement A or B): workspace
     /// 1 on the MacBook and workspace 2 on the AW2724HF, whatever the main
     /// display, numbered and named as given, plus an empty, hidden workspace 3.
