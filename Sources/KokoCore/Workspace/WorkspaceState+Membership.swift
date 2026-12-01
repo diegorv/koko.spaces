@@ -15,22 +15,58 @@ extension WorkspaceState {
     /// member of the workspace at `index`, shown there or not, with a free
     /// placement on that display where it is now; nothing moves. The member
     /// takes the id `member` when given (a window filling a waiting place),
-    /// else a new one. Returns its new window key.
+    /// else a new one, and the window is then recorded as joined without a
+    /// place in its process's restore burst (`RestoreBursts.join`). Returns
+    /// its new window key.
     mutating func joinWorkspace(
         at index: Int, on display: Display, _ candidate: WindowCandidate, of app: ObservedApp,
         reusing member: MemberID? = nil
     ) -> WindowKey {
         let key = nextIDs.mintWindowKey()
+        let binding = LiveBinding(pid: app.pid, processStart: app.processStart, windowID: candidate.windowID)
         windows[key] = TrackedWindow(
-            key: key,
-            binding: LiveBinding(pid: app.pid, processStart: app.processStart, windowID: candidate.windowID),
+            key: key, binding: binding,
             fingerprint: Fingerprint(app: app.bundleID, title: candidate.title.flatMap { $0.isEmpty ? nil : $0 }),
             display: display.id, visibility: .shown(frame: candidate.frame), isLeftAlone: candidate.isLeftAlone)
-        let joined = Member(id: member ?? nextIDs.mintMemberID(), app: app.bundleID, window: key, fingerprint: nil)
+        admit(key, of: app.bundleID, at: index, frame: candidate.frame, display: display.id, reusing: member)
+        if member == nil { restoreBursts.join(key, of: RestoreBursts.Key(binding), to: workspaces[index].id) }
+        return key
+    }
+
+    /// The extended give-back's move of the tracked window `key` from the
+    /// workspace at `source` into `place`, whose workspace is at `target`:
+    /// its member leaves `source`, every workspace forgets that member's
+    /// placements, and it is no longer anyone's most recently focused member
+    /// nor in the focus history. The window keeps its key and display and
+    /// joins `target` with the place's member id and a free placement at its
+    /// frame (its last shown one when parked), then gets back the placements
+    /// `target` remembers for that member (`Workspace.recall`). Nothing moves.
+    mutating func moveWindow(_ key: WindowKey, from source: Int, into place: WaitingPlace, at target: Int) {
+        guard let window = windows[key], let old = workspaces[source].members.values.first(where: { $0.window == key })
+        else { return }
+        workspaces[source].members[old.id] = nil
+        for index in workspaces.indices { workspaces[index].forgetPlacements(of: old.id) }
+        if workspaces[source].lastFocused == old.id { workspaces[source].lastFocused = nil }
+        focusHistory.removeAll { $0 == old.id }
+        let frame =
+            switch window.visibility {
+            case .shown(let frame): frame
+            case .parked(let lastShown): lastShown
+            }
+        admit(key, of: old.app, at: target, frame: frame, display: window.display, reusing: place.member)
+        workspaces[target].recall(place.member)
+    }
+
+    /// Makes the window `key` of `app` a member of the workspace at `index`,
+    /// with the id `member` when given, else a new one, and a free placement
+    /// at `frame` on `display` in the current configuration.
+    private mutating func admit(
+        _ key: WindowKey, of app: BundleID, at index: Int, frame: Frame, display: DisplayID, reusing member: MemberID?
+    ) {
+        let joined = Member(id: member ?? nextIDs.mintMemberID(), app: app, window: key, fingerprint: nil)
         workspaces[index].members[joined.id] = joined
         workspaces[index].arrangements[currentConfiguration, default: Arrangement(zoneLayout: nil, placements: [:])]
-            .placements[joined.id] = .free(frame: candidate.frame, display: display.id)
-        return key
+            .placements[joined.id] = .free(frame: frame, display: display)
     }
 
     enum SourcePlacements {

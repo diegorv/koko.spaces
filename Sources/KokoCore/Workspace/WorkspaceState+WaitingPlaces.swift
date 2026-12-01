@@ -8,18 +8,7 @@ extension WorkspaceState {
     /// keeps the shown frame, or `lastShown` for a parked window, the
     /// window's display and its last non-empty title.
     package mutating func capturePlace(of key: WindowKey, as kind: WaitingPlace.Kind) {
-        guard let window = windows[key], let owner = owner(of: key),
-            let member = workspaces[owner].members.values.first(where: { $0.window == key })
-        else {
-            forgetWindow(key)
-            return
-        }
-        windows[key] = nil
-        workspaces[owner].members[member.id] = nil
-        for other in workspaces.indices where other != owner { workspaces[other].forgetPlacements(of: member.id) }
-        workspaces[owner].remember(member.id)
-        if workspaces[owner].lastFocused == member.id { workspaces[owner].lastFocused = nil }
-        focusHistory.removeAll { $0 == member.id }
+        guard let (window, owner, member) = release(key) else { return }
         let frame =
             switch window.visibility {
             case .shown(let frame): frame
@@ -39,6 +28,35 @@ extension WorkspaceState {
                 member: member.id, bundleID: member.app, workspace: workspaces[owner].id, pid: window.binding.pid,
                 processStart: window.binding.processStart, frame: frame, display: window.display,
                 title: window.fingerprint.title, isProvisional: isProvisional))
+    }
+
+    /// Capture's first step, shared with the give-back: the window `key` is
+    /// no longer tracked, its member leaves its workspace, every other
+    /// workspace forgets its placements, the owner remembers them all
+    /// (`Workspace.remember`), and `lastFocused` and `focusHistory` drop it.
+    /// Returns the window, the owner's index and the member; nil, once the
+    /// window is forgotten (`forgetWindow`), when it has no member.
+    private mutating func release(_ key: WindowKey) -> (TrackedWindow, Int, Member)? {
+        guard let window = windows[key], let owner = owner(of: key),
+            let member = workspaces[owner].members.values.first(where: { $0.window == key })
+        else {
+            forgetWindow(key)
+            return nil
+        }
+        windows[key] = nil
+        workspaces[owner].members[member.id] = nil
+        for other in workspaces.indices where other != owner { workspaces[other].forgetPlacements(of: member.id) }
+        workspaces[owner].remember(member.id)
+        if workspaces[owner].lastFocused == member.id { workspaces[owner].lastFocused = nil }
+        focusHistory.removeAll { $0 == member.id }
+        return (window, owner, member)
+    }
+
+    /// A place a gone window gave back (`leavePlace`), and the process of
+    /// that window, for the extended give-back (`moveIntoReturnedPlaces`).
+    struct GivenBack {
+        let place: MemberID
+        let process: RestoreBursts.Key
     }
 
     /// Whether the process `pid` started at `processStart` has ended: no app
@@ -73,12 +91,35 @@ extension WorkspaceState {
     }
 
     /// A gone window that no native-tab swap explains: a window of an app
-    /// with no bundle id is forgotten; one whose process is gone becomes a
-    /// waiting place, valid for `WaitingPlaceSettings.validity` from this
-    /// observation; one whose process still runs becomes a provisional place
-    /// closed now.
-    mutating func leavePlace(for key: WindowKey, in observation: Observation) {
-        guard let window = windows[key] else { return }
+    /// with no bundle id is forgotten; one that filled a place in this run
+    /// (`placeClock.filled`) gives the place back when its process still
+    /// runs, its process's restore burst is open at this observation's time
+    /// (`isRestoreBurstOpen`) and it is still the place's member in the
+    /// place's workspace (`giveBack`); any other whose process is gone
+    /// becomes a waiting place, valid for `WaitingPlaceSettings.validity`
+    /// from this observation; one whose process still runs becomes a
+    /// provisional place closed now. A filled window's departure before its
+    /// place's validity passes is recorded in its burst
+    /// (`RestoreBursts.depart`), and its copy goes. Returns the place given
+    /// back, if any.
+    @discardableResult
+    mutating func leavePlace(for key: WindowKey, in observation: Observation) -> GivenBack? {
+        guard let window = windows[key] else { return nil }
+        let time = observation.time
+        if let copy = placeClock.filled[key] {
+            let process = RestoreBursts.Key(window.binding)
+            // Read while the window is still tracked, so it still holds the burst open.
+            let isGivenBack =
+                !Self.isProcessGone(pid: process.pid, processStart: process.processStart, in: observation)
+                && isRestoreBurstOpen(process, at: time)
+                && workspaces.contains { $0.id == copy.place.workspace && $0.members[copy.place.member]?.window == key }
+            placeClock.filled[key] = nil
+            if time < copy.validUntil { restoreBursts.depart(process, at: time) }
+            if isGivenBack {
+                giveBack(copy, from: key)
+                return GivenBack(place: copy.place.member, process: process)
+            }
+        }
         if window.fingerprint.app.rawValue.isEmpty {
             forgetWindow(key)
         } else if Self.isProcessGone(
@@ -88,6 +129,19 @@ extension WorkspaceState {
         } else {
             capturePlace(of: key, as: .provisional(closedAt: observation.time))
         }
+        return nil
+    }
+
+    /// The give-back: the window `key` is released as Capture releases it
+    /// (`release`), and the place it filled is waiting again exactly as
+    /// `copy` kept it, with its old process, last shown frame, display,
+    /// title and end of validity.
+    private mutating func giveBack(_ copy: FilledPlace, from key: WindowKey) {
+        guard release(key) != nil else { return }
+        var place = copy.place
+        place.isProvisional = false
+        waitingPlaces.append(place)
+        placeClock.validUntil[place.member] = copy.validUntil
     }
 
     /// The first two steps of an observation, before gone windows are

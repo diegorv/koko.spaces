@@ -1,0 +1,32 @@
+VERDICT: APPROVED
+
+Re-review, round 2, of the fixes 94842123..634f3290 (edb37f57 code and tests, 634f3290 docs and the Resolution).
+
+## Previous findings
+
+| # | Finding | Status | Evidence |
+|---|---------|--------|----------|
+| 1 | `moveIntoReturnedPlaces` moved into an expired place | resolved | `WorkspaceState+Fill.swift:175` now guards `let end = placeClock.validUntil[place.member], end > observation.time`, the same test as `fillPlaces` (`:104-106`). New test `a window does not move into a returned place whose validity has passed`. Mutation (guard deleted): that test fails with 2 issues (`GiveBackTests.swift:580`, `:581`). The spec's give-back paragraph says "only into a place still valid at the scan's time". |
+| 2 | The "already moved once" test could not fail | resolved | `pickerFilled(..., ruleTo: 3)` makes the joined workspace the places' workspace. Mutation (drop of `restoreBursts.joined[given.process]?[best.key]` removed, `WorkspaceState+Fill.swift:196`): the test fails with 2 issues (`GiveBackTests.swift:542`, `:543`). The other `pickerFilled` callers keep the default rule → 1, so they are unchanged. |
+| 3 | The departure's validity bound had no test | resolved | The Bound test goes on to 805 s: window 74 at `rightHalf` (place 2's frame, valid until 1 000 s) does not fill place 2. Mutation (`if time < copy.validUntil` removed, `WorkspaceState+WaitingPlaces.swift:117`): the test fails with 2 issues (`GiveBackTests.swift:369`, `:370`). Without the guard, the 800 s departure would open the burst until 810 s, so the test does pin the bound. |
+| 4 | `joined` grew without bound | resolved | `followRestoreBursts` (`WorkspaceState+Fill.swift:51-55`) keeps, for each process, only the tracked windows while its burst is open. It runs in `decide`, before `apply` removes the gone windows and calls `leavePlace` and `moveIntoReturnedPlaces`. So in a scan where the picker goes, the picker still holds the burst and the joined window is still kept for the move. Mutation (pruning assignment disabled): the new test fails at `GiveBackTests.swift:594` and `:601`. The picker scenarios still pass. |
+
+## Acceptance criteria re-checked
+
+- [met] Test first (the Bound): a restored window that filled a place whose validity ends at t0 + 600 s is still tracked at t0 + 601 s. A window of that process that arrives at t0 + 601 s (past start + `restoreBurstSeconds` and the last arrival + gap) does not fill a place still waiting and routes as today. The same filled window, closed at t0 + 700 s while the process runs, becomes a provisional place, not a give-back. — `GiveBackTests.a filled window holds the burst open only until its place's validity passes` passes. Its added tail is the only change, and it now also pins the departure bound (mutation 3).
+- [met] Test first (the profile picker): Chrome quits with one window in a zone of hidden workspace 3, and a quiet rule Chrome → 1. A new Chrome process's 1024 × 822 picker fills the place at t0 + 1 s and is parked. At t0 + 90 s the picker is still tracked and the burst is open. At t0 + 91 s the restored window, the place's size, arrives while the picker lives: no place is free, so the rule parks it in workspace 1. At t0 + 92 s the picker is gone: the place comes back and the restored window moves into it with the place's member id and zone, parked, and the announcement's fill line names it. Workspace 1 no longer has it, and the burst stays open while it lives, since it now holds the place. In a second run the picker goes and the restored window arrives in the same observation at t0 + 91 s: the restored window fills the returned place directly, with no move. — Both picker tests pass after the `joined` pruning and the validity guard. `pickerFilled` defaults to rule → 1, as before.
+- [met] Test first: none of these moves into a returned place: a window of another process of the app, a window that joined before this burst, a window whose frame and size both differ from the place's by more than the tolerance, a window the owner sent to another workspace since it joined, and a window that already moved once. With two candidates, the frame match wins over the size match. — All six tests pass. The "already moved once" test now fails when its rule is removed (mutation 2).
+- [met] docs/spec/windows-come-and-go.md: the quit section (heading "An app that quits leaves a waiting place", which stays word for word because day-02's `asBuilt` and `scenario-list.test.ts` pin it) and the reopen section 04 rewrote describe give-back, the extended give-back, the burst that stays open while a filled window lives, and when they do not apply, with evidence lines naming the GiveBackTests tests. — The give-back paragraph now covers the validity condition, and the evidence line names both new tests by their exact titles. The heading is unchanged. `scenario-list.test.ts` passed at this tree (relay record: `bun test src/scenarios-test/scenario-list.test.ts`, cwd `e2e`).
+- [met] The typecheck check and the full suite pass. — `relay timeout 540 sh -c 'swift build --build-tests && scripts/lint.sh'` exited 0. GiveBackTests passed 21/21. A batch of 16 KokoCore suites and 4 KokoPlatform Engine suites, which observe through `followRestoreBursts`, passed 349 + 34 tests. The full suite is the ship driver's to run.
+
+## Checks run
+
+- Typecheck and lint: exit 0 (bound 540 s).
+- Test files: 1 cited from a relay record (`e2e/src/scenarios-test/scenario-list.test.ts`). I ran 21 myself: `scripts/test-file.sh Tests/KokoCoreTests/GiveBackTests.swift` and one `swift test --skip-build --filter` batch of FillWhileRunning, FillAtLaunch, FirstLaunch, Invariant, Observed, PlacesAtLaunch, ProvisionalPlace, RandomSequence, Relaunch, Rescue, RuntimeStateCodec, Seats, Send, WaitingPlace, AppRules, AppRulesFromDesk, and EngineFill, EngineObserving, EngineRandomSequence, EngineRuntimeState. All passed.
+- Four mutations, one for each fix. Each made its test fail, as listed above. I restored each source from a saved copy, and the worktree was clean afterwards.
+- No command hit its bound (no exit 124).
+- Scope: the fixes touch only `RestoreBursts.swift` (a doc comment), `WorkspaceState+Fill.swift`, `GiveBackTests.swift` and the spec. Nothing beyond the findings, and no test was weakened.
+
+## Findings
+
+1. **nit**: `Sources/KokoCore/Workspace/WorkspaceState+Fill.swift:161-162`. The doc-comment line "as `fillPlaces` fills none. Nothing moves outside the normal view or while the name prompt is" runs past the width of the comment around it. Fix: rewrap the paragraph.

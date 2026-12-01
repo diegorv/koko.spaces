@@ -270,14 +270,17 @@ extension WorkspaceState {
     /// effects, the HUD lines (the fill line, the seat and rule lines, then
     /// the put-back lines) and the fills. Tab swaps re-bind and refresh
     /// their window, places are settled and expired (`settlePlaces`), gone
-    /// windows leave a place (`leavePlace`), the frontmost window takes
+    /// windows leave a place or give back the one they filled
+    /// (`leavePlace`), the frontmost window takes
     /// the focus, windows on another display that keep the crossing
     /// (`keepsCrossing`) cross, comebacks are followed and, after a display
     /// change, the desk is re-asserted; then, once the left mouse button is
     /// up, the other windows on another display are put back (`putBack`),
-    /// their restores right after the bar's, newcomers fill waiting places
+    /// their restores right after the bar's, the places given back take a
+    /// window of their process that joined elsewhere
+    /// (`moveIntoReturnedPlaces`), newcomers fill waiting places
     /// (`fillPlaces`), settled or not, and outside a relaunch every display
-    /// is re-asserted with the filled windows restored (`assertDesk`), a
+    /// is re-asserted with the filled and moved windows restored (`assertDesk`), a
     /// filled window of a hidden workspace parked; no fill switches a
     /// display or focuses. The other newcomers
     /// join and, with `seatsNewcomers`, go to their app's seat
@@ -313,8 +316,8 @@ extension WorkspaceState {
         }
 
         settlePlaces(at: observation)
-        for key in decision.gone.sorted(by: { $0.rawValue < $1.rawValue }) {
-            leavePlace(for: key, in: observation)
+        let givenBack = decision.gone.sorted(by: { $0.rawValue < $1.rawValue }).compactMap {
+            leavePlace(for: $0, in: observation)
         }
         if isSettled {
             takeFrontmostFocus(from: observation)
@@ -351,9 +354,12 @@ extension WorkspaceState {
             putBacks.append(putBack.restore)
             lines.append(putBack.line)
         }
-        // A place, then an app rule, then a seat, then the join where it opened.
-        let fills = fillPlaces(from: decision.newcomers, of: observation)
-        let filled = Set(fills.map(\.newcomer))
+        // The places given back take the windows of their process that
+        // joined elsewhere before any newcomer competes for them; then a
+        // place, an app rule, a seat, the join where it opened.
+        let fills =
+            moveIntoReturnedPlaces(givenBack, of: observation) + fillPlaces(from: decision.newcomers, of: observation)
+        let filled = Set(fills.compactMap(\.newcomer))
         // A filled window goes to its placement on the display that shows its
         // workspace, or parks with a hidden one, before any rule or seat
         // sees the desk; a relaunch places its filled windows itself.

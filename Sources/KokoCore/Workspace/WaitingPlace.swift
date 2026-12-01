@@ -48,16 +48,38 @@ package struct WaitingPlace: Codable, Equatable, Sendable {
     }
 }
 
-/// The places' times, by member id. Transient: observation time restarts
-/// with every Engine run, so it is never written to the runtime state.
+/// A place as it was just before a window filled it, kept so that window's
+/// departure inside its process's restore burst can give it back.
+package struct FilledPlace: Equatable, Sendable {
+    package var place: WaitingPlace
+    /// The place's end of validity before the fill.
+    package var validUntil: Duration
+
+    package init(place: WaitingPlace, validUntil: Duration) {
+        self.place = place
+        self.validUntil = validUntil
+    }
+}
+
+/// The places' times, by member id, and the places filled in this run.
+/// Transient: observation time restarts with every Engine run, so it is
+/// never written to the runtime state.
 package struct PlaceClock: Equatable, Sendable {
     /// Each waiting place's end of validity.
     package var validUntil: [MemberID: Duration]
     /// Each provisional place's close time.
     package var closedAt: [MemberID: Duration]
+    /// The places filled in this run, by the filling window's key. Window
+    /// keys are never reused, so an entry whose window is gone matches no
+    /// other window.
+    package var filled: [WindowKey: FilledPlace]
 
-    package init(validUntil: [MemberID: Duration] = [:], closedAt: [MemberID: Duration] = [:]) {
+    package init(
+        validUntil: [MemberID: Duration] = [:], closedAt: [MemberID: Duration] = [:],
+        filled: [WindowKey: FilledPlace] = [:]
+    ) {
         self.validUntil = validUntil
         self.closedAt = closedAt
+        self.filled = filled
     }
 }

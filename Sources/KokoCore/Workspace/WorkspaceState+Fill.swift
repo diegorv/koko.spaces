@@ -1,8 +1,9 @@
 extension WorkspaceState {
     /// A window that filled a waiting place, as the match took its pair.
     struct Fill {
-        /// The window's index among the observation's newcomers.
-        let newcomer: Int
+        /// The window's index among the observation's newcomers; nil for a
+        /// window the extended give-back moved (`moveIntoReturnedPlaces`).
+        let newcomer: Int?
         /// The window's new key.
         let window: WindowKey
         /// The place's workspace, which the window joined.
@@ -27,7 +28,10 @@ extension WorkspaceState {
     /// unless it has one or gets none, then each of `arrivals`, the windows
     /// seen for the first time untracked and managed that are not a
     /// native-tab swap, counts once toward its process's burst while it is
-    /// open (`RestoreBursts.arrive`).
+    /// open (`RestoreBursts.arrive`). Last, the joined windows kept for the
+    /// extended give-back (`RestoreBursts.joined`) keep only those still
+    /// tracked, of processes whose burst is still open: a burst never
+    /// reopens, so nothing else could move.
     mutating func followRestoreBursts(
         through observation: Observation, arrivals: [(app: ObservedApp, candidate: WindowCandidate)]
     ) {
@@ -38,10 +42,36 @@ extension WorkspaceState {
             restoreBursts.start(RestoreBursts.Key(pid: app.pid, processStart: app.processStart), at: observation.time)
         }
         for arrival in arrivals {
+            let process = RestoreBursts.Key(pid: arrival.app.pid, processStart: arrival.app.processStart)
             restoreBursts.arrive(
-                RestoreBursts.Sighting(pid: arrival.app.pid, windowID: arrival.candidate.windowID),
-                of: RestoreBursts.Key(pid: arrival.app.pid, processStart: arrival.app.processStart),
-                at: observation.time, burst: waitingPlaceSettings.burst, gap: waitingPlaceSettings.burstGap)
+                RestoreBursts.Sighting(pid: arrival.app.pid, windowID: arrival.candidate.windowID), of: process,
+                at: observation.time, burst: waitingPlaceSettings.burst, gap: waitingPlaceSettings.burstGap,
+                isHeld: holdsRestoreBurst(process, at: observation.time))
+        }
+        for (process, joined) in restoreBursts.joined {
+            let kept =
+                isRestoreBurstOpen(process, at: observation.time) ? joined.filter { windows[$0.key] != nil } : [:]
+            restoreBursts.joined[process] = kept.isEmpty ? nil : kept
+        }
+    }
+
+    /// Whether `process`'s restore burst is open at `time`
+    /// (`RestoreBursts.isOpen`), held open by any window of it that filled
+    /// a place (`holdsRestoreBurst`).
+    func isRestoreBurstOpen(_ process: RestoreBursts.Key, at time: Duration) -> Bool {
+        restoreBursts.isOpen(
+            process, at: time, burst: waitingPlaceSettings.burst, gap: waitingPlaceSettings.burstGap,
+            isHeld: holdsRestoreBurst(process, at: time))
+    }
+
+    /// Whether a tracked window of `process` that filled a place in this
+    /// run holds its burst open at `time`: until the place's validity
+    /// before the fill passes, so no burst outlives the places it filled.
+    /// A process has one burst, so the fill was in this one.
+    private func holdsRestoreBurst(_ process: RestoreBursts.Key, at time: Duration) -> Bool {
+        placeClock.filled.contains { key, copy in
+            guard time < copy.validUntil, let window = windows[key] else { return false }
+            return RestoreBursts.Key(window.binding) == process
         }
     }
 
@@ -50,7 +80,7 @@ extension WorkspaceState {
     /// places of their apps. Nothing fills outside the normal view or while
     /// the name prompt is open. A newcomer is a candidate when its app has a
     /// bundle id, it is not left alone and its process's restore burst is
-    /// open at the observation's time (`RestoreBursts.isOpen`); a place,
+    /// open at the observation's time (`isRestoreBurstOpen`); a place,
     /// when it is waiting, not provisional, and still valid at the
     /// observation's time. A pair is a candidate and a place of its
     /// app whose process differs from the window's (`isOtherProcess`).
@@ -65,8 +95,9 @@ extension WorkspaceState {
     /// workspace on the display it opened on, with the place's member id and
     /// a new window key (`joinWorkspace(at:on:_:of:reusing:)`), gets back
     /// the placements the workspace remembers for it (`Workspace.recall`),
-    /// and the place goes (`removePlace`). Nothing moves here: the caller
-    /// places the filled windows. Returns the fills in the order taken.
+    /// and the place goes (`removePlace`) once a copy of it is kept for a
+    /// give-back (`keepFilledPlace`). Nothing moves here: the caller places
+    /// the filled windows. Returns the fills in the order taken.
     mutating func fillPlaces(from newcomers: [Newcomer], of observation: Observation) -> [Fill] {
         guard desk.view == .normal, namePrompt == nil else { return [] }
         let tolerance = waitingPlaceSettings.frameTolerance
@@ -79,9 +110,8 @@ extension WorkspaceState {
             let app = newcomer.app
             let candidate = newcomer.candidate
             guard !app.bundleID.rawValue.isEmpty, !candidate.isLeftAlone,
-                restoreBursts.isOpen(
-                    RestoreBursts.Key(pid: app.pid, processStart: app.processStart), at: observation.time,
-                    burst: waitingPlaceSettings.burst, gap: waitingPlaceSettings.burstGap)
+                isRestoreBurstOpen(
+                    RestoreBursts.Key(pid: app.pid, processStart: app.processStart), at: observation.time)
             else { continue }
             for place in places
             where place.bundleID == app.bundleID
@@ -103,11 +133,75 @@ extension WorkspaceState {
             let key = joinWorkspace(
                 at: index, on: newcomer.display, newcomer.candidate, of: newcomer.app, reusing: pair.place.member)
             workspaces[index].recall(pair.place.member)
+            keepFilledPlace(pair.place, by: key)
             removePlace(pair.place.member)
             fills.append(
                 Fill(
                     newcomer: pair.newcomer, window: key, workspace: pair.place.workspace,
                     app: newcomer.app.name ?? newcomer.app.bundleID.rawValue))
+        }
+        return fills
+    }
+
+    /// Keeps `place`, as it was before `window` filled it, with its end of
+    /// validity (`placeClock.filled`): `leavePlace` gives it back from
+    /// this copy.
+    mutating func keepFilledPlace(_ place: WaitingPlace, by window: WindowKey) {
+        guard let validUntil = placeClock.validUntil[place.member] else { return }
+        placeClock.filled[window] = FilledPlace(place: place, validUntil: validUntil)
+    }
+
+    /// The extended give-back (the spec's "Give-back"): into each place of
+    /// `returned`, in order, moves one window of the process whose window
+    /// gave it back that joined in its burst without a place
+    /// (`RestoreBursts.joined`), is still a member of the workspace it
+    /// joined, and whose frame is within `WaitingPlaceSettings.frameTolerance`
+    /// of the place's last shown frame or, failing that, whose width and
+    /// height each are: a frame match first, then the lowest window key.
+    /// Nothing moves into a place no longer valid at the observation's time,
+    /// as `fillPlaces` fills none. Nothing moves outside the normal view or while the name prompt is
+    /// open. The move is a fill: the window keeps its key and joins the
+    /// place's workspace with the place's member id
+    /// (`moveWindow(_:from:into:at:)`), the place goes once a copy of it is
+    /// kept (`keepFilledPlace`), and the window never moves this way again.
+    /// Nothing moves on screen here: the caller places the moved windows.
+    /// Returns the moves as fills, in order.
+    mutating func moveIntoReturnedPlaces(_ returned: [GivenBack], of observation: Observation) -> [Fill] {
+        guard desk.view == .normal, namePrompt == nil else { return [] }
+        let tolerance = waitingPlaceSettings.frameTolerance
+        var fills: [Fill] = []
+        for given in returned {
+            guard let place = waitingPlaces.first(where: { $0.member == given.place }),
+                let end = placeClock.validUntil[place.member], end > observation.time,
+                let target = workspaces.firstIndex(where: { $0.id == place.workspace })
+            else { continue }
+            var best: (missesFrame: Int, key: WindowKey, source: Int)?
+            for (key, joinedWorkspace) in restoreBursts.joined[given.process] ?? [:] {
+                guard let window = windows[key], let source = owner(of: key), workspaces[source].id == joinedWorkspace
+                else { continue }
+                let frame =
+                    switch window.visibility {
+                    case .shown(let frame): frame
+                    case .parked(let lastShown): lastShown
+                    }
+                let fit = Self.fit(of: frame, to: place.frame, tolerance: tolerance)
+                guard fit.isSize else { continue }
+                let rank = (missesFrame: fit.isFrame ? 0 : 1, key: key, source: source)
+                if let current = best, (current.missesFrame, current.key.rawValue) < (rank.missesFrame, key.rawValue) {
+                    continue
+                }
+                best = rank
+            }
+            guard let best else { continue }
+            restoreBursts.joined[given.process]?[best.key] = nil
+            moveWindow(best.key, from: best.source, into: place, at: target)
+            keepFilledPlace(place, by: best.key)
+            removePlace(place.member)
+            let app = observation.apps.first { $0.pid == given.process.pid }
+            fills.append(
+                Fill(
+                    newcomer: nil, window: best.key, workspace: place.workspace,
+                    app: app?.name ?? place.bundleID.rawValue))
         }
         return fills
     }
@@ -132,6 +226,17 @@ extension WorkspaceState {
         pid != place.pid || abs(processStart - place.processStart) > processStartTolerance
     }
 
+    /// Whether `frame` is within `tolerance` of a place's last shown
+    /// `placeFrame`: each of x, y, width and height (`isFrame`), or width
+    /// and height (`isSize`).
+    static func fit(of frame: Frame, to placeFrame: Frame, tolerance: Double) -> (isFrame: Bool, isSize: Bool) {
+        let isSize =
+            abs(frame.width - placeFrame.width) <= tolerance && abs(frame.height - placeFrame.height) <= tolerance
+        let isFrame =
+            isSize && abs(frame.x - placeFrame.x) <= tolerance && abs(frame.y - placeFrame.y) <= tolerance
+        return (isFrame, isSize)
+    }
+
     /// How well a candidate matches a place, compared key by key, lower
     /// first: whether its frame misses the place's, whether its size does,
     /// whether its title does, then the place's member id.
@@ -142,15 +247,10 @@ extension WorkspaceState {
         let member: Int
 
         init(_ candidate: WindowCandidate, _ place: WaitingPlace, tolerance: Double) {
-            let frame = candidate.frame
-            let isSize =
-                abs(frame.width - place.frame.width) <= tolerance
-                && abs(frame.height - place.frame.height) <= tolerance
-            let isFrame =
-                isSize && abs(frame.x - place.frame.x) <= tolerance && abs(frame.y - place.frame.y) <= tolerance
+            let fit = WorkspaceState.fit(of: candidate.frame, to: place.frame, tolerance: tolerance)
             let isTitle = candidate.title.map { !$0.isEmpty && $0 == place.title } ?? false
-            missesFrame = isFrame ? 0 : 1
-            missesSize = isSize ? 0 : 1
+            missesFrame = fit.isFrame ? 0 : 1
+            missesSize = fit.isSize ? 0 : 1
             missesTitle = isTitle ? 0 : 1
             member = place.member.rawValue
         }

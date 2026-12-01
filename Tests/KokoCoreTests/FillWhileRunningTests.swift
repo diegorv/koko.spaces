@@ -266,6 +266,13 @@ struct FillWhileRunningTests {
         chromeApp(ids.map { Fixtures.window($0, frame(Int($0) - 91)) })
     }
 
+    /// Chrome 701's full-screen window 9n at `frame(n - 1)`: it arrives and
+    /// extends the burst, but is left alone, so it fills no place and, unlike
+    /// a filled window, holds no burst open.
+    private func fullScreen(_ id: UInt32) -> WindowCandidate {
+        Fixtures.window(id, frame(Int(id) - 91), isFullscreen: true)
+    }
+
     private func observeOnMain(
         _ state: inout WorkspaceState, _ apps: [ObservedApp], at seconds: Int, isLeftMouseDown: Bool = false
     ) -> [Effect] {
@@ -291,82 +298,89 @@ struct FillWhileRunningTests {
 
     @Test func `windows arriving 9 s apart keep the burst open past 60 s`() throws {
         var state = try quitOnMain(8)
-        var ids: [UInt32] = []
-
-        for (index, id) in (91...98).map(UInt32.init).enumerated() {
-            ids.append(id)
-            _ = observeOnMain(&state, [newChrome(ids)], at: 10 + 9 * index)
+        var windows: [WindowCandidate] = []
+        for (index, id) in (91...97).map(UInt32.init).enumerated() {
+            windows.append(fullScreen(id))
+            _ = observeOnMain(&state, [chromeApp(windows)], at: 10 + 9 * index)
         }
 
-        #expect(ids.allSatisfy { isFilled($0, state, places: 8) })
-        #expect(state.waitingPlaces.isEmpty)
+        _ = observeOnMain(&state, [chromeApp(windows + [Fixtures.window(98, frame(7))])], at: 73)
+
+        #expect(isFilled(98, state, places: 8))
+        #expect(state.waitingPlaces.count == 7)
     }
 
     @Test func `a window 11 s after the last arrival and past 60 s does not fill`() throws {
         var state = try quitOnMain(3)
-        _ = observeOnMain(&state, [newChrome([91])], at: 10)
-        _ = observeOnMain(&state, [newChrome([91, 92])], at: 64)
+        _ = observeOnMain(&state, [chromeApp([fullScreen(91)])], at: 10)
+        _ = observeOnMain(&state, [chromeApp([fullScreen(91), fullScreen(92)])], at: 64)
+        let third = chromeApp([fullScreen(91), fullScreen(92), Fixtures.window(93, frame(2))])
+        var early = state
+        _ = observeOnMain(&early, [third], at: 73)
 
-        _ = observeOnMain(&state, [newChrome([91, 92, 93])], at: 75)
+        _ = observeOnMain(&state, [third], at: 75)
 
-        #expect(isFilled(92, state, places: 3))
+        #expect(isFilled(93, early, places: 3))
         #expect(!isFilled(93, state, places: 3))
-        #expect(state.waitingPlaces.map(\.member) == [member(3)])
+        #expect(state.waitingPlaces.count == 3)
     }
 
     @Test func `a burst never reopens: a window after its end extends nothing`() throws {
         var state = try quitOnMain(3)
-        _ = observeOnMain(&state, [newChrome([91])], at: 10)
-        _ = observeOnMain(&state, [newChrome([91, 92])], at: 100)
+        _ = observeOnMain(&state, [chromeApp([fullScreen(91)])], at: 10)
+        _ = observeOnMain(&state, [chromeApp([fullScreen(91), Fixtures.window(92, frame(1))])], at: 100)
 
-        _ = observeOnMain(&state, [newChrome([91, 92, 93])], at: 105)
+        _ = observeOnMain(
+            &state,
+            [chromeApp([fullScreen(91), Fixtures.window(92, frame(1)), Fixtures.window(93, frame(2))])], at: 105)
 
-        #expect(isFilled(91, state, places: 3))
         #expect(!isFilled(92, state, places: 3))
         #expect(!isFilled(93, state, places: 3))
-        #expect(state.waitingPlaces.count == 2)
+        #expect(state.waitingPlaces.count == 3)
     }
 
     @Test func `a tab swap does not extend the burst`() throws {
         var state = try quitOnMain(2)
-        _ = observeOnMain(&state, [newChrome([91])], at: 10)
+        _ = observeOnMain(&state, [chromeApp([fullScreen(91)])], at: 10)
         let swapped = try windowKey(of: 91, in: state)
         // Window 91's tab group shows another tab: the same window under id 95.
-        _ = observeOnMain(&state, [chromeApp([Fixtures.window(95, frame(0))])], at: 65)
+        let tab = Fixtures.window(95, frame(0), isFullscreen: true)
+        _ = observeOnMain(&state, [chromeApp([tab])], at: 65)
         try #require(state.windows[swapped]?.binding.windowID == 95)
 
-        _ = observeOnMain(&state, [chromeApp([Fixtures.window(95, frame(0)), Fixtures.window(96, frame(1))])], at: 72)
+        _ = observeOnMain(&state, [chromeApp([tab, Fixtures.window(96, frame(1))])], at: 72)
 
         #expect(!isFilled(96, state, places: 2))
-        #expect(state.waitingPlaces.map(\.member) == [member(2)])
+        #expect(state.waitingPlaces.count == 2)
     }
 
     @Test func `a window that stays untracked over several observations extends the burst once`() throws {
         var state = try quitOnMain(2)
-        _ = observeOnMain(&state, [newChrome([91])], at: 10)
+        _ = observeOnMain(&state, [chromeApp([fullScreen(91)])], at: 10)
         // Seen with the button down at 65 and 74: open until 75, not 84.
-        _ = observeOnMain(&state, [newChrome([91, 92])], at: 65, isLeftMouseDown: true)
-        _ = observeOnMain(&state, [newChrome([91, 92])], at: 74, isLeftMouseDown: true)
+        let second = chromeApp([fullScreen(91), Fixtures.window(92, frame(1))])
+        _ = observeOnMain(&state, [second], at: 65, isLeftMouseDown: true)
+        _ = observeOnMain(&state, [second], at: 74, isLeftMouseDown: true)
         try #require(memberID(of: 92, in: state) == nil)
 
-        _ = observeOnMain(&state, [newChrome([91, 92])], at: 80)
+        _ = observeOnMain(&state, [second], at: 80)
 
         #expect(memberID(of: 92, in: state) != nil)
         #expect(!isFilled(92, state, places: 2))
-        #expect(state.waitingPlaces.map(\.member) == [member(2)])
+        #expect(state.waitingPlaces.count == 2)
     }
 
     @Test func `a stray extends the burst and fills nothing, and is still rescued`() throws {
         var state = try quitOnMain(2)
-        _ = observeOnMain(&state, [newChrome([91])], at: 10)
+        _ = observeOnMain(&state, [chromeApp([fullScreen(91)])], at: 10)
         let offScreen = Frame(x: 5_000, y: 5_000, width: 600, height: 400)
-        let stray = chromeApp([Fixtures.window(91, frame(0)), Fixtures.window(92, offScreen)])
+        let stray = chromeApp([fullScreen(91), Fixtures.window(92, offScreen)])
 
         let effects = observeOnMain(&state, [stray], at: 65)
 
         let rescued = try windowKey(of: 92, in: state)
         #expect(!isFilled(92, state, places: 2))
-        #expect(state.waitingPlaces.map(\.member) == [member(2)])
+        #expect(state.waitingPlaces.count == 2)
         #expect(restoreCount(effects, of: rescued) == 1)
 
         // 72 s: inside the burst only because the stray at 65 s extended it.
@@ -374,13 +388,13 @@ struct FillWhileRunningTests {
             &state,
             [
                 chromeApp([
-                    Fixtures.window(91, frame(0)), Fixtures.window(92, offScreen), Fixtures.window(93, frame(2)),
+                    fullScreen(91), Fixtures.window(92, offScreen), Fixtures.window(93, frame(2)),
                 ])
             ],
             at: 72)
 
-        #expect(memberID(of: 93, in: state) == member(2))
-        #expect(state.waitingPlaces.isEmpty)
+        #expect(memberID(of: 93, in: state) == member(1))
+        #expect(state.waitingPlaces.map(\.member) == [member(2)])
     }
 
     @Test func `a fill still happens in an observation with a display change, restored once`() throws {
@@ -403,11 +417,10 @@ struct FillWhileRunningTests {
         var extended = late
 
         _ = observeOnMain(&late, [newChrome([91])], at: 31)
-        _ = observeOnMain(&extended, [newChrome([91])], at: 29)
-        _ = observeOnMain(&extended, [newChrome([91, 92])], at: 31)
+        _ = observeOnMain(&extended, [chromeApp([fullScreen(91)])], at: 29)
+        _ = observeOnMain(&extended, [chromeApp([fullScreen(91), Fixtures.window(92, frame(1))])], at: 31)
 
         #expect(!isFilled(91, late, places: 2))
-        #expect(isFilled(91, extended, places: 2))
         #expect(isFilled(92, extended, places: 2))
     }
 
