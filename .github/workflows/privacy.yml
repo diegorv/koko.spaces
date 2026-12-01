@@ -1,0 +1,60 @@
+name: Privacy
+
+# koko.spaces talks to nothing but the local Unix socket between the app and
+# the koko command. Any other network call in the shipped code fails this.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "Sources/**"
+      - "Bundle/**"
+      - ".github/actions/scan-external-calls/**"
+      - ".github/workflows/privacy.yml"
+  workflow_dispatch:
+  workflow_call:
+concurrency:
+  group: privacy-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  scan-external-calls:
+    name: Scan for External Calls
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: ./.github/actions/scan-external-calls
+        with:
+          language-label: Swift/C
+          root: Sources
+          include-globs: "*.swift,*.c,*.h,*.m"
+          patterns: |
+            URLSession
+            URLRequest
+            NSURLConnection
+            import\s+Network
+            import\s+WebKit
+            NWConnection
+            NWListener
+            NWBrowser
+            CFSocket
+            CFStream
+            AF_INET
+            getaddrinfo
+            Data\s*\(\s*contentsOf:\s*URL\s*\(\s*string:
+            String\s*\(\s*contentsOf:\s*URL\s*\(\s*string:
+            https?://
+          skip: |
+            privacy-ok
+            localhost
+            127\.0\.0\.1
+            # Comment lines. Anchored to grep's file:line: prefix, or the
+            # `s://` of every URL would match too.
+            ^[^:]+:[0-9]+:\s*//
+            ^[^:]+:[0-9]+:\s*\*
+            ^[^:]+:[0-9]+:\s*/\*
+            example\.com

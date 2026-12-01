@@ -1,0 +1,122 @@
+name: CI
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      force_all:
+        description: "Bypass the paths filter and run swift + e2e unconditionally"
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Detect Changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      swift: ${{ inputs.force_all == true && 'true' || steps.filter.outputs.swift }}
+      e2e: ${{ inputs.force_all == true && 'true' || steps.filter.outputs.e2e }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - if: ${{ inputs.force_all != true }}
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            swift:
+              - "Sources/**"
+              - "Tests/**"
+              - "Package.swift"
+              - "Package.resolved"
+              - ".swift-format"
+              - "scripts/lint.sh"
+              - ".github/actions/setup/**"
+              - ".github/workflows/ci.yml"
+            e2e:
+              - "e2e/**"
+              - ".github/actions/setup/**"
+              - ".github/workflows/ci.yml"
+
+  # The relay-lite typecheck and suite checks, minus the desk: the e2e
+  # scenarios drive real windows and need the Accessibility grant, so they
+  # stay on the owner's Mac.
+  swift:
+    name: Swift (build + lint + tests)
+    needs: changes
+    if: needs.changes.outputs.swift == 'true'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Setup environment
+        uses: ./.github/actions/setup
+
+      - name: Build with tests
+        run: swift build --build-tests
+
+      - name: Lint and module fences
+        run: scripts/lint.sh
+
+      - name: Run tests
+        run: swift test
+
+  e2e:
+    name: E2E harness (bun test + typecheck)
+    needs: changes
+    if: needs.changes.outputs.e2e == 'true'
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: Setup environment
+        uses: ./.github/actions/setup
+        with:
+          bun: "true"
+
+      - name: Run harness unit tests
+        working-directory: e2e
+        run: bun test
+
+      - name: Type check
+        working-directory: e2e
+        run: bun run typecheck
+
+  ci-success:
+    name: CI success
+    needs: [changes, swift, e2e]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - name: Aggregate gate results
+        run: |
+          set -euo pipefail
+          changes="${{ needs.changes.result }}"
+          swift="${{ needs.swift.result }}"
+          e2e="${{ needs.e2e.result }}"
+          echo "changes=$changes swift=$swift e2e=$e2e"
+          if [ "$changes" != "success" ]; then
+            echo "::error::changes job did not succeed (result=$changes)"
+            exit 1
+          fi
+          for pair in "swift:$swift" "e2e:$e2e"; do
+            name="${pair%%:*}"
+            result="${pair#*:}"
+            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
+              echo "::error::$name job did not pass (result=$result)"
+              exit 1
+            fi
+          done
+          echo "All gates passed."
