@@ -5,7 +5,8 @@ extension WorkspaceState {
     ///    member, and nothing moves.
     /// 1a. A parked window of the app whose focused window is now left alone
     ///    (just minimized): macOS handed the app's focus on, so nothing
-    ///    switches (`refocus(after:)`).
+    ///    switches, and the workspace that window's display shows takes the
+    ///    keyboard as after a switch (`focusEffect`), koko when it shows none.
     /// 2. A parked window whose app has a shown member window in a workspace
     ///    some display shows: that one is focused instead, and nothing moves
     ///    (`shownActiveMember`).
@@ -19,7 +20,8 @@ extension WorkspaceState {
     ///
     /// Each branch makes the window it focuses the focused window, and its
     /// display the focused display: branches 1 and 2 the focused window's,
-    /// branch 3 the build display, branch 4 through its switch.
+    /// branch 3 the build display, branches 1a and 4 through the activation
+    /// their focus causes.
     ///
     /// An untracked window changes nothing but clear the focused window and,
     /// while the readings a click on the bare desktop causes last, focus
@@ -49,7 +51,7 @@ extension WorkspaceState {
         if let previous = self.focusedWindow.flatMap({ windows[$0] }), previous.key != window.key,
             previous.binding.pid == pid, previous.isLeftAlone
         {
-            return refocus(after: previous)
+            return focusEffect(on: previous.display)
         }
         if let sibling = shownActiveMember(of: pid) {
             markFocused(sibling.key)
@@ -84,30 +86,6 @@ extension WorkspaceState {
     func isShown(_ key: WindowKey) -> Bool {
         guard case .shown = windows[key]?.visibility else { return false }
         return true
-    }
-
-    /// The app's focused window `previous` was just minimized (or otherwise
-    /// left alone) and macOS handed the app's focus to a parked window of
-    /// its own. The owner asked for no switch: the display keeps its
-    /// workspace, and that workspace's most recently focused shown window
-    /// takes the keyboard, else none does.
-    private mutating func refocus(after previous: TrackedWindow) -> [Effect] {
-        guard let workspace = shownWorkspace(on: previous.display) else { return [] }
-        var shown: [MemberID: TrackedWindow] = [:]
-        for member in workspace.members.values {
-            guard let key = member.window, let window = windows[key], !window.isLeftAlone,
-                case .shown = window.visibility
-            else { continue }
-            shown[member.id] = window
-        }
-        guard
-            let next = focusHistory.first(where: { shown[$0] != nil }).flatMap({ shown[$0] })
-                ?? shown.values.min(by: { $0.key.rawValue < $1.key.rawValue })
-        else { return [] }
-        markFocused(next.key)
-        focusedWindow = next.key
-        focusedDisplay = next.display
-        return [.focus(window: next.key, binding: next.binding)]
     }
 
     /// Makes the window's member its workspace's most recently focused one

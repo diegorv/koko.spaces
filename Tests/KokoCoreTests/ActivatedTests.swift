@@ -167,11 +167,13 @@ struct ActivatedTests {
         #expect(effects == [.focus(window: key(4), binding: mail32)])
         #expect(state.desk.shown[main] == workspace2)
         #expect(state.windows[key(1)]?.visibility == .parked(lastShown: terminalFrame))
+
+        _ = state.handle(.activated(pid: 503, focusedWindow: 32))
         #expect(state.focusedWindow == key(4))
     }
 
     @Test
-    func `the app's focus handed to a parked window after a minimize leaves an empty workspace shown`() {
+    func `the app's focus handed to a parked window after a minimize activates koko when no window is shown here`() {
         var state = twoWorkspaces()
         _ = state.handle(
             .observed(
@@ -185,7 +187,7 @@ struct ActivatedTests {
         let effects = state.handle(.activated(pid: 501, focusedWindow: 11))
 
         expectInvariantsHold(state)
-        #expect(effects == [])
+        #expect(effects == [.activateKoko])
         #expect(state.desk.shown[main] == workspace2)
         #expect(state.windows[key(1)]?.visibility == .parked(lastShown: terminalFrame))
     }
