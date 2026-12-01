@@ -1,0 +1,151 @@
+name: Nightly
+
+# Every push to main that changes the app builds it, signs it with the
+# Developer ID, notarizes it and publishes it to the `nightly` pre-release.
+# The assets keep fixed names, so the latest build is always at
+# releases/download/nightly/koko.spaces.zip. It does not wait for CI
+# (main-checks.yml runs alongside); a build that does not compile fails here
+# too and leaves the previous nightly in place.
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+    # What ends up in the app bundle (scripts/bundle.sh), and what this
+    # workflow runs. Test-only changes do not change the app.
+    paths:
+      - "Sources/**"
+      - "Package.swift"
+      - "Package.resolved"
+      - "Bundle/**"
+      - "skills/koko/**"
+      - "scripts/bundle.sh"
+      - ".github/workflows/nightly.yml"
+      - ".github/actions/setup/**"
+      - ".github/actions/build-signed-app/**"
+  workflow_dispatch:
+# Never cancel a running build: pushes come faster than a build finishes, so
+# cancelling would kill most builds near the end. The running build finishes;
+# GitHub keeps only the newest push pending.
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Skip check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    outputs:
+      should_build: ${{ steps.check.outputs.should_build }}
+    steps:
+      - name: Skip if the commit asks to
+        id: check
+        env:
+          COMMIT_MSG: ${{ github.event.head_commit.message || '' }}
+        run: |
+          set -euo pipefail
+          if [[ "$COMMIT_MSG" == *"[skip nightly]"* ]]; then
+            echo "::notice::Detected [skip nightly] marker in the commit message. Skipping nightly."
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "should_build=true" >> "$GITHUB_OUTPUT"
+
+  build-macos:
+    name: Build, sign, notarize and publish
+    needs: [guard]
+    if: needs.guard.outputs.should_build == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      # The tag moves through the API, not git push, so the write token stays
+      # out of .git/config while the Apple secrets are in the job.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup environment
+        uses: ./.github/actions/setup
+
+      - name: Build, sign and notarize
+        id: bundle
+        uses: ./.github/actions/build-signed-app
+        with:
+          certificate: ${{ secrets.APPLE_CERTIFICATE }}
+          certificate-password: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          signing-identity: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          apple-id: ${{ secrets.APPLE_ID }}
+          apple-password: ${{ secrets.APPLE_PASSWORD }}
+          team-id: ${{ secrets.APPLE_TEAM_ID }}
+
+      - name: Package and hash
+        env:
+          APP: ${{ steps.bundle.outputs.app }}
+        run: |
+          set -euo pipefail
+          ditto -c -k --keepParent "$APP" koko.spaces.zip
+          shasum -a 256 koko.spaces.zip > checksums-sha256.txt
+          cat checksums-sha256.txt
+
+      - name: Write the release notes
+        env:
+          VERSION: ${{ steps.bundle.outputs.version }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          short_sha=$(git rev-parse --short HEAD)
+          {
+            echo "## Nightly build from \`main\` @ \`${short_sha}\`"
+            echo
+            echo "**Version:** \`${VERSION}\`"
+            echo "**Commit:** [${short_sha}](https://github.com/${REPO}/commit/${GITHUB_SHA})"
+            echo
+            echo "Signed with the Developer ID and notarized. An automated build of the latest"
+            echo "\`main\` that changed the app: it may be broken or incomplete."
+            echo
+            echo "### Latest commit"
+            echo
+            echo '```'
+            git log -1 --pretty=format:'%s%n%n%b'
+            echo
+            echo '```'
+            echo
+            echo "### Checksums (SHA256)"
+            echo '```'
+            cat checksums-sha256.txt
+            echo '```'
+          } > release-notes.md
+
+      # Created on the first run. Afterwards the assets are replaced in place
+      # (--clobber) and the tag is moved last, so a failed run leaves the
+      # previous build and its tag as they were.
+      - name: Publish to the nightly pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.bundle.outputs.version }}
+        run: |
+          set -euo pipefail
+          title="Nightly ${VERSION}"
+          if gh release view nightly >/dev/null 2>&1; then
+            gh release upload nightly koko.spaces.zip checksums-sha256.txt --clobber
+            gh release edit nightly --title "$title" --notes-file release-notes.md --prerelease
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/nightly" \
+              -f sha="$GITHUB_SHA" -F force=true >/dev/null
+          else
+            gh release create nightly koko.spaces.zip checksums-sha256.txt \
+              --target "$GITHUB_SHA" --title "$title" --notes-file release-notes.md --prerelease
+          fi
+          echo "Published ${VERSION} at https://github.com/${GITHUB_REPOSITORY}/releases/tag/nightly"
+
+      - name: Delete the temporary keychain
+        if: always()
+        run: |
+          if [ -n "${KEYCHAIN:-}" ]; then
+            security delete-keychain "$KEYCHAIN" || true
+          fi

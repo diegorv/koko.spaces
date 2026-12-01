@@ -1,8 +1,8 @@
 name: "Setup Environment"
-description: "Report the Swift toolchain and, when asked, set up Bun and the e2e harness dependencies"
+description: "Select the pinned Xcode and, when asked, set up Bun and the e2e harness dependencies"
 
-# Swift comes from the runner image's default Xcode; Package.swift needs
-# swift-tools-version 6.2 (Xcode 26) and macOS 26 to run the tests.
+# Runs on the `xcode-27` image. The code is written against the owner's
+# Xcode 27 compiler and does not build with the Xcode 26 compilers.
 
 inputs:
   bun:
@@ -13,11 +13,16 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - name: Show the Swift toolchain
+    # Pinned on purpose: bump it with the owner's local Xcode, not with the
+    # runner image's default.
+    - name: Select Xcode
       shell: bash
+      env:
+        XCODE_APP: /Applications/Xcode_27.2.app
       run: |
         set -euo pipefail
-        xcode-select -p
+        sudo xcode-select --switch "$XCODE_APP"
+        xcodebuild -version
         swift --version
 
     - name: Setup Bun

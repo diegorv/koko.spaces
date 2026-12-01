@@ -1,0 +1,113 @@
+name: "Build Signed App"
+description: "Build koko.spaces.app with scripts/bundle.sh, sign it with the Developer ID, notarize and staple it"
+
+# Leaves the signing keychain behind (a composite action has no post step):
+# the calling job deletes $KEYCHAIN in an `if: always()` step.
+
+inputs:
+  certificate:
+    description: "base64 of the Developer ID Application .p12"
+    required: true
+  certificate-password:
+    description: "The .p12 password"
+    required: true
+  signing-identity:
+    description: 'e.g. "Developer ID Application: Name (TEAMID)"'
+    required: true
+  apple-id:
+    description: "Apple account for notarytool"
+    required: true
+  apple-password:
+    description: "An app-specific password of that account"
+    required: true
+  team-id:
+    description: "The team id"
+    required: true
+
+outputs:
+  app:
+    description: "Path of the signed, notarized and stapled app"
+    value: ${{ steps.bundle.outputs.app }}
+  version:
+    description: "CFBundleShortVersionString of the built app"
+    value: ${{ steps.bundle.outputs.version }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Import the Developer ID certificate
+      shell: bash
+      env:
+        APPLE_CERTIFICATE: ${{ inputs.certificate }}
+        APPLE_CERTIFICATE_PASSWORD: ${{ inputs.certificate-password }}
+      run: |
+        set -euo pipefail
+        keychain="$RUNNER_TEMP/signing.keychain-db"
+        keychain_password=$(openssl rand -base64 24)
+        printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+        security create-keychain -p "$keychain_password" "$keychain"
+        security set-keychain-settings -lut 21600 "$keychain"
+        security unlock-keychain -p "$keychain_password" "$keychain"
+        security import "$RUNNER_TEMP/certificate.p12" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+        rm "$RUNNER_TEMP/certificate.p12"
+        security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
+        # Prepend to the search list so codesign finds the identity.
+        existing=$(security list-keychains -d user | tr -d '"' | xargs)
+        # shellcheck disable=SC2086
+        security list-keychains -d user -s "$keychain" $existing
+        echo "KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+
+    - name: Build the app
+      id: bundle
+      shell: bash
+      run: |
+        set -euo pipefail
+        app=$(scripts/bundle.sh)
+        version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+        echo "Built $app, version $version"
+        {
+          echo "app=$app"
+          echo "version=$version"
+        } >> "$GITHUB_OUTPUT"
+
+    # Hardened runtime and a secure timestamp are what notarization requires.
+    # Nested code is signed before the app that contains it.
+    - name: Sign with the Developer ID
+      shell: bash
+      env:
+        APP: ${{ steps.bundle.outputs.app }}
+        APPLE_SIGNING_IDENTITY: ${{ inputs.signing-identity }}
+      run: |
+        set -euo pipefail
+        for target in "$APP/Contents/MacOS/koko" "$APP"; do
+          codesign --force --options runtime --timestamp \
+            --keychain "$KEYCHAIN" --sign "$APPLE_SIGNING_IDENTITY" "$target"
+        done
+        codesign --verify --strict --verbose=2 "$APP"
+        codesign -d -r- "$APP"
+
+    - name: Notarize and staple
+      shell: bash
+      env:
+        APP: ${{ steps.bundle.outputs.app }}
+        APPLE_ID: ${{ inputs.apple-id }}
+        APPLE_PASSWORD: ${{ inputs.apple-password }}
+        APPLE_TEAM_ID: ${{ inputs.team-id }}
+      run: |
+        set -euo pipefail
+        submission="$RUNNER_TEMP/notarize.zip"
+        ditto -c -k --keepParent "$APP" "$submission"
+        result=$(xcrun notarytool submit "$submission" \
+          --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID" \
+          --wait --output-format json)
+        echo "$result"
+        status=$(printf '%s' "$result" | jq -r .status)
+        if [ "$status" != "Accepted" ]; then
+          id=$(printf '%s' "$result" | jq -r .id)
+          xcrun notarytool log "$id" \
+            --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID" || true
+          echo "::error::notarization ended with status '$status'"
+          exit 1
+        fi
+        xcrun stapler staple "$APP"
+        spctl --assess --type execute --verbose=2 "$APP"
