@@ -66,10 +66,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install actionlint
+      # The runner image's shellcheck (0.9.0 from apt) flags constructs that
+      # 0.11.0 accepts, so CI pins the version the scripts are written against.
+      # shellcheck publishes no checksums file: the hash below is the release
+      # asset's digest as GitHub reports it.
+      - name: Install actionlint and shellcheck
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTIONLINT_VERSION: "1.7.12"
+          SHELLCHECK_VERSION: "0.11.0"
+          SHELLCHECK_SHA256: "b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6"
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP"
@@ -78,9 +84,19 @@ jobs:
             -p "actionlint_${ACTIONLINT_VERSION}_checksums.txt"
           sha256sum --check --ignore-missing "actionlint_${ACTIONLINT_VERSION}_checksums.txt"
           tar -xzf "actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" actionlint
+          shellcheck_tar="shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.gz"
+          gh release download "v${SHELLCHECK_VERSION}" -R koalaman/shellcheck -p "$shellcheck_tar"
+          echo "${SHELLCHECK_SHA256}  ${shellcheck_tar}" | sha256sum --check
+          tar -xzf "$shellcheck_tar" --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+          # Ahead of /usr/bin, so actionlint runs this shellcheck too.
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
 
-      # Reads .github/actionlint.yaml; shellcheck comes with the runner image.
+      - name: Tool versions
+        run: |
+          actionlint -version
+          shellcheck --version
+
+      # Reads .github/actionlint.yaml.
       - name: actionlint
         run: actionlint -color
 
