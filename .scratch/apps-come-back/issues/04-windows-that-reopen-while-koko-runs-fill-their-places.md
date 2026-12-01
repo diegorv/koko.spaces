@@ -40,7 +40,7 @@
 
 **Files:** Sources/KokoCore/Workspace/WorkspaceState+Fill.swift,Sources/KokoCore/Workspace/WorkspaceState+Observed.swift,Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift,Sources/KokoCore/Workspace/WorkspaceState.swift,Sources/KokoCore/RuntimeState/RuntimeStateChange.swift,Tests/KokoCoreTests/FillWhileRunningTests.swift,Tests/KokoCoreTests/AppRulesTests.swift,Tests/KokoCoreTests/SeatsTests.swift,Tests/KokoPlatformTests/EngineFillTests.swift,docs/spec/windows-come-and-go.md,docs/spec/persistence-and-recovery.md,docs/spec/README.md,docs/spec/build-mode-and-templates.md,docs/spec/switching-and-show-all.md,docs/spec/cli.md,docs/manual-checks.md
 
-**Blocked by:** 03
+**Blocked by:** 03, 08
 
 **Status:** needs-info
 

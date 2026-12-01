@@ -19,7 +19,7 @@ This amends the "empty" of ADR-0010, of ADR-0011's 2026-11-28 amendment and of A
 
 **Files:** Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift,Sources/KokoCore/Workspace/WorkspaceState+DisplayAssignment.swift,Sources/KokoCore/Workspace/WorkspaceState+SavedArrangements.swift,Sources/KokoCore/Workspace/WorkspaceState+AppRules.swift,Tests/KokoCoreTests/WaitingPlacesElsewhereTests.swift,Tests/KokoCoreTests/AppRulesFromDeskTests.swift,Tests/KokoCoreTests/StatusMenuModelTests.swift,docs/spec/displays.md,docs/spec/cli.md,docs/manual-checks.md
 
-**Blocked by:** 01
+**Blocked by:** 04
 
 **Status:** ready-for-agent
 
