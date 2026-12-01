@@ -48,6 +48,10 @@ package struct UserSettings: Equatable, Sendable {
     /// How long a restore burst stays open after its last arrival, in
     /// seconds (`WaitingPlaceSettings`). No Settings window row either.
     package var restoreBurstGapSeconds: Double
+    /// How long after koko first sees a process its first window may still
+    /// start its restore burst, in seconds (`WaitingPlaceSettings`). No
+    /// Settings window row either.
+    package var restoreBurstStartSeconds: Double
 
     /// The built-in settings by default: no border, a width of 3, no inset,
     /// an accordion padding of 30, no templates of your own, today's
@@ -63,7 +67,8 @@ package struct UserSettings: Equatable, Sendable {
         provisionalPlaceSeconds: Double = WaitingPlaceSettings.defaultProvisionalPlaceSeconds,
         fillFrameTolerance: Double = WaitingPlaceSettings.defaultFrameTolerance,
         restoreBurstSeconds: Double = WaitingPlaceSettings.defaultRestoreBurstSeconds,
-        restoreBurstGapSeconds: Double = WaitingPlaceSettings.defaultRestoreBurstGapSeconds
+        restoreBurstGapSeconds: Double = WaitingPlaceSettings.defaultRestoreBurstGapSeconds,
+        restoreBurstStartSeconds: Double = WaitingPlaceSettings.defaultRestoreBurstStartSeconds
     ) {
         self.focusBorderColor = focusBorderColor
         self.focusBorderWidth = focusBorderWidth
@@ -80,6 +85,7 @@ package struct UserSettings: Equatable, Sendable {
         self.fillFrameTolerance = fillFrameTolerance
         self.restoreBurstSeconds = restoreBurstSeconds
         self.restoreBurstGapSeconds = restoreBurstGapSeconds
+        self.restoreBurstStartSeconds = restoreBurstStartSeconds
     }
 
     /// The waiting place times, fill tolerance and restore burst times the core reads
@@ -88,7 +94,7 @@ package struct UserSettings: Equatable, Sendable {
         WaitingPlaceSettings(
             waitingPlaceSeconds: waitingPlaceSeconds, provisionalPlaceSeconds: provisionalPlaceSeconds,
             frameTolerance: fillFrameTolerance, restoreBurstSeconds: restoreBurstSeconds,
-            restoreBurstGapSeconds: restoreBurstGapSeconds)
+            restoreBurstGapSeconds: restoreBurstGapSeconds, restoreBurstStartSeconds: restoreBurstStartSeconds)
     }
 
     /// The border the focus border draws; nil without a colour, so no

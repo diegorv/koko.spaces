@@ -24,12 +24,15 @@ extension WorkspaceState {
 
     /// Follows the restore bursts through `observation` (the spec's "The
     /// fill gate"): the entries of processes that stopped and of windows no
-    /// longer listed go, then each of `arrivals`, the windows seen for the
-    /// first time untracked and managed that are not a native-tab swap,
-    /// starts its process's burst unless it has one or gets none, and counts
-    /// once toward it while it is open (`RestoreBursts.arrive`). The burst
-    /// starts at the first window, not when the app first answers: after a
-    /// reboot under load an app can answer long before it shows a window.
+    /// longer listed go, each process whose app answers is seen, then each
+    /// of `arrivals`, the windows seen for the first time untracked and
+    /// managed that are not a native-tab swap, starts its process's burst
+    /// unless it has one or gets none, and counts once toward it while it is
+    /// open (`RestoreBursts.arrive`). The burst starts at the first window,
+    /// not when the app first answers: after a reboot under load an app can
+    /// answer a minute before it shows a window. A first window
+    /// `WaitingPlaceSettings.burstStartLimit` or more after the app first
+    /// answered starts none: it is a window opened by hand, not a restore.
     /// Last, the joined windows kept for the extended give-back
     /// (`RestoreBursts.joined`) keep only those still tracked, of processes
     /// whose burst is still open: a burst never reopens, so nothing else
@@ -39,9 +42,13 @@ extension WorkspaceState {
     ) {
         restoreBursts.prune(
             running: observation.runningPIDs, listed: Set(observation.windowList.map(\.windowID)))
+        for app in observation.apps {
+            guard case .answered = app.answer else { continue }
+            restoreBursts.see(RestoreBursts.Key(pid: app.pid, processStart: app.processStart), at: observation.time)
+        }
         for arrival in arrivals {
             let process = RestoreBursts.Key(pid: arrival.app.pid, processStart: arrival.app.processStart)
-            restoreBursts.start(process, at: observation.time)
+            restoreBursts.start(process, at: observation.time, limit: waitingPlaceSettings.burstStartLimit)
             restoreBursts.arrive(
                 RestoreBursts.Sighting(pid: arrival.app.pid, windowID: arrival.candidate.windowID), of: process,
                 at: observation.time, burst: waitingPlaceSettings.burst, gap: waitingPlaceSettings.burstGap,
@@ -156,9 +163,12 @@ extension WorkspaceState {
     /// (`RestoreBursts.joined`) and is still a member of the workspace it
     /// joined. A window whose frame is within
     /// `WaitingPlaceSettings.frameTolerance` of the place's last shown frame
-    /// goes first, then one whose width and height each are, then any, the
-    /// lowest window key breaking ties: an app can restore a window at a
-    /// size of its own (Chrome, 31 pt narrower than its zone).
+    /// goes first, then one whose width and height each are, then one that
+    /// arrived within `WaitingPlaceSettings.burstGap` before this
+    /// observation, the lowest window key breaking ties. An app can restore a
+    /// window at a size of its own (Chrome, 31 pt narrower than its zone, as
+    /// it closes its profile picker), but a window the owner opened minutes
+    /// ago is not the one the place waited for.
     /// Nothing moves into a place no longer valid at the observation's time,
     /// as `fillPlaces` fills none. Nothing moves outside the normal view or while the name prompt is
     /// open. The move is a fill: the window keeps its key and joins the
@@ -186,6 +196,11 @@ extension WorkspaceState {
                     case .parked(let lastShown): lastShown
                     }
                 let fit = Self.fit(of: frame, to: place.frame, tolerance: tolerance)
+                let sighting = RestoreBursts.Sighting(pid: window.binding.pid, windowID: window.binding.windowID)
+                let arrivedJustNow = restoreBursts.arrivedAt[sighting].map {
+                    observation.time - $0 <= waitingPlaceSettings.burstGap
+                }
+                guard fit.isSize || arrivedJustNow == true else { continue }
                 let rank = (misses: fit.isFrame ? 0 : fit.isSize ? 1 : 2, key: key, source: source)
                 if let current = best, (current.misses, current.key.rawValue) < (rank.misses, key.rawValue) {
                     continue

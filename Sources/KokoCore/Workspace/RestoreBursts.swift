@@ -32,6 +32,9 @@ package struct RestoreBursts: Equatable, Sendable {
 
     /// The observation time each process's burst started at.
     package var startedAt: [Key: Duration]
+    /// The observation time koko first saw each process's app answer: its
+    /// first window may start its burst only until the start limit after it.
+    package var firstSeenAt: [Key: Duration]
     /// The observation time of the last window that arrived in each
     /// process's burst while it was open.
     package var lastArrivalAt: [Key: Duration]
@@ -42,6 +45,10 @@ package struct RestoreBursts: Equatable, Sendable {
     /// several observations (the left button is down, or nothing took it)
     /// extends its burst once.
     package var counted: Set<Sighting>
+    /// The observation time each counted arrival came at: only a window
+    /// that came just before a place is given back may move into it without
+    /// matching the place's frame or size.
+    package var arrivedAt: [Sighting: Duration]
     /// The observation time each process's last window that filled a place
     /// went at, while it still held the burst open
     /// (`WorkspaceState.isRestoreBurstOpen`).
@@ -55,14 +62,16 @@ package struct RestoreBursts: Equatable, Sendable {
     package var joined: [Key: [WindowKey: WorkspaceID]]
 
     package init(
-        startedAt: [Key: Duration] = [:], lastArrivalAt: [Key: Duration] = [:], none: Set<Key> = [],
-        counted: Set<Sighting> = [], lastDepartureAt: [Key: Duration] = [:],
-        joined: [Key: [WindowKey: WorkspaceID]] = [:]
+        startedAt: [Key: Duration] = [:], firstSeenAt: [Key: Duration] = [:], lastArrivalAt: [Key: Duration] = [:],
+        none: Set<Key> = [], counted: Set<Sighting> = [], arrivedAt: [Sighting: Duration] = [:],
+        lastDepartureAt: [Key: Duration] = [:], joined: [Key: [WindowKey: WorkspaceID]] = [:]
     ) {
         self.startedAt = startedAt
+        self.firstSeenAt = firstSeenAt
         self.lastArrivalAt = lastArrivalAt
         self.none = none
         self.counted = counted
+        self.arrivedAt = arrivedAt
         self.lastDepartureAt = lastDepartureAt
         self.joined = joined
     }
@@ -80,9 +89,22 @@ package struct RestoreBursts: Equatable, Sendable {
         return time < max(start + burst, last + gap)
     }
 
-    /// Starts `process`'s burst at `time`, unless it has one or gets none.
-    mutating func start(_ process: Key, at time: Duration) {
+    /// Records that `process`'s app answered at `time`, the first time only,
+    /// unless it gets no burst.
+    mutating func see(_ process: Key, at time: Duration) {
+        guard firstSeenAt[process] == nil, !none.contains(process) else { return }
+        firstSeenAt[process] = time
+    }
+
+    /// Starts `process`'s burst at `time`, its first window's arrival, unless
+    /// it has one or gets none. A first window `limit` or more after koko
+    /// first saw the process answer starts none, and the process never gets one.
+    mutating func start(_ process: Key, at time: Duration, limit: Duration) {
         guard startedAt[process] == nil, !none.contains(process) else { return }
+        if let seen = firstSeenAt[process], time >= seen + limit {
+            none.insert(process)
+            return
+        }
         startedAt[process] = time
     }
 
@@ -94,6 +116,7 @@ package struct RestoreBursts: Equatable, Sendable {
         guard !counted.contains(sighting), isOpen(process, at: time, burst: burst, gap: gap, isHeld: isHeld)
         else { return }
         counted.insert(sighting)
+        arrivedAt[sighting] = time
         lastArrivalAt[process] = time
     }
 
@@ -113,9 +136,11 @@ package struct RestoreBursts: Equatable, Sendable {
     /// longer listed: neither comes back under the same pid and start, or id.
     mutating func prune(running: Set<Int32>, listed: Set<UInt32>) {
         startedAt = startedAt.filter { running.contains($0.key.pid) }
+        firstSeenAt = firstSeenAt.filter { running.contains($0.key.pid) }
         lastArrivalAt = lastArrivalAt.filter { running.contains($0.key.pid) }
         none = none.filter { running.contains($0.pid) }
         counted = counted.filter { listed.contains($0.windowID) }
+        arrivedAt = arrivedAt.filter { listed.contains($0.key.windowID) }
         lastDepartureAt = lastDepartureAt.filter { running.contains($0.key.pid) }
         joined = joined.filter { running.contains($0.key.pid) }
     }

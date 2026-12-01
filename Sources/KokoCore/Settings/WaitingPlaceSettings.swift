@@ -1,13 +1,15 @@
 /// The times and the tolerance that drive waiting places, from the
 /// `settings.json` keys `waitingPlaceSeconds`, `provisionalPlaceSeconds`,
-/// `fillFrameTolerance`, `restoreBurstSeconds` and `restoreBurstGapSeconds`,
-/// which have no Settings window row. Read once at launch.
+/// `fillFrameTolerance`, `restoreBurstSeconds`, `restoreBurstGapSeconds` and
+/// `restoreBurstStartSeconds`, which have no Settings window row. Read once
+/// at launch.
 package struct WaitingPlaceSettings: Equatable, Sendable {
     package static let defaultWaitingPlaceSeconds: Double = 600
     package static let defaultProvisionalPlaceSeconds: Double = 30
     package static let defaultFrameTolerance: Double = 8
     package static let defaultRestoreBurstSeconds: Double = 60
     package static let defaultRestoreBurstGapSeconds: Double = 10
+    package static let defaultRestoreBurstStartSeconds: Double = 180
     /// The most a time key may hold: one day. `Duration.seconds` traps on a
     /// huge value such as 1e300, and no real time needs more.
     package static let maximumSeconds: Double = 86_400
@@ -30,6 +32,11 @@ package struct WaitingPlaceSettings: Equatable, Sendable {
     /// How long a restore burst stays open after the last window that
     /// arrived in it.
     package let restoreBurstGapSeconds: Double
+    /// How long after koko first sees a process answer its first window may
+    /// still start its restore burst: after a reboot under load an app can
+    /// show its first window a minute late, but a window opened by hand
+    /// minutes later is no restore.
+    package let restoreBurstStartSeconds: Double
 
     /// A value `isValid` refuses is the key's default, so a value read here
     /// never traps when it becomes a `Duration`.
@@ -38,7 +45,8 @@ package struct WaitingPlaceSettings: Equatable, Sendable {
         provisionalPlaceSeconds: Double = defaultProvisionalPlaceSeconds,
         frameTolerance: Double = defaultFrameTolerance,
         restoreBurstSeconds: Double = defaultRestoreBurstSeconds,
-        restoreBurstGapSeconds: Double = defaultRestoreBurstGapSeconds
+        restoreBurstGapSeconds: Double = defaultRestoreBurstGapSeconds,
+        restoreBurstStartSeconds: Double = defaultRestoreBurstStartSeconds
     ) {
         self.waitingPlaceSeconds =
             Self.isValid(waitingPlaceSeconds) ? waitingPlaceSeconds : Self.defaultWaitingPlaceSeconds
@@ -51,6 +59,8 @@ package struct WaitingPlaceSettings: Equatable, Sendable {
             Self.isValid(restoreBurstSeconds) ? restoreBurstSeconds : Self.defaultRestoreBurstSeconds
         self.restoreBurstGapSeconds =
             Self.isValid(restoreBurstGapSeconds) ? restoreBurstGapSeconds : Self.defaultRestoreBurstGapSeconds
+        self.restoreBurstStartSeconds =
+            Self.isValid(restoreBurstStartSeconds) ? restoreBurstStartSeconds : Self.defaultRestoreBurstStartSeconds
     }
 
     /// Finite, not negative and at most `cap`; the decoder reads any other
@@ -63,6 +73,7 @@ package struct WaitingPlaceSettings: Equatable, Sendable {
     package var provisionalWindow: Duration { .seconds(provisionalPlaceSeconds) }
     package var burst: Duration { .seconds(restoreBurstSeconds) }
     package var burstGap: Duration { .seconds(restoreBurstGapSeconds) }
+    package var burstStartLimit: Duration { .seconds(restoreBurstStartSeconds) }
 
     /// The event log's text for `setWaitingPlaceSettings`.
     package var logText: String {

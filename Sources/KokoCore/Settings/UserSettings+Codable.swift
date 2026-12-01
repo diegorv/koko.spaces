@@ -9,7 +9,8 @@ extension UserSettings: Codable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, focusBorderColor, focusBorderWidth, barTopInset, accordionPadding, templates, hotkeys,
             variants, variantMirrorReceipt, appRules, preferredDisplays, profiles, activeProfile, waitingPlaceSeconds,
-            provisionalPlaceSeconds, fillFrameTolerance, restoreBurstSeconds, restoreBurstGapSeconds
+            provisionalPlaceSeconds, fillFrameTolerance, restoreBurstSeconds, restoreBurstGapSeconds,
+            restoreBurstStartSeconds
     }
 
     package init(from decoder: any Decoder) throws {
@@ -68,6 +69,9 @@ extension UserSettings: Codable {
         restoreBurstGapSeconds =
             (try? container.decodeIfPresent(Double.self, forKey: .restoreBurstGapSeconds))
             .flatMap { WaitingPlaceSettings.isValid($0) ? $0 : nil } ?? builtIn.restoreBurstGapSeconds
+        restoreBurstStartSeconds =
+            (try? container.decodeIfPresent(Double.self, forKey: .restoreBurstStartSeconds))
+            .flatMap { WaitingPlaceSettings.isValid($0) ? $0 : nil } ?? builtIn.restoreBurstStartSeconds
     }
 
     /// `profiles` with an older build's preferred displays moved in: each
@@ -121,6 +125,7 @@ extension UserSettings: Codable {
         try container.encode(fillFrameTolerance, forKey: .fillFrameTolerance)
         try container.encode(restoreBurstSeconds, forKey: .restoreBurstSeconds)
         try container.encode(restoreBurstGapSeconds, forKey: .restoreBurstGapSeconds)
+        try container.encode(restoreBurstStartSeconds, forKey: .restoreBurstStartSeconds)
     }
 
     /// `#RRGGBB` when opaque, else `#RRGGBBAA`: what `FocusBorderSettings.color` reads.

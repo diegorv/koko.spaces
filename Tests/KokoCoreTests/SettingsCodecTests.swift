@@ -499,6 +499,22 @@ struct SettingsCodecTests {
         #expect(defaults["restoreBurstGapSeconds"] as? Double == 10)
     }
 
+    @Test(arguments: [#""#, #", "restoreBurstStartSeconds": -4"#, #", "restoreBurstStartSeconds": "three""#])
+    func `a restore burst start limit that is missing or not valid reads as 180`(limit: String) throws {
+        let decoded = try SettingsCodec.decode(Data(#"{"schemaVersion": 1\#(limit)}"#.utf8))
+
+        #expect(decoded.restoreBurstStartSeconds == 180)
+        #expect(decoded.waitingPlaceSettings.burstStartLimit == .seconds(180))
+    }
+
+    @Test func `a valid restore burst start limit reads as given and the key is written`() throws {
+        let decoded = try SettingsCodec.decode(Data(#"{"schemaVersion": 1, "restoreBurstStartSeconds": 45}"#.utf8))
+
+        #expect(decoded.waitingPlaceSettings.burstStartLimit == .seconds(45))
+        #expect(try object(SettingsCodec.encode(decoded))["restoreBurstStartSeconds"] as? Double == 45)
+        #expect(try object(SettingsCodec.encode(UserSettings()))["restoreBurstStartSeconds"] as? Double == 180)
+    }
+
     @Test func `the accordion padding is written and read back, and the schema version stays 1`() throws {
         let encoded = try object(SettingsCodec.encode(UserSettings(accordionPadding: 18)))
 

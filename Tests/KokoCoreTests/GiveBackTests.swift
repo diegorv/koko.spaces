@@ -514,6 +514,26 @@ struct GiveBackTests {
         #expect(announces(effects) == ["Chrome → Workspace 3 (hidden)"])
     }
 
+    /// The owner closes a restored window minutes after a ⌘N: the burst is
+    /// still held open by the filled window, so the close gives the place
+    /// back, but the ⌘N window is not the one the place waited for.
+    @Test func `a window that joined minutes before the give-back and matches nothing stays where it is`() throws {
+        var state = try quit(in: 3, shown: 2)
+        _ = observe(&state, [chromeApp([Fixtures.window(71, placeSized)])], at: at(101))
+        #expect(membership(of: 71, in: state) == Membership(workspace(3), member(1)))
+        let elsewhere = Frame(x: 100, y: 100, width: 600, height: 400)
+        _ = observe(&state, [chromeApp([try seen(71, in: state), Fixtures.window(72, elsewhere)])], at: at(400))
+        let joined = try #require(membership(of: 72, in: state))
+        #expect(joined.workspace == workspace(2))
+
+        let effects = observe(&state, [chromeApp([try seen(72, in: state)])], at: at(500))
+
+        #expect(membership(of: 72, in: state) == joined)
+        #expect(state.windows[try windowKey(of: 72, in: state)]?.visibility == .shown(frame: elsewhere))
+        #expect(state.waitingPlaces.map(\.member) == [member(1)])
+        #expect(announces(effects).isEmpty)
+    }
+
     @Test func `of two windows of the process that joined, the size match moves before the one that matches nothing`()
         throws
     {

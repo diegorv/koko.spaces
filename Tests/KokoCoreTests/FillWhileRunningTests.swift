@@ -305,6 +305,23 @@ struct FillWhileRunningTests {
         #expect(memberID(of: 91, in: state) == member(1))
     }
 
+    /// Two Chrome processes (two profiles, `open -n`) adopted at the first
+    /// launch: hours later one quits and the other's ⌘N is no restore.
+    @Test func `a ⌘N of a process tracked since the first launch does not fill a place another process left`() throws {
+        let first = chromeApp([Fixtures.window(61, frame(0))], pid: 601)
+        let second = chromeApp([Fixtures.window(71, frame(1))])
+        var state = Fixtures.launchedState(apps: [first, second])
+        _ = observeOnMain(&state, [first, second], at: 10)
+        _ = observeOnMain(&state, [second], at: 4_000)
+        let place = try #require(state.waitingPlaces.first { $0.pid == 601 })
+
+        _ = observeOnMain(
+            &state, [chromeApp([Fixtures.window(71, frame(1)), Fixtures.window(72, frame(0))])], at: 4_005)
+
+        #expect(state.waitingPlaces.map(\.member) == [place.member])
+        #expect(memberID(of: 72, in: state) != place.member)
+    }
+
     @Test func `windows arriving 9 s apart keep the burst open past 60 s`() throws {
         var state = try quitOnMain(8)
         var windows: [WindowCandidate] = []

@@ -428,6 +428,22 @@ struct FillAtLaunchTests {
         #expect(filled(state, member(1)) == Filled(workspace(1), 71))
     }
 
+    /// A Finder or a start-minimized app whose window the owner opens long
+    /// after login: it opens where the owner is, not in a hidden place.
+    @Test func `an app with no window at launch does not fill with a first window more than 3 min later`() throws {
+        var (state, _) = relaunch(try oneChrome(), apps: [chromeApp([])])
+
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    apps: [chromeApp([Fixtures.window(71, docsFrame, title: "Docs")])],
+                    time: launchTime + .seconds(181))))
+        expectInvariantsHold(state)
+
+        #expect(state.waitingPlaces.map(\.member) == [member(1)])
+        #expect(filled(state, member(2))?.windowID == 71)
+    }
+
     @Test
     func `a new window of a process with a record re-matched by live binding does not fill, and it gets no burst`()
         throws
