@@ -103,6 +103,19 @@ jobs:
         run: |
           set -euo pipefail
           short_sha=$(git rev-parse --short HEAD)
+          tag="nightly-${VERSION}"
+          # The newest earlier nightly (checkout's fetch-depth: 0 brings the
+          # tags). The list covers every commit since then, including those
+          # that did not start a nightly of their own.
+          prev_tag=$(git tag --list 'nightly-*' --sort=-version:refname | grep -vx "$tag" | head -n 1 || true)
+          range="${prev_tag:+${prev_tag}..}HEAD"
+          # GitHub rejects a release body over 125000 characters.
+          commits=$(git log --no-merges --pretty=format:"- %s (%h)" "$range" | awk -v max=100000 '
+            { size += length($0) + 1 }
+            size <= max { print; next }
+            { omitted++ }
+            END { if (omitted) printf "\n... and %d older commits, see the full diff below.\n", omitted }
+          ')
           {
             echo "## Nightly build from \`main\` @ \`${short_sha}\`"
             echo
@@ -112,13 +125,14 @@ jobs:
             echo "Signed with the Developer ID and notarized. An automated build of the latest"
             echo "\`main\` that changed the app: it may be broken or incomplete."
             echo
-            echo "### Latest commit"
+            echo "### What's Changed"
             echo
-            echo '```'
-            git log -1 --pretty=format:'%s%n%n%b'
+            echo "$commits"
             echo
-            echo '```'
-            echo
+            if [ -n "$prev_tag" ]; then
+              echo "**Full diff:** [${prev_tag}...${tag}](https://github.com/${REPO}/compare/${prev_tag}...${tag})"
+              echo
+            fi
             echo "### Checksums (SHA256)"
             echo '```'
             cat checksums-sha256.txt
