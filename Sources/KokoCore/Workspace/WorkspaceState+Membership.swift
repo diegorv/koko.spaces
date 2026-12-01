@@ -110,8 +110,8 @@ extension WorkspaceState {
     /// Stops tracking the window: it leaves every workspace, with its
     /// placements in every variant, no workspace it crossed out of
     /// remembers it, and it is no longer anyone's most recently focused
-    /// member nor in the focus history.
-    /// MVP 01 always forgets a closed window (`ClosedAppPolicy` is not read yet).
+    /// member nor in the focus history. A gone window of an app with a
+    /// bundle id leaves a place instead (`leavePlace`, `capturePlace`).
     mutating func forgetWindow(_ key: WindowKey) {
         windows[key] = nil
         for index in workspaces.indices {

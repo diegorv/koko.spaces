@@ -84,6 +84,9 @@ package enum Event: Equatable, Sendable {
     /// The accordion padding setting, in points: sent before `launched` and
     /// on every change.
     case setAccordionPadding(Double)
+    /// The waiting place times of the settings (`WaitingPlaceSettings`):
+    /// sent before `launched`, whose relaunch reads the validity.
+    case setWaitingPlaceSettings(WaitingPlaceSettings)
     /// The app rules of the settings: sent right after `launched` and on
     /// every change, so the next observation uses them.
     case appRulesChanged(rules: [AppRule])

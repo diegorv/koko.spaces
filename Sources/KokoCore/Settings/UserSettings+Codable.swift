@@ -8,7 +8,8 @@ import Foundation
 extension UserSettings: Codable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, focusBorderColor, focusBorderWidth, barTopInset, accordionPadding, templates, hotkeys,
-            variants, variantMirrorReceipt, appRules, preferredDisplays, profiles, activeProfile
+            variants, variantMirrorReceipt, appRules, preferredDisplays, profiles, activeProfile, waitingPlaceSeconds,
+            provisionalPlaceSeconds
     }
 
     package init(from decoder: any Decoder) throws {
@@ -46,6 +47,14 @@ extension UserSettings: Codable {
                 (try? container.decodeIfPresent([String: String].self, forKey: .preferredDisplays)) ?? [:]))
         let active = try? container.decodeIfPresent(String.self, forKey: .activeProfile)
         activeProfile = profiles.contains { $0.name == active } ? active : nil
+        // A time that does not decode, or that is negative, not finite or
+        // above one day, is the default.
+        waitingPlaceSeconds =
+            (try? container.decodeIfPresent(Double.self, forKey: .waitingPlaceSeconds))
+            .flatMap { WaitingPlaceSettings.isValid($0) ? $0 : nil } ?? builtIn.waitingPlaceSeconds
+        provisionalPlaceSeconds =
+            (try? container.decodeIfPresent(Double.self, forKey: .provisionalPlaceSeconds))
+            .flatMap { WaitingPlaceSettings.isValid($0) ? $0 : nil } ?? builtIn.provisionalPlaceSeconds
     }
 
     /// `profiles` with an older build's preferred displays moved in: each
@@ -94,6 +103,8 @@ extension UserSettings: Codable {
         try container.encode(appRules, forKey: .appRules)
         try container.encode(profiles, forKey: .profiles)
         try container.encodeIfPresent(activeProfile, forKey: .activeProfile)
+        try container.encode(waitingPlaceSeconds, forKey: .waitingPlaceSeconds)
+        try container.encode(provisionalPlaceSeconds, forKey: .provisionalPlaceSeconds)
     }
 
     /// `#RRGGBB` when opaque, else `#RRGGBBAA`: what `FocusBorderSettings.color` reads.

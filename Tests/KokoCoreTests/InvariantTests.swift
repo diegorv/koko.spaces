@@ -336,10 +336,106 @@ struct InvariantTests {
     /// no placement: invariant 11 stays strict for current members.
     @Test func `a variant that remembers a member the workspace no longer has breaks no invariant`() {
         var state = stateWithOneWindow
+        let crossed = MemberID(rawValue: 7)
+        let crossedKey = WindowKey(rawValue: 2)
+        let crossedFrame = Frame(x: 200, y: 200, width: 600, height: 400)
+        state.windows[crossedKey] = TrackedWindow(
+            key: crossedKey, binding: LiveBinding(pid: 501, processStart: 1_000, windowID: 43),
+            fingerprint: Fingerprint(app: terminal, title: "vim"), display: Fixtures.mainDisplay.id,
+            visibility: .parked(lastShown: crossedFrame), isLeftAlone: false)
+        var other = secondWorkspace(in: state, number: 2)
+        other.members[crossed] = Member(id: crossed, app: terminal, window: crossedKey, fingerprint: nil)
+        other.arrangements[state.currentConfiguration]?.placements[crossed] =
+            .free(frame: crossedFrame, display: Fixtures.mainDisplay.id)
+        state.workspaces.append(other)
         var stacked = Variant(name: "stacked", arrangements: state.workspaces[0].arrangements)
-        stacked.arrangements[state.currentConfiguration]?.remembered[MemberID(rawValue: 7)] =
+        stacked.arrangements[state.currentConfiguration]?.remembered[crossed] =
             .free(frame: frame, display: Fixtures.mainDisplay.id)
         state.workspaces[0].variants.append(stacked)
+
+        #expect(state.invariantViolations() == [])
+    }
+
+    // MARK: Invariant 13
+
+    /// `stateWithOneWindow` with a waiting place for member 9 of workspace
+    /// 1, whose placement workspace 1 remembers.
+    private var stateWithAPlace: WorkspaceState {
+        var state = stateWithOneWindow
+        let place = MemberID(rawValue: 9)
+        state.waitingPlaces = [
+            WaitingPlace(
+                member: place, bundleID: terminal, workspace: state.workspaces[0].id, pid: 501, processStart: 1_000,
+                frame: frame, display: Fixtures.mainDisplay.id, title: "zsh", isProvisional: false)
+        ]
+        state.workspaces[0].arrangements[state.currentConfiguration]?.remembered[place] =
+            .free(frame: frame, display: Fixtures.mainDisplay.id)
+        return state
+    }
+
+    @Test func `a waiting place whose placement its workspace remembers breaks no invariant`() {
+        #expect(stateWithAPlace.invariantViolations() == [])
+    }
+
+    enum BadPlace: CaseIterable {
+        case missingWorkspace, alsoAMember, twoPlacesForOneID, rememberedByNobody
+    }
+
+    @Test(arguments: BadPlace.allCases)
+    func
+        `the checker reports a place naming a missing workspace, a place id that is a member or another place, and a remembered id that is neither`(
+            bad: BadPlace
+        ) throws
+    {
+        var state = stateWithAPlace
+        let place = try #require(state.waitingPlaces.first)
+        switch bad {
+        case .missingWorkspace:
+            state.waitingPlaces[0].workspace = WorkspaceID(rawValue: 42)
+        case .alsoAMember:
+            state.waitingPlaces[0].member = member
+        case .twoPlacesForOneID:
+            state.waitingPlaces.append(place)
+        case .rememberedByNobody:
+            state.waitingPlaces = []
+        }
+
+        #expect(state.invariantViolations().map(\.invariant).contains(.waitingPlacesWellFormed))
+        #expect(Set(state.invariantViolations().map(\.invariant)) == [.waitingPlacesWellFormed])
+    }
+
+    @Test
+    func `the checker reports a remembered id in another variant and configuration that is neither member nor place`() {
+        var state = stateWithOneWindow
+        var stacked = Variant(name: "stacked", arrangements: state.workspaces[0].arrangements)
+        stacked.arrangements[DisplayConfigurationID(rawValue: "elsewhere")] = Arrangement(
+            zoneLayout: nil, placements: [:],
+            remembered: [MemberID(rawValue: 7): .free(frame: frame, display: Fixtures.mainDisplay.id)])
+        state.workspaces[0].variants.append(stacked)
+
+        #expect(state.invariantViolations().map(\.invariant) == [.waitingPlacesWellFormed])
+    }
+
+    @Test func `a saved arrangement naming a gone id is not reported`() {
+        var state = stateWithOneWindow
+        state.savedArrangements = [
+            "trabalho": [
+                state.combination: SavedArrangement(
+                    shown: [:], displays: [:],
+                    workspaces: [
+                        SavedWorkspace(
+                            id: state.workspaces[0].id, name: "Workspace 1", variant: 0, variantName: "Variant 1",
+                            arrangement: Arrangement(
+                                zoneLayout: nil,
+                                placements: [
+                                    MemberID(rawValue: 7): .free(frame: frame, display: Fixtures.mainDisplay.id)
+                                ],
+                                remembered: [
+                                    MemberID(rawValue: 8): .free(frame: frame, display: Fixtures.mainDisplay.id)
+                                ]))
+                    ])
+            ]
+        ]
 
         #expect(state.invariantViolations() == [])
     }

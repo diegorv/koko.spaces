@@ -267,6 +267,21 @@ struct EngineRuntimeStateTests {
         #expect(try file.writtenState()?.windows.values.map(\.binding.windowID) == [21])
     }
 
+    @Test func `the state written for an observation in which an app quits holds its waiting places`() async throws {
+        let engine = makeEngine(file: file)
+        let launched = await observation()
+        windowSystem.apps.removeAll()
+        let terminalQuit = await observation()
+
+        await run(engine, launched: launched, after: [terminalQuit])
+
+        let written = try #require(try file.writtenState())
+        #expect(written.windows.isEmpty)
+        #expect(written.waitingPlaces.map(\.member) == [MemberID(rawValue: 1), MemberID(rawValue: 2)])
+        #expect(written.waitingPlaces.allSatisfy { !$0.isProvisional && $0.bundleID.rawValue == "com.apple.Terminal" })
+        #expect(written.placeClock == PlaceClock())
+    }
+
     /// The eligibility decisions are part of the state's `==` but not of the
     /// runtime state, so they alone never cause a write.
     @Test func `an observation that changes only the eligibility decisions is not written`() async throws {

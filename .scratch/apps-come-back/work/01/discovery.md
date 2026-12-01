@@ -1,6 +1,6 @@
 # Issue 01 discovery: an app that quits, a window closed just before its quit, and a window lost across a reboot leave a waiting place
 
-Pre-written before the run; line numbers are main's at f3d80e09. Re-check every file:line in the Issue's worktree. First Issue of the feature: nothing here builds on an earlier one. It covers the waiting-place model, the capture while koko runs (process gone and process still running), provisional places and their settlement, and the capture at koko's launch. Every symbol 03, 04, 06 and 07 extend (the record, the clock struct, the capture primitive, the process-identity check, the gone-window branch, the settle step, the drop helper, the capture at the drop in `relaunch` and the validity hook) is created here.
+Pre-written before the run; line numbers are main's at f3d80e09. Re-checked in the worktree at 616dae27: no file under `Sources/`, `Tests/` or `e2e/` changed since f3d80e09, so every file:line below still holds. First Issue of the feature: nothing here builds on an earlier one. It covers the waiting-place model, the capture while koko runs (process gone and process still running), provisional places and their settlement, and the capture at koko's launch. Every symbol 03, 04, 06 and 07 extend (the record, the clock struct, the capture primitive, the process-identity check, the gone-window branch, the settle step, the drop helper, the capture at the drop in `relaunch` and the validity hook) is created here.
 
 ## Files that change
 
@@ -60,6 +60,8 @@ Pre-written before the run; line numbers are main's at f3d80e09. Re-check every 
 
 ## Defaults taken
 
+- Names: `WaitingPlace` fields `member`, `bundleID`, `workspace`, `pid`, `processStart`, `frame`, `display`, `title`, `isProvisional`; the capture primitive is `capturePlace(of:as:)` with `WaitingPlace.Kind` `.waiting(validUntil:)` / `.provisional(closedAt:)`; the gone-window branch `leavePlace(for:in:)`; the settle step `settlePlaces(at:)`; the launch helpers `leavePlaceAtLaunch(for:isSameBoot:observation:)` and `settlePlacesAtLaunch(isSameBoot:observation:)` (which also replaces the clock); `dropPlace(_:)` and `dropPlaces(ownedBy:)`; `isProcessGone(pid:processStart:in:)` (static).
+- `WaitingPlaceSettings.init` replaces a value its validity check refuses with the key's default, so a value built by hand never traps as a `Duration` either.
 - New invariant case is `waitingPlacesWellFormed`. `PlaceClock` is a struct in `WaitingPlace.swift` with `validUntil` and `closedAt`, both `[MemberID: Duration]`. A waiting place has a `validUntil` entry, a provisional place a `closedAt` entry; a provisional place loaded from disk has neither until the launch settles it. `WorkspaceState.placeClock = PlaceClock()`, and `persistedPart` sets `state.placeClock = PlaceClock()`. 06 adds `filled: [WindowKey: …]` as a new property of the struct.
 - `WaitingPlace`, its memberwise init and fields, `WorkspaceState.waitingPlaces`, `PlaceClock`, its properties and `placeClock`, and the capture primitive are `package`. Tests import KokoCore without `@testable`, and 07's tests call the primitive. The synthesized memberwise init is internal, so write `package init` by hand.
 - Quit while locked: nothing to do, since `observe` ignores the observation and the window stays tracked until the next unlocked one.
@@ -72,3 +74,9 @@ Pre-written before the run; line numbers are main's at f3d80e09. Re-check every 
 - The random same-boot restart draws its choice from `escapes` too, for the same reason as the time jump.
 - W:165's "Eight invariants" becomes "The invariants" in the same edit, since the sentence now names invariant 13.
 - The spec's `RelaunchTests` `:412` mention (spec "Testing") is read as "check, change only if it sees a place".
+
+## Found during the build
+
+- Two more tests pinned what this Issue changes, and now expect the new behaviour: `RuntimeStateCodecTests."every dictionary is a JSON object with string keys, and no _0 key appears"` lists `waitingPlaces` among the JSON arrays, and `EngineVariantsTests."the launch sends the settings' variants and writes the first launch's copy"` expects `.setWaitingPlaceSettings` between `.setAccordionPadding` and `.launched`.
+- `ObservedTests`, `SeatsTests`, `RelaunchTests` `:412` and the relaunch tests listed in other files pass unchanged. Invariant 13's third rule found no path on main that leaves a `remembered` id with no member, in the core or Engine random sequences.
+- `docs/spec/README.md`'s summary row for windows-come-and-go said an app that quits is forgotten; it now says it leaves a waiting place nothing fills yet.

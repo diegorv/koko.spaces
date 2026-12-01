@@ -31,15 +31,25 @@ package struct UserSettings: Equatable, Sendable {
     package var profiles: [DisplayProfile]
     /// The name of the profile whose rules give the slots; nil for none.
     package var activeProfile: String?
+    /// How long a waiting place is valid, in seconds
+    /// (`WaitingPlaceSettings`). No Settings window row: a hand edit applies
+    /// at the next launch.
+    package var waitingPlaceSeconds: Double
+    /// How long a provisional place whose process still runs is kept, in
+    /// seconds (`WaitingPlaceSettings`). No Settings window row either.
+    package var provisionalPlaceSeconds: Double
 
     /// The built-in settings by default: no border, a width of 3, no inset,
     /// an accordion padding of 30, no templates of your own, today's
-    /// hotkeys, no variants, no app rules, no profiles.
+    /// hotkeys, no variants, no app rules, no profiles, and the waiting
+    /// place times of `WaitingPlaceSettings`.
     package init(
         focusBorderColor: FocusBorderSettings.Color? = nil, focusBorderWidth: Double = FocusBorderSettings.defaultWidth,
         barTopInset: Double = 0, accordionPadding: Double = AccordionPadding.defaultPoints, templates: [Template] = [],
         hotkeys: HotkeySettings = HotkeySettings(), variants: [Int: [VariantDefinition]] = [:],
-        appRules: [AppRule] = [], profiles: [DisplayProfile] = [], activeProfile: String? = nil
+        appRules: [AppRule] = [], profiles: [DisplayProfile] = [], activeProfile: String? = nil,
+        waitingPlaceSeconds: Double = WaitingPlaceSettings.defaultWaitingPlaceSeconds,
+        provisionalPlaceSeconds: Double = WaitingPlaceSettings.defaultProvisionalPlaceSeconds
     ) {
         self.focusBorderColor = focusBorderColor
         self.focusBorderWidth = focusBorderWidth
@@ -51,6 +61,13 @@ package struct UserSettings: Equatable, Sendable {
         self.appRules = appRules
         self.profiles = profiles
         self.activeProfile = activeProfile
+        self.waitingPlaceSeconds = waitingPlaceSeconds
+        self.provisionalPlaceSeconds = provisionalPlaceSeconds
+    }
+
+    /// The waiting place times the core reads (`setWaitingPlaceSettings`).
+    package var waitingPlaceSettings: WaitingPlaceSettings {
+        WaitingPlaceSettings(waitingPlaceSeconds: waitingPlaceSeconds, provisionalPlaceSeconds: provisionalPlaceSeconds)
     }
 
     /// The border the focus border draws; nil without a colour, so no

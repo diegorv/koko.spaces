@@ -173,6 +173,30 @@ extension WorkspaceState {
             }
         }
 
+        // 13
+        let members = Set(workspaces.flatMap(\.members.keys))
+        var places: Set<MemberID> = []
+        for place in waitingPlaces {
+            if !workspaceIDs.contains(place.workspace) {
+                report(.waitingPlacesWellFormed, "place \(place.member) names missing \(place.workspace)")
+            }
+            if members.contains(place.member) || !places.insert(place.member).inserted {
+                report(.waitingPlacesWellFormed, "place \(place.member) is also a member or another place")
+            }
+        }
+        for workspace in workspaces {
+            for variant in workspace.variants {
+                for (key, arrangement) in variant.arrangements {
+                    for member in arrangement.remembered.keys.sorted(by: { $0.rawValue < $1.rawValue })
+                    where !members.contains(member) && !places.contains(member) {
+                        report(
+                            .waitingPlacesWellFormed,
+                            "\(workspace.id) variant \"\(variant.name)\" in \(key.rawValue) remembers \(member)")
+                    }
+                }
+            }
+        }
+
         return violations
     }
 }

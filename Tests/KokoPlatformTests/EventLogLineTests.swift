@@ -398,4 +398,15 @@ struct EventLogLineTests {
     @Test func `an accordion padding gives its value`() {
         #expect(alone(.setAccordionPadding(8)) == "#0 setAccordionPadding 8.0 queued 0 effects 0")
     }
+
+    @Test func `the waiting place settings give both times, and the line is kept`() {
+        let event = Event.setWaitingPlaceSettings(
+            WaitingPlaceSettings(waitingPlaceSeconds: 120, provisionalPlaceSeconds: 5))
+
+        #expect(
+            alone(event)
+                == "#0 setWaitingPlaceSettings waitingPlaceSeconds 120.0 provisionalPlaceSeconds 5.0 queued 0 effects 0"
+        )
+        #expect(EventLogLine.level(for: event, shownChanged: false, displaysChanged: false) == .default)
+    }
 }

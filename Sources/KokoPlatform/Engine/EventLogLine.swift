@@ -60,7 +60,8 @@ package enum EventLogLine {
         case .switchTo, .switchToNumber, .switchToPrevious, .cycleZone, .putFrontWindowInZone, .sendFrontWindow,
             .sendWindow, .putWindowInZone, .focusWindow, .focusDisplay, .newWorkspace, .createWorkspace,
             .cancelNewWorkspace, .setBuildMode, .toggleBuildMode, .chooseTemplate, .applyTemplate, .setAccordion,
-            .setAccordionPadding, .appRulesChanged, .displayProfilesChanged, .saveArrangement, .applyArrangement,
+            .setAccordionPadding, .setWaitingPlaceSettings, .appRulesChanged, .displayProfilesChanged, .saveArrangement,
+            .applyArrangement,
             .removeArrangement, .cycleVariant, .moveShownWorkspace, .reorderWorkspace, .renumberWorkspace,
             .moveWorkspaceToDisplay, .swapShownWorkspaces, .chooseVariant,
             .applyVariant,
@@ -131,6 +132,7 @@ package enum EventLogLine {
         case .setAccordion(let direction, let zone, _):
             "setAccordion zone id \(zone.rawValue) \(direction?.rawValue ?? "none")"
         case .setAccordionPadding(let points): "setAccordionPadding \(points)"
+        case .setWaitingPlaceSettings(let settings): "setWaitingPlaceSettings \(settings.logText)"
         case .appRulesChanged(let rules): "appRulesChanged rules \(rules.count)"
         case .displayProfilesChanged(let profiles, let active):
             "displayProfilesChanged profiles \(profiles.count) active \(active == nil ? "none" : "set")"
@@ -184,7 +186,8 @@ package enum EventLogLine {
             .sendWindow, .putWindowInZone, .focusWindow, .focusDisplay, .newWorkspace, .createWorkspace,
             .cancelNewWorkspace,
             .setBuildMode,
-            .toggleBuildMode, .chooseTemplate, .applyTemplate, .setAccordion, .setAccordionPadding, .appRulesChanged,
+            .toggleBuildMode, .chooseTemplate, .applyTemplate, .setAccordion, .setAccordionPadding,
+            .setWaitingPlaceSettings, .appRulesChanged,
             .displayProfilesChanged, .saveArrangement, .applyArrangement, .removeArrangement, .cycleVariant,
             .moveShownWorkspace, .reorderWorkspace, .renumberWorkspace, .moveWorkspaceToDisplay,
             .swapShownWorkspaces, .chooseVariant,

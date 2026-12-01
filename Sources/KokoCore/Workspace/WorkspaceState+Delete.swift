@@ -31,7 +31,8 @@ extension WorkspaceState {
     /// delete destination, `deleteDestination(of:on:)`), keeping their member
     /// ids and getting back what it remembers of them (`Workspace.recall`),
     /// with free placements at their last shown frames (their frames, when
-    /// shown) on their own displays, and the workspace is removed. The delete
+    /// shown) on their own displays, and the workspace is removed with its
+    /// waiting places, which `into` does not take (`dropPlace`). The delete
     /// is refused when `deleteDestination` is nil, whatever `into` is, and
     /// when `into` is the workspace itself or does not exist.
     ///
@@ -73,6 +74,7 @@ extension WorkspaceState {
             workspaces[target].arrangements[currentConfiguration, default: empty].placements[member.id] =
                 .free(frame: frame, display: window.display)
         }
+        dropPlaces(ownedBy: workspace)
         workspaces.remove(at: index)
 
         let effects: [Effect]

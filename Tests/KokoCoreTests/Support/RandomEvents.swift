@@ -799,7 +799,8 @@ struct RandomEvents {
     /// after a reboot, and now and then with no runtime state to read. The
     /// user who starts koko, or logs in after a reboot, is at an unlocked desk.
     /// Now and then settings.json holds a variant added by hand
-    /// (`variantAddedByHand`).
+    /// (`variantAddedByHand`). In the same boot one running app was now and
+    /// then restarted while koko was stopped (`restartOneApp`).
     private mutating func relaunched(from state: WorkspaceState) throws -> Event {
         hasQuit = false
         isSessionLocked = false
@@ -807,7 +808,11 @@ struct RandomEvents {
         endDrag()
         let roll = Double.random(in: 0..<1, using: &generator)
         if roll < 0.15 { return launched() }
-        if roll < 0.45 { bootSession = BootSessionID(rawValue: bootSession.rawValue + 1) }
+        if roll < 0.45 {
+            bootSession = BootSessionID(rawValue: bootSession.rawValue + 1)
+        } else if Double.random(in: 0..<1, using: &escapes) < 0.5 {
+            restartOneApp()
+        }
         let persisted = try RuntimeStateCodec.decode(RuntimeStateCodec.encode(state))
         return .launched(
             persisted: persisted, observation: observation(), bootSession: bootSession,
@@ -974,9 +979,14 @@ struct RandomEvents {
 
     // MARK: The desk
 
-    /// One random change to the desk, or none.
+    /// One random change to the desk, or none. Now and then at least 10
+    /// minutes pass first, so waiting places expire between the relaunches
+    /// that renew them; drawn from `escapes`, so the main stream does not move.
     private mutating func changeTheDesk() {
         time += .milliseconds(Int.random(in: 1...3_000, using: &generator))
+        if Double.random(in: 0..<1, using: &escapes) < 0.01 {
+            time += .seconds(Int.random(in: 600...3_600, using: &escapes))
+        }
         switch Double.random(in: 0..<1, using: &generator) {
         case ..<0.25: openWindow()
         case ..<0.37: closeWindow()
@@ -1008,6 +1018,19 @@ struct RandomEvents {
                 policy: chance(0.85) ? .regular : chance(0.5) ? .accessory : .prohibited, isKoko: chance(0.03),
                 isAnswering: true, windows: []))
         nextPID += 1
+    }
+
+    /// One running app restarted: a new pid, so a new process start, and
+    /// new window ids for its windows. Drawn from `escapes`, so the main
+    /// stream does not move.
+    private mutating func restartOneApp() {
+        guard let index = apps.indices.randomElement(using: &escapes) else { return }
+        apps[index].pid = nextPID
+        nextPID += 1
+        for window in apps[index].windows.indices where apps[index].windows[window].windowID != 0 {
+            parked.remove(apps[index].windows[window].windowID)
+            apps[index].windows[window].windowID = newWindowID()
+        }
     }
 
     private mutating func quitApp() {

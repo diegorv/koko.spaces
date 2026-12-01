@@ -161,7 +161,8 @@ extension WorkspaceState {
     }
 
     /// The `cancelNewWorkspace` rule: while the name prompt is open, the new
-    /// workspace is deleted, which frees its number, and the build display
+    /// workspace is deleted with its waiting places (`dropPlace`), which
+    /// frees its number, and the build display
     /// switches to its `previous` in the normal view, with the effects of a
     /// switch there; when no `previous` is hidden (a display change gave it
     /// to another display), to the lowest-numbered hidden workspace instead.
@@ -195,6 +196,7 @@ extension WorkspaceState {
         desk.previous[build] = nil
         desk.view = .normal
         desk.buildDisplay = nil
+        dropPlaces(ownedBy: created)
         workspaces.remove(at: index)
         namePrompt = nil
         focusedDisplay = build

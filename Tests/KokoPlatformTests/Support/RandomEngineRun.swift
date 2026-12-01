@@ -843,6 +843,7 @@ final class RandomEngineRun {
         state.appRules = []
         state.displayProfiles = []
         state.activeProfile = nil
+        state.placeClock = PlaceClock()
         return state
     }
 

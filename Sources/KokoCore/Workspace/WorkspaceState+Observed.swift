@@ -4,7 +4,8 @@ extension WorkspaceState {
     /// The `observed` rule (the spec's "Core rules"): diffs the observation
     /// against the state. New managed windows join the workspace shown on the
     /// display that holds their centre once the left mouse button is up,
-    /// gone windows leave, shown windows another app or macOS moved to a
+    /// provisional places are settled and expired places dropped
+    /// (`settlePlaces`), gone windows leave a place (`leavePlace`), shown windows another app or macOS moved to a
     /// display other than their own (`TrackedWindow.display`) are put back
     /// (`putBack`), or in a few cases take that display (`keepsCrossing`),
     /// unless at their own park point, still being moved by koko or
@@ -244,7 +245,8 @@ extension WorkspaceState {
 
     /// The second step of `observe`: carries out `decision` and returns the
     /// effects, and the put-back HUD lines. Tab swaps re-bind and refresh
-    /// their window, gone windows are forgotten, the frontmost window takes
+    /// their window, places are settled and expired (`settlePlaces`), gone
+    /// windows leave a place (`leavePlace`), the frontmost window takes
     /// the focus, windows on another display that keep the crossing
     /// (`keepsCrossing`) cross, comebacks are followed and, after a display
     /// change, the desk is re-asserted; then, once the left mouse button is
@@ -281,8 +283,9 @@ extension WorkspaceState {
             }
         }
 
+        settlePlaces(at: observation)
         for key in decision.gone.sorted(by: { $0.rawValue < $1.rawValue }) {
-            forgetWindow(key)
+            leavePlace(for: key, in: observation)
         }
         if isSettled {
             takeFrontmostFocus(from: observation)

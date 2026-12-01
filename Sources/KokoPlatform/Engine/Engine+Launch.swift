@@ -17,8 +17,8 @@ extension Engine {
         launching = Task { await self.launch() }
     }
 
-    /// Reads the runtime state, then sends the accordion padding of the
-    /// settings and `launched` with the state, an observation, the boot
+    /// Reads the runtime state, then sends the accordion padding and the
+    /// waiting place times of the settings and `launched` with the state, an observation, the boot
     /// session and the variants of the settings, so the launch lays out
     /// accordion stacks with that padding, then the settings' app rules and
     /// display profiles.
@@ -35,6 +35,7 @@ extension Engine {
         }
         willSend(observation)
         send(.setAccordionPadding(settings.accordionPadding))
+        send(.setWaitingPlaceSettings(settings.waitingPlaceSettings))
         send(
             .launched(
                 persisted: launch.state, observation: observation, bootSession: bootSession, variants: launch.edits))

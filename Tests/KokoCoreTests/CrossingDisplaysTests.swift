@@ -1198,7 +1198,11 @@ struct CrossingDisplaysTests {
         #expect(placement(state, of: moving) == .zone(id: right.id, display: macBook))
     }
 
-    @Test func `a window dragged away and then closed is forgotten by the workspace it left`() throws {
+    @Test
+    func
+        `a window dragged away and then closed is forgotten by the workspace it left and remembered by its own through its provisional place`()
+        throws
+    {
         var state = desk(fixtureA)
         let moving = try key(state, terminalBinding)
         let memberID = try #require(member(state, of: moving))
@@ -1214,7 +1218,13 @@ struct CrossingDisplaysTests {
 
         expectInvariantsHold(state)
         #expect(state.windows[moving] == nil)
-        #expect(state.workspaces.indices.allSatisfy { !knows(state, workspace: $0, memberID) })
+        #expect(!knows(state, workspace: home, memberID))
+        let crossedInto = try #require(state.waitingPlaces.first { $0.member == memberID })
+        #expect(crossedInto.isProvisional)
+        #expect(crossedInto.workspace != state.workspaces[home].id)
+        let owner = try index(state, of: crossedInto.workspace)
+        #expect(knows(state, workspace: owner, memberID))
+        #expect(state.workspaces.indices.allSatisfy { $0 == owner || !knows(state, workspace: $0, memberID) })
     }
 
     /// What a workspace remembers follows a display change as its placements

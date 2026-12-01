@@ -237,7 +237,7 @@ describe("day-02 and zones-01", () => {
     ]);
     const parked = "docs/spec/switching-and-show-all.md#⌘-Tab to an app that also has a window here";
     expect(asBuilt(day02)).toEqual([
-      ["day02.c4 claude-forgotten", "docs/spec/windows-come-and-go.md#An app that quits: every window is forgotten"],
+      ["day02.c4 claude-forgotten", "docs/spec/windows-come-and-go.md#An app that quits leaves a waiting place"],
       ["day02.c16 link-into-parked-chrome", parked],
       ["day02.c17 cmd-grave-parked-sibling", parked],
       ["day02.c19 dock-click-shows-dev", ".scratch/archived/real-e2e/spec.md#Owner decisions"],

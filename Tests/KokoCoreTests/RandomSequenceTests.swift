@@ -150,6 +150,9 @@ struct RandomSequenceTests {
         var zoneSizeReports = 0
         var goneDisplayEvents = 0
         var switchesBesideTheBuildDisplay = 0
+        var placesFromQuits = 0
+        var expiredPlaces = 0
+        var placesAtSameBootLaunches = 0
         // Twenty times the other tests' length: crossings by a drop need a
         // second display and a drag that ends there, a template that moves
         // a window needs a member in a zone, a new window seated on the
@@ -194,6 +197,12 @@ struct RandomSequenceTests {
                     before.windows[$0.key] == nil && $0.display != state.mainDisplay?.id
                 }
                 leaves += before.windows.keys.count { state.windows[$0] == nil }
+                placesFromQuits += state.waitingPlaces.count { place in
+                    !place.isProvisional && !before.waitingPlaces.contains { $0.member == place.member }
+                }
+                expiredPlaces += before.waitingPlaces.count { place in
+                    !place.isProvisional && !state.waitingPlaces.contains { $0.member == place.member }
+                }
                 tabSwaps += state.windows.values.count {
                     before.windows[$0.key].map(\.binding.windowID) ?? $0.binding.windowID != $0.binding.windowID
                 }
@@ -223,9 +232,19 @@ struct RandomSequenceTests {
                 if bootSession == before.bootSession {
                     rematched += kept
                     if before.cleanShutdown { quitRelaunches += 1 } else { crashRelaunches += 1 }
+                    placesAtSameBootLaunches += state.waitingPlaces.count { place in
+                        !before.waitingPlaces.contains { $0.member == place.member }
+                    }
                 } else {
                     rebootRelaunches += 1
                     #expect(kept == 0, "seed \(seed): a window record survived a reboot")
+                    let places = Set(state.waitingPlaces.map(\.member))
+                    let records = before.workspaces.flatMap { workspace in
+                        workspace.members.values.filter { $0.window.map { before.windows[$0] != nil } ?? false }
+                    }
+                    #expect(
+                        records.allSatisfy { places.contains($0.id) },
+                        "seed \(seed), step \(step): a window record is no waiting place after a reboot")
                 }
             case .quit:
                 quits += 1
@@ -398,8 +417,9 @@ struct RandomSequenceTests {
                 let numbers = { (state: WorkspaceState) in Set(state.workspaces.map { [$0.id.rawValue, $0.number] }) }
                 if numbers(state) != numbers(before) { reorders += 1 }
             case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone,
-                .setAccordion, .setAccordionPadding, .appRulesChanged, .displayProfilesChanged, .saveArrangement,
-                .applyArrangement, .removeArrangement:
+                .setAccordion, .setAccordionPadding, .setWaitingPlaceSettings, .appRulesChanged,
+                .displayProfilesChanged,
+                .saveArrangement, .applyArrangement, .removeArrangement:
                 break
             }
             if let gone = Self.goneDisplay(namedBy: event, in: before) {
@@ -508,6 +528,9 @@ struct RandomSequenceTests {
         #expect(displayMoves > 0, "seed \(seed)")
         #expect(reorders > 0, "seed \(seed)")
         #expect(zoneSizeReports > 0, "seed \(seed)")
+        #expect(placesFromQuits > 0, "seed \(seed)")
+        #expect(expiredPlaces > 0, "seed \(seed)")
+        #expect(placesAtSameBootLaunches > 0, "seed \(seed)")
     }
 
     /// True when `effects` restore a window that stayed shown in the same
@@ -649,8 +672,8 @@ struct RandomSequenceTests {
                 .applyVariant, .gather, .addVariant, .renameVariant, .deleteVariant, .createVariant, .nameVariant,
                 .removeVariant, .seatApp, .unseatApp,
                 .rename, .showAll, .delete, .pointer, .quit,
-                .parkLanded, .setAccordion, .setAccordionPadding, .appRulesChanged, .displayProfilesChanged,
-                .saveArrangement, .applyArrangement, .removeArrangement, .moveShownWorkspace,
+                .parkLanded, .setAccordion, .setAccordionPadding, .setWaitingPlaceSettings, .appRulesChanged,
+                .displayProfilesChanged, .saveArrangement, .applyArrangement, .removeArrangement, .moveShownWorkspace,
                 .reorderWorkspace, .renumberWorkspace, .moveWorkspaceToDisplay, .swapShownWorkspaces:
                 break
             }

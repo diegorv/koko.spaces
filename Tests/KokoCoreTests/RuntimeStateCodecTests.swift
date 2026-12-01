@@ -117,8 +117,11 @@ struct RuntimeStateCodecTests {
             }
             return []
         }
-        // "2" is the seated zone's list of apps, a value of the `seats` object.
-        #expect(arrayKeys(in: try object(data), under: "") == ["workspaces", "displays", "variants", "zones", "2"])
+        // "2" is the seated zone's list of apps, a value of the `seats` object;
+        // `waitingPlaces` is a list, written even when empty.
+        #expect(
+            arrayKeys(in: try object(data), under: "")
+                == ["workspaces", "displays", "variants", "zones", "2", "waitingPlaces"])
         #expect(!text.contains("\"_0\""))
 
         let root = try object(data)
@@ -208,6 +211,75 @@ struct RuntimeStateCodecTests {
         #expect(try object(data)["accordionPadding"] == nil)
         #expect(try RuntimeStateCodec.decode(data).accordionPadding == AccordionPadding.defaultPoints)
         #expect(state.runtimeStateChange(to: padded) == .none)
+    }
+
+    /// `state` with a waiting place for member 7 and a provisional one for
+    /// member 8, both of workspace 1, and their clock entries.
+    private var stateWithPlaces: WorkspaceState {
+        var state = state
+        let terminal = BundleID(rawValue: "com.apple.Terminal")
+        let frame = Frame(x: 40, y: 60, width: 800, height: 500)
+        state.waitingPlaces = [
+            WaitingPlace(
+                member: MemberID(rawValue: 7), bundleID: terminal, workspace: WorkspaceID(rawValue: 1), pid: 501,
+                processStart: 5_010.25, frame: frame, display: main.id, title: "~", isProvisional: false),
+            WaitingPlace(
+                member: MemberID(rawValue: 8), bundleID: terminal, workspace: WorkspaceID(rawValue: 1), pid: 501,
+                processStart: 5_010.25, frame: frame, display: main.id, title: nil, isProvisional: true),
+        ]
+        state.placeClock = PlaceClock(
+            validUntil: [MemberID(rawValue: 7): .seconds(600)], closedAt: [MemberID(rawValue: 8): .seconds(3)])
+        return state
+    }
+
+    @Test func `a schema-6 file without waiting places decodes with none and keeps its workspaces`() throws {
+        var root = try object(RuntimeStateCodec.encode(stateWithPlaces))
+        #expect(root["schemaVersion"] as? Int == 6)
+        root["waitingPlaces"] = nil
+
+        let decoded = try RuntimeStateCodec.decode(data(root))
+
+        #expect(decoded.waitingPlaces.isEmpty)
+        #expect(decoded.workspaces == state.workspaces)
+    }
+
+    @Test func `a malformed waiting place is dropped and the others are kept`() throws {
+        var root = try object(RuntimeStateCodec.encode(stateWithPlaces))
+        var places = try #require(root["waitingPlaces"] as? [[String: Any]])
+        places.insert(["member": "seven", "pid": 501], at: 0)
+        places[2]["isProvisional"] = nil
+        root["waitingPlaces"] = places
+
+        let decoded = try RuntimeStateCodec.decode(data(root))
+
+        #expect(decoded.waitingPlaces == [stateWithPlaces.waitingPlaces[0]])
+        #expect(decoded.workspaces == state.workspaces)
+    }
+
+    @Test func `waiting places are written with their flag, the clock is not, and a decoded state has an empty clock`()
+        throws
+    {
+        let encoded = try RuntimeStateCodec.encode(stateWithPlaces)
+        let root = try object(encoded)
+        let places = try #require(root["waitingPlaces"] as? [[String: Any]])
+
+        #expect(places.map { $0["isProvisional"] as? Bool } == [false, true])
+        #expect(root["placeClock"] == nil)
+        #expect(root["waitingPlaceSettings"] == nil)
+        let decoded = try RuntimeStateCodec.decode(encoded)
+        #expect(decoded.waitingPlaces == stateWithPlaces.waitingPlaces)
+        #expect(decoded.placeClock == PlaceClock())
+        #expect(try (object(RuntimeStateCodec.encode(state))["waitingPlaces"] as? [Any])?.isEmpty == true)
+    }
+
+    @Test func `a change to the place clock alone is no runtime state change, and an added place is`() {
+        var reclocked = stateWithPlaces
+        reclocked.placeClock = PlaceClock()
+        var added = stateWithPlaces
+        added.waitingPlaces.removeLast()
+
+        #expect(stateWithPlaces.runtimeStateChange(to: reclocked) == .none)
+        #expect(added.runtimeStateChange(to: stateWithPlaces) == .other)
     }
 
     @Test func `a bare-desktop click and the readings after it are no runtime state change`() {

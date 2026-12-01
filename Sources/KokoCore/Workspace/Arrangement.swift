@@ -11,9 +11,10 @@ package struct Arrangement: Codable, Equatable, Sendable {
     /// only. An app sits in at most one zone of an arrangement (invariant 12).
     package var seats: [ZoneID: [BundleID]]
     /// The placements of members that left the workspace by a crossing,
-    /// given back when they return (crossings-and-rules owner decision 2).
-    /// Kept apart from `placements` so that everything reading those sees
-    /// current members only (invariant 11).
+    /// given back when they return (crossings-and-rules owner decision 2),
+    /// and of the workspace's waiting places, given back when a window
+    /// fills one (ADR-0015). Kept apart from `placements` so that everything
+    /// reading those sees current members only (invariant 11).
     package var remembered: [MemberID: Placement]
 
     package init(

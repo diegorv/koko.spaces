@@ -1,8 +1,8 @@
 extension WorkspaceState {
     /// The core's one entry point (SW-13): applies an event and returns the
     /// effects the Engine must carry out. Pure and deterministic (SW-43).
-    /// Before the first launch only `launched` and `setAccordionPadding`
-    /// count: hotkeys start on the grant, before the launch has read the
+    /// Before the first launch only `launched`, `setAccordionPadding` and
+    /// `setWaitingPlaceSettings` count: hotkeys start on the grant, before the launch has read the
     /// runtime state, and a digit must not announce a missing workspace that
     /// exists. After every event the accordion pass lays out each accordion
     /// stack the event changed (`relayoutAccordions`), wherever the change
@@ -25,7 +25,7 @@ extension WorkspaceState {
         acceptedFreePlacement = nil
         if !isLaunched {
             switch event {
-            case .launched, .setAccordionPadding: break
+            case .launched, .setAccordionPadding, .setWaitingPlaceSettings: break
             default: return []
             }
         }
@@ -133,6 +133,9 @@ extension WorkspaceState {
             return setAccordion(direction, zone: zone, on: display)
         case .setAccordionPadding(let points):
             return setAccordionPadding(points)
+        case .setWaitingPlaceSettings(let settings):
+            waitingPlaceSettings = settings
+            return []
         case .appRulesChanged(let rules):
             appRules = rules
             return []
@@ -275,8 +278,10 @@ extension WorkspaceState {
         observation: Observation, bootSession: BootSessionID, variants: [Int: [VariantDefinition]]
     ) -> [Effect] {
         let padding = accordionPadding
+        let placeSettings = waitingPlaceSettings
         self = WorkspaceState()
         accordionPadding = padding
+        waitingPlaceSettings = placeSettings
         self.bootSession = bootSession
         displays = observation.displays.filter(\.isMain) + observation.displays.filter { !$0.isMain }
 

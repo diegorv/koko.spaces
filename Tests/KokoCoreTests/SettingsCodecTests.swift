@@ -384,6 +384,54 @@ struct SettingsCodecTests {
         #expect(settings.activeProfile == nil)
     }
 
+    @Test(arguments: [
+        #""#, #", "waitingPlaceSeconds": -4, "provisionalPlaceSeconds": -4"#,
+        #", "waitingPlaceSeconds": "Infinity", "provisionalPlaceSeconds": "Infinity""#,
+        #", "waitingPlaceSeconds": 1e999, "provisionalPlaceSeconds": 1e999"#,
+        #", "waitingPlaceSeconds": "ten", "provisionalPlaceSeconds": [1]"#,
+        #", "waitingPlaceSeconds": 86401, "provisionalPlaceSeconds": 86401"#,
+        #", "waitingPlaceSeconds": 1e300, "provisionalPlaceSeconds": 1e300"#,
+    ])
+    func `waiting place times that are missing, negative, not finite, not a number or above a day read as 600 and 30`(
+        times: String
+    ) throws {
+        let data = Data(#"{"schemaVersion": 1, "barTopInset": 30\#(times)}"#.utf8)
+
+        let decoded = try SettingsCodec.decode(data)
+
+        #expect(decoded.waitingPlaceSeconds == 600)
+        #expect(decoded.provisionalPlaceSeconds == 30)
+        #expect(decoded.barTopInset == 30)
+        #expect(decoded.waitingPlaceSettings.validity == .seconds(600))
+        #expect(decoded.waitingPlaceSettings.provisionalWindow == .seconds(30))
+    }
+
+    @Test(arguments: [(0.0, 0.0), (120, 5), (86_400, 86_400)])
+    func `valid waiting place times read as given and both keys are written`(
+        waiting: Double, provisional: Double
+    ) throws {
+        let data = Data(
+            #"{"schemaVersion": 1, "waitingPlaceSeconds": \#(waiting), "provisionalPlaceSeconds": \#(provisional)}"#
+                .utf8)
+
+        let decoded = try SettingsCodec.decode(data)
+        let encoded = try object(SettingsCodec.encode(decoded))
+
+        #expect(decoded.waitingPlaceSeconds == waiting)
+        #expect(decoded.provisionalPlaceSeconds == provisional)
+        #expect(decoded.waitingPlaceSettings.validity == .seconds(waiting))
+        #expect(decoded.waitingPlaceSettings.provisionalWindow == .seconds(provisional))
+        #expect(encoded["waitingPlaceSeconds"] as? Double == waiting)
+        #expect(encoded["provisionalPlaceSeconds"] as? Double == provisional)
+    }
+
+    @Test func `settings with the default waiting place times write both keys`() throws {
+        let encoded = try object(SettingsCodec.encode(UserSettings()))
+
+        #expect(encoded["waitingPlaceSeconds"] as? Double == 600)
+        #expect(encoded["provisionalPlaceSeconds"] as? Double == 30)
+    }
+
     @Test func `the accordion padding is written and read back, and the schema version stays 1`() throws {
         let encoded = try object(SettingsCodec.encode(UserSettings(accordionPadding: 18)))
 

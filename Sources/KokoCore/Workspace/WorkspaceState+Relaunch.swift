@@ -16,9 +16,17 @@ extension WorkspaceState {
     /// binding: its pid is running with a process start within
     /// `processStartTolerance`, and CoreGraphics lists its window id for that
     /// pid, so a not-answering app keeps its windows. In another boot session
-    /// no binding is valid. Unmatched records are forgotten (MVP 01), and the
-    /// `observed` rule then refreshes the matched windows and has the unknown
-    /// managed windows join the workspace shown on their display.
+    /// no binding is valid. An unmatched record becomes a waiting place when
+    /// it comes from another boot session or its process is gone, and is
+    /// forgotten when its app has no bundle id or, in the same boot, its
+    /// process runs without listing it (`leavePlaceAtLaunch`). The
+    /// provisional places loaded are settled: in another boot session each
+    /// becomes waiting, in the same boot one whose process is gone becomes
+    /// waiting and one whose process runs is dropped. Every place is then
+    /// valid until `WaitingPlaceSettings.validity` after the launch
+    /// observation's time (`settlePlacesAtLaunch`). The `observed` rule then
+    /// refreshes the matched windows and has the unknown managed windows
+    /// join the workspace shown on their display, under new member ids.
     ///
     /// Then the desk resumes (ADR-0005), after a crash and after a quit
     /// alike: a matched window is taken as shown on the display CoreGraphics
@@ -45,8 +53,10 @@ extension WorkspaceState {
     ) -> [Effect] {
         let isSameBoot = persisted.bootSession == bootSession
         let padding = accordionPadding
+        let placeSettings = waitingPlaceSettings
         self = persisted
         accordionPadding = padding
+        waitingPlaceSettings = placeSettings
         self.bootSession = bootSession
         cleanShutdown = false
         drag = .idle
@@ -74,8 +84,9 @@ extension WorkspaceState {
         }
         for window in windows.values.sorted(by: { $0.key.rawValue < $1.key.rawValue })
         where !(isSameBoot && isLive(window.binding)) {
-            forgetWindow(window.key)
+            leavePlaceAtLaunch(for: window.key, isSameBoot: isSameBoot, observation: observation)
         }
+        settlePlacesAtLaunch(isSameBoot: isSameBoot, observation: observation)
         // The re-parks `observe` returns are left to `assertDesk`, which
         // parks every shown window out of place; so is a desk re-assert
         // pending on the left mouse button.

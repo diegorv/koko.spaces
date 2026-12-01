@@ -18,6 +18,13 @@ package struct WorkspaceState: Equatable, Sendable {
     /// combination (`combination`). Kept in the runtime state, not the
     /// settings: it names workspace and member ids.
     package var savedArrangements: [String: [String: SavedArrangement]] = [:]
+    /// Where the windows of apps whose process ended wait for a window of
+    /// the app's next process, and the provisional places of windows that
+    /// went while their process still ran (ADR-0015).
+    package var waitingPlaces: [WaitingPlace] = []
+    /// Each place's end of validity and each provisional place's close
+    /// time. Transient, never part of the runtime state.
+    package var placeClock = PlaceClock()
     /// Transient, never part of the runtime state.
     package var drag: DragState = .idle
     /// The eligibility decisions made so far. Transient, never part of the runtime state.
@@ -71,6 +78,10 @@ package struct WorkspaceState: Equatable, Sendable {
     /// and on each change. Transient, never part of the runtime state, and
     /// kept by a launch.
     package var accordionPadding = AccordionPadding.defaultPoints
+    /// The waiting place times of the settings, sent by
+    /// `setWaitingPlaceSettings` before the launch. Transient, never part
+    /// of the runtime state, and kept by a launch.
+    package var waitingPlaceSettings = WaitingPlaceSettings()
     /// The app rules of the settings, as the last `appRulesChanged` sent
     /// them: a new window of a ruled app joins the rule's workspace. Empty
     /// until that event, so a launch applies none. Transient, never part of
@@ -184,15 +195,27 @@ package struct WorkspaceState: Equatable, Sendable {
 /// The runtime state's JSON shape (ADR-0005): every stored property but the
 /// transient `drag`, `eligibility`, `focusHistory`, `focusedWindow`,
 /// `focusedDisplay`, `desktopClickDisplay`, `desktopClickSawNoTrackedFront`,
-/// `accordionPadding`, `appRules`, `displayProfiles` and `activeProfile`,
-/// which a decoded state starts afresh.
+/// `accordionPadding`, `waitingPlaceSettings`, `placeClock`, `appRules`,
+/// `displayProfiles` and `activeProfile`, which a decoded state starts
+/// afresh.
 extension WorkspaceState: Codable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, bootSession, cleanShutdown, workspaces, desk, windows, displays, nextIDs,
-            savedArrangements
+            savedArrangements, waitingPlaces
     }
 
-    /// A file from before `savedArrangements` decodes with none (SW-35).
+    /// One element of `waitingPlaces`, nil when it does not decode, so that
+    /// place is dropped and the decoder still moves on to the next one.
+    private struct LenientPlace: Decodable {
+        let place: WaitingPlace?
+
+        init(from decoder: any Decoder) throws {
+            place = try? WaitingPlace(from: decoder)
+        }
+    }
+
+    /// A file from before `savedArrangements` or `waitingPlaces` decodes
+    /// with none (SW-35), and a place that does not decode is dropped alone.
     package init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init()
@@ -207,5 +230,7 @@ extension WorkspaceState: Codable {
         savedArrangements =
             try container.decodeIfPresent([String: [String: SavedArrangement]].self, forKey: .savedArrangements)
             ?? [:]
+        waitingPlaces =
+            try container.decodeIfPresent([LenientPlace].self, forKey: .waitingPlaces)?.compactMap(\.place) ?? []
     }
 }

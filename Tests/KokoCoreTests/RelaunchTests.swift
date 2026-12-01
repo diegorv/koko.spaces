@@ -67,7 +67,11 @@ struct RelaunchTests {
         #expect(state.nextIDs == before.nextIDs)
     }
 
-    @Test func `in the same boot a window whose process start differs by more than half a second is dropped`() throws {
+    @Test
+    func
+        `in the same boot a window whose process start differs by more than half a second leaves a waiting place`()
+        throws
+    {
         let before = try persisted()
 
         let (state, _) = relaunch(
@@ -89,6 +93,10 @@ struct RelaunchTests {
         #expect(
             workspace.arrangements[state.currentConfiguration]?.placements.keys.contains(MemberID(rawValue: 1)) == false
         )
+        #expect(state.waitingPlaces.map(\.member) == [MemberID(rawValue: 1), MemberID(rawValue: 2)])
+        #expect(state.waitingPlaces.allSatisfy { !$0.isProvisional })
+        let placed = before.workspaces[0].arrangements[before.currentConfiguration]?.placements
+        #expect(workspace.arrangements[state.currentConfiguration]?.remembered == placed)
     }
 
     @Test
@@ -484,6 +492,13 @@ struct RelaunchTests {
         #expect(state.workspaces[0].arrangements[configuration]?.placements.isEmpty == true)
         #expect(state.workspaces[0].lastFocused == nil)
         #expect(Set(state.workspaces[1].members.values.compactMap(\.window)) == Set(state.windows.keys))
+        // Each record is a waiting place of its workspace, its placement remembered there.
+        #expect(
+            state.waitingPlaces.map { [$0.member.rawValue, $0.workspace.rawValue] } == [[1, 1], [2, 2]])
+        #expect(state.waitingPlaces.allSatisfy { !$0.isProvisional })
+        #expect(
+            state.workspaces.map { $0.arrangements[configuration]?.remembered }
+                == before.workspaces.map { $0.arrangements[configuration]?.placements })
     }
 
     // MARK: Damaged and quit states

@@ -396,7 +396,7 @@ export default scenario<Ctx>({
         {
           name: "day02.c4 claude-forgotten",
           expect: "within 3 s of the quit no Claude window is left in koko, and Ai's left half still seats Claude",
-          asBuilt: "docs/spec/windows-come-and-go.md#An app that quits: every window is forgotten",
+          asBuilt: "docs/spec/windows-come-and-go.md#An app that quits leaves a waiting place",
           async judge(_t, ctx) {
             const expected = `no Claude window in state within 3 s; Ai zone 1 seats [${claudeBundle}]`;
             if (ctx.claudeSkip !== undefined) return info({ expected, actual: ctx.claudeSkip, seenBy: "the unsaved-work check" });

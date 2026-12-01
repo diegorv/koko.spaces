@@ -425,13 +425,30 @@ struct VariantTests {
         run(&state, [.activated(pid: 602, focusedWindow: 41), .sendFrontWindow(toNumber: 2)])
         #expect(try !placesAnywhere(2))
 
-        // A close: KokoBrain's window is gone.
+        // A close: KokoBrain's window is gone while its app keeps running,
+        // so it leaves a provisional place whose placements are remembered.
         var closed = observation(state, terminal: terminal)
-        closed.apps.removeAll { $0.pid == 601 }
+        closed.apps = closed.apps.map { app in
+            guard app.pid == 601 else { return app }
+            var app = app
+            app.answer = .answered([])
+            return app
+        }
         closed.windowList.removeAll { $0.pid == 601 }
-        closed.runningPIDs.remove(601)
+        let placed = try workspace(state).variants.map { variant in
+            variant.arrangements.mapValues { $0.placements[member(1)] }
+        }
         run(&state, [.observed(closed)])
-        #expect(try !placesAnywhere(1))
+        #expect(state.waitingPlaces.map(\.member) == [member(1)])
+        #expect(state.waitingPlaces.first?.isProvisional == true)
+        #expect(
+            try workspace(state).variants.allSatisfy {
+                $0.arrangements.values.allSatisfy { $0.placements[member(1)] == nil }
+            })
+        #expect(
+            try workspace(state).variants.map { variant in variant.arrangements.mapValues { $0.remembered[member(1)] } }
+                == placed)
+        #expect(placed.allSatisfy { $0.values.allSatisfy { $0 != nil } })
 
         // A crossing: Terminal's window is ⇧-dropped onto the AW2724HF.
         let terminalKey = try #require(state.windows.values.first { $0.binding.pid == 501 }?.key)

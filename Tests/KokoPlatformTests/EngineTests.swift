@@ -198,6 +198,29 @@ struct EngineTests {
         #expect(windowSystem.calls.contains(.restore(terminal(12), AccordionStack.frame(1, on: laptop, padding: 20))))
     }
 
+    @Test func `an Engine started with a 120 s waiting place validity relaunches with it`() async throws {
+        trustSource.initial = true
+        let observation = await windowSystem.observe(displays: [laptop], time: .zero)
+        var persisted = try AccordionStack.persisted(on: laptop, observation: observation, bootSession: bootSession)
+        // Written in another boot session, so every record becomes a waiting place.
+        persisted.bootSession = BootSessionID(rawValue: bootSession.rawValue - 1)
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: windowSystem,
+            runtimeStateFile: FakeRuntimeStateFile(contents: try RuntimeStateCodec.encode(persisted)),
+            bootSession: bootSession, trustSource: trustSource,
+            nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
+            scheduler: scheduler, settings: UserSettings(waitingPlaceSeconds: 120))
+
+        engine.watchTrustAndTiling()
+        await engine.launching?.value
+        engine.finish()
+        await engine.run()
+
+        #expect(engine.state.waitingPlaceSettings.validity == .seconds(120))
+        #expect(engine.state.waitingPlaces.count == persisted.windows.count)
+        #expect(Set(engine.state.placeClock.validUntil.values) == [scheduler.now + .seconds(120)])
+    }
+
     // MARK: App rules
 
     private static let chrome = BundleID(rawValue: "com.google.Chrome")
