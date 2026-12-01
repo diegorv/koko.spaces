@@ -22,9 +22,12 @@ on:
       - ".github/workflows/ci.yml"
       - ".github/actions/setup/**"
   workflow_dispatch:
+# One run per sha, never cancelled: ci.yml's paths filter looks only at the
+# pushed range, so a newer docs-only push that cancelled this run would skip
+# the Swift job and leave this range unchecked.
 concurrency:
-  group: main-checks-${{ github.ref }}
-  cancel-in-progress: true
+  group: main-checks-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   ci:
