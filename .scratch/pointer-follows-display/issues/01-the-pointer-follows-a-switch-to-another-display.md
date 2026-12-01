@@ -37,3 +37,10 @@ Multi-display status: the whole behaviour exists only with two or more displays.
 E2E: hand check in `docs/manual-checks.md`. Add a check: with workspace 2 on the AW2724HF and workspace 5 on the built-in display, the pointer on the AW2724HF, click workspace 5 in the bar and press ⌃⌥⌘5. Each time, the pointer lands on the built-in display, and the next click goes to the built-in display's front window.
 
 ## Comments
+
+**Not done: `focusDisplay` does not move the pointer (owner, 2026-12-01).** The code is small: `focusDisplay` (`WorkspaceState+Switch.swift`) already returns the same `focusEffect(on:)` as the switch's other-display branch, so the pointer move would be about three lines there. It was left out because of who sends that event:
+
+- **`koko focus-display`** (`CommandResolver`). Scripts, Raycast and agents run it. From Raycast a pointer move is likely wanted. From an agent running in the background, it would take the mouse from the owner mid-task.
+- **The Workspaces page's arrange button** in the Settings window (`WorkspacesPageView.swift`, `arrange`). It focuses the display that shows the workspace before build mode, so a click in the Settings window would throw the pointer onto the other display.
+
+If daily use asks for it from Raycast, a separate Issue can add it for the CLI only. That means a flag on the event, such as `.focusDisplay(display, movesPointer:)`, or a separate event, so that the Settings button stays as it is.

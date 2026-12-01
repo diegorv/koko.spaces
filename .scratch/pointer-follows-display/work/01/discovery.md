@@ -81,4 +81,4 @@ Builds on the switch rule in `Sources/KokoCore/Workspace/WorkspaceState+Switch.s
   
   Apple's pages don't state the origin. yabai passes `CGDisplayBounds` points straight to the warp ([window_manager.c](https://github.com/koekeishiya/yabai/blob/master/src/window_manager.c)). Manual check 24 is the real gate, and the owner has not hand-checked multiple displays.
 - If the freeze is still there with the re-associate call, the fallbacks are `CGEventSource.setLocalEventsSuppressionInterval(0)` or a posted `mouseMoved` event, as AeroSpace's `move-mouse` does. Both are left for later.
-- An owner question the Issue doesn't settle: should `koko focus-display` move the pointer too? It is the same "keyboard goes to another display" move. Decision 1 says no, so this run leaves it alone.
+- `focusDisplay` (`koko focus-display` and the Workspaces page's arrange button) does not move the pointer. This is the owner's decision; the reasons are in the Issue's Comments. Do not add it.
