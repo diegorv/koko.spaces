@@ -137,7 +137,7 @@ All of it is also in the menu bar, so no action needs a hotkey. The full table i
 
 ## 📦 Download
 
-There is no stable release yet. Grab the **`.dmg`** of the newest Nightly from [Releases](https://github.com/diegorv/koko.spaces/releases): a build of `main`, signed with a Developer ID and notarized, for **Apple silicon** on **macOS 26 or later**. Each push to `main` that changes the app publishes a new one, so it may be broken or incomplete.
+There is no stable release yet. Grab the **`.dmg`** from the [latest Nightly](https://github.com/diegorv/koko.spaces/releases/latest): a build of `main`, signed with a Developer ID and notarized, for **Apple silicon** on **macOS 26 or later**. Each push to `main` that changes the app publishes a new one, so it may be broken or incomplete.
 
 1. Open it and drag `koko.spaces.app` to `/Applications` (or `~/Applications`).
 2. Open it and grant **Accessibility** when the setup window asks. koko needs nothing else.
@@ -226,7 +226,7 @@ Licensed under the [MIT License](LICENSE).
 [dependabot-badge]: https://img.shields.io/github/actions/workflow/status/diegorv/koko.spaces/dependabot/dependabot-updates?label=Dependabot&logo=dependabot&logoColor=white
 [dependabot-url]: https://github.com/diegorv/koko.spaces/actions/workflows/dependabot/dependabot-updates
 [nightly-badge]: https://img.shields.io/github/actions/workflow/status/diegorv/koko.spaces/nightly.yml?label=Nightly&logo=github&logoColor=white
-[nightly-url]: https://github.com/diegorv/koko.spaces/releases
+[nightly-url]: https://github.com/diegorv/koko.spaces/releases/latest
 [release-badge]: https://img.shields.io/github/actions/workflow/status/diegorv/koko.spaces/release.yml?event=push&label=Release&logo=github&logoColor=white
 [release-url]: https://github.com/diegorv/koko.spaces/actions/workflows/release.yml
 [license-badge]: https://img.shields.io/badge/license-MIT-blue
