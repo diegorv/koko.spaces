@@ -14,9 +14,9 @@ Layer 3 was chosen on purpose. koko's drag tracker takes the first layer-0 windo
 
 ## Solution
 
-The border lives in the window stack next to the window it outlines instead of above every window. It sits at the normal window level and is ordered directly above the outlined window, using public AppKit ordering relative to that window's CoreGraphics window id. Any window in front of the outlined window is then in front of the border too: a Chrome bubble, a free window, another app's window. The border looks as it does today: same colour, width, corner radius, and stroke centred on the window's edge.
+The border lives in the window stack next to the window it outlines instead of above every window. It sits at the normal window level and is ordered directly below the outlined window, using public AppKit ordering relative to that window's CoreGraphics window id. Any window in front of the outlined window is then in front of the border too: a Chrome bubble, a free window, another app's window, and the window's own popups and child windows. The border keeps its colour and width; the stroke now lies fully outside the window's edge instead of centred on it.
 
-When the outlined window is raised above the border (a click, ⌘Tab, koko's own focus), koko orders the border above it again at the next event it already receives: the mouse-up, the focus change, koko's own focus effect. Until then the inner half of the stroke is hidden by the window: the border looks thinner for a moment, but it never crosses another window.
+When the outlined window is raised (a click, ⌘Tab, koko's own focus), the border stays behind the windows the outlined window jumped over, and koko orders it directly below the window again at the next event it already receives: the mouse-up, the activation (plus one order about 100 ms later), koko's own focus effect. Until then the ring has gaps where those windows overlap it, but it never crosses another window.
 
 koko's drag tracker skips the border's own window, so pressing on the focused zoned window still arms a drag or a resize exactly as today. The e2e harness and the smoke scripts find the border by its window id and frame instead of its layer.
 
