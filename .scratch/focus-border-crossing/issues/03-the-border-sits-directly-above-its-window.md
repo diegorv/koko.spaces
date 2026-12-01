@@ -36,7 +36,9 @@ Not in this Issue: re-ordering after an activation that changes no state and on 
 
 Why: 00 for its decisions, and because E1 must not have stopped the plan; 01 because otherwise a press on the focused window arms nothing; 02 because otherwise the e2e border checks break.
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
+
+Held until Issue 00's experiments are run with the owner: relay marked 00 done when its probes merged, and the ledger cannot reopen it. Set this back to `ready-for-agent` once 00's outcomes are recorded and this Issue is amended.
 
 - [ ] Model tests, written first and seen failing:
   - the model carries the outlined window's CG id;
