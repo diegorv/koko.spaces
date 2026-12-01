@@ -39,7 +39,8 @@ package struct RestoreBursts: Equatable, Sendable {
     /// process's burst while it was open.
     package var lastArrivalAt: [Key: Duration]
     /// The processes that get no burst: a relaunch re-matched a window of
-    /// theirs by live binding, so koko knew them before it.
+    /// theirs by live binding, so koko knew them before it, or their first
+    /// window came too long after koko first saw them answer (`start`).
     package var none: Set<Key>
     /// The arrivals already counted: a window that stays untracked over
     /// several observations (the left button is down, or nothing took it)
