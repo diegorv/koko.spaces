@@ -77,11 +77,40 @@ extension WorkspaceState {
     /// stacks rather than frames means a frame macOS clamped never starts a
     /// loop. While a desk re-assert is pending nothing is added: the
     /// re-assert puts every window in place.
-    mutating func relayoutAccordions(since before: [AccordionLayoutKey: AccordionLayout], effects: [Effect])
-        -> [Effect]
-    {
+    ///
+    /// A window whose key is in `admitted` (minted by this event) was seated
+    /// before the windows admitted after it joined the stack, so its own
+    /// restore may carry the frame of a smaller stack. When its last restore
+    /// or park in `effects` is a restore to a shown, changed accordion stack,
+    /// that restore keeps its place and takes the window's `zoneFrame` in the
+    /// completed stack. A later park, an earlier move and the held window
+    /// stay as they are.
+    mutating func relayoutAccordions(
+        since before: [AccordionLayoutKey: AccordionLayout], effects: [Effect], admitted: Range<Int>
+    ) -> [Effect] {
         guard !isDeskReassertPending else { return effects }
         let after = accordionLayouts()
+        var combined = effects
+        if !admitted.isEmpty {
+            for (key, layout) in after where layout != before[key] && layout.zone.accordion != nil {
+                guard let workspace = workspaces.first(where: { $0.id == key.workspace }) else { continue }
+                for window in layout.stack where admitted.contains(window.rawValue) && window != drag.grab?.window {
+                    guard let tracked = windows[window], case .shown = tracked.visibility,
+                        let index = combined.lastIndex(where: { effect in
+                            switch effect {
+                            case .restore(window, _, _), .park(window, _, _): true
+                            default: false
+                            }
+                        }),
+                        case .restore(_, let binding, let frame) = combined[index], binding == tracked.binding
+                    else { continue }
+                    let target = zoneFrame(of: window, in: layout.zone, of: workspace, on: layout.display)
+                    guard target != frame else { continue }
+                    combined[index] = .restore(window: window, binding: binding, frame: target)
+                    windows[window]?.visibility = .shown(frame: target)
+                }
+            }
+        }
         var restored = Set(
             effects.compactMap { effect -> WindowKey? in
                 if case .restore(let window, _, _) = effect { window } else { nil }
@@ -103,12 +132,11 @@ extension WorkspaceState {
             windows[key]?.visibility = .shown(frame: frame)
             restores.append(.restore(window: key, binding: window.binding, frame: frame))
         }
-        guard !restores.isEmpty else { return effects }
+        guard !restores.isEmpty else { return combined }
         let index =
-            effects.firstIndex { effect in
+            combined.firstIndex { effect in
                 if case .restore = effect { false } else { true }
-            } ?? effects.endIndex
-        var combined = effects
+            } ?? combined.endIndex
         combined.insert(contentsOf: restores, at: index)
         return combined
     }

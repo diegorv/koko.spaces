@@ -488,6 +488,46 @@ struct AppRulesTests {
         #expect(state.windows[chromeKey]?.visibility == .shown(frame: leftHalf))
     }
 
+    @Test
+    func
+        `two switch-rule windows opening in one observation where the rule's workspace will show take their places in its accordion seat, the last one focused`()
+        throws
+    {
+        var (state, zone) = try deskSeatingChrome()
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace2 })
+        let zones = try #require(state.workspaces[index].arrangements[state.currentConfiguration]?.zoneLayout).zones
+        let zoneIndex = try #require(zones.firstIndex { $0.id == zone })
+        state.workspaces[index].arrangements[state.currentConfiguration]?.zoneLayout?.zones[zoneIndex].accordion =
+            .vertical
+        setRules(&state, [rule(chrome, to: 2, switch: true)])
+
+        let effects = observe(
+            &state,
+            [
+                terminal, notes,
+                chromeApp([
+                    Fixtures.window(31, chromeFrame),
+                    Fixtures.window(32, Frame(x: 250, y: 150, width: 800, height: 500)),
+                ]),
+            ])
+
+        #expect(state.desk.shown[macBook] == workspace2)
+        let stacked: [(UInt32, Frame)] = [
+            (31, Frame(x: 0, y: 33, width: 735, height: 827)), (32, Frame(x: 0, y: 63, width: 735, height: 827)),
+        ]
+        for (windowID, frame) in stacked {
+            let key = try key(of: windowID, in: state)
+            #expect(placement(of: key, in: state) == .zone(id: zone, display: macBook))
+            #expect(
+                effects.filter { $0.window == key && $0.isRestore } == [
+                    .restore(window: key, binding: chrome(windowID), frame: frame)
+                ])
+            #expect(state.windows[key]?.visibility == .shown(frame: frame))
+            #expect(state.windows[key]?.unansweredRestore == frame)
+        }
+        #expect(effects.last == .focus(window: try key(of: 32, in: state), binding: chrome(32)))
+    }
+
     @Test(arguments: [false, true])
     func `a ruled window whose workspace stays hidden takes its seat and parks`(withASwitchRuleToo: Bool) throws {
         var (state, zone) = try deskSeatingChrome(withWorkspace4: withASwitchRuleToo)

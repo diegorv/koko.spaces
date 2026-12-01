@@ -1,6 +1,6 @@
 # 07. Give windows admitted together their final accordion frames
 
-**Status:** ready-for-agent
+**Status:** resolved
 Priority: P2
 **Blocked by:** none
 
@@ -18,10 +18,10 @@ Both windows take their places in the completed stack, in ascending window-key o
 
 ## Acceptance criteria
 
-- [ ] One observation seats both newcomers in zone 2 of Halves on the MacBook. Vertical and horizontal frames match the numeric expectations in discovery for each key, with one restore per binding in this ordinary-seat case.
-- [ ] Window visibility and `unansweredRestore` match each final requested frame. An unchanged follow-up observation at the landed frames emits no further restore.
-- [ ] Two in-place switch-rule arrivals use the completed stack and preserve the last eligible ruled window's focus. An away-seated window hidden by a subsequent rule keeps its original restore, announcement and park sequence.
-- [ ] Existing behavior for a single arrival, separate observations, unmarked zones, left-alone and grabbed windows, deferred display reassertion, constrained app sizes and Gather remains covered.
+- [x] One observation seats both newcomers in zone 2 of Halves on the MacBook. Vertical and horizontal frames match the numeric expectations in discovery for each key, with one restore per binding in this ordinary-seat case.
+- [x] Window visibility and `unansweredRestore` match each final requested frame. An unchanged follow-up observation at the landed frames emits no further restore.
+- [x] Two in-place switch-rule arrivals use the completed stack and preserve the last eligible ruled window's focus. An away-seated window hidden by a subsequent rule keeps its original restore, announcement and park sequence.
+- [x] Existing behavior for a single arrival, separate observations, unmarked zones, left-alone and grabbed windows, deferred display reassertion, constrained app sizes and Gather remains covered.
 - [ ] The future owner sign-off covers the everyday accordion flow. The deterministic reducer test verifies the single-observation regression.
 
 E2E: quick, day-01
@@ -29,3 +29,5 @@ E2E: quick, day-01
 ## Comments
 
 - 2026-11-30, discovery against `4c3bf683480d41c25b445d5cd9ddebd6da56ea2e`. Static source inspection established the divergent requests. Runtime manifestation and owner sign-off remain open.
+
+- 2026-12-01, branch `issue/07-accordion-batched-newcomers`: docs(bug-audit): re-check Issue 07 discovery against the worktree; fix: lay out windows admitted together from the completed accordion stack; test: cover two in-place switch-rule windows in an accordion seat; docs(bug-audit): review Issue 07 batched accordion newcomers. Deliver: no findings to fix. Tests: exit=0 at fa6e1e54 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/bug-audit-2026-11-30/07-deliver.log). Reviews: round 1: APPROVED (.scratch/bug-audit-2026-11-30/work/07/review.md, by claude).

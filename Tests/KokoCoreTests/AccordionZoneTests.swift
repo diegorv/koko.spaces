@@ -239,6 +239,103 @@ struct AccordionZoneTests {
         #expect(state.windows.mapValues(\.visibility) == frames)
     }
 
+    // MARK: - Windows admitted together
+
+    /// Fixture A with no app window: zone 2 of Halves on the MacBook marked
+    /// `direction` (unmarked for nil) and Terminal seated there, build mode left.
+    private func seatedTerminalDesk(_ direction: AccordionDirection?) throws -> WorkspaceState {
+        var state = Fixtures.launchedState(displays: Fixtures.arrangementA)
+        _ = state.handle(.setBuildMode(true))
+        _ = state.handle(.setAccordion(direction, zone: try zones(state)[1].id, on: macBook))
+        _ = state.handle(
+            .seatApp(BundleID(rawValue: "com.apple.Terminal"), zone: 2, variant: 0, in: state.shownID(on: macBook)))
+        _ = state.handle(.setBuildMode(false))
+        expectInvariantsHold(state)
+        #expect(state.windows.isEmpty)
+        #expect(macBookVisible == Frame(x: 0, y: 33, width: 1_470, height: 857))
+        return state
+    }
+
+    /// An observation of Terminal's windows `frames` by window id, in that order, on fixture A.
+    private func terminalObservation(_ frames: [(UInt32, Frame)]) -> Observation {
+        Fixtures.observation(
+            displays: Fixtures.arrangementA,
+            apps: [Fixtures.app(pid: 501, windows: frames.map { Fixtures.window($0.0, $0.1) })])
+    }
+
+    private let opening11 = Frame(x: 100, y: 100, width: 500, height: 350)
+    private let opening12 = Frame(x: 150, y: 150, width: 500, height: 350)
+
+    @Test(arguments: [
+        (
+            AccordionDirection.vertical, Frame(x: 735, y: 33, width: 735, height: 827),
+            Frame(x: 735, y: 63, width: 735, height: 827)
+        ),
+        (
+            AccordionDirection.horizontal, Frame(x: 735, y: 33, width: 705, height: 857),
+            Frame(x: 765, y: 33, width: 705, height: 857)
+        ),
+    ])
+    func `two windows of a seated app admitted in one observation both take their places in the completed stack`(
+        direction: AccordionDirection, first: Frame, second: Frame
+    ) throws {
+        var state = try seatedTerminalDesk(direction)
+        let zone2 = try zones(state)[1].id
+
+        let effects = state.handle(.observed(terminalObservation([(11, opening11), (12, opening12)])))
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [
+                .restore(window: key(1), binding: terminal(11), frame: first),
+                .restore(window: key(2), binding: terminal(12), frame: second),
+            ])
+        #expect(state.windows[key(1)]?.visibility == .shown(frame: first))
+        #expect(state.windows[key(2)]?.visibility == .shown(frame: second))
+        #expect(state.windows[key(1)]?.unansweredRestore == first)
+        #expect(state.windows[key(2)]?.unansweredRestore == second)
+        let placements = try #require(state.shownWorkspace(on: macBook)?.arrangements[state.currentConfiguration])
+            .placements.values
+        #expect(placements.filter { $0 == .zone(id: zone2, display: macBook) }.count == 2)
+
+        let landed = state.handle(.observed(observation(of: state)))
+
+        expectInvariantsHold(state)
+        #expect(restores(landed).isEmpty)
+        #expect(state.windows[key(1)]?.visibility == .shown(frame: first))
+        #expect(state.windows[key(2)]?.visibility == .shown(frame: second))
+    }
+
+    @Test func `two windows admitted in separate observations end where two admitted together do`() throws {
+        var batched = try seatedTerminalDesk(.vertical)
+        _ = batched.handle(.observed(terminalObservation([(11, opening11), (12, opening12)])))
+        var separate = try seatedTerminalDesk(.vertical)
+
+        let alone = separate.handle(.observed(terminalObservation([(11, opening11)])))
+
+        expectInvariantsHold(separate)
+        #expect(alone == [.restore(window: key(1), binding: terminal(11), frame: rightHalf)])
+
+        let joined = separate.handle(.observed(terminalObservation([(11, rightHalf), (12, opening12)])))
+
+        expectInvariantsHold(separate)
+        #expect(restores(joined) == [key(1): stacked(0, of: 2), key(2): stacked(1, of: 2)])
+        #expect(separate.windows.mapValues(\.visibility) == batched.windows.mapValues(\.visibility))
+    }
+
+    @Test func `two windows admitted together in an unmarked zone both fill it`() throws {
+        var state = try seatedTerminalDesk(nil)
+
+        let effects = state.handle(.observed(terminalObservation([(11, opening11), (12, opening12)])))
+
+        expectInvariantsHold(state)
+        #expect(
+            effects == [
+                .restore(window: key(1), binding: terminal(11), frame: rightHalf),
+                .restore(window: key(2), binding: terminal(12), frame: rightHalf),
+            ])
+    }
+
     // MARK: - Leaving
 
     @Test func `a window closing leaves the other two laid out at count 2`() throws {

@@ -41,3 +41,10 @@ At `4c3bf683480d41c25b445d5cd9ddebd6da56ea2e`, a single AX answer can admit two 
 - `quick, day-01` exercises the vertical stack and horizontal minimum-size behavior at `e2e/scenarios/day/day-01-morning-the-coding-desk.scenario.ts:577,621`. It cannot schedule both AX arrivals into one observation. The reducer fixture supplies that exact input. Live sign-off belongs to the owner after implementation.
 - The shared pass currently returns its original input when it has no new restores to insert. Keeping that early return after editing a local copy would lose the correction in the two-newcomer case.
 - No implementation or runtime checks were performed during discovery.
+
+## Re-check at `b12d4a44` (build step)
+
+- References still hold: `WorkspaceState+Handle.swift:32–44`, `WorkspaceState+Accordion.swift:80–114`, `IDCounters.swift:21`, `WorkspaceState+Membership.swift:21` (the one mint site), `WorkspaceState+Observed.swift:322–356`, `WorkspaceState+Seats.swift:122–155`, `WorkspaceState+AppRules.swift:98–122`, `AccordionZoneTests.swift:127`, `SeatsTests.swift:1121`.
+- Issue 03 has landed; `Fixtures.observation` already lists every answered window in the CG list, so the fixture needs no change.
+- A first launch already gives the MacBook Halves (`BuiltInTemplates.defaultName`), so the regression only marks zone 2 and seats Terminal in build mode.
+- The minted range is passed only for `.observed`; every other event passes an empty range, so a launch that resets `nextIDs` cannot produce a bogus range.

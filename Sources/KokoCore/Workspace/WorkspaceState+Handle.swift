@@ -32,9 +32,13 @@ extension WorkspaceState {
         let before = accordionLayouts()
         let barMovedBefore = windows.mapValues(\.barMovedFrom)
         let wasShowingAll = desk.view == .showingAll
+        let firstNewKey = nextIDs.nextWindowKey
         var applied = apply(event, acceptedFreePlacement: &acceptedFreePlacement)
         if wasShowingAll, desk.view != .showingAll, announcesShowAllEnded(event) { applied.append(Self.showAllEnded) }
-        let effects = relayoutAccordions(since: before, effects: applied)
+        // Only an observation admits windows into a running desk; a launch
+        // resets the counters, so no other event names a range.
+        let admitted: Range<Int> = if case .observed = event { firstNewKey..<nextIDs.nextWindowKey } else { 0..<0 }
+        let effects = relayoutAccordions(since: before, effects: applied, admitted: admitted)
         // A move below the bar in this event changed the value; keep that one.
         for case .restore(let key, _, _) in effects where windows[key]?.barMovedFrom == barMovedBefore[key] ?? nil {
             windows[key]?.barMovedFrom = nil
