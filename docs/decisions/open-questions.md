@@ -79,7 +79,7 @@ Also decided in round 3: the oversized MVP 01 tickets (scan, switch, drag) are s
 - The menu is SwiftUI `MenuBarExtra` (SW-17) rather than `NSStatusItem`. AeroSpace proves `MenuBarExtra` can show the workspace name in the bar, and nothing in MVP 01 needs `NSStatusItem`'s extras.
 - No third-party dependencies in MVP 01, including for Carbon hotkeys (a small in-repo wrapper, SW-8).
 - The runtime state lives in a single file (workspaces included, because they are live state). A separate settings file appears only when user settings exist (MVP 04 templates, MVP 05 hotkeys).
-- Swift tools version 6.2 in the manifest, the lowest version with `defaultIsolation`; the 6.4 compiler is used either way.
+- Swift tools version 6.4 in the manifest, the compiler the code is written against. 6.2 (the lowest with `defaultIsolation`) was tried first, but the Swift 6.2 and 6.3 compilers do not build the code, so the lower version only turned an older Xcode into confusing compile errors instead of a clear version error.
 - Test seams as proposed: the reducer and the Engine with fakes. The hand checks are the platform check (OQ-15) and one release gate per MVP (OQ-16).
 
 ## Note on the ground truth
