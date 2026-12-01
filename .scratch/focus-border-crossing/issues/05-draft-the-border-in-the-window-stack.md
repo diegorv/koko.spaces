@@ -10,7 +10,7 @@ Only what the crossing needs:
 
 **Blocked by:** none
 
-**Status:** ready-for-human
+**Status:** resolved
 
 Why `ready-for-human`: relay must never launch it, because relay delivers by merging into `main`, and every merge that changes the app ships a nightly. The branch is built by hand.
 
@@ -35,3 +35,5 @@ Why `ready-for-human`: relay must never launch it, because relay delivers by mer
 To try it: from that worktree, `scripts/install.sh` (builds, signs, installs into /Applications and relaunches). To go back: `scripts/install.sh` from `main`, or the nightly .dmg.
 
 **Switched to option 3 (2026-12-01),** after Issue 00 showed that a border above the window is drawn over that window's own popups. Commit `250e2f10` on the branch: the panel is ordered directly below the outlined window with the stroke fully outside its edge (inner corner radius 12), it hides while the window is not on screen (closed, minimized, hidden, another Space), it no longer joins all Spaces, and the 250 ms check puts it back directly below the window after a raise. `swift build --build-tests`, `scripts/lint.sh` and `swift test` pass. Not hand-checked yet. The owner chose to try this draft before `../spec.md` and Issues 02 to 04 are amended.
+
+**Merged into `main` as e908484b (2026-12-01),** at the owner's request, after drag and resize were checked on the owner's Mac with the draft installed: a press on the focused window's title bar armed koko's drag and snapped it into its zone, and a drag from the border's ring just outside the window's edge resized the window and moved the zone divider. Issues 01 to 04 now start from this code.
