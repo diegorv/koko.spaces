@@ -238,13 +238,20 @@ struct RandomSequenceTests {
                 } else {
                     rebootRelaunches += 1
                     #expect(kept == 0, "seed \(seed): a window record survived a reboot")
-                    let places = Set(state.waitingPlaces.map(\.member))
+                    // Each record is a waiting place of its workspace, or a
+                    // window of the launch observation filled it there.
                     let records = before.workspaces.flatMap { workspace in
                         workspace.members.values.filter { $0.window.map { before.windows[$0] != nil } ?? false }
+                            .map { (workspace: workspace.id, member: $0.id) }
                     }
                     #expect(
-                        records.allSatisfy { places.contains($0.id) },
-                        "seed \(seed), step \(step): a window record is no waiting place after a reboot")
+                        records.allSatisfy { record in
+                            state.waitingPlaces.contains {
+                                $0.member == record.member && $0.workspace == record.workspace
+                            }
+                                || state.workspaces.first { $0.id == record.workspace }?.members[record.member] != nil
+                        },
+                        "seed \(seed), step \(step): a window record is neither waiting nor filled after a reboot")
                 }
             case .quit:
                 quits += 1

@@ -183,6 +183,22 @@ struct RuntimeStateCodecTests {
         #expect(focused.runtimeStateChange(to: state) == .none)
     }
 
+    @Test func `restore bursts are not in the JSON, a decoded state has none, and a change to them alone is no change`()
+        throws
+    {
+        var bursting = state
+        bursting.restoreBursts = RestoreBursts(
+            startedAt: [RestoreBursts.Key(pid: 701, processStart: 7_010): .seconds(1_000)],
+            none: [RestoreBursts.Key(pid: 501, processStart: 5_010)])
+        let data = try RuntimeStateCodec.encode(bursting)
+
+        #expect(try object(data)["restoreBursts"] == nil)
+        #expect(try RuntimeStateCodec.decode(data) == state)
+        #expect(bursting != state)
+        #expect(state.runtimeStateChange(to: bursting) == .none)
+        #expect(bursting.runtimeStateChange(to: state) == .none)
+    }
+
     @Test func `the focused display is not in the JSON and a decoded state has none`() throws {
         var focused = state
         focused.focusedDisplay = side.id

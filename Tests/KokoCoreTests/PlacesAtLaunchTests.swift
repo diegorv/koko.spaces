@@ -94,8 +94,8 @@ struct PlacesAtLaunchTests {
     func `in the same boot a record whose process is gone becomes a waiting place`(start: Double) {
         let before = written()
 
-        let state = relaunch(
-            before, apps: [terminal(terminalWindows, processStart: start), notes([notesWindow])])
+        // The restarted Terminal lists no window yet, so nothing fills the places.
+        let state = relaunch(before, apps: [terminal([], processStart: start), notes([notesWindow])])
 
         #expect(state.waitingPlaces.map(\.member) == [member(1), member(2)])
         #expect(state.waitingPlaces.allSatisfy { !$0.isProvisional })

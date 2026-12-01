@@ -25,6 +25,9 @@ package struct WorkspaceState: Equatable, Sendable {
     /// Each place's end of validity and each provisional place's close
     /// time. Transient, never part of the runtime state.
     package var placeClock = PlaceClock()
+    /// Each app process's restore burst, or that it gets none. Transient,
+    /// never part of the runtime state.
+    package var restoreBursts = RestoreBursts()
     /// Transient, never part of the runtime state.
     package var drag: DragState = .idle
     /// The eligibility decisions made so far. Transient, never part of the runtime state.
@@ -195,9 +198,9 @@ package struct WorkspaceState: Equatable, Sendable {
 /// The runtime state's JSON shape (ADR-0005): every stored property but the
 /// transient `drag`, `eligibility`, `focusHistory`, `focusedWindow`,
 /// `focusedDisplay`, `desktopClickDisplay`, `desktopClickSawNoTrackedFront`,
-/// `accordionPadding`, `waitingPlaceSettings`, `placeClock`, `appRules`,
-/// `displayProfiles` and `activeProfile`, which a decoded state starts
-/// afresh.
+/// `accordionPadding`, `waitingPlaceSettings`, `placeClock`,
+/// `restoreBursts`, `appRules`, `displayProfiles` and `activeProfile`, which
+/// a decoded state starts afresh.
 extension WorkspaceState: Codable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, bootSession, cleanShutdown, workspaces, desk, windows, displays, nextIDs,

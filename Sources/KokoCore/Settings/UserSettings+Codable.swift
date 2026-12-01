@@ -9,7 +9,7 @@ extension UserSettings: Codable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, focusBorderColor, focusBorderWidth, barTopInset, accordionPadding, templates, hotkeys,
             variants, variantMirrorReceipt, appRules, preferredDisplays, profiles, activeProfile, waitingPlaceSeconds,
-            provisionalPlaceSeconds
+            provisionalPlaceSeconds, fillFrameTolerance
     }
 
     package init(from decoder: any Decoder) throws {
@@ -55,6 +55,12 @@ extension UserSettings: Codable {
         provisionalPlaceSeconds =
             (try? container.decodeIfPresent(Double.self, forKey: .provisionalPlaceSeconds))
             .flatMap { WaitingPlaceSettings.isValid($0) ? $0 : nil } ?? builtIn.provisionalPlaceSeconds
+        // A tolerance that does not decode, or that is negative, not finite
+        // or above 1 000 pt, is the default.
+        fillFrameTolerance =
+            (try? container.decodeIfPresent(Double.self, forKey: .fillFrameTolerance))
+            .flatMap { WaitingPlaceSettings.isValid($0, atMost: WaitingPlaceSettings.maximumFrameTolerance) ? $0 : nil }
+            ?? builtIn.fillFrameTolerance
     }
 
     /// `profiles` with an older build's preferred displays moved in: each
@@ -105,6 +111,7 @@ extension UserSettings: Codable {
         try container.encodeIfPresent(activeProfile, forKey: .activeProfile)
         try container.encode(waitingPlaceSeconds, forKey: .waitingPlaceSeconds)
         try container.encode(provisionalPlaceSeconds, forKey: .provisionalPlaceSeconds)
+        try container.encode(fillFrameTolerance, forKey: .fillFrameTolerance)
     }
 
     /// `#RRGGBB` when opaque, else `#RRGGBBAA`: what `FocusBorderSettings.color` reads.

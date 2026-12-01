@@ -69,12 +69,12 @@ struct RelaunchTests {
 
     @Test
     func
-        `in the same boot a window whose process start differs by more than half a second leaves a waiting place`()
+        `in the same boot a window whose process start differs by more than half a second fills the place it left`()
         throws
     {
         let before = try persisted()
 
-        let (state, _) = relaunch(
+        let (state, effects) = relaunch(
             before,
             apps: [
                 terminal(
@@ -85,18 +85,26 @@ struct RelaunchTests {
         expectInvariantsHold(state)
         #expect(state.windows[WindowKey(rawValue: 1)] == nil)
         #expect(state.windows[WindowKey(rawValue: 2)] == nil)
-        // The restarted app's windows are unknown windows, so they join again under new keys.
+        // The restarted app's windows fill the places its records left, under new keys.
         #expect(state.windows.values.map(\.binding.processStart).sorted() == [5_010.6, 5_010.6])
         #expect(Set(state.windows.keys) == [WindowKey(rawValue: 3), WindowKey(rawValue: 4)])
         let workspace = try #require(state.workspaces.first)
-        #expect(Set(workspace.members.keys) == [MemberID(rawValue: 3), MemberID(rawValue: 4)])
         #expect(
-            workspace.arrangements[state.currentConfiguration]?.placements.keys.contains(MemberID(rawValue: 1)) == false
-        )
-        #expect(state.waitingPlaces.map(\.member) == [MemberID(rawValue: 1), MemberID(rawValue: 2)])
-        #expect(state.waitingPlaces.allSatisfy { !$0.isProvisional })
+            workspace.members.mapValues(\.window) == [
+                MemberID(rawValue: 1): WindowKey(rawValue: 3), MemberID(rawValue: 2): WindowKey(rawValue: 4),
+            ])
+        #expect(state.waitingPlaces.isEmpty)
         let placed = before.workspaces[0].arrangements[before.currentConfiguration]?.placements
-        #expect(workspace.arrangements[state.currentConfiguration]?.remembered == placed)
+        #expect(workspace.arrangements[state.currentConfiguration]?.placements == placed)
+        #expect(workspace.arrangements[state.currentConfiguration]?.remembered.isEmpty == true)
+        // Member 1 is back in its right-half zone.
+        let rightHalf = Frame(x: 756, y: 33, width: 756, height: 949)
+        #expect(state.windows[WindowKey(rawValue: 3)]?.visibility == .shown(frame: rightHalf))
+        #expect(
+            effects.contains(
+                .restore(
+                    window: WindowKey(rawValue: 3), binding: LiveBinding(pid: 501, processStart: 5_010.6, windowID: 11),
+                    frame: rightHalf)))
     }
 
     @Test
@@ -198,13 +206,18 @@ struct RelaunchTests {
 
     private let chatFrame = Frame(x: 200, y: 150, width: 600, height: 400)
 
-    private func chat(_ windows: [WindowCandidate]) -> ObservedApp {
-        Fixtures.app(pid: 503, bundleID: "com.example.Chat", windows: windows)
+    private func chat(_ windows: [WindowCandidate], processStart: Double = 5_030) -> ObservedApp {
+        var app = Fixtures.app(pid: 503, bundleID: "com.example.Chat", windows: windows)
+        app.processStart = processStart
+        return app
     }
+
+    /// Where a window on the main display is parked.
+    private let parkPoint = CGPoint(x: 1511, y: 981)
 
     /// `frame` moved to the park point, as a parked window sits.
     private func atParkPoint(_ frame: Frame) -> Frame {
-        Frame(x: 1511, y: 981, width: frame.width, height: frame.height)
+        Frame(x: parkPoint.x, y: parkPoint.y, width: frame.width, height: frame.height)
     }
 
     /// `persisted()` after a switch to workspace 2, which holds Chat's
@@ -417,32 +430,60 @@ struct RelaunchTests {
         #expect(state.workspaces[1].members.values.compactMap(\.window).contains(rescued))
     }
 
-    @Test func `after a reboot a managed window centred on no display is rescued and nothing on screen moves`() throws {
+    @Test
+    func
+        `after a reboot a managed window centred on no display is rescued and the windows on screen fill their places`()
+        throws
+    {
         let before = try onWorkspace2()
 
+        // Both apps run under new processes: their pids repeat, their starts do not.
         let (state, effects) = relaunch(
             before,
             apps: [
-                terminal([
-                    Fixtures.window(11, atParkPoint(terminalFrame), title: "~"),
-                    Fixtures.window(12, notesFrame, title: "vim"),
-                ]),
-                chat([Fixtures.window(31, chatFrame, title: "General")]),
+                terminal(
+                    [
+                        Fixtures.window(11, atParkPoint(terminalFrame), title: "~"),
+                        Fixtures.window(12, notesFrame, title: "vim"),
+                    ], processStart: 6_000),
+                chat([Fixtures.window(31, chatFrame, title: "General")], processStart: 6_030),
             ],
             bootSession: otherBoot)
 
         expectInvariantsHold(state)
         let rescued = try #require(state.windows.values.first { $0.binding.windowID == 11 })
+        // Window 12 fills member 2 in hidden workspace 1, so it is parked;
+        // Chat's window 31 fills member 3 where it is. Window 11 is not on a
+        // display, so it fills nothing and is rescued with a new member.
+        #expect(state.workspaces[0].members.mapValues(\.window) == [MemberID(rawValue: 2): WindowKey(rawValue: 4)])
         #expect(
-            effects == [.restore(window: rescued.key, binding: rescued.binding, frame: centred(terminalFrame))])
-        #expect(state.windows.values.allSatisfy { if case .shown = $0.visibility { true } else { false } })
+            state.workspaces[1].members.mapValues(\.window) == [
+                MemberID(rawValue: 3): WindowKey(rawValue: 5), MemberID(rawValue: 4): rescued.key,
+            ])
+        #expect(state.waitingPlaces.map(\.member) == [MemberID(rawValue: 1)])
+        #expect(
+            effects == [
+                .restore(window: rescued.key, binding: rescued.binding, frame: centred(terminalFrame)),
+                .restore(
+                    window: WindowKey(rawValue: 5), binding: LiveBinding(pid: 503, processStart: 6_030, windowID: 31),
+                    frame: chatFrame),
+                .park(
+                    window: WindowKey(rawValue: 4), binding: LiveBinding(pid: 501, processStart: 6_000, windowID: 12),
+                    position: parkPoint),
+                .announce("com.apple.Terminal → Workspace 1 (hidden), com.example.Chat → Workspace 2"),
+            ])
+        #expect(state.windows[WindowKey(rawValue: 4)]?.visibility == .parked(lastShown: notesFrame))
+        #expect(
+            state.windows.values.filter { $0.key != WindowKey(rawValue: 4) }.allSatisfy {
+                if case .shown = $0.visibility { true } else { false }
+            })
     }
 
     // MARK: Another boot session
 
     @Test
     func
-        `after a reboot workspaces, numbers, names and zone layouts are kept, every window joins the active workspace, and nothing is returned`()
+        `after a reboot workspaces, numbers, names and zone layouts are kept, each window fills its place, and the others join the active workspace`()
         throws
     {
         var before = try persisted()
@@ -470,13 +511,24 @@ struct RelaunchTests {
             apps: [
                 terminal(
                     [Fixtures.window(11, terminalFrame, title: "~"), Fixtures.window(12, notesFrame, title: "vim")],
-                    processStart: 5_010),
+                    processStart: 6_000),
                 notes([Fixtures.window(21, notesFrame)]),
             ],
             bootSession: otherBoot)
 
         expectInvariantsHold(state)
-        #expect(effects == [])
+        // Window 11 fills member 1 in hidden workspace 1 and is parked,
+        // window 12 fills member 2 in "Music", and Notes' window 21 joins "Music".
+        #expect(
+            effects == [
+                .restore(
+                    window: WindowKey(rawValue: 4), binding: LiveBinding(pid: 501, processStart: 6_000, windowID: 12),
+                    frame: notesFrame),
+                .park(
+                    window: WindowKey(rawValue: 3), binding: LiveBinding(pid: 501, processStart: 6_000, windowID: 11),
+                    position: parkPoint),
+                .announce("com.apple.Terminal → Workspace 1 (hidden), com.apple.Terminal → Music"),
+            ])
         #expect(state.bootSession == otherBoot)
         #expect(state.workspaces.map(\.id) == [WorkspaceID(rawValue: 1), WorkspaceID(rawValue: 2)])
         #expect(state.workspaces.map(\.number) == [1, 2])
@@ -487,18 +539,24 @@ struct RelaunchTests {
         #expect(state.desk == before.desk)
 
         #expect(Set(state.windows.keys) == [WindowKey(rawValue: 3), WindowKey(rawValue: 4), WindowKey(rawValue: 5)])
-        #expect(state.windows.values.allSatisfy { $0.visibility != .parked(lastShown: terminalFrame) })
-        #expect(state.workspaces[0].members.isEmpty)
-        #expect(state.workspaces[0].arrangements[configuration]?.placements.isEmpty == true)
+        #expect(state.windows[WindowKey(rawValue: 3)]?.binding.windowID == 11)
+        #expect(state.windows[WindowKey(rawValue: 3)]?.visibility == .parked(lastShown: terminalFrame))
+        #expect(state.workspaces[0].members.mapValues(\.window) == [MemberID(rawValue: 1): WindowKey(rawValue: 3)])
         #expect(state.workspaces[0].lastFocused == nil)
-        #expect(Set(state.workspaces[1].members.values.compactMap(\.window)) == Set(state.windows.keys))
-        // Each record is a waiting place of its workspace, its placement remembered there.
         #expect(
-            state.waitingPlaces.map { [$0.member.rawValue, $0.workspace.rawValue] } == [[1, 1], [2, 2]])
-        #expect(state.waitingPlaces.allSatisfy { !$0.isProvisional })
+            state.workspaces[1].members.mapValues(\.window) == [
+                MemberID(rawValue: 2): WindowKey(rawValue: 4), MemberID(rawValue: 3): WindowKey(rawValue: 5),
+            ])
+        // Each record's place is filled: its placement is its member's again.
+        #expect(state.waitingPlaces.isEmpty)
         #expect(
-            state.workspaces.map { $0.arrangements[configuration]?.remembered }
-                == before.workspaces.map { $0.arrangements[configuration]?.placements })
+            state.workspaces[0].arrangements[configuration]?.placements
+                == before.workspaces[0].arrangements[configuration]?.placements)
+        let musicMember = MemberID(rawValue: 2)
+        #expect(
+            state.workspaces[1].arrangements[configuration]?.placements[musicMember]
+                == before.workspaces[1].arrangements[configuration]?.placements[musicMember])
+        #expect(state.workspaces.allSatisfy { $0.arrangements[configuration]?.remembered.isEmpty == true })
     }
 
     // MARK: Damaged and quit states

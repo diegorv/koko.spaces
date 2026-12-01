@@ -40,9 +40,20 @@ extension WorkspaceState {
     mutating func observe(_ observation: Observation, allowsCrossings: Bool = true, seatsNewcomers: Bool = true)
         -> [Effect]
     {
-        guard isLaunched, !observation.isSessionLocked, !observation.displays.isEmpty else { return [] }
-        guard let decision = decide(observation, allowsCrossings: allowsCrossings) else { return [] }
-        let (effects, putBackLines) = apply(decision, of: observation, seatsNewcomers: seatsNewcomers)
+        observeFilling(observation, allowsCrossings: allowsCrossings, seatsNewcomers: seatsNewcomers).effects
+    }
+
+    /// `observe`, also returning the windows that filled waiting places
+    /// (`fillPlaces`), in the order their pairs were taken. Only an
+    /// observation without `allowsCrossings`, a relaunch's, fills: there
+    /// the fill comes first in the newcomer loop, before the app rules and
+    /// seats.
+    mutating func observeFilling(_ observation: Observation, allowsCrossings: Bool, seatsNewcomers: Bool)
+        -> (effects: [Effect], fills: [Fill])
+    {
+        guard isLaunched, !observation.isSessionLocked, !observation.displays.isEmpty else { return ([], []) }
+        guard let decision = decide(observation, allowsCrossings: allowsCrossings) else { return ([], []) }
+        let (effects, putBackLines, fills) = apply(decision, of: observation, seatsNewcomers: seatsNewcomers)
         var lines: [String] = []
         let misfitLines = decision.misfits.keys.sorted(by: { $0.rawValue < $1.rawValue }).compactMap {
             decision.misfits[$0]
@@ -51,7 +62,7 @@ extension WorkspaceState {
         where !lines.contains(line) {
             lines.append(line)
         }
-        return lines.isEmpty ? effects : effects + [.announce(lines.joined(separator: "\n"))]
+        return (lines.isEmpty ? effects : effects + [.announce(lines.joined(separator: "\n"))], fills)
     }
 
     /// What an observation means for the tracked windows and for the new
@@ -93,7 +104,7 @@ extension WorkspaceState {
     }
 
     /// A new managed window and the display that holds its centre.
-    private struct Newcomer {
+    struct Newcomer {
         let app: ObservedApp
         let candidate: WindowCandidate
         let display: Display
@@ -244,14 +255,15 @@ extension WorkspaceState {
     }
 
     /// The second step of `observe`: carries out `decision` and returns the
-    /// effects, and the put-back HUD lines. Tab swaps re-bind and refresh
+    /// effects, the put-back HUD lines and the fills. Tab swaps re-bind and refresh
     /// their window, places are settled and expired (`settlePlaces`), gone
     /// windows leave a place (`leavePlace`), the frontmost window takes
     /// the focus, windows on another display that keep the crossing
     /// (`keepsCrossing`) cross, comebacks are followed and, after a display
     /// change, the desk is re-asserted; then, once the left mouse button is
     /// up, the other windows on another display are put back (`putBack`),
-    /// their restores right after the bar's, newcomers
+    /// their restores right after the bar's, a relaunch's newcomers fill
+    /// waiting places (`fillPlaces`), the other newcomers
     /// join and, with `seatsNewcomers`, go to their app's seat
     /// (`seatNewcomer`); with the displays settled, a ruled newcomer
     /// (`ruledWorkspace`) joins its rule's workspace instead, and the ruled
@@ -265,7 +277,7 @@ extension WorkspaceState {
     /// the rule's moves and announces follow, then the re-parks, then one
     /// focus: the rule's when it switched the desk, else the comeback's.
     private mutating func apply(_ decision: Decision, of observation: Observation, seatsNewcomers: Bool)
-        -> (effects: [Effect], putBackLines: [String])
+        -> (effects: [Effect], putBackLines: [String], fills: [Fill])
     {
         let main = decision.main
         let isSettled = decision.isSettled
@@ -314,7 +326,7 @@ extension WorkspaceState {
         // Story 55: nothing is pulled from the user's hand.
         // An outside move seen with the button down is seen again once it
         // is up, since `refresh` adopted nothing for it.
-        guard !observation.isLeftMouseDown else { return (moves + comeback.focus, []) }
+        guard !observation.isLeftMouseDown else { return (moves + comeback.focus, [], []) }
         var putBacks: [Effect] = []
         var lines: [String] = []
         for key in outsideMoves {
@@ -322,9 +334,12 @@ extension WorkspaceState {
             putBacks.append(putBack.restore)
             lines.append(putBack.line)
         }
+        // A place, then an app rule, then a seat, then the join where it opened.
+        let fills = decision.allowsCrossings ? [] : fillPlaces(from: decision.newcomers, of: observation)
+        let filled = Set(fills.map(\.newcomer))
         var seated: [Effect] = []
         var ruled: [(window: WindowKey, app: ObservedApp)] = []
-        for newcomer in decision.newcomers {
+        for (index, newcomer) in decision.newcomers.enumerated() where !filled.contains(index) {
             if isSettled, let index = ruledWorkspace(of: newcomer.app, openedOn: newcomer.display) {
                 ruled.append(
                     (joinWorkspace(at: index, on: newcomer.display, newcomer.candidate, of: newcomer.app), newcomer.app)
@@ -359,7 +374,7 @@ extension WorkspaceState {
         let effects =
             belowBar + putBacks + moves.filter(isRestore) + seated + moves.filter { !isRestore($0) } + rule.moves
             + reparks + (rule.focus ?? comeback.focus)
-        return (effects, lines)
+        return (effects, lines, fills)
     }
 
     /// Whether a shown window seen centred on `display`, not its own, still

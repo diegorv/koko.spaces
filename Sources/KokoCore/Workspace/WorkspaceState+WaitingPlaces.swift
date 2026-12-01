@@ -54,10 +54,17 @@ extension WorkspaceState {
     /// Removes the place of `member` and its clock entries, and forgets its
     /// placements in every workspace: every path that drops a place does.
     mutating func dropPlace(_ member: MemberID) {
+        removePlace(member)
+        for index in workspaces.indices { workspaces[index].forgetPlacements(of: member) }
+    }
+
+    /// Removes the place of `member` and its clock entries but keeps its
+    /// placements: a fill removes the place this way, since the member is
+    /// back.
+    mutating func removePlace(_ member: MemberID) {
         waitingPlaces.removeAll { $0.member == member }
         placeClock.validUntil[member] = nil
         placeClock.closedAt[member] = nil
-        for index in workspaces.indices { workspaces[index].forgetPlacements(of: member) }
     }
 
     /// Drops every place `workspace` owns, before the workspace goes.

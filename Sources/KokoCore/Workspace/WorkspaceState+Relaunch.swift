@@ -24,9 +24,13 @@ extension WorkspaceState {
     /// becomes waiting, in the same boot one whose process is gone becomes
     /// waiting and one whose process runs is dropped. Every place is then
     /// valid until `WaitingPlaceSettings.validity` after the launch
-    /// observation's time (`settlePlacesAtLaunch`). The `observed` rule then
-    /// refreshes the matched windows and has the unknown managed windows
-    /// join the workspace shown on their display, under new member ids.
+    /// observation's time (`settlePlacesAtLaunch`). Each process whose app
+    /// answers starts its restore burst at that time, except one with a
+    /// re-matched record, which gets none (`startRestoreBursts`). The
+    /// `observed` rule then refreshes the matched windows, has the unknown
+    /// managed windows fill the waiting places of their apps
+    /// (`fillPlaces`), and has the others join the workspace shown on their
+    /// display, under new member ids.
     ///
     /// Then the desk resumes (ADR-0005), after a crash and after a quit
     /// alike: a matched window is taken as shown on the display CoreGraphics
@@ -45,8 +49,14 @@ extension WorkspaceState {
     /// (`activateVariant`): the shown ones' windows are restored to its
     /// placements before any park, and a hidden one's next switch restores
     /// them there. No window goes to its app's seat for joining here, and
-    /// that variant change gathers nothing. Unknown windows centred on no display are rescued, and
-    /// shown windows over the bar are moved below it (`keepBelowBar`).
+    /// that variant change gathers nothing. Every display is re-asserted with
+    /// the filled windows the activations did not restore among the windows
+    /// it restores, so a filled window of a shown workspace goes to its
+    /// placement on the display that shows it, and one of a hidden workspace
+    /// is parked. Unknown windows centred on no display are rescued, and
+    /// shown windows over the bar are moved below it (`keepBelowBar`). The
+    /// effects end with one announcement of the fills (`fillLine`), when
+    /// any window filled a place.
     mutating func relaunch(
         from persisted: WorkspaceState, observation: Observation, bootSession: BootSessionID,
         variants: [Int: [VariantDefinition]] = [:]
@@ -61,6 +71,7 @@ extension WorkspaceState {
         cleanShutdown = false
         drag = .idle
         eligibility = Eligibility()
+        restoreBursts = RestoreBursts()
         focusHistory = []
         focusedWindow = nil
         focusedDisplay = nil
@@ -82,6 +93,10 @@ extension WorkspaceState {
             else { return false }
             return observation.windowList.contains { $0.pid == binding.pid && $0.windowID == binding.windowID }
         }
+        // Before the drop below, which takes away the records that did not re-match.
+        startRestoreBursts(
+            at: observation,
+            reMatched: Set(windows.values.filter { isSameBoot && isLive($0.binding) }.map(\.binding.pid)))
         for window in windows.values.sorted(by: { $0.key.rawValue < $1.key.rawValue })
         where !(isSameBoot && isLive(window.binding)) {
             leavePlaceAtLaunch(for: window.key, isSameBoot: isSameBoot, observation: observation)
@@ -90,7 +105,7 @@ extension WorkspaceState {
         // The re-parks `observe` returns are left to `assertDesk`, which
         // parks every shown window out of place; so is a desk re-assert
         // pending on the left mouse button.
-        _ = observe(observation, allowsCrossings: false, seatsNewcomers: false)
+        let fills = observeFilling(observation, allowsCrossings: false, seatsNewcomers: false).fills
         // `observe` ignores a locked or display-less observation, and an
         // unchanged display set skips `adoptDisplays`: the state's own
         // displays still each need a workspace (a state written when only
@@ -110,19 +125,24 @@ extension WorkspaceState {
         // A display resized while koko was stopped now has mapped placements, but
         // observe's moves did not run. Apply those placements to re-matched members
         // after the first variant is selected. Its own restores already place them.
-        var remaining = Set(persisted.windows.keys)
-        for case .restore(let key, _, _) in activations { remaining.remove(key) }
+        // A filled window is restored once: by its activation, else here.
+        var restored: Set<WindowKey> = []
+        for case .restore(let key, _, _) in activations { restored.insert(key) }
+        let remaining = Set(persisted.windows.keys).subtracting(restored)
+        let filled = Set(fills.map(\.window)).subtracting(restored)
         let rescued = rescue(observation)
         let assertion = displays.flatMap { display in
             let resized = persisted.displays.contains {
                 $0.id == display.id && $0.frame.rect.size != display.frame.rect.size
             }
-            return assertDesk(on: display, restoringShown: resized ? remaining : [])
+            return assertDesk(on: display, restoringShown: (resized ? remaining : []).union(filled))
         }
         let moves = activations + rescued + assertion
+        // Named once the desk is settled, so " (hidden)" matches it.
+        let announcement = fillLine(fills).map { [Effect.announce($0)] } ?? []
         // After the moves, which put their windows below the bar already;
         // restores come first in a batch.
-        return keepBelowBar(beingMoved: []) + moves
+        return keepBelowBar(beingMoved: []) + moves + announcement
     }
 
     /// Sets each tracked window's visibility from where CoreGraphics lists

@@ -432,6 +432,35 @@ struct SettingsCodecTests {
         #expect(encoded["provisionalPlaceSeconds"] as? Double == 30)
     }
 
+    @Test(arguments: [
+        #""#, #", "fillFrameTolerance": -4"#, #", "fillFrameTolerance": "Infinity""#,
+        #", "fillFrameTolerance": 1e999"#, #", "fillFrameTolerance": "eight""#, #", "fillFrameTolerance": 1001"#,
+    ])
+    func `a fill frame tolerance that is missing, negative, not finite, not a number or above 1 000 reads as 8`(
+        tolerance: String
+    ) throws {
+        let data = Data(#"{"schemaVersion": 1, "barTopInset": 30\#(tolerance)}"#.utf8)
+
+        let decoded = try SettingsCodec.decode(data)
+
+        #expect(decoded.fillFrameTolerance == 8)
+        #expect(decoded.barTopInset == 30)
+        #expect(decoded.waitingPlaceSettings.frameTolerance == 8)
+    }
+
+    @Test(arguments: [0.0, 20, 1_000])
+    func `a valid fill frame tolerance reads as given and the key is written`(tolerance: Double) throws {
+        let data = Data(#"{"schemaVersion": 1, "fillFrameTolerance": \#(tolerance)}"#.utf8)
+
+        let decoded = try SettingsCodec.decode(data)
+        let encoded = try object(SettingsCodec.encode(decoded))
+
+        #expect(decoded.fillFrameTolerance == tolerance)
+        #expect(decoded.waitingPlaceSettings.frameTolerance == tolerance)
+        #expect(encoded["fillFrameTolerance"] as? Double == tolerance)
+        #expect(try object(SettingsCodec.encode(UserSettings()))["fillFrameTolerance"] as? Double == 8)
+    }
+
     @Test func `the accordion padding is written and read back, and the schema version stays 1`() throws {
         let encoded = try object(SettingsCodec.encode(UserSettings(accordionPadding: 18)))
 

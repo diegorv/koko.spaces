@@ -38,18 +38,23 @@ package struct UserSettings: Equatable, Sendable {
     /// How long a provisional place whose process still runs is kept, in
     /// seconds (`WaitingPlaceSettings`). No Settings window row either.
     package var provisionalPlaceSeconds: Double
+    /// How far, in points, a window's frame may be from a waiting place's for
+    /// the fill's frame and size tiers (`WaitingPlaceSettings`). No Settings
+    /// window row either.
+    package var fillFrameTolerance: Double
 
     /// The built-in settings by default: no border, a width of 3, no inset,
     /// an accordion padding of 30, no templates of your own, today's
     /// hotkeys, no variants, no app rules, no profiles, and the waiting
-    /// place times of `WaitingPlaceSettings`.
+    /// place times and fill tolerance of `WaitingPlaceSettings`.
     package init(
         focusBorderColor: FocusBorderSettings.Color? = nil, focusBorderWidth: Double = FocusBorderSettings.defaultWidth,
         barTopInset: Double = 0, accordionPadding: Double = AccordionPadding.defaultPoints, templates: [Template] = [],
         hotkeys: HotkeySettings = HotkeySettings(), variants: [Int: [VariantDefinition]] = [:],
         appRules: [AppRule] = [], profiles: [DisplayProfile] = [], activeProfile: String? = nil,
         waitingPlaceSeconds: Double = WaitingPlaceSettings.defaultWaitingPlaceSeconds,
-        provisionalPlaceSeconds: Double = WaitingPlaceSettings.defaultProvisionalPlaceSeconds
+        provisionalPlaceSeconds: Double = WaitingPlaceSettings.defaultProvisionalPlaceSeconds,
+        fillFrameTolerance: Double = WaitingPlaceSettings.defaultFrameTolerance
     ) {
         self.focusBorderColor = focusBorderColor
         self.focusBorderWidth = focusBorderWidth
@@ -63,11 +68,15 @@ package struct UserSettings: Equatable, Sendable {
         self.activeProfile = activeProfile
         self.waitingPlaceSeconds = waitingPlaceSeconds
         self.provisionalPlaceSeconds = provisionalPlaceSeconds
+        self.fillFrameTolerance = fillFrameTolerance
     }
 
-    /// The waiting place times the core reads (`setWaitingPlaceSettings`).
+    /// The waiting place times and fill tolerance the core reads
+    /// (`setWaitingPlaceSettings`).
     package var waitingPlaceSettings: WaitingPlaceSettings {
-        WaitingPlaceSettings(waitingPlaceSeconds: waitingPlaceSeconds, provisionalPlaceSeconds: provisionalPlaceSeconds)
+        WaitingPlaceSettings(
+            waitingPlaceSeconds: waitingPlaceSeconds, provisionalPlaceSeconds: provisionalPlaceSeconds,
+            frameTolerance: fillFrameTolerance)
     }
 
     /// The border the focus border draws; nil without a colour, so no

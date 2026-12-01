@@ -13,21 +13,23 @@ extension WorkspaceState {
 
     /// Tracks `candidate` as a shown window on `display` and makes it a
     /// member of the workspace at `index`, shown there or not, with a free
-    /// placement on that display where it is now; nothing moves. Returns its
-    /// new window key.
-    mutating func joinWorkspace(at index: Int, on display: Display, _ candidate: WindowCandidate, of app: ObservedApp)
-        -> WindowKey
-    {
+    /// placement on that display where it is now; nothing moves. The member
+    /// takes the id `member` when given (a window filling a waiting place),
+    /// else a new one. Returns its new window key.
+    mutating func joinWorkspace(
+        at index: Int, on display: Display, _ candidate: WindowCandidate, of app: ObservedApp,
+        reusing member: MemberID? = nil
+    ) -> WindowKey {
         let key = nextIDs.mintWindowKey()
         windows[key] = TrackedWindow(
             key: key,
             binding: LiveBinding(pid: app.pid, processStart: app.processStart, windowID: candidate.windowID),
             fingerprint: Fingerprint(app: app.bundleID, title: candidate.title.flatMap { $0.isEmpty ? nil : $0 }),
             display: display.id, visibility: .shown(frame: candidate.frame), isLeftAlone: candidate.isLeftAlone)
-        let member = Member(id: nextIDs.mintMemberID(), app: app.bundleID, window: key, fingerprint: nil)
-        workspaces[index].members[member.id] = member
+        let joined = Member(id: member ?? nextIDs.mintMemberID(), app: app.bundleID, window: key, fingerprint: nil)
+        workspaces[index].members[joined.id] = joined
         workspaces[index].arrangements[currentConfiguration, default: Arrangement(zoneLayout: nil, placements: [:])]
-            .placements[member.id] = .free(frame: candidate.frame, display: display.id)
+            .placements[joined.id] = .free(frame: candidate.frame, display: display.id)
         return key
     }
 
