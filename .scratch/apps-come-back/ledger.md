@@ -35,7 +35,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [An app that quits, a window closed just before its quit, and a window lost across a reboot leave a waiting place](issues/01-a-quit-leaves-a-waiting-place.md) | none | in-progress | | |
+| 01 | [An app that quits, a window closed just before its quit, and a window lost across a reboot leave a waiting place](issues/01-a-quit-leaves-a-waiting-place.md) | none | done | issue/01-a-quit-leaves-a-waiting-place (96b039ce) | 2026-12-01 |
 | 02 | [A window closed just before its app quits, and a window lost across a reboot, leave a place](issues/02-places-survive-a-close-before-quit-and-a-reboot.md) | 01 | wontfix | | |
 | 03 | [Apps opened before koko come back at koko's launch](issues/03-apps-opened-before-koko-come-back-at-launch.md) | 01, 08 | todo | | |
 | 04 | [Windows that reopen while koko runs fill their places](issues/04-windows-that-reopen-while-koko-runs-fill-their-places.md) | 03, 08 | todo | | |
@@ -52,3 +52,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-11-30 23:08 — ledger updated (blocked by of 04, 07, 09)
 - 2026-12-01 11:21 — 01 — start — launched by /relay-lite:run — 616dae27
 - 2026-12-01 11:28 — ledger updated (added 10; title of 01; blocked by of 03, 05, 07, 09; wontfix 02)
+- 2026-12-01 12:03 — 01 — deliver — Review round 1: APPROVED (.scratch/apps-come-back/work/01/review.md, by claude), with 1 minor finding and 2 nits. This fix round dealt with them as follows. - Fixed minor 1: added WaitingPlaceTests `with a 0 s validity a place outlives the observation of its quit and is deleted at the next`. With w… — 96b039ce
