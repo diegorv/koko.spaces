@@ -36,7 +36,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
 | 01 | [Remove a saved arrangement only while its confirmed profile is active](issues/01-arrangement-removal-profile.md) | none | todo | | |
-| 02 | [Preserve the active display profile during startup](issues/02-startup-active-profile.md) | none | in-progress | | |
+| 02 | [Preserve the active display profile during startup](issues/02-startup-active-profile.md) | none | done | issue/02-startup-active-profile (a1281ea8) | 2026-11-30 |
 | 03 | [03. Preserve the desk when CoreGraphics cannot enumerate windows](issues/03-unavailable-window-inventory.md) | none | todo | | |
 | 04 | [04. Recover from duplicate workspace numbers in state.json](issues/04-duplicate-workspace-recovery.md) | none | todo | | |
 | 05 | [05 Two different monitor combinations can overwrite the same saved arrangement](issues/05-display-combination-collision.md) | none | todo | | |
@@ -52,3 +52,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 - 2026-11-30 23:00 — ledger created (12 Issues)
 - 2026-11-30 23:00 — 02 — start — launched by /relay-lite:run — be51b1d8
+- 2026-11-30 23:08 — 02 — deliver — no findings to fix Reviews: round 1: APPROVED (.scratch/bug-audit-2026-11-30/work/02/review.md, by claude) review-ticks: no **Status:** line in .scratch/bug-audit-2026-11-30/issues/02-startup-active-profile.md sync clean, merge merged — a1281ea8
