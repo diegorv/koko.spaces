@@ -30,8 +30,8 @@ Target: Swift 6.4 toolchain, Swift 6 language mode, macOS 26, SwiftPM only (ADR-
   _Why:_ these are Swift's `unsafe impl Send`; reviewers grep for them.
 - **SW-11** Prefer structured concurrency (`async let`, task groups). Every unstructured `Task` is stored and cancelled by its owner; `Task.detached` needs a written reason.
   _Why:_ leaked tasks outlive their owner and keep `self` alive.
-- **SW-45** CPU-bound or blocking work that is not AX (reading the CoreGraphics window list, JSON encoding and decoding) is marked `@concurrent`, so it runs off the caller's actor.
-  _Why:_ with `NonisolatedNonsendingByDefault` (SW-1), a plain `nonisolated async` function runs on its caller's actor, so a scan started from the main actor would run on the main thread. ([SE-0461](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0461-async-function-isolation.md))
+- **SW-45** CPU-bound work and short blocking calls that are not AX (reading the CoreGraphics window list, JSON encoding and decoding) are marked `@concurrent`, so they run off the caller's actor. A blocking wait that can last (a socket `poll`, `sleep`, a lock another thread holds) runs on its own `Thread`, bridged with a continuation (SW-3, SW-4).
+  _Why:_ with `NonisolatedNonsendingByDefault` (SW-1), a plain `nonisolated async` function runs on its caller's actor, so a scan started from the main actor would run on the main thread. `@concurrent` work still runs on the cooperative pool, where a long wait starves the rest. ([SE-0461](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0461-async-function-isolation.md))
 - **SW-12** Never drop a user intent: the core processes events in order and the executor coalesces moves per window (latest wins). Write such policies as core rules, not as locks.
   _Why:_ the PoC lost the second of two rapid switches because a launcher was "busy".
 
