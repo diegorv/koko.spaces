@@ -42,7 +42,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 05 | [A window that comes back off-screen fills its place, and a torn-off tab never fills](issues/05-strays-and-torn-off-tabs.md) | 04, 06, 10 | todo | | |
 | 06 | [A window that fills a place and vanishes during its app's start gives the place back](issues/06-a-filled-window-that-vanishes-during-startup-gives-its-place-back.md) | 04 | todo | | |
 | 07 | [A workspace with waiting places stays reserved through display changes, saves and rules](issues/07-a-workspace-with-waiting-places-is-kept.md) | 04, 10 | todo | | |
-| 08 | [`koko state` and the Settings window show waiting places](issues/08-koko-state-and-settings-show-waiting-places.md) | 01 | todo | | |
+| 08 | [`koko state` and the Settings window show waiting places](issues/08-koko-state-and-settings-show-waiting-places.md) | 01 | in-progress | | |
 | 09 | [The dead skeleton goes: a member always has a window](issues/09-the-dead-skeleton-goes.md) | 05, 06, 07, 08, 10 | todo | | |
 | 10 | [An activation right after koko parks a new window does not bring the desk to it](issues/10-an-activation-right-after-an-arrival-park-is-ignored.md) | 06 | todo | | |
 
@@ -53,3 +53,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-01 11:21 — 01 — start — launched by /relay-lite:run — 616dae27
 - 2026-12-01 11:28 — ledger updated (added 10; title of 01; blocked by of 03, 05, 07, 09; wontfix 02)
 - 2026-12-01 12:03 — 01 — deliver — Review round 1: APPROVED (.scratch/apps-come-back/work/01/review.md, by claude), with 1 minor finding and 2 nits. This fix round dealt with them as follows. - Fixed minor 1: added WaitingPlaceTests `with a 0 s validity a place outlives the observation of its quit and is deleted at the next`. With w… — 96b039ce
+- 2026-12-01 12:03 — 08 — start — launched by /relay-lite:run — 96b039ce
