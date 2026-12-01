@@ -20,7 +20,12 @@ extension AccessibilityWorker {
     /// Moves one of the app's windows, by CoreGraphics id, on its thread, with
     /// the park plan: its size is left alone.
     package func setPosition(_ position: CGPoint, ofWindow windowID: UInt32) async throws {
-        try await perform(AccessibilityPlan.park(at: position), onWindow: windowID)
+        try await run { [pid] app in
+            let isOn = try AccessibilityElement.isEnhancedUserInterfaceOn(ofApp: app)
+            _ = try AccessibilityElement.perform(
+                AccessibilityPlan.park(at: position, isEnhancedUserInterfaceOn: isOn), onWindow: windowID, inApp: app,
+                pid: pid)
+        }
     }
 
     /// Parks one of the app's windows with the park plan, then reads the
@@ -28,8 +33,10 @@ extension AccessibilityWorker {
     /// refuse a park's y. Nil when that read fails.
     package func park(window windowID: UInt32, at position: CGPoint) async throws -> CGPoint? {
         try await run { [pid] app in
+            let isOn = try AccessibilityElement.isEnhancedUserInterfaceOn(ofApp: app)
             let window = try AccessibilityElement.perform(
-                AccessibilityPlan.park(at: position), onWindow: windowID, inApp: app, pid: pid)
+                AccessibilityPlan.park(at: position, isEnhancedUserInterfaceOn: isOn), onWindow: windowID,
+                inApp: app, pid: pid)
             return AccessibilityElement.topLeft(of: window)
         }
     }

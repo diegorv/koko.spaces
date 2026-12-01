@@ -87,8 +87,20 @@ struct AccessibilityPlanTests {
                 ])
     }
 
-    @Test func `a park is one position step`() {
-        #expect(AccessibilityPlan.park(at: CGPoint(x: 1511, y: 981)) == [.setPosition(CGPoint(x: 1511, y: 981))])
+    @Test func `a park turns the flag off, sets the position, then turns the flag back on`() {
+        #expect(
+            AccessibilityPlan.park(at: CGPoint(x: 1511, y: 981), isEnhancedUserInterfaceOn: true) == [
+                .setEnhancedUserInterface(false),
+                .setPosition(CGPoint(x: 1511, y: 981)),
+                .setEnhancedUserInterface(true),
+            ])
+    }
+
+    @Test func `a park leaves the flag alone when it was already off`() {
+        #expect(
+            AccessibilityPlan.park(at: CGPoint(x: 1511, y: 981), isEnhancedUserInterfaceOn: false) == [
+                .setPosition(CGPoint(x: 1511, y: 981))
+            ])
     }
 
     @Test func `a focus raises the window, then activates its app`() {

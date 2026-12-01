@@ -45,9 +45,13 @@ package enum AccessibilityPlan {
         return best.0
     }
 
-    /// Position only: a parked window keeps its size (ADR-0003).
-    package static func park(at position: CGPoint) -> [AccessibilityStep] {
-        [.setPosition(position)]
+    /// Position only: a parked window keeps its size (ADR-0003). The flag is
+    /// off around the move as in a restore, else an app such as Claude's
+    /// Electron shell animates the window sliding into the corner.
+    package static func park(at position: CGPoint, isEnhancedUserInterfaceOn: Bool) -> [AccessibilityStep] {
+        let move: [AccessibilityStep] = [.setPosition(position)]
+        guard isEnhancedUserInterfaceOn else { return move }
+        return [.setEnhancedUserInterface(false)] + move + [.setEnhancedUserInterface(true)]
     }
 
     /// The window is raised first, so it is already on top when its app comes forward.
