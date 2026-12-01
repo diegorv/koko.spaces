@@ -21,7 +21,7 @@
 
 **Blocked by:** 04, 06
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 **Notes:**
 
@@ -34,16 +34,16 @@
 - For the current configuration, the display a remembered placement names is normally connected, because display changes remap `remembered`. The main-display fallback needs a hand-built state to test.
 - `relaunch` runs `activateVariant(0)` after `observe` (`WorkspaceState+Relaunch.swift:93-98`), so at launch a stray's frame comes from the persisted active variant. A shown workspace's activation restores then place it as any other member. Do not restore it twice: 03's `filled − activation restores` covers it.
 
-- [ ] Test first (`FillStrayTests`): at relaunch after a reboot, a window centred off every display, whose app's record became a waiting place, fills it and is not rescued. It joins the place's workspace with the place's member id and a new window key, and the effects hold no restore to the centred frame. It takes its free placement's frame; or its zone's frame on the display the placement names (two displays, the zone on the side display); or the zone's frame on the main display when the named display is not connected; or rescue's centred frame on the main display when it has no placement for the configuration. A shown owner gets it restored to its placement, and `relaunch`'s HUD line names it.
-- [ ] Test first: at relaunch, a stray that fills a place of a hidden workspace, centred off every display but not at the park point, gets an explicit park effect and is tracked parked, not left on screen. The same stray in a shown workspace gets a restore to its placement.
-- [ ] Test first: at relaunch, a window centred off every display that still overlaps one fills its place and is not rescued. The same window with no place is still rescued, as today.
-- [ ] Test first: while running, a window of an app's new process that lies on no display, inside its burst, fills its place inside `observe`, in an observation that is not settled too. Its restore or park is in `observe`'s effects, and the fill line is in the merged announcement. A stray that fills nothing (no valid place, the same process, or after its burst) is still rescued by `handle`, centred on the main display.
-- [ ] Test first: one observation with a newcomer and a stray of the same new process and two places of the app fills both places, one each, by the match tiers.
-- [ ] Test first (`TornOffTabTests`): a window first seen with the left button down, inside its process's burst, never fills, as a newcomer or as a stray, even on a later observation with the button up. It routes as today: it joins where it was dropped, follows its app's rule, or is rescued. A window of the same process first seen with the button up still fills. A record entry goes once its window is no longer listed. A state that differs from another only by the record writes nothing (`runtimeStateChange(to:)` is `.none`).
-- [ ] `RelaunchTests` `:412` expects the fill. Rename it, and expect window 11 (at the park point) back in workspace 1 as member 1 with its right-half zone placement, parked, and no restore to `centred(terminalFrame)`. No other assertion is weakened. `:385` (Notes' window at the park point, with no place) still expects the rescue as it is. `RescueTests` and `FirstLaunchTests` pass unchanged.
-- [ ] `expectInvariantsHold`, invariants 6 and 13 included, passes after every step of every new test.
-- [ ] `docs/spec/parking-and-rescue.md` (:141-147, :149-155, :175), `docs/spec/persistence-and-recovery.md` (P:89-93 with its heading kept, P:266) and `docs/spec/windows-come-and-go.md` (W:73, the Open point at W:207) are updated as What to build says.
-- [ ] The typecheck check and the full suite pass.
+- [x] Test first (`FillStrayTests`): at relaunch after a reboot, a window centred off every display, whose app's record became a waiting place, fills it and is not rescued. It joins the place's workspace with the place's member id and a new window key, and the effects hold no restore to the centred frame. It takes its free placement's frame; or its zone's frame on the display the placement names (two displays, the zone on the side display); or the zone's frame on the main display when the named display is not connected; or rescue's centred frame on the main display when it has no placement for the configuration. A shown owner gets it restored to its placement, and `relaunch`'s HUD line names it.
+- [x] Test first: at relaunch, a stray that fills a place of a hidden workspace, centred off every display but not at the park point, gets an explicit park effect and is tracked parked, not left on screen. The same stray in a shown workspace gets a restore to its placement.
+- [x] Test first: at relaunch, a window centred off every display that still overlaps one fills its place and is not rescued. The same window with no place is still rescued, as today.
+- [x] Test first: while running, a window of an app's new process that lies on no display, inside its burst, fills its place inside `observe`, in an observation that is not settled too. Its restore or park is in `observe`'s effects, and the fill line is in the merged announcement. A stray that fills nothing (no valid place, the same process, or after its burst) is still rescued by `handle`, centred on the main display.
+- [x] Test first: one observation with a newcomer and a stray of the same new process and two places of the app fills both places, one each, by the match tiers.
+- [x] Test first (`TornOffTabTests`): a window first seen with the left button down, inside its process's burst, never fills, as a newcomer or as a stray, even on a later observation with the button up. It routes as today: it joins where it was dropped, follows its app's rule, or is rescued. A window of the same process first seen with the button up still fills. A record entry goes once its window is no longer listed. A state that differs from another only by the record writes nothing (`runtimeStateChange(to:)` is `.none`).
+- [x] `RelaunchTests` `:412` expects the fill. Rename it, and expect window 11 (at the park point) back in workspace 1 as member 1 with its right-half zone placement, parked, and no restore to `centred(terminalFrame)`. No other assertion is weakened. `:385` (Notes' window at the park point, with no place) still expects the rescue as it is. `RescueTests` and `FirstLaunchTests` pass unchanged.
+- [x] `expectInvariantsHold`, invariants 6 and 13 included, passes after every step of every new test.
+- [x] `docs/spec/parking-and-rescue.md` (:141-147, :149-155, :175), `docs/spec/persistence-and-recovery.md` (P:89-93 with its heading kept, P:266) and `docs/spec/windows-come-and-go.md` (W:73, the Open point at W:207) are updated as What to build says.
+- [x] The typecheck check and the full suite pass.
 
 E2E: day, day-02
 
@@ -53,3 +53,5 @@ E2E: day, day-02
 
 ## Comments
 - 2026-12-01: Issue 10 was closed `wontfix`, so this Issue no longer waits on it.
+
+- 2026-12-01, branch `issue/05-strays-and-torn-off-tabs`: docs(apps-come-back): re-check Issue 05 discovery against the worktree; feat: a window first seen with the button down never fills a waiting place; feat: a window that comes back off every display fills its waiting place; docs: strays fill their places and a torn-off tab never fills; docs(apps-come-back): review Issue 05; test: pin the torn-off gate on the stray path, one match, and invariants after every step; docs(apps-come-back): resolve review findings for Issue 05; docs(apps-come-back): re-review Issue 05, round 2. Deliver: no findings to fix. Tests: exit=0 at 589e3f17 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/apps-come-back/05-deliver.log). Reviews: round 1: CHANGES_REQUESTED (.scratch/apps-come-back/work/05/review.md, by claude); round 2: APPROVED (.scratch/apps-come-back/work/05/review-2.md, by claude).

@@ -21,8 +21,9 @@ extension WorkspaceState {
     /// After a display change the state takes the new displays
     /// (`adoptDisplays`), and once the left mouse button is up the desk
     /// re-assert's restores and parks (`reassertDeskOnNewDisplays`) take the
-    /// place of the comeback's. New managed windows on no display are not
-    /// joined here: `handle` rescues them after this rule.
+    /// place of the comeback's. New managed windows that lie on no display
+    /// (strays) fill waiting places too; the others are not joined here:
+    /// `handle` rescues them after this rule.
     ///
     /// A locked session, an observation with no display (sleep and wake
     /// glitches) or one before the first launch is ignored entirely. Without
@@ -94,6 +95,11 @@ extension WorkspaceState {
         /// New managed windows centred on a display, with that display, in
         /// observation order; tab swaps are not among them.
         let newcomers: [Newcomer]
+        /// New managed windows `rescue` would move, arriving now, in
+        /// observation order; a tab swap is not among them. While koko runs
+        /// they lie on no display (`liesOnNoDisplay`); at a relaunch (no
+        /// crossings) their centre is on no display.
+        let strays: [(app: ObservedApp, candidate: WindowCandidate)]
         /// Parked windows seen centred on a display away from their park
         /// point. A tab swap's escape is not here: `apply` finds it when it
         /// refreshes the swapped window.
@@ -141,6 +147,9 @@ extension WorkspaceState {
         let wasLeftAlone = windows.values.filter(\.isLeftAlone).map(\.key)
         let listed = Set(observation.windowList.map(\.windowID))
         eligibility.forgetWindows(notListedIn: listed, running: observation.runningPIDs)
+        firstSightings = firstSightings.filter {
+            listed.contains($0.key.windowID) && observation.runningPIDs.contains($0.key.pid)
+        }
 
         // A tracked window is gone on CoreGraphics' or the process's word, or
         // when its app said it was destroyed and answers without it: Chrome's
@@ -164,6 +173,8 @@ extension WorkspaceState {
 
         var joining: [Newcomer] = []
         var strays: [(app: ObservedApp, candidate: WindowCandidate)] = []
+        // The windows `rescue` would move, which fill places first.
+        var fillStrays: [(app: ObservedApp, candidate: WindowCandidate)] = []
         var crossings: [WindowKey: (display: Display, frame: Frame, isAnswer: Bool)] = [:]
         var escaped: Set<WindowKey> = []
         var misfits: [WindowKey: String] = [:]
@@ -186,11 +197,20 @@ extension WorkspaceState {
                             key, from: candidate, main: main, observation: observation,
                             isSettled: isSettled, allowsCrossings: allowsCrossings),
                         of: key, app: app, answer: candidate.frame)
-                } else if eligibility.isManaged(candidate, of: app, at: observation.time) {
+                    continue
+                }
+                // Managed or not: Chrome can report a torn tab unmanaged while it settles.
+                let sighting = RestoreBursts.Sighting(pid: app.pid, windowID: candidate.windowID)
+                if firstSightings[sighting] == nil { firstSightings[sighting] = observation.isLeftMouseDown }
+                if eligibility.isManaged(candidate, of: app, at: observation.time) {
                     if let display = displays.first(where: { $0.frame.rect.contains(candidate.frame.center) }) {
                         joining.append(Newcomer(app: app, candidate: candidate, display: display))
                     } else if Self.liesOnNoDisplay(candidate.frame, among: observation.displays) {
                         strays.append((app, candidate))
+                        fillStrays.append((app, candidate))
+                    } else if !allowsCrossings {
+                        // At launch a stray is one whose centre is on no display, rescue's own test.
+                        fillStrays.append((app, candidate))
                     }
                 }
             }
@@ -237,11 +257,14 @@ extension WorkspaceState {
         // Every new managed window but a tab swap arrives, whatever then
         // routes it (the spec's "The fill gate").
         let swappedIDs = Set(tabSwaps.map(\.candidate.windowID))
+        // A stray is a fill candidate on its arrival only: one an unsettled
+        // observation left unrescued is seen again.
+        let arrivedBefore = restoreBursts.counted
+        let arrivingStrays = fillStrays.filter { !swappedIDs.contains($0.candidate.windowID) }
         followRestoreBursts(
             through: observation,
-            arrivals: (joining.map { ($0.app, $0.candidate) } + strays).filter {
-                !swappedIDs.contains($0.candidate.windowID)
-            })
+            arrivals: joining.filter { !swappedIDs.contains($0.candidate.windowID) }.map { ($0.app, $0.candidate) }
+                + arrivingStrays)
 
         // Another set of displays: the combination's saved arrangement is
         // the desk before newcomers join it, and the re-assert in `apply`
@@ -252,6 +275,9 @@ extension WorkspaceState {
             main: main, isSettled: isSettled, allowsCrossings: allowsCrossings, wasLeftAlone: wasLeftAlone,
             gone: gone, crossings: crossings, tabSwaps: tabSwaps,
             newcomers: joining.indices.filter { !swapped.contains($0) }.map { joining[$0] },
+            strays: arrivingStrays.filter {
+                !arrivedBefore.contains(RestoreBursts.Sighting(pid: $0.app.pid, windowID: $0.candidate.windowID))
+            },
             escaped: escaped, misfits: misfits, arrangementLine: arrangementLine)
     }
 
@@ -278,7 +304,7 @@ extension WorkspaceState {
     /// up, the other windows on another display are put back (`putBack`),
     /// their restores right after the bar's, the places given back take a
     /// window of their process that joined elsewhere
-    /// (`moveIntoReturnedPlaces`), newcomers fill waiting places
+    /// (`moveIntoReturnedPlaces`), newcomers and strays fill waiting places
     /// (`fillPlaces`), settled or not, and outside a relaunch every display
     /// is re-asserted with the filled and moved windows restored (`assertDesk`), a
     /// filled window of a hidden workspace parked; no fill switches a
@@ -358,7 +384,8 @@ extension WorkspaceState {
         // joined elsewhere before any newcomer competes for them; then a
         // place, an app rule, a seat, the join where it opened.
         let fills =
-            moveIntoReturnedPlaces(givenBack, of: observation) + fillPlaces(from: decision.newcomers, of: observation)
+            moveIntoReturnedPlaces(givenBack, of: observation)
+            + fillPlaces(from: decision.newcomers, strays: decision.strays, of: observation)
         let filled = Set(fills.compactMap(\.newcomer))
         // A filled window goes to its placement on the display that shows its
         // workspace, or parks with a hidden one, before any rule or seat

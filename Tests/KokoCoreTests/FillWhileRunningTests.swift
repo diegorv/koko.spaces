@@ -448,13 +448,18 @@ struct FillWhileRunningTests {
         #expect(state.waitingPlaces.count == 2)
     }
 
-    @Test func `a stray extends the burst and fills nothing, and is still rescued`() throws {
+    @Test func `a stray first seen with the button down extends the burst, fills nothing, and is still rescued`()
+        throws
+    {
         var state = try quitOnMain(2)
         _ = observeOnMain(&state, [chromeApp([fullScreen(91)])], at: 10)
         let offScreen = Frame(x: 5_000, y: 5_000, width: 600, height: 400)
         let stray = chromeApp([fullScreen(91), Fixtures.window(92, offScreen)])
+        // A stray first seen with the button down is a torn-off tab: it
+        // arrives, but never fills.
+        _ = observeOnMain(&state, [stray], at: 65, isLeftMouseDown: true)
 
-        let effects = observeOnMain(&state, [stray], at: 65)
+        let effects = observeOnMain(&state, [stray], at: 66)
 
         let rescued = try windowKey(of: 92, in: state)
         #expect(!isFilled(92, state, places: 2))

@@ -28,6 +28,12 @@ package struct WorkspaceState: Equatable, Sendable {
     /// Each app process's restore burst, or that it gets none. Transient,
     /// never part of the runtime state.
     package var restoreBursts = RestoreBursts()
+    /// Each untracked window as `observe` first saw it, managed or not, with
+    /// whether the left mouse button was down then: such a window is a tab
+    /// torn out of its window and never fills a waiting place. An entry goes
+    /// once its window is no longer listed. Transient, never part of the
+    /// runtime state.
+    package var firstSightings: [RestoreBursts.Sighting: Bool] = [:]
     /// Transient, never part of the runtime state.
     package var drag: DragState = .idle
     /// The eligibility decisions made so far. Transient, never part of the runtime state.
@@ -199,7 +205,7 @@ package struct WorkspaceState: Equatable, Sendable {
 /// transient `drag`, `eligibility`, `focusHistory`, `focusedWindow`,
 /// `focusedDisplay`, `desktopClickDisplay`, `desktopClickSawNoTrackedFront`,
 /// `accordionPadding`, `waitingPlaceSettings`, `placeClock`,
-/// `restoreBursts`, `appRules`, `displayProfiles` and `activeProfile`, which
+/// `restoreBursts`, `firstSightings`, `appRules`, `displayProfiles` and `activeProfile`, which
 /// a decoded state starts afresh.
 extension WorkspaceState: Codable {
     private enum CodingKeys: String, CodingKey {

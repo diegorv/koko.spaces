@@ -432,10 +432,12 @@ struct RelaunchTests {
 
     @Test
     func
-        `after a reboot a managed window centred on no display is rescued and the windows on screen fill their places`()
+        `after a reboot a managed window at its park point fills its place in its hidden workspace, as the windows on screen fill theirs`()
         throws
     {
         let before = try onWorkspace2()
+        let rightHalf = try #require(
+            before.workspaces[0].arrangements[before.currentConfiguration]?.zoneLayout?.zones.last)
 
         // Both apps run under new processes: their pids repeat, their starts do not.
         let (state, effects) = relaunch(
@@ -451,30 +453,37 @@ struct RelaunchTests {
             bootSession: otherBoot)
 
         expectInvariantsHold(state)
-        let rescued = try #require(state.windows.values.first { $0.binding.windowID == 11 })
         // Window 12 fills member 2 in hidden workspace 1, so it is parked;
-        // Chat's window 31 fills member 3 where it is. Window 11 is not on a
-        // display, so it fills nothing and is rescued with a new member.
-        #expect(state.workspaces[0].members.mapValues(\.window) == [MemberID(rawValue: 2): WindowKey(rawValue: 4)])
+        // Chat's window 31 fills member 3 where it is. Window 11 is on no
+        // display: it fills member 1, back in its zone of hidden workspace 1,
+        // and is parked, not rescued.
+        let filled = try #require(state.windows.values.first { $0.binding.windowID == 11 })
+        #expect(filled.key == WindowKey(rawValue: 6))
         #expect(
-            state.workspaces[1].members.mapValues(\.window) == [
-                MemberID(rawValue: 3): WindowKey(rawValue: 5), MemberID(rawValue: 4): rescued.key,
+            state.workspaces[0].members.mapValues(\.window) == [
+                MemberID(rawValue: 1): filled.key, MemberID(rawValue: 2): WindowKey(rawValue: 4),
             ])
-        #expect(state.waitingPlaces.map(\.member) == [MemberID(rawValue: 1)])
+        #expect(state.workspaces[1].members.mapValues(\.window) == [MemberID(rawValue: 3): WindowKey(rawValue: 5)])
+        #expect(
+            state.workspaces[0].arrangements[state.currentConfiguration]?.placements[MemberID(rawValue: 1)]
+                == .zone(id: rightHalf.id, display: main))
+        #expect(state.waitingPlaces.isEmpty)
         #expect(
             effects == [
-                .restore(window: rescued.key, binding: rescued.binding, frame: centred(terminalFrame)),
                 .restore(
                     window: WindowKey(rawValue: 5), binding: LiveBinding(pid: 503, processStart: 6_030, windowID: 31),
                     frame: chatFrame),
                 .park(
                     window: WindowKey(rawValue: 4), binding: LiveBinding(pid: 501, processStart: 6_000, windowID: 12),
                     position: parkPoint),
+                .park(window: filled.key, binding: filled.binding, position: parkPoint),
                 .announce("com.apple.Terminal → Workspace 1 (hidden), com.example.Chat → Workspace 2"),
             ])
+        #expect(!effects.contains(.restore(window: filled.key, binding: filled.binding, frame: centred(terminalFrame))))
         #expect(state.windows[WindowKey(rawValue: 4)]?.visibility == .parked(lastShown: notesFrame))
+        #expect(filled.visibility == .parked(lastShown: Frame(x: 756, y: 33, width: 756, height: 949)))
         #expect(
-            state.windows.values.filter { $0.key != WindowKey(rawValue: 4) }.allSatisfy {
+            state.windows.values.filter { ![WindowKey(rawValue: 4), filled.key].contains($0.key) }.allSatisfy {
                 if case .shown = $0.visibility { true } else { false }
             })
     }

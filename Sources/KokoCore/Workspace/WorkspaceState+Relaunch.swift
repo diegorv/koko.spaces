@@ -29,8 +29,9 @@ extension WorkspaceState {
     /// The `observed` rule then starts the burst of each other process that
     /// has a new window then, refreshes the matched windows, has the
     /// unknown managed windows fill the waiting places of their apps
-    /// (`fillPlaces`), and has the others join the workspace shown on their
-    /// display, under new member ids.
+    /// (`fillPlaces`), those whose centre is on no display included, and
+    /// has the others on a display join the workspace shown there, under
+    /// new member ids.
     ///
     /// Then the desk resumes (ADR-0005), after a crash and after a quit
     /// alike: a matched window is taken as shown on the display CoreGraphics
@@ -53,7 +54,9 @@ extension WorkspaceState {
     /// the filled windows the activations did not restore among the windows
     /// it restores, so a filled window of a shown workspace goes to its
     /// placement on the display that shows it, and one of a hidden workspace
-    /// is parked. Unknown windows centred on no display are rescued, and
+    /// is parked, a filled window that opened off every display at its own
+    /// display's park point. Unknown windows centred on no display that
+    /// filled no place are rescued, and
     /// shown windows over the bar are moved below it (`keepBelowBar`). The
     /// effects end with one announcement of the fills (`fillLine`), when
     /// any window filled a place.
@@ -72,6 +75,7 @@ extension WorkspaceState {
         drag = .idle
         eligibility = Eligibility()
         restoreBursts = RestoreBursts()
+        firstSightings = [:]
         focusHistory = []
         focusedWindow = nil
         focusedDisplay = nil
@@ -130,6 +134,17 @@ extension WorkspaceState {
         for case .restore(let key, _, _) in activations { restored.insert(key) }
         let remaining = Set(persisted.windows.keys).subtracting(restored)
         let filled = Set(fills.map(\.window)).subtracting(restored)
+        // A filled stray is parked from where it opened (`takeVisibilities`),
+        // and `assertDesk` parks no window already parked: one of a hidden
+        // workspace that opened partly on a display would stay there.
+        let strayParks = fills.compactMap { fill -> Effect? in
+            guard isHidden(fill.workspace), let main = mainDisplay, let window = windows[fill.window],
+                case .parked = window.visibility
+            else { return nil }
+            return .park(
+                window: fill.window, binding: window.binding,
+                position: parkPosition(of: window, on: parkingDisplay(of: window, main: main)))
+        }
         let rescued = rescue(observation)
         let assertion = displays.flatMap { display in
             let resized = persisted.displays.contains {
@@ -137,7 +152,7 @@ extension WorkspaceState {
             }
             return assertDesk(on: display, restoringShown: (resized ? remaining : []).union(filled))
         }
-        let moves = activations + rescued + assertion
+        let moves = activations + rescued + assertion + strayParks
         // Named once the desk is settled, so " (hidden)" matches it.
         let announcement = fillLine(fills).map { [Effect.announce($0)] } ?? []
         // After the moves, which put their windows below the bar already;
@@ -192,7 +207,6 @@ extension WorkspaceState {
     /// fullscreen window must not be moved), get no effect.
     mutating func rescue(_ observation: Observation, whileRunning: Bool = false) -> [Effect] {
         guard let main = mainDisplay, !observation.displays.isEmpty else { return [] }
-        let visible = main.visibleFrame
         var restores: [Effect] = []
         for app in observation.apps {
             guard case .answered(let candidates) = app.answer else { continue }
@@ -209,11 +223,7 @@ extension WorkspaceState {
                     eligibility.isManaged(candidate, of: app, at: observation.time)
                 else { continue }
                 var rescued = candidate
-                rescued.frame = main.keptBelowBar(
-                    Frame(
-                        x: visible.x + (visible.width - candidate.frame.width) / 2,
-                        y: visible.y + (visible.height - candidate.frame.height) / 2,
-                        width: candidate.frame.width, height: candidate.frame.height))
+                rescued.frame = Self.rescueFrame(of: candidate.frame, on: main)
                 guard let key = joinWorkspace(shownOn: main, rescued, of: app), let window = windows[key] else {
                     continue
                 }
@@ -223,6 +233,17 @@ extension WorkspaceState {
             }
         }
         return restores
+    }
+
+    /// Where `rescue` puts a window of `size`'s width and height: centred on
+    /// `main`'s visible frame, shortened to fit below the bar when taller
+    /// (`Display.keptBelowBar`).
+    static func rescueFrame(of size: Frame, on main: Display) -> Frame {
+        let visible = main.visibleFrame
+        return main.keptBelowBar(
+            Frame(
+                x: visible.x + (visible.width - size.width) / 2, y: visible.y + (visible.height - size.height) / 2,
+                width: size.width, height: size.height))
     }
 
     /// Whether a window of `frame` lies on none of `displays`: it overlaps

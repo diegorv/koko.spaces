@@ -783,7 +783,7 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 **Expected:** as built, from [An app that relaunches while koko runs fills its waiting places](spec/windows-come-and-go.md#an-app-that-relaunches-while-koko-runs-fills-its-waiting-places) and [After the Mac restarts](spec/persistence-and-recovery.md#after-the-mac-restarts):
 
 - In steps 1 and 2 each Chrome window goes back to its workspace: the zoned one in its zone, the workspace 3 one parked, the workspace 5 one on the built-in display. No display switches and nothing is focused by koko. One HUD line names them, for example `Chrome → Workspace 1, Chrome → Workspace 3 (hidden), Chrome → Workspace 5`. The `diff` is empty.
-- In step 3 each app's window is parked back in its hidden workspace, and the `diff` is empty.
+- In step 3 each app's window is parked back in its hidden workspace, and the `diff` is empty. Terminal reopens its window at its park point (it restores its exact frame): it is parked back in its workspace, not centred on the main display.
 - In step 4 the ⌘N window opens where it opens, or follows Chrome's app rule: it fills no place.
 - In steps 5 and 6 the `diff` is empty in both orders: the fills happen at koko's launch in step 5, and as Chrome's windows arrive in step 6.
 - Chrome's profile picker (1024 × 822) may take a place before the window that needs it comes back; then that window follows Chrome's rule or joins where it opened. Note it (apps-come-back Give-back).

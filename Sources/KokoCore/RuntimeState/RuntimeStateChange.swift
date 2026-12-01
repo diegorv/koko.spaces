@@ -13,8 +13,8 @@ extension WorkspaceState {
     /// the file holds is compared: the drag state, the eligibility
     /// decisions, the focused window, the focused display, the bare-desktop
     /// click, the accordion padding, the waiting place settings, the place
-    /// clock (each place's end of validity and close time) and the restore
-    /// bursts are part of `==`, never of the file.
+    /// clock (each place's end of validity and close time), the restore
+    /// bursts and the first sightings are part of `==`, never of the file.
     package func runtimeStateChange(to next: WorkspaceState) -> RuntimeStateChange {
         let before = persistedPart
         let after = next.persistedPart
@@ -34,6 +34,7 @@ extension WorkspaceState {
         state.waitingPlaceSettings = WaitingPlaceSettings()
         state.placeClock = PlaceClock()
         state.restoreBursts = RestoreBursts()
+        state.firstSightings = [:]
         return state
     }
 

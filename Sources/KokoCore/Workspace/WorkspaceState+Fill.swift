@@ -2,7 +2,8 @@ extension WorkspaceState {
     /// A window that filled a waiting place, as the match took its pair.
     struct Fill {
         /// The window's index among the observation's newcomers; nil for a
-        /// window the extended give-back moved (`moveIntoReturnedPlaces`).
+        /// stray and for a window the extended give-back moved
+        /// (`moveIntoReturnedPlaces`).
         let newcomer: Int?
         /// The window's new key.
         let window: WindowKey
@@ -82,40 +83,60 @@ extension WorkspaceState {
     }
 
     /// The fill (`.scratch/apps-come-back/spec.md`, "The fill gate", "The
-    /// match", "Where a filled window goes"): `newcomers` fill the waiting
-    /// places of their apps. Nothing fills outside the normal view or while
-    /// the name prompt is open. A newcomer is a candidate when its app has a
-    /// bundle id, it is not left alone and its process's restore burst is
-    /// open at the observation's time (`isRestoreBurstOpen`); a place,
-    /// when it is waiting, not provisional, and still valid at the
-    /// observation's time. A pair is a candidate and a place of its
-    /// app whose process differs from the window's (`isOtherProcess`).
+    /// match", "Where a filled window goes"): `newcomers` and `strays`, the
+    /// windows `rescue` would move, fill the waiting places of their apps in
+    /// one match. Nothing fills outside the normal view or while the name
+    /// prompt is open. A window is a candidate when its app has a bundle id,
+    /// it is not left alone, it was not first seen with the left mouse
+    /// button down (`firstSightings`: a torn-off tab) and its process's
+    /// restore burst is open at the observation's time
+    /// (`isRestoreBurstOpen`); a place, when it is waiting, not provisional,
+    /// and still valid at the observation's time. A pair is a candidate and
+    /// a place of its app whose process differs from the window's
+    /// (`isOtherProcess`).
     ///
     /// Pairs are taken greedily, best first, ordered by these keys in turn
     /// (`MatchKey`): the window's frame within
     /// `WaitingPlaceSettings.frameTolerance` of the place's last shown frame
     /// (each of x, y, width and height), its width and height within it, a
     /// non-empty title equal to the place's, the lower member id, then
-    /// observation order. A pair whose window or place is
-    /// taken is skipped. In the order taken, each window joins the place's
-    /// workspace on the display it opened on, with the place's member id and
-    /// a new window key (`joinWorkspace(at:on:_:of:reusing:)`), gets back
-    /// the placements the workspace remembers for it (`Workspace.recall`),
-    /// and the place goes (`removePlace`) once a copy of it is kept for a
-    /// give-back (`keepFilledPlace`). Nothing moves here: the caller places
-    /// the filled windows. Returns the fills in the order taken.
-    mutating func fillPlaces(from newcomers: [Newcomer], of observation: Observation) -> [Fill] {
-        guard desk.view == .normal, namePrompt == nil else { return [] }
+    /// observation order. A stray is matched by the frame it was seen at. A
+    /// pair whose window or place is taken is skipped. In the order taken,
+    /// each window joins the place's workspace with the place's member id and
+    /// a new window key (`joinWorkspace(at:on:_:of:reusing:)`): a newcomer on
+    /// the display it opened on, a stray at its placement's frame and display
+    /// (`strayPlacement`). It gets back the placements the workspace
+    /// remembers for it (`Workspace.recall`), and the place goes
+    /// (`removePlace`) once a copy of it is kept for a give-back
+    /// (`keepFilledPlace`). Nothing moves here: the caller places the filled
+    /// windows. Returns the fills in the order taken.
+    mutating func fillPlaces(
+        from newcomers: [Newcomer], strays: [(app: ObservedApp, candidate: WindowCandidate)] = [],
+        of observation: Observation
+    ) -> [Fill] {
+        guard desk.view == .normal, namePrompt == nil, let main = mainDisplay else { return [] }
         let tolerance = waitingPlaceSettings.frameTolerance
         let places = waitingPlaces.filter { place in
             guard !place.isProvisional, let end = placeClock.validUntil[place.member] else { return false }
             return end > observation.time
         }
-        var pairs: [(key: MatchKey, newcomer: Int, place: WaitingPlace)] = []
-        for (index, newcomer) in newcomers.enumerated() {
-            let app = newcomer.app
-            let candidate = newcomer.candidate
-            guard !app.bundleID.rawValue.isEmpty, !candidate.isLeftAlone,
+        // The newcomers, then the strays, which have no display yet.
+        let candidates =
+            newcomers.map { (app: $0.app, candidate: $0.candidate, display: Optional($0.display)) }
+            + strays.map { (app: $0.app, candidate: $0.candidate, display: Display?.none) }
+        var order: [RestoreBursts.Sighting: Int] = [:]
+        for app in observation.apps {
+            guard case .answered(let windows) = app.answer else { continue }
+            for window in windows {
+                order[RestoreBursts.Sighting(pid: app.pid, windowID: window.windowID)] = order.count
+            }
+        }
+        var pairs: [(key: MatchKey, order: Int, window: Int, place: WaitingPlace)] = []
+        for (index, entry) in candidates.enumerated() {
+            let app = entry.app
+            let candidate = entry.candidate
+            let sighting = RestoreBursts.Sighting(pid: app.pid, windowID: candidate.windowID)
+            guard !app.bundleID.rawValue.isEmpty, !candidate.isLeftAlone, firstSightings[sighting] != true,
                 isRestoreBurstOpen(
                     RestoreBursts.Key(pid: app.pid, processStart: app.processStart), at: observation.time)
             else { continue }
@@ -123,30 +144,65 @@ extension WorkspaceState {
             where place.bundleID == app.bundleID
                 && Self.isOtherProcess(pid: app.pid, processStart: app.processStart, than: place)
             {
-                pairs.append((MatchKey(candidate, place, tolerance: tolerance), index, place))
+                pairs.append((MatchKey(candidate, place, tolerance: tolerance), order[sighting] ?? index, index, place))
             }
         }
-        pairs.sort { ($0.key, $0.newcomer) < ($1.key, $1.newcomer) }
+        pairs.sort { ($0.key, $0.order) < ($1.key, $1.order) }
 
         var takenWindows: Set<Int> = []
         var takenPlaces: Set<MemberID> = []
         var fills: [Fill] = []
-        for pair in pairs where !takenWindows.contains(pair.newcomer) && !takenPlaces.contains(pair.place.member) {
+        for pair in pairs where !takenWindows.contains(pair.window) && !takenPlaces.contains(pair.place.member) {
             guard let index = workspaces.firstIndex(where: { $0.id == pair.place.workspace }) else { continue }
-            takenWindows.insert(pair.newcomer)
+            takenWindows.insert(pair.window)
             takenPlaces.insert(pair.place.member)
-            let newcomer = newcomers[pair.newcomer]
-            let key = joinWorkspace(
-                at: index, on: newcomer.display, newcomer.candidate, of: newcomer.app, reusing: pair.place.member)
+            let entry = candidates[pair.window]
+            var candidate = entry.candidate
+            let display: Display
+            if let opened = entry.display {
+                display = opened
+            } else {
+                (candidate.frame, display) = strayPlacement(
+                    of: pair.place.member, inWorkspaceAt: index, size: candidate.frame, main: main)
+            }
+            let key = joinWorkspace(at: index, on: display, candidate, of: entry.app, reusing: pair.place.member)
             workspaces[index].recall(pair.place.member)
             keepFilledPlace(pair.place, by: key)
             removePlace(pair.place.member)
             fills.append(
                 Fill(
-                    newcomer: pair.newcomer, window: key, workspace: pair.place.workspace,
-                    app: newcomer.app.name ?? newcomer.app.bundleID.rawValue))
+                    newcomer: entry.display == nil ? nil : pair.window, window: key, workspace: pair.place.workspace,
+                    app: entry.app.name ?? entry.app.bundleID.rawValue))
         }
         return fills
+    }
+
+    /// Where a stray filling `member`'s place in the workspace at `index`
+    /// joins, from the placement the workspace's active variant remembers
+    /// for it in the current configuration, read before `recall` empties
+    /// it: a free placement's frame on its display; a zone's frame
+    /// (`zoneFrame`) on the display it names when connected, else on `main`;
+    /// with no placement, or a zone the layout no longer has, the frame
+    /// `rescue` gives a window of `size` on `main` (`rescueFrame`). Its
+    /// observed frame, off every display, would break invariant 6.
+    private func strayPlacement(of member: MemberID, inWorkspaceAt index: Int, size: Frame, main: Display)
+        -> (frame: Frame, display: Display)
+    {
+        let workspace = workspaces[index]
+        let arrangement = workspace.arrangements[currentConfiguration]
+        switch arrangement?.remembered[member] {
+        case .free(let frame, let id)?:
+            return (frame, displays.first { $0.id == id } ?? main)
+        case .zone(let id, let displayID)?:
+            guard let zone = arrangement?.zoneLayout?.zones.first(where: { $0.id == id }) else { break }
+            let display = displays.first { $0.id == displayID } ?? main
+            // The key the join mints, not yet in any accordion stack: the plain zone frame.
+            let next = WindowKey(rawValue: nextIDs.nextWindowKey)
+            return (zoneFrame(of: next, in: zone, of: workspace, on: display), display)
+        case nil:
+            break
+        }
+        return (Self.rescueFrame(of: size, on: main), main)
     }
 
     /// Keeps `place`, as it was before `window` filled it, with its end of
