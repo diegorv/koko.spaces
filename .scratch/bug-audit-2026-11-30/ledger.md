@@ -42,7 +42,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 05 | [05 Two different monitor combinations can overwrite the same saved arrangement](issues/05-display-combination-collision.md) | none | todo | | |
 | 06 | [Keep the current workspace when a saved variant is missing](issues/06-missing-variant-apply.md) | none | todo | | |
 | 07 | [07. Give windows admitted together their final accordion frames](issues/07-accordion-batched-newcomers.md) | none | todo | | |
-| 08 | [08. Escape cancels a variant name prompt while the workspace stays in build mode](issues/08-variant-prompt-escape.md) | none | in-progress | | |
+| 08 | [08. Escape cancels a variant name prompt while the workspace stays in build mode](issues/08-variant-prompt-escape.md) | none | done | issue/08-variant-prompt-escape (4a54ca73) | 2026-11-30 |
 | 09 | [09. Cancel a provisional workspace when a new monitor has taken its return workspace](issues/09-cancel-workspace-hotplug.md) | none | todo | | |
 | 10 | [10. Include the four desk checks in the production scenario report](issues/10-unwired-desk-oracles.md) | none | todo | | |
 | 11 | [Refuse a harness backup that cannot restore a canonical Koko file](issues/11-backup-settings-symlink.md) | none | todo | | |
@@ -54,3 +54,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-11-30 23:00 — 02 — start — launched by /relay-lite:run — be51b1d8
 - 2026-11-30 23:08 — 02 — deliver — no findings to fix Reviews: round 1: APPROVED (.scratch/bug-audit-2026-11-30/work/02/review.md, by claude) review-ticks: no **Status:** line in .scratch/bug-audit-2026-11-30/issues/02-startup-active-profile.md sync clean, merge merged — a1281ea8
 - 2026-11-30 23:10 — 08 — start — launched by /relay-lite:run — b906a40c
+- 2026-11-30 23:21 — 08 — deliver — shipped without a re-review: docs/spec/build-mode-and-templates.md, docs/spec/menu-bar-and-login.md, docs/spec/send-and-hotkeys.md, docs/spec/workspaces.md. Review round 1 (claude): APPROVED, with 1 minor finding and 1 nit. Both are fixed in d4ccac08, which changes docs only. - Finding 1 (minor), f… — 4a54ca73
