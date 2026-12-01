@@ -8,7 +8,7 @@ koko.spaces ships as a signed, notarized nightly `.dmg` on GitHub Releases, ofte
 
 ## Solution
 
-koko.spaces checks GitHub for a newer build once a day, using Sparkle 2, the usual update framework for macOS apps outside the App Store. When a newer build exists, Sparkle's standard window shows the version and its commit list, with Skip, Remind Later and Install and Relaunch. Install downloads the same `.dmg` the release page offers, checks its EdDSA signature and its Developer ID signature, quits koko the normal way (arrangement saved, parked windows restored), replaces the app in `/Applications` and opens the new one. The Accessibility grant survives because the signature identity does not change.
+koko.spaces checks GitHub for a newer build once a day, using Sparkle 2, the usual update framework for macOS apps outside the App Store. When a newer build exists, Sparkle's standard window shows the version and its commit list, with Skip, Remind Later and Install and Relaunch. Install downloads the same `.dmg` the release page offers, checks its EdDSA signature and its Developer ID signature, quits koko the normal way (the command socket stops, parked windows are restored), replaces the app in `/Applications` and opens the new one. The Accessibility grant survives because the signature identity does not change.
 
 The status menu gains **Check for Updates…** for checking on demand. The Settings window's General page gains a **Nightly updates** toggle. It is on by default, which offers every nightly. Turned off, koko is offered only builds published by release.yml.
 
@@ -29,15 +29,15 @@ Both workflows feed one appcast, `appcast.xml`, kept as the only asset of a perm
 11. As the owner, I want a **Check for Updates…** item in the status menu, so that I can fetch a fix right after its nightly is published.
 12. As the owner, I want Check for Updates… to bring its window to the front even though koko has no Dock icon, so that the result does not open behind other windows.
 13. As the owner, I want Check for Updates… to say plainly when I am already up to date, so that I know the check ran.
-14. As the owner, I want a scheduled update alert never to steal focus from the window I am typing in, so that a background check does not break my flow.
+14. As the owner, I want a scheduled update alert found while I work to open behind my windows, so that a background check does not break my flow. (Sparkle may bring it to the front right after koko launches, at login for example.)
 15. As the owner, I want a **Nightly updates** toggle in the Settings window's General page, so that I can choose between every nightly and only tagged releases.
 16. As the owner, I want Nightly updates on by default, so that updates work today, while nightlies are the only builds published.
-17. As the owner, I want turning Nightly updates off to keep my current build until a tagged release with a higher version exists, so that I am never offered a downgrade.
+17. As the owner, I want turning Nightly updates off to keep my current build until a tagged release with a higher version exists, so that I am never offered a downgrade. A nightly that automatic install already downloaded before I turned it off may still install at the next quit.
 18. As the owner, I want the Nightly updates setting stored in settings.json like my other settings, so that it survives relaunches and updates.
 19. As the owner, I want a settings.json without the new key to read as Nightly updates on, so that existing installs keep getting updates.
-20. As the owner, I want the update to quit koko through its normal quit path, so that my arrangement is saved and parked windows come back before the app is replaced.
+20. As the owner, I want the update to quit koko through its normal quit path, so that parked windows come back before the app is replaced.
 21. As the owner, I want the relaunched koko to start normally and not be blocked by the single-instance check, so that I am never left with no koko after an update.
-22. As the owner, I want the Accessibility grant to survive an update, so that I do not have to re-grant it after every nightly.
+22. As the owner, I want the Accessibility grant to survive an update between Developer ID builds, so that I do not have to re-grant it after every nightly. A local build signed with Apple Development that updates to a nightly changes certificate: Sparkle allows it because the EdDSA signature is valid, and macOS asks for the grant again once.
 23. As the owner, I want the `koko` command-line tool and the koko skill links to keep working after an update, so that scripts and Claude Code still find them.
 24. As the owner, I want an update to be refused if the `.dmg` was not signed with the project's EdDSA key, so that a tampered download is never installed.
 25. As the owner, I want the feed itself to be signed, so that someone who can overwrite the appcast asset cannot show fake notes or point me at another download.
@@ -50,13 +50,13 @@ Both workflows feed one appcast, `appcast.xml`, kept as the only asset of a perm
 32. As a maintainer, I want every tagged release to add itself to the appcast on the default channel, so that users with Nightly updates off are offered it.
 33. As a maintainer, I want the appcast to stay at one fixed URL, so that the URL built into every installed app never has to change.
 34. As a maintainer, I want the `appcast` release never to become Latest, so that the README badge and `releases/latest` keep pointing at the newest build.
-35. As a maintainer, I want nightly and release publishing to never write the appcast at the same time, so that one does not overwrite the other's item.
+35. As a maintainer, I want nightly and release publishing to never write the appcast at the same time, and a publish that GitHub cancels while it waits to be picked up by the next one, so that no published build goes missing from the feed.
 36. As a maintainer, I want a rerun of an already published nightly or release to leave the appcast unchanged, so that reruns are safe.
-37. As a maintainer, I want nightlies that finish out of push order to still leave the feed ordered by version, so that Sparkle is always offered the highest build.
+37. As a maintainer, I want nightlies that finish out of push order to still leave the newest items per channel in the feed, so that pruning never drops the highest build.
 38. As a maintainer, I want the appcast to keep only the most recent items per channel, so that the feed stays small however many nightlies ship.
 39. As a maintainer, I want the first publish to create the `appcast` release when it does not exist, so that no manual setup is needed beyond the key.
 40. As a maintainer, I want the EdDSA private key to live only in a GitHub secret and only in the job that signs the feed, so that it never shares a job with the Apple signing secrets.
-41. As a maintainer, I want CI to verify the feed's signature and the `.dmg` signature before uploading, so that a broken feed is never published.
+41. As a maintainer, I want CI to verify the feed's and each `.dmg`'s signature against the public key the app ships, before uploading, so that a broken feed or a wrong secret is never published.
 42. As a maintainer, I want CI to fail loudly if the appcast step fails, so that I notice when users stop getting updates.
 43. As a maintainer, I want CFBundleVersion to carry the same computed version as CFBundleShortVersionString, so that Sparkle compares builds correctly.
 44. As a maintainer, I want Sparkle pinned to an exact stable version, so that a beta or a surprise upgrade never reaches the updater.
@@ -77,11 +77,11 @@ Both workflows feed one appcast, `appcast.xml`, kept as the only asset of a perm
 - Dependabot gains the Swift ecosystem. The comments in dependabot.yml, security.yml and privacy.yml, and the README's "no dependencies" and "no network calls" lines, are updated to name Sparkle and its daily feed request.
 
 **ADR**
-- A new ADR records Sparkle as the first third-party dependency. It overrides SW-8 ("zero dependencies is the default") and the MVP 01 open question "No third-party dependencies" for this one case. It also records that Sparkle's helper processes (Autoupdate, Updater.app) run only during an install. _This contradicts the "one process" consequence of ADR-0001. It is worth it because the alternative, a hand-written updater that verifies signatures and swaps the bundle, is a security-critical second codebase._
+- A new ADR records Sparkle as the first third-party dependency. It amends the "zero dependencies is the default" rationale under SW-8 in the Swift rules and the MVP 01 open question "No third-party dependencies", for this one case. It also records that Sparkle's helper processes (Autoupdate, Updater.app) run only during an install. _This loosens the "one process" consequence of ADR-0001 further; the `koko` CLI is already a second executable. It is worth it because the alternative, a hand-written updater that verifies signatures and swaps the bundle, is a security-critical second codebase._
 
 **Bundle and signing**
 - The app bundle gets `Contents/Frameworks/Sparkle.framework`, copied with symlinks and permissions preserved. The KokoSpaces executable gets an rpath to `@executable_path/../Frameworks`. A plain `swift build` gives only `@loader_path`.
-- The framework's XPC services are removed: the app is not sandboxed and never enables them.
+- The framework's XPC services are removed, both the versioned `XPCServices` directory and the top-level `XPCServices` symlink, so no dangling link is left. The app is not sandboxed and never enables them.
 - CFBundleVersion is written with the same `major.minor.commit-count` value as CFBundleShortVersionString. Sparkle compares CFBundleVersion against `sparkle:version` component by component as numbers, so 0.2.1000 > 0.2.647.
 - Signing order, each with the hardened runtime and a secure timestamp in CI: Autoupdate, Updater.app, Sparkle.framework, the `koko` tool, the app. `--deep` is never used. install.sh signs the same nested code with its local identity.
 - Bundle Info.plist gains:
@@ -90,39 +90,46 @@ Both workflows feed one appcast, `appcast.xml`, kept as the only asset of a perm
   - `SUEnableAutomaticChecks` = YES
   - `SURequireSignedFeed` = YES
   - `SUVerifyUpdateBeforeExtraction` = YES
-- Left at Sparkle's defaults: `SUScheduledCheckInterval` (one day), `SUAutomaticallyUpdate` (NO), `SUAllowsAutomaticUpdates` (the option is offered), `SUEnableSystemProfiling` (NO).
+- Left at Sparkle's defaults: `SUScheduledCheckInterval` (one day), `SUAutomaticallyUpdate` (NO), `SUAllowsAutomaticUpdates` (the option is offered), `SUEnableSystemProfiling` (NO), `SUSignedFeedFailureExpirationInterval` (20 days). The last one means that after 20 days of feed signature failures Sparkle offers updates anyway, without notes or links: the failsafe for a lost key.
 - The feed URL lives only in Info.plist, never in a Swift string, so the privacy scan of Sources stays meaningful.
 
 **App**
 - The composition root creates one long-lived Sparkle standard updater controller, started at launch, with an updater delegate and a user-driver delegate owned by the app target.
 - The updater delegate's allowed channels are `["nightly"]` when Nightly updates is on and empty when it is off. Sparkle asks on every check, so a toggle takes effect at the next check without a relaunch.
-- The user-driver delegate declares support for gentle scheduled update reminders, which a dockless app needs to avoid Sparkle's warning. It leaves showing the alert to Sparkle's standard window; there is no custom reminder UI. Under Swift 6 the conformance may need a nonisolated or `@preconcurrency` declaration, because that protocol carries no actor annotation in 2.10.1.
+- The user-driver delegate declares support for gentle scheduled update reminders, which a dockless app needs to avoid Sparkle's warning. It leaves showing the alert to Sparkle's standard window; there is no custom reminder UI. The updater delegate protocol is main-actor already. The user-driver delegate protocol carries no actor annotation, so under Swift 6 its conformance may need a nonisolated or `@preconcurrency` declaration. Check this against the 2.10.1 headers: this spec read 2.11-beta code.
 - Check for Updates… activates the app before asking the updater to check. Sparkle 2.10.1 does not activate a dockless app for a check started from the menu bar; 2.11 does.
 - Status menu model: a new item, **Check for Updates…**, whose action the app handles itself, like Settings and Quit. Its place is directly after Settings… and before the Debug submenu and Quit. It is always enabled; a second click while a check is open brings Sparkle's window forward.
 - Settings: a new boolean, Nightly updates, defaulting to on. It is a flat settings.json key; a missing key reads as on (SW-35). It has a settings field and an Engine setter that writes only that field. The Settings window model's General page shows it as a toggle titled "Nightly updates", with a one-line note saying that off means only tagged releases.
-- Quit: no change. Sparkle's installer sends the normal quit Apple Event. `applicationShouldTerminate` already answers `terminateLater`, saves, restores parked windows and replies within the 3 s termination timeout, never cancelling. The installer waits for the process to exit before it replaces and relaunches the app, so the new copy should not meet the single-instance check. The hand check confirms this.
-- The Settings window footer keeps showing the version and commit. The AppVersion fallback that used CFBundleVersion "1" is updated so the footer stays readable now that CFBundleVersion repeats the version, and its spec line in `menu-bar-and-login.md` is updated.
+- Quit: no change. Sparkle's installer sends the normal quit Apple Event. `applicationShouldTerminate` already stops the command socket, answers `terminateLater`, lets the Engine restore parked windows and write its state, and replies within the 3 s termination timeout, never cancelling. The installer waits for the process to exit before it replaces and relaunches the app, so the new copy should not meet the single-instance check. The hand check confirms this.
+- The Settings window footer needs no code change. It shows the version and commit whenever `KokoGitCommit` is present, and bundle.sh always writes it. The build fallback only appears in builds with no commit. Only the AppVersion doc comment and the menu-bar-and-login spec line that give "1" as the example CFBundleVersion are updated.
 
 **Appcast and CI**
 - A permanent release tagged `appcast` holds one asset, `appcast.xml`. It is a pre-release created with Latest off, so it never takes `releases/latest`. It is created on first use when missing.
-- One reusable workflow publishes to the appcast. nightly.yml calls it after its release is published, with channel `nightly`; release.yml calls it with the default channel. It runs under a single concurrency group shared by both callers, never cancelled. It is the only job that sees the EdDSA secret, `SPARKLE_ED_PRIVATE_KEY`, read from stdin by `sign_update --ed-key-file -`. It runs on the macOS runner, because Sparkle's tools are macOS binaries, and it takes them from the pinned Sparkle release archive, checked against a pinned SHA-256.
-- Inputs from the caller: the release tag, version, channel, and the commit list for the notes. Steps:
-  1. Download the `.dmg` and `checksums-sha256.txt` from that release and check the hash.
-  2. Run `sign_update` on the `.dmg` to get `sparkle:edSignature` and `length`.
-  3. Download the current `appcast.xml`, or start an empty feed.
-  4. If an item with this version and channel already exists, stop: a rerun changes nothing.
-  5. Otherwise add an item with:
-     - `sparkle:version` and `sparkle:shortVersionString` (both the version)
-     - `sparkle:channel`, for nightlies only
-     - `sparkle:minimumSystemVersion` 26.0.0
-     - `pubDate`
-     - a `link` to the release page
-     - `<description sparkle:format="markdown">` holding the commit list only. The install and checksum sections of the release body are left out.
-     - an enclosure with the release's `.dmg` download URL, length, `application/octet-stream` type and EdDSA signature
-  6. Order items by version, highest first, and keep at most 10 per channel.
-  7. Sign the feed with `sign_update`, then verify it with `sign_update --verify` and check that the XML is well-formed.
-  8. Upload it to the `appcast` release with `--clobber`.
-- Any failure fails the calling workflow. Nightly and release publishing stay as they are: the `.dmg` and the release are already out when the appcast step runs.
+- One reusable workflow, **appcast sync**, reconciles the feed with the releases. It takes no inputs and does not care which build triggered it. nightly.yml calls it after its release is published, and so does release.yml; it can also be run by hand (workflow_dispatch).
+- Concurrency: it runs under one group shared by every caller, never cancelling a running sync. GitHub keeps only the newest pending run in a group (nightly.yml already relies on this), so a pending sync can be dropped. That is harmless by design: the next sync adds every release the feed lacks.
+- Secrets: it is the only job that sees the EdDSA secret, `SPARKLE_ED_PRIVATE_KEY`, read from stdin by `sign_update --ed-key-file -`. The Apple secrets are never in this job. The calling jobs forward the secret explicitly and grant `contents: write`.
+- Runner and tools: it runs on the macOS runner, because Sparkle's tools are macOS binaries. It takes them from the pinned Sparkle release archive, checked against a pinned SHA-256.
+- Steps:
+  1. List the releases. The wanted set is the 10 newest `nightly-*` releases (channel `nightly`) and the 10 newest `X.Y.Z` releases (default channel), by version.
+  2. Download the current `appcast.xml`, or start an empty feed when the `appcast` release does not exist yet.
+  3. For each wanted release with no item for its version and channel:
+     1. Download its `.dmg` and `checksums-sha256.txt` and check the hash.
+     2. Run `sign_update` on the `.dmg` to get `sparkle:edSignature` and `length`.
+     3. Add an item with:
+        - `sparkle:version` and `sparkle:shortVersionString` (both the version, from the tag)
+        - `sparkle:channel`, for nightlies only
+        - `sparkle:minimumSystemVersion` 26.0.0
+        - `pubDate` (the release's publish date)
+        - a `link` to the release page
+        - `<description sparkle:format="markdown">` holding only the "What's Changed" commit list from the release body (`gh release view`); the install and checksum sections are left out
+        - an enclosure with the release's `.dmg` download URL, length, `application/octet-stream` type and EdDSA signature
+  4. Drop items not in the wanted set. Order the rest by version, highest first; when a release and a nightly share a version, the release item comes first.
+  5. If nothing changed, stop without uploading: a rerun is a no-op.
+  6. Sign the feed with `sign_update` and check that the XML is well-formed.
+  7. Verify the feed signature and every `.dmg` signature against the `SUPublicEDKey` the app ships, read from the Bundle Info.plist, not against the private key. `sign_update --verify` derives the public key from the private key it is given, so it alone would pass with a wrong secret. A plain Ed25519 verify with that public key, such as with openssl, is enough.
+  8. Upload the feed to the `appcast` release with `--clobber`.
+- Any failure fails the calling workflow. Nightly and release publishing stay as they are: the `.dmg` and the release are already out when the sync runs.
+- **Same version on both channels.** release.yml requires the tag to equal `major.minor.commit-count`, so a release and the nightly of the same commit share a version. Sparkle offers the highest version and, between equals, the first item in feed order (hence the release-first tie order). A user already on that nightly is not offered the release; it is the same build. Skip This Version skips both. This is accepted as is.
 - The appcast logic is inline bash in that workflow (owner decision on 2026-12-01). It is checked by actionlint/shellcheck and by the steps above, with no unit test.
 - release.yml's secrets list gains `SPARKLE_ED_PRIVATE_KEY`. main.yml's app paths filter includes the new workflow, so changing it runs a nightly.
 - `THIRD_PARTY_NOTICES.md` gains a section for Sparkle as a redistributed binary with its license text, extending the file beyond copied code.
@@ -141,10 +148,11 @@ Both workflows feed one appcast, `appcast.xml`, kept as the only asset of a perm
 - **Bundle, signing and appcast:** no unit tests (shell and CI). The checks are:
   - shellcheck and actionlint;
   - `codesign --verify --strict`, notarization and `spctl` on the built app, which already run in build-signed-app;
-  - the feed's `sign_update --verify` and XML well-formedness before upload;
+  - the feed and `.dmg` signatures verified against the shipped `SUPublicEDKey`, and XML well-formedness, before upload;
+  - a second appcast sync run with no new release, which must upload nothing;
   - one real nightly whose `appcast.xml` is downloaded and inspected.
 - **Hand check:** a new entry in `docs/manual-checks.md`, following the existing format, with the Accessibility grant check as its model:
-  1. Install an older nightly.
+  1. Install an older nightly. It must be a Developer ID build: a local Apple Development build re-asks for Accessibility once, by design.
   2. Run Check for Updates….
   3. Install and Relaunch.
   4. Confirm: one koko running, the new version in the footer, the Accessibility grant intact, the arrangement and parked windows restored, `koko` CLI commands working, and Nightly updates off hiding nightly-only versions.
@@ -164,7 +172,7 @@ Both workflows feed one appcast, `appcast.xml`, kept as the only asset of a perm
 
 ## Further Notes
 
-- **Owner steps before the first agent build (ready-for-human):**
+- **Owner steps before the first agent build (ready-for-human):** these become their own ready-for-human Issue, numbered first, and every Issue that builds or publishes is blocked by it.
   1. Run Sparkle's `generate_keys` on the owner's Mac. The private key stays in the login keychain.
   2. Export it with `-x` into the `SPARKLE_ED_PRIVATE_KEY` repo secret.
   3. Put the printed public key in the Bundle Info.plist as `SUPublicEDKey`.
@@ -178,7 +186,8 @@ Both workflows feed one appcast, `appcast.xml`, kept as the only asset of a perm
   - whether GitHub's redirect from the release download URL to its object storage is followed for the feed and the enclosure. Sparkle uses a default URL session with no redirect delegate, so it should be.
 
   The first nightly confirms all four.
+- **Not checked by the review:** whether gitleaks flags `SUPublicEDKey`, which is public and safe to commit, but may need an allowlist entry; and whether `gh release upload --clobber` leaves a short window where the feed returns 404. A failed check is retried the next day, so that window is harmless.
 - **Sources:**
-  - Sparkle repo at commit 86fd1c1 (2026-11-27);
+  - Sparkle repo at commit 86fd1c1 (2026-11-27). That commit is 2.11.0-beta.1 code, so the implementing agent re-checks every 2.10.1 API claim against the 2.10.1 tag;
   - Sparkle's documentation site repo (`sparkle-project.github.io`), pages documentation/index, publishing, customization, sandboxing and gentle-reminders;
   - Sparkle's GitHub releases list (2.10.1 Latest, 2.11.0-beta.1 pre-release).
