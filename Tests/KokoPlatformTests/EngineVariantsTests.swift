@@ -103,17 +103,22 @@ struct EngineVariantsTests {
         let record = Record()
         let variants = [1: [VariantDefinition(name: "stacked", zones: full)]]
 
-        let engine = await launchedEngine(settings: UserSettings(variants: variants), record: record, isBuilding: false)
+        let engine = await launchedEngine(
+            settings: UserSettings(variants: variants, pointerFollowsDisplay: false), record: record,
+            isBuilding: false)
 
-        // The settings' accordion padding and waiting place times go first, so
-        // the launch lays out and captures with them.
+        // The settings' accordion padding, waiting place times and
+        // pointerFollowsDisplay go first, so the launch lays out, captures
+        // and keeps them.
         #expect(record.events.first == .setAccordionPadding(AccordionPadding.defaultPoints))
         #expect(record.events.dropFirst().first == .setWaitingPlaceSettings(WaitingPlaceSettings()))
-        guard case .launched(_, _, _, let sent)? = record.events.dropFirst(2).first else {
+        #expect(record.events.dropFirst(2).first == .setPointerFollowsDisplay(false))
+        guard case .launched(_, _, _, let sent)? = record.events.dropFirst(3).first else {
             Issue.record("no launch")
             return
         }
         #expect(sent == variants)
+        #expect(!engine.state.pointerFollowsDisplay)
         #expect(engine.state.workspaces.first?.variants.map(\.name) == ["stacked"])
         // The entry matches the state the launch made, so nothing is written.
         #expect(record.fields == [])

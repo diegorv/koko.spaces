@@ -48,8 +48,9 @@ struct FocusedDisplaySwitchTests {
         var frames: [UInt32: Frame]
         var minimized: Set<UInt32> = []
 
-        init() {
+        init(pointerFollowsDisplay: Bool = true) {
             frames = Dictionary(uniqueKeysWithValues: FocusedDisplaySwitchTests.launchFrames.map { ($0, $1) })
+            if !pointerFollowsDisplay { _ = state.handle(.setPointerFollowsDisplay(false)) }
             _ = state.handle(
                 .launched(persisted: nil, observation: observation(), bootSession: Fixtures.bootSession))
         }
@@ -63,7 +64,7 @@ struct FocusedDisplaySwitchTests {
                 case .park(_, let binding, let position):
                     frames[binding.windowID]?.x = position.x
                     frames[binding.windowID]?.y = position.y
-                case .focus, .activateKoko, .announce: break
+                case .focus, .activateKoko, .movePointer, .announce: break
                 }
             }
             return effects
@@ -92,8 +93,8 @@ struct FocusedDisplaySwitchTests {
     /// window 13 and Notes' window 21; the hidden Workspace 3 with Terminal's
     /// window 12 and Mail's window 31 (its most recently focused member),
     /// parked at the MacBook's corner. No display is focused.
-    private func desk() -> SimulatedDesk {
-        var desk = SimulatedDesk()
+    private func desk(pointerFollowsDisplay: Bool = true) -> SimulatedDesk {
+        var desk = SimulatedDesk(pointerFollowsDisplay: pointerFollowsDisplay)
         desk.handle(.newWorkspace)
         desk.handle(.rename(workspace3, to: "Mail"))
         desk.handle(.switchTo(workspace1))
@@ -145,10 +146,14 @@ struct FocusedDisplaySwitchTests {
         Self.launchFrames.first { $0.windowID == windowID }!.frame
     }
 
+    private static func isPointerMove(_ effect: Effect) -> Bool {
+        if case .movePointer = effect { true } else { false }
+    }
+
     private func names(_ effect: Effect, _ binding: LiveBinding) -> Bool {
         switch effect {
         case .restore(_, let other, _), .park(_, let other, _), .focus(_, let other): other == binding
-        case .activateKoko, .announce: false
+        case .activateKoko, .movePointer, .announce: false
         }
     }
 
@@ -189,7 +194,7 @@ struct FocusedDisplaySwitchTests {
 
     @Test(arguments: [true, false])
     func
-        `a switch to the workspace the other display shows only focuses that display's front window and moves the focus there`(
+        `a switch to the workspace the other display shows only focuses that display's front window and moves the focus and the pointer there`(
             fromTheExternal: Bool
         )
     {
@@ -204,10 +209,16 @@ struct FocusedDisplaySwitchTests {
 
         expectInvariantsHold(desk.state)
         #expect(
-            effects == [
-                fromTheExternal
-                    ? .focus(window: key(11), binding: terminal11) : .focus(window: key(21), binding: notes21)
-            ])
+            effects
+                == (fromTheExternal
+                    ? [
+                        .focus(window: key(11), binding: terminal11),
+                        .movePointer(to: frame(of: 11).center, display: macBookDisplay.frame),
+                    ]
+                    : [
+                        .focus(window: key(21), binding: notes21),
+                        .movePointer(to: frame(of: 21).center, display: externalDisplay.frame),
+                    ]))
         #expect(desk.state.focusedDisplay == (fromTheExternal ? macBook : external))
         #expect(desk.state.desk == before.desk)
         #expect(desk.state.windows == before.windows)
@@ -228,11 +239,107 @@ struct FocusedDisplaySwitchTests {
         #expect(reassert.last == .announce("Show all ended"))
         #expect(
             effects == reassert.dropLast() + [
-                .focus(window: key(11), binding: terminal11), .announce("Show all ended"),
+                .focus(window: key(11), binding: terminal11),
+                .movePointer(to: frame(of: 11).center, display: macBookDisplay.frame),
+                .announce("Show all ended"),
             ])
         #expect(desk.state.desk == expected.desk)
         #expect(desk.state.desk.view == .normal)
         #expect(desk.state.focusedDisplay == macBook)
+    }
+
+    @Test
+    func
+        `a switch to the workspace the other display shows with no window there activates koko and moves the pointer to the centre of that display`()
+    {
+        var desk = desk()
+        focus(&desk, external)
+        for window: UInt32 in [13, 21] {
+            desk.handle(.activated(pid: window == 13 ? 501 : 502, focusedWindow: window))
+            desk.handle(.sendFrontWindow(toNumber: 3))
+        }
+        #expect(desk.state.workspaces.first { $0.id == workspace2 }?.members.isEmpty == true)
+        focus(&desk, macBook)
+
+        let effects = desk.handle(.switchToNumber(2, display: nil))
+
+        expectInvariantsHold(desk.state)
+        #expect(
+            effects == [
+                .activateKoko,
+                .movePointer(to: externalDisplay.visibleFrame.center, display: externalDisplay.frame),
+            ])
+        #expect(desk.state.focusedDisplay == external)
+    }
+
+    @Test(arguments: [2, 3])
+    func `a switch that keeps the focused display moves no pointer`(number: Int) {
+        var desk = desk()
+        focus(&desk, external)
+
+        let effects = desk.handle(.switchToNumber(number, display: nil))
+
+        expectInvariantsHold(desk.state)
+        #expect(desk.state.focusedDisplay == external)
+        #expect(!effects.contains(where: Self.isPointerMove))
+    }
+
+    /// A pointer move while the button holds a window would make the next
+    /// drag event read the other display, and the window would jump there.
+    @Test func `a switch to the workspace the other display shows during a drag moves no pointer`() {
+        var desk = desk()
+        focus(&desk, macBook)
+        let titleBar = CGPoint(x: 440, y: 70)
+        desk.handle(.pointer(.down(location: titleBar, window: Fixtures.listed(11, pid: 501, bounds: frame(of: 11)))))
+        #expect(desk.state.drag != .idle)
+
+        let effects = desk.handle(.switchToNumber(2, display: nil))
+
+        #expect(effects.contains { names($0, notes21) || names($0, terminal13) })
+        #expect(!effects.contains(where: Self.isPointerMove))
+    }
+
+    /// A window across two displays can have its centre off the display
+    /// that shows its workspace: the pointer must still land on that display.
+    @Test func `a focused window centred off its display sends the pointer to the nearest point of that display`() {
+        var desk = desk()
+        desk.handle(.activated(pid: 502, focusedWindow: 21))
+        let straddling = Frame(x: -142, y: -400, width: 960, height: 1000)
+        desk.state.windows[key(21)]?.visibility = .shown(frame: straddling)
+        focus(&desk, macBook)
+
+        let effects = desk.handle(.switchToNumber(2, display: nil))
+
+        guard case .movePointer(let point, let display)? = effects.last else {
+            Issue.record("no pointer move: \(effects)")
+            return
+        }
+        #expect(display == externalDisplay.frame)
+        #expect(externalDisplay.visibleFrame.rect.contains(point))
+        #expect(point.x == straddling.center.x)
+    }
+
+    @Test(arguments: [false, true])
+    func `with pointerFollowsDisplay off, sent before the launch or the relaunch, the same switch moves no pointer`(
+        relaunches: Bool
+    ) {
+        var desk = desk(pointerFollowsDisplay: relaunches)
+        if relaunches {
+            var state = WorkspaceState()
+            _ = state.handle(.setPointerFollowsDisplay(false))
+            _ = state.handle(
+                .launched(persisted: desk.state, observation: desk.observation(), bootSession: Fixtures.bootSession))
+            #expect(state.desk.shown == desk.state.desk.shown)
+            desk.state = state
+        }
+        focus(&desk, macBook)
+
+        let effects = desk.handle(.switchToNumber(2, display: nil))
+
+        expectInvariantsHold(desk.state)
+        #expect(desk.state.focusedDisplay == external)
+        #expect(effects.contains { names($0, notes21) || names($0, terminal13) })
+        #expect(!effects.contains(where: Self.isPointerMove))
     }
 
     @Test func `with the AW2724HF focused, show all again parks the hidden windows and focuses its front window`() {

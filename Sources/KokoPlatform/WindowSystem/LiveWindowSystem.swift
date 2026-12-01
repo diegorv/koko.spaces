@@ -101,6 +101,20 @@ package final class LiveWindowSystem: WindowSystem {
         NSApp.activate()
     }
 
+    /// A fresh event's location is in the global top-left space, as the
+    /// core's; `NSEvent.mouseLocation` is bottom-left.
+    package func pointerLocation() -> CGPoint? {
+        CGEvent(source: nil)?.location
+    }
+
+    /// After a warp macOS holds back the mouse's own moves for a moment;
+    /// re-associating the mouse with the pointer is the workaround GLFW and
+    /// SDL use against that stall.
+    package func warpPointer(to point: CGPoint) {
+        CGWarpMouseCursorPosition(point)
+        CGAssociateMouseAndMouseCursorPosition(1)
+    }
+
     /// Sends the window notifications of every app scanned from now on, and
     /// of those scanned already, to `handler`, on each app's worker thread.
     package func startWatching(_ handler: @escaping @Sendable (Int32, AccessibilityNotification) -> Void) {

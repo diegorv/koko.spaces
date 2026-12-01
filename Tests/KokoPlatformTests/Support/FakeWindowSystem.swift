@@ -172,6 +172,19 @@ final class FakeWindowSystem: WindowSystem {
         try? await carryOut(.activateKoko, on: nil) { _ in }
     }
 
+    /// Where `pointerLocation()` finds the mouse pointer; nil when it cannot be read.
+    var pointer: CGPoint?
+    /// Every pointer warp, in order. Kept apart from `calls`: a warp runs
+    /// on no lane, so its place among them follows no order.
+    private(set) var warps: [CGPoint] = []
+
+    func pointerLocation() -> CGPoint? { pointer }
+
+    func warpPointer(to point: CGPoint) {
+        warps.append(point)
+        pointer = point
+    }
+
     /// While true, each call is recorded, then waits until
     /// `releaseCalls()`.
     var holdsCalls = false

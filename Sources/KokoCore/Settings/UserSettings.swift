@@ -52,12 +52,17 @@ package struct UserSettings: Equatable, Sendable {
     /// start its restore burst, in seconds (`WaitingPlaceSettings`). No
     /// Settings window row either.
     package var restoreBurstStartSeconds: Double
+    /// Whether a switch to the workspace another display shows moves the
+    /// mouse pointer onto that display. No Settings window row: a hand edit
+    /// applies at the next launch (`setPointerFollowsDisplay`).
+    package var pointerFollowsDisplay: Bool
 
     /// The built-in settings by default: no border, a width of 3, no inset,
     /// an accordion padding of 30, no templates of your own, today's
-    /// hotkeys, no variants, no app rules, no profiles, and the waiting
+    /// hotkeys, no variants, no app rules, no profiles, the waiting
     /// place times, fill tolerance and restore burst times of
-    /// `WaitingPlaceSettings`.
+    /// `WaitingPlaceSettings`, and the pointer following a switch to
+    /// another display.
     package init(
         focusBorderColor: FocusBorderSettings.Color? = nil, focusBorderWidth: Double = FocusBorderSettings.defaultWidth,
         barTopInset: Double = 0, accordionPadding: Double = AccordionPadding.defaultPoints, templates: [Template] = [],
@@ -68,7 +73,8 @@ package struct UserSettings: Equatable, Sendable {
         fillFrameTolerance: Double = WaitingPlaceSettings.defaultFrameTolerance,
         restoreBurstSeconds: Double = WaitingPlaceSettings.defaultRestoreBurstSeconds,
         restoreBurstGapSeconds: Double = WaitingPlaceSettings.defaultRestoreBurstGapSeconds,
-        restoreBurstStartSeconds: Double = WaitingPlaceSettings.defaultRestoreBurstStartSeconds
+        restoreBurstStartSeconds: Double = WaitingPlaceSettings.defaultRestoreBurstStartSeconds,
+        pointerFollowsDisplay: Bool = true
     ) {
         self.focusBorderColor = focusBorderColor
         self.focusBorderWidth = focusBorderWidth
@@ -86,6 +92,7 @@ package struct UserSettings: Equatable, Sendable {
         self.restoreBurstSeconds = restoreBurstSeconds
         self.restoreBurstGapSeconds = restoreBurstGapSeconds
         self.restoreBurstStartSeconds = restoreBurstStartSeconds
+        self.pointerFollowsDisplay = pointerFollowsDisplay
     }
 
     /// The waiting place times, fill tolerance and restore burst times the core reads

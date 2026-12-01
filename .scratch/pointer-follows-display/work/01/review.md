@@ -1,0 +1,51 @@
+VERDICT: APPROVED
+
+Review of `git diff main...HEAD` (main at 1443c80d, HEAD 4b2058cd) in the worktree for Issue 01, the pointer follows a switch to another display.
+
+## Acceptance criteria
+
+- [met] Core test, written first and seen failing: a switch to the workspace the other display shows issues the focus, then a pointer move to the centre of the focused window; with no window shown there, to the centre of that display's visible frame. — `FocusedDisplaySwitchTests` "…moves the focus and the pointer there" (both directions, `.focus` then `.movePointer(to: frame(of:).center, display: …frame)`) and "…with no window there activates koko and moves the pointer to the centre of that display" (`.activateKoko`, then `externalDisplay.visibleFrame.center`). The tests came in the same commit as the code (06c46f2e), so the history can't show the red run. I checked that they can fail with a mutation: with `switchTo` returning no pointer move, 4 tests and 5 expectations fail (lines 211, 240, 267, 314). At HEAD the file passed: relaunch record `scripts/test-file.sh Tests/KokoCoreTests/FocusedDisplaySwitchTests.swift`.
+- [met] Core test: a switch that keeps the focused display issues no pointer move. — `FocusedDisplaySwitchTests` "a switch that keeps the focused display moves no pointer" (arguments 2 = the display's own workspace, re-assert; 3 = a hidden workspace). `MembersOnEveryDisplayTests` and the exhaustive pins in `AppRulesTests` cover the ruled-app path too.
+- [met] Core test: the effect order is restores, parks, focus, then the pointer move. — `FocusedDisplaySwitchTests` "with show all on, the same collision ends it with the re-assert of every display, then the focus there" expects `reassert.dropLast() + [.focus, .movePointer, .announce("Show all ended")]`. `OtherDisplayWorkspaceTests` "…ends the main display's mode…" expects `ownEffects + [.activateKoko, pointerMove] + hud`. The accordion pass (`WorkspaceState+Accordion.swift:135-139`) inserts its restores before the first non-restore, so it can't put a restore after the move.
+- [met] Platform test with fakes: the dispatch skips the move when the pointer is already on the target display. — `EngineEveryDisplayTests` "a switch to the workspace the other display shows moves the pointer there, unless it is there already" (both arrangements; the "already there" point is a corner of the whole frame, outside the visible frame, so the frame-versus-visible-frame choice is tested too). `FakeWindowSystem.warps` stays empty when the pointer is already there, and holds one warp to the window centre when it isn't. I ran it: passed.
+- [met] Core test: with `pointerFollowsDisplay` false, the same switch issues no pointer move. — `FocusedDisplaySwitchTests` "with pointerFollowsDisplay off, sent before the launch or the relaunch, the same switch moves no pointer". A mutation that drops `pointerFollowsDisplay = followsDisplay` from `relaunch` fails it (line 342), so the carry across a launch is pinned. `EngineVariantsTests` checks that the Engine sends `.setPointerFollowsDisplay(false)` before `.launched` and that the state keeps it.
+- [met] Settings codec test: a missing or non-Boolean `pointerFollowsDisplay` reads as `true`, `false` reads as given, and the key is always written. — `SettingsCodecTests` "a pointerFollowsDisplay that is missing or not a Boolean reads as true" (missing, `0`, `1`, `"false"`, `null`, `[false]`) and "pointerFollowsDisplay reads as given and is always written" (`false`/`true` round-trip; `UserSettings()` encodes `"pointerFollowsDisplay" : true`). I ran it: 53 tests passed.
+- [met] `docs/spec/switching-and-show-all.md` describes the pointer move in the section above. — `docs/spec/switching-and-show-all.md:76`, in "Switching to the workspace another display shows": where the pointer lands, the clamp, the "already there" rule, the drag rule, the switches that don't move it, and the setting, with Evidence at `:80`. One sentence in it is wrong (finding 1).
+
+## Findings
+
+1. **minor**, `docs/spec/switching-and-show-all.md:76` (and `Sources/KokoPlatform/Engine/EffectDispatcher.swift:229`). The spec says "The event log names the effect `movePointer`", and the Issue's sketch asks for that ("The event log names the effect"), but nothing does it. The event log (category `events`, and the `events-*.jsonl` file `koko log` reads; `KokoSpacesApp.swift:33`) only counts effects in its `effects N` field. The warp writes a `.debug` line in os_log category `effects`, which is neither kept on disk nor written to that file, and a move skipped because the pointer is already there logs nothing. When check 24 fails ("the pointer did not move"), the owner can't tell from `koko log` whether the core issued the move, the dispatcher skipped it, or the warp went to the wrong place. Fix: log the move and the skip in the Engine's `events` log at notice (for example `movePointer to <x>,<y>` and `movePointer skipped: already on <display key>`), add an `EventLogLineTests` case, and list the line under "Event log" in `docs/spec/persistence-and-recovery.md`. Otherwise, change the spec sentence to say what is actually logged.
+2. **nit**, `docs/spec/displays.md:337`. The summary still says a switch to the workspace the other display shows "moves the keyboard there and no window". The same summaries in `menu-bar-and-login.md` and `switching-and-show-all.md:277` now say "the focus and the mouse pointer". Fix: add "and the mouse pointer" here.
+3. **nit**, `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:5` and `Sources/KokoCore/Events/Effect.swift:6`. The doc comments edited here are no longer wrapped like their neighbours (Handle's line 5 is 130 columns). Fix: rewrap.
+
+No blocker or major finding. I found no scope creep: every changed source and doc file traces to the Issue (the setting, the effect, the warp, the launch send, the log text, check 24, and the spec lines that describe the switch).
+
+## Other checks
+
+- **Typecheck:** `swift build --build-tests && scripts/lint.sh` under the bounded runner (540 s): exit 0, with no warnings in the output.
+- **Test files cited from relay records (2):** `Tests/KokoCoreTests/FocusedDisplaySwitchTests.swift` passed at this tree (relay record: `scripts/test-file.sh Tests/KokoCoreTests/FocusedDisplaySwitchTests.swift`); I ran it twice more only under mutations, which failed as expected. `Tests/KokoCoreTests/OtherDisplayWorkspaceTests.swift` passed at this tree (relay record: `scripts/test-file.sh Tests/KokoCoreTests/OtherDisplayWorkspaceTests.swift`).
+- **Test files I ran (23), all passing at HEAD:**
+  - `scripts/test-file.sh Tests/KokoCoreTests/SettingsCodecTests.swift`: 53 tests.
+  - `scripts/test-file.sh Tests/KokoCoreTests/MembersOnEveryDisplayTests.swift`: 24 tests.
+  - One `swift test --filter` batch over KokoCoreTests' `RandomSequenceTests`, `AppRulesTests`, `DisplayChangeKeepsWorkspacesTests`, `GatherTests`, `MoveWorkspaceTests`, `OwnerDisplayChangeTests`, `WaitingPlacesElsewhereTests`, `UserSettingsTests`, `RelaunchTests`, `SwitchTests`, `ShowAllTests`, `WaitingPlaceTests` and `RuntimeStateCodecTests`: 234 tests in 13 suites.
+  - One batch over KokoPlatformTests' `EngineEveryDisplayTests`, `EngineVariantsTests`, `EventLogLineTests`, `EngineEffectsTests`, `EngineDispatchTests`, `EngineRandomSequenceTests`, `EngineSettingsTests` and `LiveSettingsFileTests`: 157 tests in 8 suites.
+- **The test verdict rests on:** the two record-covered files, the 23 files above, and the two mutation runs.
+- **Mutations:** (a) `switchTo` without the pointer move: `FocusedDisplaySwitchTests` fails 4 tests. (b) `relaunch` not keeping `pointerFollowsDisplay`: the "off" test fails for the relaunch case. Both files were restored from copies, and the worktree was clean before this review file was written.
+- **Runner stops:** no command was stopped at its bound (no exit 124).
+- **Not run here:** the full suite and e2e. The ship driver runs them.
+
+## Notes (no finding)
+
+- **Decision 4 ("the core reads it through the event that carries the settings to it").** The build added a new event, `setPointerFollowsDisplay`, sent before `launched` next to `setWaitingPlaceSettings`, instead of a field on an existing event. That is a reasonable reading, since no single settings event exists. Discovery marks it "owner's call pending", but the Issue doesn't require that approval.
+- **HUD placement.** The HUD's "Show all ended" now appears on the target display when a switch to the other display's workspace ends show all. The warp runs synchronously before the announcement, and the HUD goes on the screen under the pointer. This follows from the design and seems right; it isn't tested at the Engine level.
+- **Code review.**
+  - `CGEvent(source: nil)?.location` is in global top-left coordinates, like the core's frames; `NSEvent.mouseLocation` would be bottom-left.
+  - The warp posts no event, and koko's mouse tap listens only to left down, dragged and up, so a warp can't arm a drag.
+  - A mouse-down in the menu bar or on a bar pill isn't over a member, so `drag` stays `.idle` and the drag guard doesn't block the owner's own scenario.
+- **Owner-only.** Manual check 24 (two real displays: where the warp lands, the stall after it, and where the next click goes) is the Release-gate hand check. No agent can run it here.
+
+## Resolution
+
+- Finding 1 (minor), fixed: the dispatcher writes `movePointer` to the `events` log at notice when it warps the pointer, and `movePointer skipped: already on the display` when the pointer is on the target display already (`EventLogLine.movePointer(skipped:)`, `EventLogLineTests` "a pointer move says whether it moved the pointer or found it on the display already, never where"). The line is listed under "Event log" in `docs/spec/persistence-and-recovery.md`, and the spec sentence in `docs/spec/switching-and-show-all.md:76` names both lines. The point is left out of the line, unlike the review's example: event lines hold no frame, and the point is a window's centre; the `.debug` line in category `effects` still gives it when streaming.
+- Finding 2 (nit), fixed: `docs/spec/displays.md:337` says the switch moves the keyboard and the mouse pointer there.
+- Finding 3 (nit), fixed: the doc comments in `WorkspaceState+Handle.swift` and `Effect.swift` are rewrapped.

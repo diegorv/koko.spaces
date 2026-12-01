@@ -14,7 +14,8 @@ import os
 /// their place, so rapid switches end on the latest desk without replaying
 /// every step. koko's activation names no window, so it has a lane of its
 /// own. Across all lanes at most one focus or activation of koko is pending:
-/// the latest. An announcement goes to the HUD at once, on no lane.
+/// the latest. An announcement goes to the HUD at once, on no lane, and a
+/// pointer move is carried out at once, on no lane.
 @MainActor
 final class EffectDispatcher: Service {
     /// How many re-parks of one window may be dispatched within `reparkPeriod`.
@@ -38,7 +39,7 @@ final class EffectDispatcher: Service {
 
     private let windowSystem: any WindowSystem
     private let hud: any HUD
-    /// Where the dropped-park lines go, in category `events`.
+    /// Where the dropped-park and pointer-move lines go, in category `events`.
     private let eventLog: EventLog
     /// The clock move landings are timed with, the one observations are timed with.
     private let scheduler: any Scheduler
@@ -199,7 +200,11 @@ final class EffectDispatcher: Service {
 
     private func enqueue(_ effect: Effect) {
         guard let pid = effect.lanePID else {
-            if case .announce(let text) = effect { hud.announce(text) }
+            switch effect {
+            case .announce(let text): hud.announce(text)
+            case .movePointer(let point, let display): movePointer(to: point, unlessOn: display)
+            case .restore, .park, .focus, .activateKoko: break
+            }
             return
         }
         let lane = lanes[pid] ?? Lane()
@@ -213,6 +218,19 @@ final class EffectDispatcher: Service {
         if lane.draining == nil {
             lane.draining = Task { await self.drain(lane, of: pid) }
         }
+    }
+
+    /// Warps the pointer to `point` unless it is already inside `display`,
+    /// a display's whole frame. A synchronous call with no app to wait on:
+    /// the point comes from the state, so it need not wait for the focus.
+    private func movePointer(to point: CGPoint, unlessOn display: Frame) {
+        if let location = windowSystem.pointerLocation(), display.rect.contains(location) {
+            eventLog.log(EventLogLine.movePointer(skipped: true))
+            return
+        }
+        windowSystem.warpPointer(to: point)
+        eventLog.log(EventLogLine.movePointer(skipped: false))
+        Self.logger.debug("pointer moved to \(point.x, privacy: .public), \(point.y, privacy: .public)")
     }
 
     private func drain(_ lane: Lane, of pid: Int32) async {
@@ -249,8 +267,8 @@ final class EffectDispatcher: Service {
                 try await windowSystem.focus(binding)
             case .activateKoko:
                 await windowSystem.activateKoko()
-            case .announce:
-                // Shown by `enqueue`; it never reaches a lane.
+            case .announce, .movePointer:
+                // Carried out by `enqueue`; it never reaches a lane.
                 break
             }
         } catch {
@@ -277,32 +295,35 @@ extension Effect {
     var requestsKeyboard: Bool {
         switch self {
         case .focus, .activateKoko: true
-        case .park, .restore, .announce: false
+        case .park, .restore, .movePointer, .announce: false
         }
     }
     /// The pid of the lane the effect runs on: its window's app, or the
-    /// koko's lane for koko's activation; nil for an announcement.
+    /// koko's lane for koko's activation; nil for an announcement or a
+    /// pointer move.
     fileprivate var lanePID: Int32? {
         switch self {
         case .restore(_, let binding, _), .park(_, let binding, _), .focus(_, let binding): binding.pid
         case .activateKoko: EffectDispatcher.kokoLane
-        case .announce: nil
+        case .movePointer, .announce: nil
         }
     }
 
-    /// The window the effect acts on; nil for koko's activation or an announcement.
+    /// The window the effect acts on; nil for koko's activation, a pointer
+    /// move or an announcement.
     fileprivate var window: WindowKey? {
         switch self {
         case .restore(let window, _, _), .park(let window, _, _), .focus(let window, _): window
-        case .activateKoko, .announce: nil
+        case .activateKoko, .movePointer, .announce: nil
         }
     }
 
-    /// The window a restore or park moves; nil for a focus, koko's activation or an announcement.
+    /// The window a restore or park moves; nil for a focus, koko's
+    /// activation, a pointer move or an announcement.
     fileprivate var movedWindow: WindowKey? {
         switch self {
         case .restore(let window, _, _), .park(let window, _, _): window
-        case .focus, .activateKoko, .announce: nil
+        case .focus, .activateKoko, .movePointer, .announce: nil
         }
     }
 
@@ -316,6 +337,7 @@ extension Effect {
         case .park(let window, _, _): return "park of window \(window.rawValue) (\(appText))"
         case .focus(let window, _): return "focus of window \(window.rawValue) (\(appText))"
         case .activateKoko: return "activateKoko"
+        case .movePointer: return "movePointer"
         case .announce: return "announce"
         }
     }

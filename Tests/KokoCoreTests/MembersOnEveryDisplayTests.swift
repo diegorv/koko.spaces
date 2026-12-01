@@ -345,12 +345,17 @@ struct MembersOnEveryDisplayTests {
         let effects = state.handle(.switchTo(workspace2))
 
         expectInvariantsHold(state)
-        // Only the focus moves, to a window of the AW2724HF's workspace.
-        #expect(effects.count == 1)
+        // Only the focus moves, to a window of the AW2724HF's workspace,
+        // and the pointer follows it there.
+        #expect(effects.count == 2)
         #expect(
-            effects.allSatisfy {
+            effects.first.map {
                 if case .focus(let window, _) = $0 { state.windows[window]?.display == external } else { false }
-            })
+            } == true)
+        #expect(
+            effects.last.map {
+                if case .movePointer(_, let display) = $0 { display == Fixtures.arrangementA[1].frame } else { false }
+            } == true)
         #expect(state.focusedDisplay == external)
         #expect(state.windows[notesKey]?.display == external)
         #expect(state.windows[mailKey]?.display == external)

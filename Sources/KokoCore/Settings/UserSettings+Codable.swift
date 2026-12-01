@@ -10,7 +10,7 @@ extension UserSettings: Codable {
         case schemaVersion, focusBorderColor, focusBorderWidth, barTopInset, accordionPadding, templates, hotkeys,
             variants, variantMirrorReceipt, appRules, preferredDisplays, profiles, activeProfile, waitingPlaceSeconds,
             provisionalPlaceSeconds, fillFrameTolerance, restoreBurstSeconds, restoreBurstGapSeconds,
-            restoreBurstStartSeconds
+            restoreBurstStartSeconds, pointerFollowsDisplay
     }
 
     package init(from decoder: any Decoder) throws {
@@ -72,6 +72,10 @@ extension UserSettings: Codable {
         restoreBurstStartSeconds =
             (try? container.decodeIfPresent(Double.self, forKey: .restoreBurstStartSeconds))
             .flatMap { WaitingPlaceSettings.isValid($0) ? $0 : nil } ?? builtIn.restoreBurstStartSeconds
+        // Anything but a JSON Boolean, `0` and `1` too, is the default.
+        pointerFollowsDisplay =
+            (try? container.decodeIfPresent(Bool.self, forKey: .pointerFollowsDisplay))
+            ?? builtIn.pointerFollowsDisplay
     }
 
     /// `profiles` with an older build's preferred displays moved in: each
@@ -126,6 +130,7 @@ extension UserSettings: Codable {
         try container.encode(restoreBurstSeconds, forKey: .restoreBurstSeconds)
         try container.encode(restoreBurstGapSeconds, forKey: .restoreBurstGapSeconds)
         try container.encode(restoreBurstStartSeconds, forKey: .restoreBurstStartSeconds)
+        try container.encode(pointerFollowsDisplay, forKey: .pointerFollowsDisplay)
     }
 
     /// `#RRGGBB` when opaque, else `#RRGGBBAA`: what `FocusBorderSettings.color` reads.

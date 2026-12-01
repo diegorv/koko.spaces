@@ -97,6 +97,30 @@ struct EngineEveryDisplayTests {
         #expect(windowSystem.frame(of: 21) == arrangement.onOther)
     }
 
+    @Test(.timeLimit(.minutes(1)), arguments: arrangements, [false, true])
+    func `a switch to the workspace the other display shows moves the pointer there, unless it is there already`(
+        arrangement: Arrangement, isAlreadyThere: Bool
+    ) async throws {
+        let notes = LiveBinding(pid: 502, processStart: 5_020, windowID: 21)
+        let windowSystem = FakeWindowSystem(apps: [
+            Self.app(pid: 501, "com.apple.Terminal", windowID: 11, frame: arrangement.onMain),
+            Self.app(pid: 502, "com.apple.Notes", windowID: 21, frame: arrangement.onOther),
+        ])
+        let engine = await launchedEngine(arrangement, windowSystem)
+        let other = try #require(arrangement.displays.first { !$0.isMain })
+        let shownThere = try #require(engine.state.desk.shown[other.id])
+        // A corner of the other display's whole frame, outside its visible frame.
+        let onOther = CGPoint(x: other.frame.x + 2, y: other.frame.y + 2)
+        windowSystem.pointer = isAlreadyThere ? onOther : arrangement.onMain.center
+
+        await engine.process(.switchTo(shownThere))
+        await engine.waitForEffects()
+
+        #expect(engine.state.focusedDisplay == other.id)
+        #expect(windowSystem.calls.last == .focus(notes))
+        #expect(windowSystem.warps == (isAlreadyThere ? [] : [arrangement.onOther.center]))
+    }
+
     @Test(.timeLimit(.minutes(1)), arguments: arrangements)
     func `a window another app moved onto the other display is put back on the main display, in its workspace`(
         arrangement: Arrangement

@@ -87,6 +87,8 @@ package enum Event: Equatable, Sendable {
     /// The waiting place times of the settings (`WaitingPlaceSettings`):
     /// sent before `launched`, whose relaunch reads the validity.
     case setWaitingPlaceSettings(WaitingPlaceSettings)
+    /// The `pointerFollowsDisplay` setting: sent before `launched`.
+    case setPointerFollowsDisplay(Bool)
     /// The app rules of the settings: sent right after `launched` and on
     /// every change, so the next observation uses them.
     case appRulesChanged(rules: [AppRule])

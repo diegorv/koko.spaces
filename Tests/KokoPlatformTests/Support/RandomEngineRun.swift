@@ -853,7 +853,8 @@ final class RandomEngineRun {
         case .park(_, let binding, let position): .park(binding, position)
         case .focus(_, let binding): .focus(binding)
         case .activateKoko: .activateKoko
-        case .announce: nil
+        // A warp runs on no lane; the fake records it apart from the calls.
+        case .movePointer, .announce: nil
         }
     }
 

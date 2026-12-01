@@ -216,6 +216,11 @@ struct EventLogLineTests {
                 == "dropped park of window 7: landed after the observation")
     }
 
+    @Test func `a pointer move says whether it moved the pointer or found it on the display already, never where`() {
+        #expect(EventLogLine.movePointer(skipped: false) == "movePointer")
+        #expect(EventLogLine.movePointer(skipped: true) == "movePointer skipped: already on the display")
+    }
+
     @Test func `a switch is kept at notice even when it changes nothing`() {
         #expect(
             EventLogLine.level(for: .switchToNumber(9, display: above), shownChanged: false, displaysChanged: false)
@@ -407,6 +412,14 @@ struct EventLogLineTests {
             alone(event)
                 == "#0 setWaitingPlaceSettings waitingPlaceSeconds 120.0 provisionalPlaceSeconds 5.0 queued 0 effects 0"
         )
+        #expect(EventLogLine.level(for: event, shownChanged: false, displaysChanged: false) == .default)
+    }
+
+    @Test(arguments: [false, true])
+    func `pointerFollowsDisplay gives its value, and the line is kept`(isOn: Bool) {
+        let event = Event.setPointerFollowsDisplay(isOn)
+
+        #expect(alone(event) == "#0 setPointerFollowsDisplay \(isOn) queued 0 effects 0")
         #expect(EventLogLine.level(for: event, shownChanged: false, displaysChanged: false) == .default)
     }
 }

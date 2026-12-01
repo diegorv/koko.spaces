@@ -751,7 +751,7 @@ struct RandomEvents {
                     $0.x = position.x
                     $0.y = position.y
                 }
-            case .focus, .activateKoko, .announce:
+            case .focus, .activateKoko, .movePointer, .announce:
                 break
             }
         }

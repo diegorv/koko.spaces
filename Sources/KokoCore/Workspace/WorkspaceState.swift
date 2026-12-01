@@ -91,6 +91,11 @@ package struct WorkspaceState: Equatable, Sendable {
     /// `setWaitingPlaceSettings` before the launch. Transient, never part
     /// of the runtime state, and kept by a launch.
     package var waitingPlaceSettings = WaitingPlaceSettings()
+    /// Whether a switch to the workspace another display shows moves the
+    /// pointer there: the setting, sent by `setPointerFollowsDisplay` before
+    /// the launch. Transient, never part of the runtime state, and kept by
+    /// a launch.
+    package var pointerFollowsDisplay = true
     /// The app rules of the settings, as the last `appRulesChanged` sent
     /// them: a new window of a ruled app joins the rule's workspace. Empty
     /// until that event, so a launch applies none. Transient, never part of
@@ -204,7 +209,7 @@ package struct WorkspaceState: Equatable, Sendable {
 /// The runtime state's JSON shape (ADR-0005): every stored property but the
 /// transient `drag`, `eligibility`, `focusHistory`, `focusedWindow`,
 /// `focusedDisplay`, `desktopClickDisplay`, `desktopClickSawNoTrackedFront`,
-/// `accordionPadding`, `waitingPlaceSettings`, `placeClock`,
+/// `accordionPadding`, `waitingPlaceSettings`, `pointerFollowsDisplay`, `placeClock`,
 /// `restoreBursts`, `firstSightings`, `appRules`, `displayProfiles` and `activeProfile`, which
 /// a decoded state starts afresh.
 extension WorkspaceState: Codable {

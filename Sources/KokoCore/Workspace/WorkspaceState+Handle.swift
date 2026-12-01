@@ -1,9 +1,10 @@
 extension WorkspaceState {
     /// The core's one entry point (SW-13): applies an event and returns the
     /// effects the Engine must carry out. Pure and deterministic (SW-43).
-    /// Before the first launch only `launched`, `setAccordionPadding` and
-    /// `setWaitingPlaceSettings` count: hotkeys start on the grant, before the launch has read the
-    /// runtime state, and a digit must not announce a missing workspace that
+    /// Before the first launch only `launched`, `setAccordionPadding`,
+    /// `setWaitingPlaceSettings` and `setPointerFollowsDisplay` count:
+    /// hotkeys start on the grant, before the launch has read the runtime
+    /// state, and a digit must not announce a missing workspace that
     /// exists. After every event the accordion pass lays out each accordion
     /// stack the event changed (`relayoutAccordions`), wherever the change
     /// came from. Any other restore koko sends for a window clears its
@@ -25,7 +26,7 @@ extension WorkspaceState {
         acceptedFreePlacement = nil
         if !isLaunched {
             switch event {
-            case .launched, .setAccordionPadding, .setWaitingPlaceSettings: break
+            case .launched, .setAccordionPadding, .setWaitingPlaceSettings, .setPointerFollowsDisplay: break
             default: return []
             }
         }
@@ -135,6 +136,9 @@ extension WorkspaceState {
             return setAccordionPadding(points)
         case .setWaitingPlaceSettings(let settings):
             waitingPlaceSettings = settings
+            return []
+        case .setPointerFollowsDisplay(let isOn):
+            pointerFollowsDisplay = isOn
             return []
         case .appRulesChanged(let rules):
             appRules = rules
@@ -279,9 +283,11 @@ extension WorkspaceState {
     ) -> [Effect] {
         let padding = accordionPadding
         let placeSettings = waitingPlaceSettings
+        let followsDisplay = pointerFollowsDisplay
         self = WorkspaceState()
         accordionPadding = padding
         waitingPlaceSettings = placeSettings
+        pointerFollowsDisplay = followsDisplay
         self.bootSession = bootSession
         displays = observation.displays.filter(\.isMain) + observation.displays.filter { !$0.isMain }
 

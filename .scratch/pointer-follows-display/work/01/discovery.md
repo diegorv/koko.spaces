@@ -2,6 +2,8 @@
 
 Builds on the switch rule in `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift` (ADR-0010, owner question 1), the waiting-place settings keys (`WaitingPlaceSettings`, `setWaitingPlaceSettings`) and the `EffectDispatcher`. Only what differs is listed.
 
+Re-checked against main at 1443c80d (after Issue 09 of apps-come-back): the references below still hold; only `RandomSequenceTests.swift:739` moved to `:740`.
+
 ## Files that change
 
 ### Core
@@ -64,7 +66,7 @@ Re-check each with `swift build --build-tests`; the compiler lists the rest.
 
 - Over `Effect`, in tests:
   - `FocusedDisplaySwitchTests.swift:66,151`
-  - `RandomSequenceTests.swift:178,384-385,739`
+  - `RandomSequenceTests.swift:178,384-385,740`
   - `Support/RandomEvents.swift:754`
   - `OwnerDisplayChangeTests.swift:139`
   - `GatherTests.swift:60`
@@ -79,6 +81,7 @@ Re-check each with `swift build --build-tests`; the compiler lists the rest.
 - `FocusedDisplaySwitchTests.swift:190` ("a switch to the workspace the other display shows only focuses…"): the effects end with the `movePointer`.
 - `:216` (the show-all collision): the batch ends `focus, movePointer, announce("Show all ended")`.
 - `EngineVariantsTests.swift:112`: `.launched` moves from `dropFirst(2)` to `dropFirst(3)`, with `.setPointerFollowsDisplay(true)` third.
+- Found in the build: `OtherDisplayWorkspaceTests` (both switch tests end with `activateKoko`, then the pointer move) and `MembersOnEveryDisplayTests` ("after an unplug and a replug a switch to the external display's workspace moves nothing") count the pointer move too.
 
 ### Docs
 
@@ -95,8 +98,8 @@ Re-check each with `swift build --build-tests`; the compiler lists the rest.
    - With show all on, the order is re-assert (restores, parks), focus, pointer move, announcement.
    - With a drag under way (`drag != .idle`), the same switch issues no `movePointer`.
    - A window whose centre is off its display gives a point inside that display's `visibleFrame`.
-   - A ruled newcomer whose workspace the other display shows issues no `movePointer` (`AppRulesTests.swift`). This pins the `switchTo` / `switchDesk` split.
-   - An activation that switches to a hidden workspace issues no `movePointer`.
+   - A ruled newcomer whose workspace the other display shows issues no `movePointer` (`AppRulesTests.swift`). This pins the `switchTo` / `switchDesk` split. Build: no new test; `AppRulesTests` "a switch rule's window opening on the MacBook moves to the AW2724HF that shows its workspace and takes the keyboard" already asserts the exact effects, which pins it.
+   - An activation that switches to a hidden workspace issues no `movePointer`. Build: dropped; that path never reaches the other-display branch, so the test could not fail.
    
    Then implement `switchTo`, add `.movePointer` to the exhaustive switches above, and update `:190` and `:216`.
 2. **Core: the setting** (`SettingsCodecTests.swift`, next to `:395-428`):

@@ -791,3 +791,28 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 **Record:** the HUD lines, the `diff` outputs, where the ⌘N window went and whether the profile picker took a place, in the apps-come-back release-gate record.
 
 **Last done:** not recorded.
+
+## 24. The pointer follows a switch to another display
+
+**Why by hand:** the tests stop at a fake window system that records the warp; only a real Mac shows where `CGWarpMouseCursorPosition` puts the pointer with two displays, whether the next mouse move stalls, and where the next click goes ([pointer-follows-display Issue 01](../.scratch/pointer-follows-display/issues/01-the-pointer-follows-a-switch-to-another-display.md)).
+
+**Points here:** [pointer-follows-display Issue 01](../.scratch/pointer-follows-display/issues/01-the-pointer-follows-a-switch-to-another-display.md); [Switching to the workspace another display shows](spec/switching-and-show-all.md#switching-to-the-workspace-another-display-shows).
+
+**Setup:** arrangement A, with `pointerFollowsDisplay` missing or `true` in `settings.json` (`jq '.pointerFollowsDisplay' "$D/settings.json"` prints `null` or `true`). The AW2724HF shows workspace 2 and the built-in display shows workspace 5, with at least one window there. Note the built-in display's front window.
+
+**Steps:**
+
+1. Put the pointer on the AW2724HF and click one of its windows. Click workspace 5 in the bar.
+2. Note where the pointer is, and move the mouse a little: note whether the pointer follows at once. Click once without moving further, and note which window gets the click.
+3. Click a window on the AW2724HF, leaving the pointer there. Press ⌃⌥⌘5.
+4. Note where the pointer is and which window gets the next click, as in step 2.
+5. Put the pointer on the built-in display, away from its front window. Without moving it, ⌘Tab to an app whose window is shown on the AW2724HF, so that display has the keyboard. Press ⌃⌥⌘5.
+
+**Expected:** as built, from [Switching to the workspace another display shows](spec/switching-and-show-all.md#switching-to-the-workspace-another-display-shows):
+
+- In steps 1 to 4 no window moves, and the built-in display's front window gets the keyboard. Each time the pointer lands on the built-in display, at the centre of that window, follows the next mouse move without a stall, and the next click goes to that window.
+- In step 5 the pointer stays where it was: it was already on the built-in display.
+
+**Record:** each step's result, with `koko --version`, in the Comments of pointer-follows-display Issue 01.
+
+**Last done:** not recorded.

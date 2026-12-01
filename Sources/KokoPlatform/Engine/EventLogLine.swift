@@ -60,8 +60,8 @@ package enum EventLogLine {
         case .switchTo, .switchToNumber, .switchToPrevious, .cycleZone, .putFrontWindowInZone, .sendFrontWindow,
             .sendWindow, .putWindowInZone, .focusWindow, .focusDisplay, .newWorkspace, .createWorkspace,
             .cancelNewWorkspace, .setBuildMode, .toggleBuildMode, .chooseTemplate, .applyTemplate, .setAccordion,
-            .setAccordionPadding, .setWaitingPlaceSettings, .appRulesChanged, .displayProfilesChanged, .saveArrangement,
-            .applyArrangement,
+            .setAccordionPadding, .setWaitingPlaceSettings, .setPointerFollowsDisplay, .appRulesChanged,
+            .displayProfilesChanged, .saveArrangement, .applyArrangement,
             .removeArrangement, .cycleVariant, .moveShownWorkspace, .reorderWorkspace, .renumberWorkspace,
             .moveWorkspaceToDisplay, .swapShownWorkspaces, .chooseVariant,
             .applyVariant,
@@ -91,6 +91,13 @@ package enum EventLogLine {
             case .landedAfterObservation: "landed after the observation"
             }
         return "dropped park of window \(window.rawValue): \(why)"
+    }
+
+    /// The dispatcher carried out a `movePointer` effect, or `skipped` it
+    /// because the pointer was on the target display already. The point
+    /// stays out: it is a window's centre, so it would tell a frame.
+    package static func movePointer(skipped: Bool) -> String {
+        skipped ? "movePointer skipped: already on the display" : "movePointer"
     }
 
     /// The event's case name, then the numbers, ids, display keys and
@@ -133,6 +140,7 @@ package enum EventLogLine {
             "setAccordion zone id \(zone.rawValue) \(direction?.rawValue ?? "none")"
         case .setAccordionPadding(let points): "setAccordionPadding \(points)"
         case .setWaitingPlaceSettings(let settings): "setWaitingPlaceSettings \(settings.logText)"
+        case .setPointerFollowsDisplay(let isOn): "setPointerFollowsDisplay \(isOn)"
         case .appRulesChanged(let rules): "appRulesChanged rules \(rules.count)"
         case .displayProfilesChanged(let profiles, let active):
             "displayProfilesChanged profiles \(profiles.count) active \(active == nil ? "none" : "set")"
@@ -187,7 +195,7 @@ package enum EventLogLine {
             .cancelNewWorkspace,
             .setBuildMode,
             .toggleBuildMode, .chooseTemplate, .applyTemplate, .setAccordion, .setAccordionPadding,
-            .setWaitingPlaceSettings, .appRulesChanged,
+            .setWaitingPlaceSettings, .setPointerFollowsDisplay, .appRulesChanged,
             .displayProfilesChanged, .saveArrangement, .applyArrangement, .removeArrangement, .cycleVariant,
             .moveShownWorkspace, .reorderWorkspace, .renumberWorkspace, .moveWorkspaceToDisplay,
             .swapShownWorkspaces, .chooseVariant,

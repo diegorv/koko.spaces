@@ -66,7 +66,7 @@ struct MoveWorkspaceTests {
         effects.contains { effect in
             switch effect {
             case .restore(let window, _, _), .park(let window, _, _), .focus(let window, _): window == key
-            case .activateKoko, .announce: false
+            case .activateKoko, .movePointer, .announce: false
             }
         }
     }

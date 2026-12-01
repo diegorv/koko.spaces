@@ -40,7 +40,7 @@ struct WaitingPlacesElsewhereTests {
                     guard let frame = frames[binding.windowID] else { continue }
                     frames[binding.windowID] = Frame(
                         x: position.x, y: position.y, width: frame.width, height: frame.height)
-                case .focus, .activateKoko, .announce:
+                case .focus, .activateKoko, .movePointer, .announce:
                     break
                 }
             }

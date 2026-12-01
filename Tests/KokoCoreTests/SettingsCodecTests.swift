@@ -433,6 +433,33 @@ struct SettingsCodecTests {
     }
 
     @Test(arguments: [
+        #""#, #", "pointerFollowsDisplay": 0"#, #", "pointerFollowsDisplay": 1"#,
+        #", "pointerFollowsDisplay": "false""#, #", "pointerFollowsDisplay": null"#,
+        #", "pointerFollowsDisplay": [false]"#,
+    ])
+    func `a pointerFollowsDisplay that is missing or not a Boolean reads as true`(entry: String) throws {
+        let data = Data(#"{"schemaVersion": 1, "barTopInset": 30\#(entry)}"#.utf8)
+
+        let decoded = try SettingsCodec.decode(data)
+
+        #expect(decoded.pointerFollowsDisplay)
+        #expect(decoded.barTopInset == 30)
+    }
+
+    @Test(arguments: [false, true])
+    func `pointerFollowsDisplay reads as given and is always written`(isOn: Bool) throws {
+        let data = Data(#"{"schemaVersion": 1, "pointerFollowsDisplay": \#(isOn)}"#.utf8)
+
+        let decoded = try SettingsCodec.decode(data)
+        let encoded = String(decoding: try SettingsCodec.encode(decoded), as: UTF8.self)
+        let builtIn = String(decoding: try SettingsCodec.encode(UserSettings()), as: UTF8.self)
+
+        #expect(decoded.pointerFollowsDisplay == isOn)
+        #expect(encoded.contains(#""pointerFollowsDisplay" : \#(isOn)"#))
+        #expect(builtIn.contains(#""pointerFollowsDisplay" : true"#))
+    }
+
+    @Test(arguments: [
         #""#, #", "fillFrameTolerance": -4"#, #", "fillFrameTolerance": "Infinity""#,
         #", "fillFrameTolerance": 1e999"#, #", "fillFrameTolerance": "eight""#, #", "fillFrameTolerance": 1001"#,
     ])

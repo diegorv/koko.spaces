@@ -42,4 +42,13 @@ package protocol WindowSystem: AnyObject {
     /// keyboard. macOS may refuse it (cooperative activation) without a
     /// sign, so nothing is reported.
     func activateKoko() async
+
+    /// Where the mouse pointer is, in the core's coordinate space (SW-41);
+    /// nil when it cannot be read.
+    func pointerLocation() -> CGPoint?
+
+    /// Moves the mouse pointer to `point`, in the core's coordinate space,
+    /// without posting a mouse event, so nothing reads it as a move or a
+    /// drag.
+    func warpPointer(to point: CGPoint)
 }

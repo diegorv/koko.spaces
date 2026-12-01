@@ -12,7 +12,8 @@ extension WorkspaceState {
     /// How the runtime state changes from `self` to `next`. Only the part
     /// the file holds is compared: the drag state, the eligibility
     /// decisions, the focused window, the focused display, the bare-desktop
-    /// click, the accordion padding, the waiting place settings, the place
+    /// click, the accordion padding, the waiting place settings, the
+    /// `pointerFollowsDisplay` setting, the place
     /// clock (each place's end of validity and close time), the restore
     /// bursts and the first sightings are part of `==`, never of the file.
     package func runtimeStateChange(to next: WorkspaceState) -> RuntimeStateChange {
@@ -32,6 +33,7 @@ extension WorkspaceState {
         state.desktopClickSawNoTrackedFront = false
         state.accordionPadding = AccordionPadding.defaultPoints
         state.waitingPlaceSettings = WaitingPlaceSettings()
+        state.pointerFollowsDisplay = true
         state.placeClock = PlaceClock()
         state.restoreBursts = RestoreBursts()
         state.firstSightings = [:]

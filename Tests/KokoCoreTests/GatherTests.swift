@@ -57,7 +57,7 @@ struct GatherTests {
         effects.contains {
             switch $0 {
             case .restore(let key, _, _), .park(let key, _, _), .focus(let key, _): key == window
-            case .activateKoko, .announce: false
+            case .activateKoko, .movePointer, .announce: false
             }
         }
     }

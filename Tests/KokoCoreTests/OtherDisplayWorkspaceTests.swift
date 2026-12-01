@@ -3,7 +3,8 @@ import KokoCore
 import Testing
 
 /// The empty workspace shown on the AW2724HF: switching to it moves the
-/// focus there and activates koko, as it shows no window, sending to it
+/// focus there and activates koko, as it shows no window, and moves the
+/// pointer to the centre of that display's visible frame; sending to it
 /// moves the window there, it can be deleted while a spare workspace is
 /// left, and the main display's own actions leave its desk entries alone.
 struct OtherDisplayWorkspaceTests {
@@ -12,6 +13,11 @@ struct OtherDisplayWorkspaceTests {
     private let workspace1 = WorkspaceID(rawValue: 1)
     private let workspace2 = WorkspaceID(rawValue: 2)
     private let workspace3 = WorkspaceID(rawValue: 3)
+    /// The pointer move onto the AW2724HF, which shows no window.
+    private var pointerMove: Effect {
+        let external = Fixtures.arrangementA[1]
+        return .movePointer(to: external.visibleFrame.center, display: external.frame)
+    }
 
     /// Arrangement A: Workspace 1 on the MacBook with Terminal's window 11
     /// (key and member 1), the front window; Workspace 2, empty, on the
@@ -35,9 +41,11 @@ struct OtherDisplayWorkspaceTests {
     // MARK: Switch
 
     @Test(arguments: ["number", "previous", "menu row"])
-    func `switching to the empty workspace shown on the AW2724HF only activates koko and moves the focus there`(
-        how: String
-    ) {
+    func
+        `switching to the empty workspace shown on the AW2724HF only activates koko and moves the focus and the pointer there`(
+            how: String
+        )
+    {
         var state = desk()
         state.desk.previous[macBook] = workspace2
         let before = state
@@ -52,7 +60,7 @@ struct OtherDisplayWorkspaceTests {
         let effects = state.handle(event)
 
         expectInvariantsHold(state)
-        #expect(effects == [.activateKoko])
+        #expect(effects == [.activateKoko, pointerMove])
         var expected = before
         expected.focusedDisplay = external
         #expect(state == expected)
@@ -60,7 +68,7 @@ struct OtherDisplayWorkspaceTests {
 
     @Test(arguments: ["show all", "build mode", "name prompt"])
     func
-        `switching to the workspace shown on the AW2724HF ends the main display's mode as a switch to its own workspace does, then moves the focus there`(
+        `switching to the workspace shown on the AW2724HF ends the main display's mode as a switch to its own workspace does, then moves the focus and the pointer there`(
             mode: String
         ) throws
     {
@@ -79,7 +87,7 @@ struct OtherDisplayWorkspaceTests {
 
         expectInvariantsHold(state)
         let hud: [Effect] = mode == "show all" ? [.announce("Show all ended")] : []
-        #expect(effects == ownEffects.dropLast(hud.count) + [.activateKoko] + hud)
+        #expect(effects == ownEffects.dropLast(hud.count) + [.activateKoko, pointerMove] + hud)
         #expect(state == expected)
         #expect(state.desk.view == .normal)
         #expect(state.namePrompt == nil)

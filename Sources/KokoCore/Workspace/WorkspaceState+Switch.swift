@@ -26,13 +26,38 @@ extension WorkspaceState {
     /// ADR-0010) moves no window and changes no `shown` or `previous` entry:
     /// that display becomes the focused display and its front member is
     /// focused, as `focusEffect(on:)` picks it. When it ends a mode, the
-    /// re-assert of every display comes first.
+    /// re-assert of every display comes first. Then the pointer moves onto
+    /// that display (`pointerMove(onto:after:)`).
     ///
     /// A workspace that does not exist, or a switch before the first launch
     /// or on a display that shows nothing, changes nothing.
     mutating func switchTo(_ target: WorkspaceID, on display: DisplayID) -> [Effect] {
+        // The same guard as `switchDesk`'s: a display that shows nothing
+        // switches nothing.
+        let other = desk.shown[display] == nil ? nil : self.display(otherThan: display, showing: target)
         let (moves, focus) = switchDesk(to: target, on: display)
-        return moves + focus
+        return moves + focus + (other.map { pointerMove(onto: $0, after: focus) } ?? [])
+    }
+
+    /// The pointer move of a switch whose `focus` went to `display`, the
+    /// one that shows the workspace: to the centre of the window focused
+    /// there, else of the display's visible frame, kept inside that visible
+    /// frame so it lands on that display. None with the
+    /// `pointerFollowsDisplay` setting off, or while a drag holds a window,
+    /// which would follow the pointer to the other display.
+    private func pointerMove(onto display: DisplayID, after focus: [Effect]) -> [Effect] {
+        guard pointerFollowsDisplay, drag == .idle, let screen = displays.first(where: { $0.id == display })
+        else { return [] }
+        let area = screen.visibleFrame
+        var centre = area.center
+        if case .focus(let window, _)? = focus.last, case .shown(let frame)? = windows[window]?.visibility {
+            centre = frame.center
+        }
+        // The max edges belong to the next display (`CGRect.contains`).
+        let point = CGPoint(
+            x: min(max(centre.x, area.x), area.x + area.width - 1),
+            y: min(max(centre.y, area.y), area.y + area.height - 1))
+        return [.movePointer(to: point, display: screen.frame)]
     }
 
     /// `switchTo(_:on:)`, with its restores and parks apart from its focus,

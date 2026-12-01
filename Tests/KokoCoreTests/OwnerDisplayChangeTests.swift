@@ -136,7 +136,7 @@ struct OwnerDisplayChangeTests {
                 restored.append(key.rawValue)
                 #expect(notesDisplay.visibleFrame.rect.contains(frame.center), "\(key) at \(frame)")
             case .park(let key, _, _): parked.append(key.rawValue)
-            case .focus, .activateKoko, .announce: Issue.record("unexpected \(effect)")
+            case .focus, .activateKoko, .movePointer, .announce: Issue.record("unexpected \(effect)")
             }
         }
         #expect(restored == [3, 4])

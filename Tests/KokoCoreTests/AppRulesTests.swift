@@ -782,7 +782,7 @@ extension Effect {
     fileprivate var window: WindowKey? {
         switch self {
         case .restore(let window, _, _), .park(let window, _, _), .focus(let window, _): window
-        case .activateKoko, .announce: nil
+        case .activateKoko, .movePointer, .announce: nil
         }
     }
 

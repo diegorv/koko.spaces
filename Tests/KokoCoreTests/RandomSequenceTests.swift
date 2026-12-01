@@ -175,7 +175,7 @@ struct RandomSequenceTests {
                 switch effect {
                 case .park: parks += 1
                 case .restore: restores += 1
-                case .focus, .activateKoko, .announce: break
+                case .focus, .activateKoko, .movePointer, .announce: break
                 }
             }
             switch event {
@@ -382,7 +382,7 @@ struct RandomSequenceTests {
                 let movesAWindow = effects.contains {
                     switch $0 {
                     case .park, .restore, .announce: true
-                    case .focus, .activateKoko: false
+                    case .focus, .activateKoko, .movePointer: false
                     }
                 }
                 if others != before || movesAWindow {
@@ -424,8 +424,8 @@ struct RandomSequenceTests {
                 let numbers = { (state: WorkspaceState) in Set(state.workspaces.map { [$0.id.rawValue, $0.number] }) }
                 if numbers(state) != numbers(before) { reorders += 1 }
             case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone,
-                .setAccordion, .setAccordionPadding, .setWaitingPlaceSettings, .appRulesChanged,
-                .displayProfilesChanged,
+                .setAccordion, .setAccordionPadding, .setWaitingPlaceSettings, .setPointerFollowsDisplay,
+                .appRulesChanged, .displayProfilesChanged,
                 .saveArrangement, .applyArrangement, .removeArrangement:
                 break
             }
@@ -680,7 +680,8 @@ struct RandomSequenceTests {
                 .applyVariant, .gather, .addVariant, .renameVariant, .deleteVariant, .createVariant, .nameVariant,
                 .removeVariant, .seatApp, .unseatApp,
                 .rename, .showAll, .delete, .pointer, .quit,
-                .parkLanded, .setAccordion, .setAccordionPadding, .setWaitingPlaceSettings, .appRulesChanged,
+                .parkLanded, .setAccordion, .setAccordionPadding, .setWaitingPlaceSettings, .setPointerFollowsDisplay,
+                .appRulesChanged,
                 .displayProfilesChanged, .saveArrangement, .applyArrangement, .removeArrangement, .moveShownWorkspace,
                 .reorderWorkspace, .renumberWorkspace, .moveWorkspaceToDisplay, .swapShownWorkspaces:
                 break
@@ -737,7 +738,7 @@ struct RandomSequenceTests {
             effects.compactMap { effect -> WindowKey? in
                 switch effect {
                 case .restore(let window, _, _), .park(let window, _, _), .focus(let window, _): window
-                case .activateKoko, .announce: nil
+                case .activateKoko, .movePointer, .announce: nil
                 }
             })
         return before.windows.values.allSatisfy { window in

@@ -67,9 +67,11 @@ extension WorkspaceState {
         let isSameBoot = persisted.bootSession == bootSession
         let padding = accordionPadding
         let placeSettings = waitingPlaceSettings
+        let followsDisplay = pointerFollowsDisplay
         self = persisted
         accordionPadding = padding
         waitingPlaceSettings = placeSettings
+        pointerFollowsDisplay = followsDisplay
         self.bootSession = bootSession
         cleanShutdown = false
         drag = .idle
