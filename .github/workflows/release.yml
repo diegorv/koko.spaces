@@ -1,7 +1,7 @@
 name: Release
 
 # A tag X.Y.Z on main builds the app with scripts/bundle.sh, signs it with the
-# Developer ID, notarizes and staples it, and publishes the zip as a GitHub
+# Developer ID, notarizes and staples it, and publishes it in a .dmg as a GitHub
 # release. bundle.sh sets the version to the Info.plist major.minor plus the
 # commit count, so the tag must be exactly that version: the validate job
 # prints the right one when it is not.
@@ -118,6 +118,7 @@ jobs:
           apple-id: ${{ secrets.APPLE_ID }}
           apple-password: ${{ secrets.APPLE_PASSWORD }}
           team-id: ${{ secrets.APPLE_TEAM_ID }}
+          dmg-name: koko.spaces-${{ github.ref_name }}.dmg
 
       - name: Check the built version is the tag
         env:
@@ -128,17 +129,11 @@ jobs:
             exit 1
           fi
 
-      - name: Package and hash
-        id: package
-        env:
-          APP: ${{ steps.bundle.outputs.app }}
+      - name: Hash
         run: |
           set -euo pipefail
-          zip="koko.spaces-$TAG.zip"
-          ditto -c -k --keepParent "$APP" "$zip"
-          shasum -a 256 "$zip" > checksums-sha256.txt
+          shasum -a 256 "koko.spaces-$TAG.dmg" > checksums-sha256.txt
           cat checksums-sha256.txt
-          echo "zip=$zip" >> "$GITHUB_OUTPUT"
 
       - name: Write the release notes
         env:
@@ -168,7 +163,7 @@ jobs:
             fi
             echo "## Install"
             echo
-            echo "Unzip, move \`koko.spaces.app\` to Applications and open it. macOS asks for the"
+            echo "Open the .dmg, drag \`koko.spaces.app\` to Applications and open it. macOS asks for the"
             echo "Accessibility permission on first launch."
             echo
             echo "## Verify download integrity"
@@ -186,10 +181,9 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ZIP: ${{ steps.package.outputs.zip }}
         run: |
           set -euo pipefail
-          gh release create "$TAG" "$ZIP" checksums-sha256.txt \
+          gh release create "$TAG" "koko.spaces-$TAG.dmg" checksums-sha256.txt \
             --verify-tag --title "$TAG" --notes-file release-notes.md
 
       - name: Delete the temporary keychain

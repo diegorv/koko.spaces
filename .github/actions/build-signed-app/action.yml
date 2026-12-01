@@ -1,5 +1,5 @@
 name: "Build Signed App"
-description: "Build koko.spaces.app with scripts/bundle.sh, sign it with the Developer ID, notarize and staple it"
+description: "Build koko.spaces.app with scripts/bundle.sh, sign it with the Developer ID, notarize and staple it, and do the same for a .dmg holding it"
 
 # Leaves the signing keychain behind (a composite action has no post step):
 # the calling job deletes $KEYCHAIN in an `if: always()` step.
@@ -23,11 +23,14 @@ inputs:
   team-id:
     description: "The team id"
     required: true
+  dmg-name:
+    description: "File name of the disk image, written to the workspace root"
+    required: true
 
 outputs:
-  app:
-    description: "Path of the signed, notarized and stapled app"
-    value: ${{ steps.bundle.outputs.app }}
+  dmg:
+    description: "Path of the signed, notarized and stapled disk image holding the app"
+    value: ${{ steps.dmg.outputs.dmg }}
   version:
     description: "CFBundleShortVersionString of the built app"
     value: ${{ steps.bundle.outputs.version }}
@@ -97,17 +100,36 @@ runs:
         set -euo pipefail
         submission="$RUNNER_TEMP/notarize.zip"
         ditto -c -k --keepParent "$APP" "$submission"
-        result=$(xcrun notarytool submit "$submission" \
-          --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID" \
-          --wait --output-format json)
-        echo "$result"
-        status=$(printf '%s' "$result" | jq -r .status)
-        if [ "$status" != "Accepted" ]; then
-          id=$(printf '%s' "$result" | jq -r .id)
-          xcrun notarytool log "$id" \
-            --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID" || true
-          echo "::error::notarization ended with status '$status'"
-          exit 1
-        fi
+        "$GITHUB_ACTION_PATH/notarize.sh" "$submission"
         xcrun stapler staple "$APP"
         spctl --assess --type execute --verbose=2 "$APP"
+
+    # The app inside keeps its own stapled ticket, so it still opens offline
+    # once copied out. The image gets a signature and ticket of its own so
+    # Gatekeeper accepts the downloaded .dmg too.
+    - name: Package, sign and notarize the disk image
+      id: dmg
+      shell: bash
+      env:
+        APP: ${{ steps.bundle.outputs.app }}
+        DMG_NAME: ${{ inputs.dmg-name }}
+        APPLE_SIGNING_IDENTITY: ${{ inputs.signing-identity }}
+        APPLE_ID: ${{ inputs.apple-id }}
+        APPLE_PASSWORD: ${{ inputs.apple-password }}
+        APPLE_TEAM_ID: ${{ inputs.team-id }}
+      run: |
+        set -euo pipefail
+        staging="$RUNNER_TEMP/dmg"
+        rm -rf "$staging"
+        mkdir "$staging"
+        ditto "$APP" "$staging/$(basename "$APP")"
+        # The usual drag-to-install target.
+        ln -s /Applications "$staging/Applications"
+        dmg="$GITHUB_WORKSPACE/$DMG_NAME"
+        hdiutil create -volname "koko.spaces" -srcfolder "$staging" -format UDZO -ov "$dmg"
+        codesign --force --timestamp \
+          --keychain "$KEYCHAIN" --sign "$APPLE_SIGNING_IDENTITY" "$dmg"
+        "$GITHUB_ACTION_PATH/notarize.sh" "$dmg"
+        xcrun stapler staple "$dmg"
+        spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
+        echo "dmg=$dmg" >> "$GITHUB_OUTPUT"

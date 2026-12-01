@@ -3,7 +3,7 @@ name: Nightly
 # Every push to main that changes the app builds it, signs it with the
 # Developer ID, notarizes it and publishes it to the `nightly` pre-release.
 # The assets keep fixed names, so the latest build is always at
-# releases/download/nightly/koko.spaces.zip. It does not wait for CI
+# releases/download/nightly/koko.spaces.dmg. It does not wait for CI
 # (main-checks.yml runs alongside); a build that does not compile fails here
 # too and leaves the previous nightly in place.
 
@@ -83,14 +83,12 @@ jobs:
           apple-id: ${{ secrets.APPLE_ID }}
           apple-password: ${{ secrets.APPLE_PASSWORD }}
           team-id: ${{ secrets.APPLE_TEAM_ID }}
+          dmg-name: koko.spaces.dmg
 
-      - name: Package and hash
-        env:
-          APP: ${{ steps.bundle.outputs.app }}
+      - name: Hash
         run: |
           set -euo pipefail
-          ditto -c -k --keepParent "$APP" koko.spaces.zip
-          shasum -a 256 koko.spaces.zip > checksums-sha256.txt
+          shasum -a 256 koko.spaces.dmg > checksums-sha256.txt
           cat checksums-sha256.txt
 
       - name: Write the release notes
@@ -133,12 +131,12 @@ jobs:
           set -euo pipefail
           title="Nightly ${VERSION}"
           if gh release view nightly >/dev/null 2>&1; then
-            gh release upload nightly koko.spaces.zip checksums-sha256.txt --clobber
+            gh release upload nightly koko.spaces.dmg checksums-sha256.txt --clobber
             gh release edit nightly --title "$title" --notes-file release-notes.md --prerelease
             gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/nightly" \
               -f sha="$GITHUB_SHA" -F force=true >/dev/null
           else
-            gh release create nightly koko.spaces.zip checksums-sha256.txt \
+            gh release create nightly koko.spaces.dmg checksums-sha256.txt \
               --target "$GITHUB_SHA" --title "$title" --notes-file release-notes.md --prerelease
           fi
           echo "Published ${VERSION} at https://github.com/${GITHUB_REPOSITORY}/releases/tag/nightly"
