@@ -1,0 +1,80 @@
+name: Main
+
+permissions:
+  contents: read
+
+# Everything a push to main runs before it counts: CI, then the nightly
+# build of the app, which waits for CI and is skipped when it fails.
+# relay-lite merges Issues straight into main, so this is where most changes
+# get their first CI run.
+on:
+  push:
+    branches: [main]
+    # Everything but docs. The koko skill's SKILL.md ships in the app, so it
+    # is not a doc here.
+    paths:
+      - "**"
+      - ".*"
+      - ".*/**"
+      - "!**/*.md"
+      - "!.scratch/**"
+      - "!docs/**"
+      - "!LICENSE"
+      - "skills/koko/**"
+  # Runs the full CI and a nightly of the current main.
+  workflow_dispatch:
+# One run per sha, never cancelled: ci.yml's paths filter looks only at the
+# pushed range, so a newer push that cancelled this run would leave this
+# range unchecked. nightly.yml queues its own publish job.
+concurrency:
+  group: main-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  changes:
+    name: Detect app changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      app: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # What ends up in the app bundle (scripts/bundle.sh), and what builds
+      # and publishes it.
+      - if: github.event_name != 'workflow_dispatch'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        with:
+          filters: |
+            app:
+              - "Sources/**"
+              - "Package.swift"
+              - "Package.resolved"
+              - "Bundle/**"
+              - "skills/koko/**"
+              - "scripts/bundle.sh"
+              - ".github/workflows/main.yml"
+              - ".github/workflows/nightly.yml"
+              - ".github/actions/setup/**"
+              - ".github/actions/build-signed-app/**"
+
+  # A push that changes the app runs every CI job, whatever else it touched,
+  # so the nightly it publishes was tested as a whole.
+  ci:
+    name: CI
+    needs: changes
+    uses: ./.github/workflows/ci.yml
+    with:
+      force_all: ${{ needs.changes.outputs.app == 'true' }}
+
+  nightly:
+    name: Nightly
+    needs: [changes, ci]
+    if: >-
+      needs.changes.outputs.app == 'true' &&
+      !contains(github.event.head_commit.message, '[skip nightly]')
+    permissions:
+      contents: write
+    uses: ./.github/workflows/nightly.yml
+    secrets: inherit

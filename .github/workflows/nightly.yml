@@ -1,67 +1,33 @@
 name: Nightly
 
-# Every push to main that changes the app builds it, signs it with the
-# Developer ID, notarizes it and publishes it as a release of its own,
-# tagged nightly-<version>. Earlier nightlies stay. The nightly- prefix keeps
-# the plain X.Y.Z tags for release.yml, and tags created with GITHUB_TOKEN do
-# not start other workflows. It does not wait for CI (main-checks.yml runs
-# alongside); a build that does not compile fails here and publishes nothing.
+# Builds the app, signs it with the Developer ID, notarizes it and publishes
+# it as a release of its own, tagged nightly-<version>. Earlier nightlies
+# stay. The nightly- prefix keeps the plain X.Y.Z tags for release.yml, and
+# tags created with GITHUB_TOKEN do not start other workflows.
+#
+# Called only by main.yml, after CI passed on a push that changed the app.
+# main.yml leaves it out when the commit message holds [skip nightly].
 
 permissions:
   contents: read
 
 on:
-  push:
-    branches: [main]
-    # What ends up in the app bundle (scripts/bundle.sh), and what this
-    # workflow runs. Test-only changes do not change the app.
-    paths:
-      - "Sources/**"
-      - "Package.swift"
-      - "Package.resolved"
-      - "Bundle/**"
-      - "skills/koko/**"
-      - "scripts/bundle.sh"
-      - ".github/workflows/nightly.yml"
-      - ".github/actions/setup/**"
-      - ".github/actions/build-signed-app/**"
-  workflow_dispatch:
-# Never cancel a running build: pushes come faster than a build finishes, so
-# cancelling would kill most builds near the end. The running build finishes;
-# GitHub keeps only the newest push pending.
-concurrency:
-  group: nightly
-  cancel-in-progress: false
+  workflow_call:
 
 jobs:
-  guard:
-    name: Skip check
-    runs-on: ubuntu-24.04
-    timeout-minutes: 1
-    outputs:
-      should_build: ${{ steps.check.outputs.should_build }}
-    steps:
-      - name: Skip if the commit asks to
-        id: check
-        env:
-          COMMIT_MSG: ${{ github.event.head_commit.message || '' }}
-        run: |
-          set -euo pipefail
-          if [[ "$COMMIT_MSG" == *"[skip nightly]"* ]]; then
-            echo "::notice::Detected [skip nightly] marker in the commit message. Skipping nightly."
-            echo "should_build=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "should_build=true" >> "$GITHUB_OUTPUT"
-
   build-macos:
     name: Build, sign, notarize and publish
-    needs: [guard]
-    if: needs.guard.outputs.should_build == 'true'
     runs-on: xcode-27
     timeout-minutes: 45
     permissions:
       contents: write
+    # Never cancel a running build: pushes come faster than a build finishes,
+    # so cancelling would kill most builds near the end. The running build
+    # finishes and GitHub keeps only the newest one pending, so an older build
+    # never publishes after a newer one and takes Latest back.
+    concurrency:
+      group: nightly-publish
+      cancel-in-progress: false
     steps:
       # gh creates the tag through the API, not git push, so the write token stays
       # out of .git/config while the Apple secrets are in the job.
