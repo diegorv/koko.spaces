@@ -35,8 +35,9 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [The pointer follows a switch to another display](issues/01-the-pointer-follows-a-switch-to-another-display.md) | none | todo | | |
+| 01 | [The pointer follows a switch to another display](issues/01-the-pointer-follows-a-switch-to-another-display.md) | none | in-progress | | |
 
 ## Log
 
 - 2026-12-01 17:34 — ledger created (1 Issues)
+- 2026-12-01 19:47 — 01 — start — launched by /relay-lite:run — 1443c80d
