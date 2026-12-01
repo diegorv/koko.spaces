@@ -27,7 +27,7 @@
 
 **Files:** Sources/KokoCore/,Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift,Tests/KokoCoreTests/,Tests/KokoPlatformTests/EngineRequestTests.swift,docs/spec/windows-come-and-go.md,docs/spec/README.md,docs/spec/build-mode-and-templates.md,docs/spec/persistence-and-recovery.md
 
-**Blocked by:** 05, 06, 07, 08, 10
+**Blocked by:** 05, 06, 07, 08
 
 **Status:** ready-for-agent
 
@@ -51,3 +51,4 @@
 - [ ] The typecheck check and the full suite pass.
 
 ## Comments
+- 2026-12-01: Issue 10 was closed `wontfix`, so this Issue no longer waits on it.

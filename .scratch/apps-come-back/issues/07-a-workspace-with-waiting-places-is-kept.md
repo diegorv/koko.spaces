@@ -19,13 +19,13 @@ This amends the "empty" of ADR-0010, of ADR-0011's 2026-11-28 amendment and of A
 
 **Files:** Sources/KokoCore/Workspace/WorkspaceState+DisplayChange.swift,Sources/KokoCore/Workspace/WorkspaceState+DisplayAssignment.swift,Sources/KokoCore/Workspace/WorkspaceState+SavedArrangements.swift,Sources/KokoCore/Workspace/WorkspaceState+AppRules.swift,Tests/KokoCoreTests/WaitingPlacesElsewhereTests.swift,Tests/KokoCoreTests/AppRulesFromDeskTests.swift,Tests/KokoCoreTests/StatusMenuModelTests.swift,docs/spec/displays.md,docs/spec/cli.md,docs/manual-checks.md
 
-**Blocked by:** 04, 10
+**Blocked by:** 04
 
 **Status:** ready-for-agent
 
 **Notes:**
 
-- The emptiness helper stays in `WorkspaceState+DisplayAssignment.swift`. Issue 05 edits `WorkspaceState.swift` and can run alongside this Issue (both wait only for 04, 06 and 10), so this Issue must not touch it, nor `WorkspaceState+WaitingPlaces.swift`. Read the place's owner workspace through the field Issue 01 gives the record.
+- The emptiness helper stays in `WorkspaceState+DisplayAssignment.swift`. Issue 05 edits `WorkspaceState.swift` and can run alongside this Issue (neither waits on the other), so this Issue must not touch it, nor `WorkspaceState+WaitingPlaces.swift`. Read the place's owner workspace through the field Issue 01 gives the record.
 - Update the doc comments that define "empty" as "no members": `WorkspaceState+DisplayChange.swift:10-11` ("one showing a workspace with no members"), `WorkspaceState+DisplayAssignment.swift:18` ("the lowest-numbered hidden workspace with no members") and `:74` ("the lowest-numbered empty one").
 - A test that needs a provisional place builds it with Issue 01's capture primitive and the provisional kind, so its placements are in `remembered` and invariant 13 holds. A waiting place comes from a quit observation through Issue 01's path.
 - The save copies only from the owner workspace's active variant for `currentConfiguration`. A place with no placement there adds nothing. The quit's `!windows.isEmpty` guard (`WorkspaceState+Relaunch.swift:219`) and the resolver's empty-desk refusal (`CommandResolver.swift:957-961`) stay as they are. A desk with places and no window is still not saved.
@@ -57,3 +57,4 @@ E2E: day, displays-01
 ## Comments
 
 - 2026-12-01, owner: the gap in the Notes (an unplug and a quit in one observation run the takeover check before the place exists) is accepted for v1. Do not reorder `decide` and `apply`.
+- 2026-12-01: Issue 10 was closed `wontfix`, so this Issue no longer waits on it.

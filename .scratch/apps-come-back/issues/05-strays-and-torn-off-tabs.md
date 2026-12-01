@@ -19,7 +19,7 @@
 
 **Files:** Sources/KokoCore/Workspace/WorkspaceState+Fill.swift,Sources/KokoCore/Workspace/WorkspaceState+Observed.swift,Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift,Sources/KokoCore/Workspace/WorkspaceState.swift,Sources/KokoCore/RuntimeState/RuntimeStateChange.swift,Tests/KokoCoreTests/FillStrayTests.swift,Tests/KokoCoreTests/TornOffTabTests.swift,Tests/KokoCoreTests/RelaunchTests.swift,docs/spec/parking-and-rescue.md,docs/spec/persistence-and-recovery.md,docs/spec/windows-come-and-go.md
 
-**Blocked by:** 04, 06, 10
+**Blocked by:** 04, 06
 
 **Status:** ready-for-agent
 
@@ -52,3 +52,4 @@ E2E: day, day-02
 - `docs/manual-checks.md`, the ⌘Q check 04 adds: Terminal's window parked in a hidden workspace, quit with ⌘Q and reopened within 10 min, reopens at its park point (P7: Terminal restores its exact frame). It is parked back in its workspace, not centred on the main display.
 
 ## Comments
+- 2026-12-01: Issue 10 was closed `wontfix`, so this Issue no longer waits on it.

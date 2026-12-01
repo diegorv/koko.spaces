@@ -22,7 +22,7 @@
 
 **Blocked by:** 06
 
-**Status:** needs-info
+**Status:** wontfix
 
 **Notes:**
 
@@ -53,3 +53,10 @@
 
 - 2026-12-01, main session: in the Chrome probe (04's Comments), the profile picker (1024 × 822, window 449699) was parked in workspace 1 by Chrome's quiet rule at +3.6 s, and at +24.3 s the AW2724HF switched to workspace 1 unasked, showing that same picker (`WorkspaceState+Activated.swift:52-58`). The window Chrome restored (449716) appeared only after the owner picked the profile. The activation came about 21 s after the park, so a 10 s guard would not have caught it.
 - 2026-12-01, owner: the guard covers only parks on a window's arrival (a fill, a quiet rule's newcomer, 06's move); parks from a switch or a send stay unguarded, so ⌘-Tab back to an app still follows it. A Dock click on Chrome in the first 10 s after its picker filled a hidden place doing nothing is accepted; `activationGuardSeconds` can shorten it.
+- 2026-12-01, main session: the probe the Notes ask for, with koko running and Chrome ruled quietly to workspace 1 (hidden). It recorded `NSWorkspace` activations, launches and quits, koko's debug log and `koko state` every 200 ms (`tmp/chrome-probe-2026-12-01/` in the owner's checkout, not tracked).
+  - Chrome quit at 20:35:18Z and reopened. It activated at 20:35:24.4Z, before it had any window, so koko had nothing to switch to (`activated … effects 0`).
+  - Its profile picker filled Chrome's place at 20:35:25.0Z, parked in workspace 1.
+  - Herdr was active again at 20:35:29Z. In the next 39 s there was no Chrome activation and no switch.
+  - The owner then switched to workspace 1 from the bar and picked the profile. Chrome's restored window appeared about 2 s before the picker closed, and the extended give-back moved it into zone 1.
+  - What caused the jump in the morning's probe (+24.3 s) is still unknown.
+- 2026-12-01, owner: closed `wontfix`. 05, 07 and 09 no longer wait on it. If an unasked switch is seen again, a new Issue starts from a recording of it.
