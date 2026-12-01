@@ -7,6 +7,16 @@ set -eu
 
 cd "$(dirname "$0")/.."
 
+# Progress and timings go to stderr: stdout carries only the app's path.
+step() {
+    step_label=$1
+    step_started=$(date +%s)
+    echo "==> $step_label" >&2
+}
+step_done() {
+    echo "    $step_label: $(($(date +%s) - step_started))s" >&2
+}
+
 # Pin both values to the same commit, even if HEAD moves during the build.
 git_revision=$(git rev-parse HEAD)
 git_commit=$(git rev-parse --short=7 "$git_revision")
@@ -16,8 +26,13 @@ base_version=$(plutil -extract CFBundleShortVersionString raw Bundle/Info.plist)
 version="${base_version%.*}.$commit_count"
 
 # Build output goes to stderr so stdout carries only the path, for install.sh.
+step "Building KokoSpaces (release)"
 swift build -c release --product KokoSpaces >&2
+step_done
+step "Building koko (release)"
 swift build -c release --product koko >&2
+step_done
+step "Assembling the app"
 bin_dir=$(swift build -c release --show-bin-path)
 
 app=".build/koko.spaces.app"
@@ -45,5 +60,6 @@ xcrun actool "$PWD/Bundle/AppIcon.icon" --compile "$PWD/$app/Contents/Resources"
 codesign --remove-signature "$app/Contents/MacOS/KokoSpaces"
 codesign --remove-signature "$app/Contents/MacOS/koko"
 plutil -lint "$app/Contents/Info.plist" >/dev/null
+step_done
 
 echo "$PWD/$app"
