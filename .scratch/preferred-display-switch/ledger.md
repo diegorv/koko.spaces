@@ -35,9 +35,10 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [A pill or ⌃⌥⌘N shows a hidden workspace on its own display, and the pointer follows](issues/01-a-hidden-workspace-opens-on-its-preferred-display.md) | none | todo | | |
+| 01 | [A pill or ⌃⌥⌘N shows a hidden workspace on its own display, and the pointer follows](issues/01-a-hidden-workspace-opens-on-its-preferred-display.md) | none | in-progress | | |
 | 02 | [`koko switch` without `--display` shows the workspace on its own display, and never moves the pointer](issues/02-koko-switch-without-a-display-follows-the-rule.md) | 01 | todo | | |
 
 ## Log
 
 - 2026-12-01 22:41 — ledger created (2 Issues)
+- 2026-12-01 22:41 — 01 — start — launched by /relay-lite:run — b06c2ce9
