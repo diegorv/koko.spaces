@@ -35,8 +35,9 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [A kh window list sometimes names no app, and koko's border then fails the desk check](issues/01-a-kh-window-list-sometimes-names-no-app-and-koko-s-border-fails-the-desk-check.md) | none | todo | | |
+| 01 | [A kh window list sometimes names no app, and koko's border then fails the desk check](issues/01-a-kh-window-list-sometimes-names-no-app-and-koko-s-border-fails-the-desk-check.md) | none | in-progress | | |
 
 ## Log
 
 - 2026-12-02 12:17 — ledger created (1 Issues)
+- 2026-12-02 12:17 — 01 — start — launched by /relay-lite:run — 6eff51d8
