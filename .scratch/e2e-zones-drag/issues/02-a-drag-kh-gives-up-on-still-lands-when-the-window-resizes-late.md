@@ -14,14 +14,17 @@ kh's give-up assumes the window "never moved the 4 pt koko needs, so koko ignore
 
 Run 20261202-104752-2627913 shows a second outcome. Step 4's first drag was refused the same way, and Chrome-A followed the last drag step only after the mouse-up. koko observed the change 70 ms after the up with no effect: the split stayed half, and Chrome-A stayed at x -757, 757 wide, 22 pt past its zone. kh then planned step 4's second drag from that edge and refused it too. The run ended at midday because step 5's drags worked, so no check FAILed this time. Whether koko should put a seated window back in its zone after the app resizes it on its own is not settled here. That is a koko behavior for the owner to decide, not part of this Issue.
 
-Why Chrome-A resizes late, or not at all, is Issue 01. This Issue is only about what a refused drag leaves behind.
+Why Chrome-A resizes late, or not at all, is Issue 01. This Issue is only about what a refused drag leaves behind. A refused drag still ends as `no_resize` and its checks stay `?`; making the drag go through is Issue 01's.
+
+The relay build cannot post events or read windows. The pure part of the change gets rows in `kh selftest`, which the build runs. The live part, zones-01 on the owner's Mac (it needs the Mac idle), is checked after the merge.
 
 **Blocked by:** none
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
-- [ ] A drag kh refuses leaves the window's frame and koko's layout as they were before the press, also when the window resizes after kh's check.
-- [ ] After a refused drag, the scenario's later checks do not FAIL because of that drag.
+- [ ] A drag kh refuses leaves the window's frame and koko's layout as they were before the press, also when the window resizes after kh's check (live, after the merge).
+- [ ] After a refused drag, the scenario's later checks do not FAIL because of that drag (live, after the merge).
+- [ ] `kh selftest` has rows for the logic that decides when a refused drag lets go.
 
 E2E: zones-01
 
