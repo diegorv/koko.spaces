@@ -1,5 +1,9 @@
 # Published ticket breakdown
 
+## Owner priority (2026-12-01)
+
+The owner picked **01, 03, 11 and 12** to do next. Each was re-checked at `b06c2ce9` by a discovery pass (reproduction re-run, fix prototyped and discarded) and an independent ticket review (01 and 03 also had a regression-risk review); the tickets were rewritten and each has `work/NN/discovery.md`. Implementation has not started. 11 and 12 touch only the E2E harness and can run in parallel with each other and with 01 or 03. **06 is resolved** (`3c4a00f2`). The other tickets keep their order below, unchanged.
+
 The owner requested this execution order by practical exposure and plausibility, with unlikely combinations last. It replaces the original discovery order. This is a qualitative assessment of triggering conditions, not measured production incident rates. High impact alone does not imply high execution priority.
 
 All 14 tickets remain `ready-for-agent`, with no correctness blockers. Shared files require merge coordination, not artificial dependencies. Original audit numbers are retained in each ticket for traceability.
