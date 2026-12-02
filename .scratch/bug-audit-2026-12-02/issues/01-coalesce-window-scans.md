@@ -9,7 +9,7 @@ Source: bug audit 2026-12-02 (the engine, accessibility and concurrency areas fo
 
 ## Problem and evidence
 
-`Sources/KokoPlatform/Engine/Engine+Observing.swift:73` calls `scanning?.cancel()` on every `requestScan`, and `:80` drops the finished read of a cancelled scan. The triggers include every mouse-up, plain clicks included (`Sources/KokoPlatform/Pointer/PointerService.swift:92`, `:193`), and AX moved, resized and focus notifications and app activations (`Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:103-117`). A scan waits up to its deadline for every app (`Sources/KokoPlatform/Engine/WindowScan.swift:14`, 3 s). Only the 2 s timer waits for a scan in flight (`Engine+Observing.swift:154`).
+`Sources/KokoPlatform/Engine/Engine+Observing.swift:73` calls `scanning?.cancel()` on every `requestScan`, and `:80` drops the finished read of a cancelled scan. The triggers include every mouse-up, plain clicks included (`Sources/KokoPlatform/Pointer/PointerService.swift:92`, `:193`), and AX moved, resized and focus notifications and app activations (`Sources/KokoPlatform/Observing/LiveObservationTriggers.swift:103-117`). A scan waits up to its deadline for every app (`Sources/KokoPlatform/WindowSystem/WindowScan.swift:14`, 3 s). Only the 2 s timer waits for a scan in flight (`Engine+Observing.swift:154`).
 
 So while one app hangs, clicking or switching windows about once a second cancels each scan before it lands: new windows of healthy apps join no workspace, and closed windows linger, until the owner stops for longer than the deadline.
 
