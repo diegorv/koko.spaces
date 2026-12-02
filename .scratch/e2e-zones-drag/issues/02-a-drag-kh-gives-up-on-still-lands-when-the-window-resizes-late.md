@@ -20,11 +20,11 @@ The relay build cannot post events or read windows. The pure part of the change 
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] A drag kh refuses leaves the window's frame and koko's layout as they were before the press, also when the window resizes after kh's check (live, after the merge).
 - [ ] After a refused drag, the scenario's later checks do not FAIL because of that drag (live, after the merge).
-- [ ] `kh selftest` has rows for the logic that decides when a refused drag lets go.
+- [x] `kh selftest` has rows for the logic that decides when a refused drag lets go.
 
 E2E: zones-01
 
