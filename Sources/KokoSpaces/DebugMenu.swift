@@ -6,11 +6,13 @@ import SwiftUI
 /// and the platform probes, enabled only while koko is trusted.
 struct DebugMenu: View {
     let engine: Engine
+    /// From the status menu's model, not the Engine's state (`StatusMenuStore` says why).
+    let windows: DebugWindowList
     let probes: DebugProbes
 
     var body: some View {
         Menu("Debug") {
-            let rows = DebugWindowList(state: engine.state).rows
+            let rows = windows.rows
             Section("Tracked windows") {
                 if rows.isEmpty {
                     Text("No tracked windows")

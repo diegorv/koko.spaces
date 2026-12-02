@@ -100,9 +100,9 @@ struct StatusMenu: View {
                 Divider()
                 Button(StatusMenuModel.settingsTitle) { openSettings(nil) }
                     .keyboardShortcut(Self.keyboardShortcut(StatusMenuModel.settingsShortcut))
-            case .debug:
+            case .debug(let windows):
                 Divider()
-                DebugMenu(engine: engine, probes: probes)
+                DebugMenu(engine: engine, windows: windows, probes: probes)
             case .quit:
                 Button(StatusMenuModel.quitTitle, action: quit)
                     .keyboardShortcut("q")

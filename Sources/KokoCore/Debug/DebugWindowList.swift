@@ -1,7 +1,7 @@
 /// What the Debug submenu lists: every tracked window with the app it belongs
 /// to, its title, its CoreGraphics window id and its workspace. A pure
 /// projection of the state, like the status menu model.
-package struct DebugWindowList: Equatable, Sendable {
+package struct DebugWindowList: Hashable, Sendable {
     /// One tracked window.
     package struct Row: Hashable, Sendable {
         /// The app's bundle id.

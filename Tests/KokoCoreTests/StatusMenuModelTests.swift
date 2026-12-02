@@ -206,15 +206,14 @@ struct StatusMenuModelTests {
         #expect(StatusMenuModel.settingsShortcut.keyEquivalent == ",")
     }
 
-    @Test(arguments: [(false, [StatusMenuModel.Item.settings, .quit]), (true, [.settings, .debug, .quit])])
-    func `the Debug submenu shows only while ⌥ is held as the menu opens`(
-        showsDebug: Bool, last: [StatusMenuModel.Item]
-    ) {
-        let model = StatusMenuModel(
-            state: Fixtures.launchedState(), trust: .trusted, isNativeTilingOn: false, showsDebug: showsDebug)
+    @Test(arguments: [false, true])
+    func `the Debug submenu shows only while ⌥ is held as the menu opens, with the tracked windows`(showsDebug: Bool) {
+        let state = launchedState(windows: 2)
+        let model = StatusMenuModel(state: state, trust: .trusted, isNativeTilingOn: false, showsDebug: showsDebug)
+        let debug: [StatusMenuModel.Item] = showsDebug ? [.debug(DebugWindowList(state: state))] : []
+        #expect(DebugWindowList(state: state).rows.count == 2)
 
-        #expect(Array(model.items.suffix(last.count)) == last)
-        #expect(model.items.filter { $0 == .debug }.count == (showsDebug ? 1 : 0))
+        #expect(Array(model.items.suffix(debug.count + 2)) == [.settings] + debug + [.quit])
     }
 
     @Test func `each workspace row carries a switch to its workspace`() {
@@ -378,7 +377,7 @@ struct StatusMenuModelTests {
     @Test func `the other items carry no event`() {
         let items: [StatusMenuModel.Item] = [
             .accessibilityNeeded(detail: nil), .nativeTilingOn, onlySection, .displaySettings,
-            .settings, .debug, .quit,
+            .settings, .debug(DebugWindowList(state: Fixtures.launchedState())), .quit,
         ]
 
         #expect(items.map(\.action) == [nil, nil, nil, nil, nil, nil, nil])

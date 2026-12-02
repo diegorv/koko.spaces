@@ -123,7 +123,7 @@ package struct StatusMenuModel: Equatable, Sendable {
         case settings
         /// The Debug submenu, only while ⌥ is held as the menu opens: it lists
         /// every tracked window's title and its probes are developer tools.
-        case debug
+        case debug(DebugWindowList)
         case quit
 
         /// The event choosing the item sends to the core; nil for an item the
@@ -313,6 +313,6 @@ package struct StatusMenuModel: Equatable, Sendable {
             items.append(.displaySettings)
         }
         if !unavailableHotkeys.isEmpty { items.append(.unavailableHotkeys(count: unavailableHotkeys.count)) }
-        self.items = items + [.settings] + (showsDebug ? [.debug] : []) + [.quit]
+        self.items = items + [.settings] + (showsDebug ? [.debug(DebugWindowList(state: state))] : []) + [.quit]
     }
 }
