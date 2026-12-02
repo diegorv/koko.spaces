@@ -2,7 +2,7 @@
 
 The checks the AFK e2e suite cannot run, because each needs a person's hands, a cable, the lid, a reboot or a macOS dialog. Each check stands alone: read the rules below, then run any one check from its Setup to its Record.
 
-Every check has the same parts. **Why by hand** says what the suite cannot do. **Points here** lists the release gate items, Issues and spec sections that send a person to the check. **Expected** is what koko does as built, in the spec's words, with a link to the spec section that says so. The page keeps only a **Last done** line per check; the results themselves go where **Record** says.
+Every check has the same parts. **Why by hand** says what the suite cannot do. **Points here** lists the release gate items, Issues and spec sections that send a person to the check. **Expected** is what koko does as built, in the spec's words, with a link to the spec section that says so. The **Last done** line identifies the recorded build and which steps it covered. Attach new runs to the active issue or release gate that requested them. The linked archived issues identify the original criteria and earlier results.
 
 ## Rules for every check
 
@@ -18,7 +18,7 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
    defaults export dev.diegorv.koko-spaces "$B/defaults.plist"
    ```
 
-4. **Restore at the end.** Quit koko from its menu (Quit puts every window back on screen, see [Quitting koko brings every window back](spec/persistence-and-recovery.md#quitting-koko-brings-every-window-back)), copy the three files back, check that `cmp` prints nothing for each, import the defaults and start koko. Then switch each display away and back, so the shown windows go back to their placements ([daily-workflow-gaps Issue 20](../.scratch/daily-workflow-gaps/issues/20-the-open-hand-checks-of-daily-workflow-gaps.md) Notes).
+4. **Restore at the end.** Quit koko from its menu (Quit asks macOS to restore parked windows before koko exits, see [Restoring parked windows on quit](spec/persistence-and-recovery.md#restoring-parked-windows-on-quit)), copy the three files back, check that `cmp` prints nothing for each, import the defaults and start koko. Then switch each display away and back, so the shown windows go back to their placements ([daily-workflow-gaps Issue 20](../.scratch/outdated/daily-workflow-gaps-20-the-open-hand-checks-of-daily-workflow-gaps.md) Notes).
 
    ```sh
    for f in state.json settings.json snapshot.json; do command cp -p "$B/$f" "$D/$f"; cmp "$B/$f" "$D/$f"; done
@@ -35,13 +35,13 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
    ```
 
    Two snapshots are compared with `diff`. koko's log: `log show --last 10m --predicate 'subsystem == "dev.diegorv.koko-spaces"'`; its events alone add `AND category == "events"` to the predicate.
-8. **Results** go into the Comments of the Issue that points at the check, or into the release-gate record that does, with the date, the installed commit (`koko --version`), the arrangement and what was seen. Then update the check's **Last done** line here.
+8. **Results** go into the Comments of the Issue that points at the check, or into the release-gate record that does, with the date, the installed commit (`koko --version`), the arrangement and what was seen. When the **Record** section names an archived or closed issue, cite it as the original criterion from the active issue or release gate. Update the **Last done** line with the build and steps exercised.
 
 ## 1. Unplug and replug the AW2724HF
 
 **Why by hand:** the cable has to come out of the Mac; no script can unplug a display.
 
-**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 14; [daily-workflow-gaps Issue 21](../.scratch/daily-workflow-gaps/issues/21-the-open-hand-checks-of-mvp-02-and-mvp-03.md) criteria 3 and 4, for [MVP 03 Issue 03](../.scratch/mvp-03-multi-display/issues/03-every-display-shows-a-workspace.md) and [MVP 03 Issue 07](../.scratch/mvp-03-multi-display/issues/07-display-changes-keep-each-displays-workspace.md); [MVP 03 Issue 17](../.scratch/mvp-03-multi-display/issues/17-two-display-hand-check-and-spec.md) "Checks to run"; [Displays › Multiple displays](spec/displays.md#multiple-displays) and [Multiple displays at a glance](spec/README.md#multiple-displays-at-a-glance); [apps-come-back Issue 07](../.scratch/archived/apps-come-back/issues/07-a-workspace-with-waiting-places-is-kept.md), steps 17 to 20.
+**Points here:** [MVP 01 Release gate](../.scratch/archived/mvp-01-one-display/spec.md#release-gate) item 14; [daily-workflow-gaps Issue 21](../.scratch/outdated/daily-workflow-gaps-21-the-open-hand-checks-of-mvp-02-and-mvp-03.md) criteria 3 and 4, for [MVP 03 Issue 03](../.scratch/archived/mvp-03-multi-display/issues/03-every-display-shows-a-workspace.md) and [MVP 03 Issue 07](../.scratch/archived/mvp-03-multi-display/issues/07-display-changes-keep-each-displays-workspace.md); [MVP 03 Issue 17](../.scratch/outdated/mvp-03-multi-display-17-two-display-hand-check-and-spec.md) "Checks to run"; [Displays › Multiple displays](spec/displays.md#multiple-displays) and [Multiple displays at a glance](spec/README.md#multiple-displays-at-a-glance); [apps-come-back Issue 07](../.scratch/archived/apps-come-back/issues/07-a-workspace-with-waiting-places-is-kept.md), steps 17 to 20.
 
 **Setup:** arrangement A. The AW2724HF shows a workspace with at least two zoned windows, and the MacBook shows a workspace with members.
 
@@ -77,15 +77,15 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
 - No membership changes across it: the three snapshots list the same window keys per workspace.
 - At most one `effect not carried out` line per display change.
 
-**Record:** whether macOS came back in arrangement A or B; the `displays` files (A, the AW2724HF gone, after the replug, which is B if macOS came back in B), with the lid-closed one from check 2; both `diff` outputs and the count of `effect not carried out` lines; from steps 17 to 20, the MacBook's workspace before and the workspace the MacBook showed after the unplug, into apps-come-back Issue 07's Comments. These replace the visible frames the old `probe` gave. Write them into the Comments of MVP 03 Issues 03 and 07, so Issue 17's Results can cite them.
+**Record:** Attach the display snapshots, arrangement on replug, membership diffs and failed-effect count to the issue or release gate that requested this run (rule 8). Include the MacBook’s workspace before and after unplugging in the waiting-place case. The archived MVP 03 tickets hold earlier evidence.
 
-**Last done:** 2026-11-20, an unplug and replug with a window parked, on code before MVP 02 and MVP 03: no parked window showed, workspaces kept their windows, one `effect not carried out: AccessibilityError 0` per change ([MVP 02 scope, Checks on the real Mac](decisions/mvp-02-scope.md#checks-on-the-real-mac-2026-11-20)). With MVP 03's workspace per display: not recorded (MVP 03 Issue 07's Comments, 2026-11-22: "need the owner at the Mac").
+**Last done:** 2026-11-20, an unplug and replug with a window parked, on code before MVP 02 and MVP 03: no parked window showed, workspaces kept their windows, one `effect not carried out: AccessibilityError 0` per change ([MVP 02 scope, Checks on the real Mac](decisions/mvp-02-scope.md#checks-on-the-real-mac-2026-11-20)). On 2026-11-21, build f8e1447 logged a Calculator restore warning on both the first unplug and the first replug, with nothing visibly wrong. After the second cycle, TextEdit and Calculator were still parked and every workspace kept its windows. The zoned-window, empty-workspace and waiting-place cases above still need a recorded run. [MVP 02 Issue 03](../.scratch/archived/mvp-02-daily-polish/issues/03-a-failed-move-says-which-window-and-effect.md)
 
 ## 2. Close the lid while docked, then open it
 
 **Why by hand:** someone has to close and open the MacBook's lid.
 
-**Points here:** the same as check 1: [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 14; [daily-workflow-gaps Issue 21](../.scratch/daily-workflow-gaps/issues/21-the-open-hand-checks-of-mvp-02-and-mvp-03.md) criteria 3 and 4, for [MVP 03 Issue 03](../.scratch/mvp-03-multi-display/issues/03-every-display-shows-a-workspace.md) and [MVP 03 Issue 07](../.scratch/mvp-03-multi-display/issues/07-display-changes-keep-each-displays-workspace.md); [MVP 03 Issue 17](../.scratch/mvp-03-multi-display/issues/17-two-display-hand-check-and-spec.md) "Checks to run"; [Displays › Multiple displays](spec/displays.md#multiple-displays).
+**Points here:** the same as check 1: [MVP 01 Release gate](../.scratch/archived/mvp-01-one-display/spec.md#release-gate) item 14; [daily-workflow-gaps Issue 21](../.scratch/outdated/daily-workflow-gaps-21-the-open-hand-checks-of-mvp-02-and-mvp-03.md) criteria 3 and 4, for [MVP 03 Issue 03](../.scratch/archived/mvp-03-multi-display/issues/03-every-display-shows-a-workspace.md) and [MVP 03 Issue 07](../.scratch/archived/mvp-03-multi-display/issues/07-display-changes-keep-each-displays-workspace.md); [MVP 03 Issue 17](../.scratch/outdated/mvp-03-multi-display-17-two-display-hand-check-and-spec.md) "Checks to run"; [Displays › Multiple displays](spec/displays.md#multiple-displays).
 
 **Setup:** arrangement A, the MacBook on power. For the first run, the AW2724HF's workspace holds members; for the second, the AW2724HF shows an empty workspace and the MacBook's workspace holds members.
 
@@ -111,15 +111,15 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
 - Opening the lid gives each display its own workspace back, with its windows restored on it.
 - No membership changes: the snapshots list the same window keys per workspace.
 
-**Record:** the lid-closed `displays` file and whether macOS reopened in A or B, in the Comments of MVP 03 Issues 03 and 07. If the Mac sleeps instead of staying on the AW2724HF, write that down and stop.
+**Record:** the lid-closed `displays` file, whether macOS reopened in A or B, and the four `diff` outputs from steps 10 and 11 (both setups), in the current issue or release gate (rule 8). If the Mac sleeps instead of staying on the AW2724HF, write that down and stop.
 
-**Last done:** 2026-11-20, a lid close and open on code before MVP 02 and MVP 03: every workspace kept its windows, and zones snapped on the external display alone and on the built-in one ([MVP 02 scope, Checks on the real Mac](decisions/mvp-02-scope.md#checks-on-the-real-mac-2026-11-20)). With MVP 03's workspace per display: not recorded (MVP 03 Issue 07's Comments).
+**Last done:** 2026-11-20, a lid close and open on code before MVP 02 and MVP 03: every workspace kept its windows, and zones snapped on the external display alone and on the built-in one ([MVP 02 scope, Checks on the real Mac](decisions/mvp-02-scope.md#checks-on-the-real-mac-2026-11-20)). On 2026-11-24, koko 0.5.0 in arrangement B (AW2724HF main) reported only the AW2724HF while the lid was closed; after the lid opened, the gate set arrangement A with displayplacer and `--display 1` followed the MacBook. The membership diffs for the two setups above still need a recorded run. [CLI release gate](../.scratch/archived/cli-evolution/work/release-gate.md)
 
 ## 3. Unplug during show all, and during a drag
 
 **Why by hand:** it needs the cable out while the mouse button is held, or while show all lasts; neither the suite nor a script can pull the cable.
 
-**Points here:** [D4 Manual checks](../.scratch/archived/real-e2e/work/design/D4-two-displays.md#manual-checks-not-afk-need-hands) item 5; [A display change while you drag](spec/displays.md#a-display-change-while-you-drag) ("not hand-checked").
+**Points here:** [D4 Manual checks](../.scratch/archived/real-e2e/work/design/D4-two-displays.md#manual-checks-not-afk-need-hands) item 5; [A display change while you drag](spec/displays.md#a-display-change-while-you-drag).
 
 **Setup:** arrangement A. Each display shows a workspace with members, and at least one other workspace holds windows (so something is parked). For (b), the MacBook shows a workspace with at least one zone, and a second person is at the cable (or use the other hand).
 
@@ -134,7 +134,7 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
 5. Read koko's menu bar label.
 6. Replug the AW2724HF.
 7. Wait about 10 s.
-8. If the label still reads "All windows", press ⌃⌥⌘ and the number of the workspace the MacBook shows.
+8. If the label still reads "All windows", record it before pressing ⌃⌥⌘0 to end Show All.
 9. Take a snapshot `after`.
 10. Run `diff "$B/before.json" "$B/after.json"`.
 
@@ -151,10 +151,10 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
 
 **Expected:**
 
-- (a) The display change ends show all, and windows are parked again on every display according to the workspace each display shows ([How show all ends](spec/switching-and-show-all.md#how-show-all-ends)). Show all changes no membership ([Show all](spec/switching-and-show-all.md#show-all)), and a display change keeps every window's workspace ([Plugging in, unplugging, closing and opening the lid](spec/displays.md#plugging-in-unplugging-closing-and-opening-the-lid)). ⌃⌥⌘0 is not a toggle: pressing show all again changes nothing, so a switch ends it ([What works differently during show all](spec/switching-and-show-all.md#what-works-differently-during-show-all) lists what else differs while it lasts).
+- (a) The display change ends show all, and windows are parked again on every display according to the workspace each display shows ([How show all ends](spec/switching-and-show-all.md#how-show-all-ends)). Show all changes no membership ([Show all](spec/switching-and-show-all.md#show-all)), and a display change keeps every window's workspace ([Plugging in, unplugging, closing and opening the lid](spec/displays.md#plugging-in-unplugging-closing-and-opening-the-lid)). Pressing ⌃⌥⌘0 a second time ends Show All ([What works differently during show all](spec/switching-and-show-all.md#what-works-differently-during-show-all) lists what else differs while it lasts).
 - (b) koko takes the new displays at once, but the desk re-assert waits for the first observation with the button up: until then no window moves to another display's workspace, is re-parked or joins. The drop still follows the drop rule: a drop without ⇧ on a zone of the MacBook moves the window into the workspace shown there, in that zone ([A display change while you drag](spec/displays.md#a-display-change-while-you-drag)).
 
-**Record:** the menu bar label after the unplug in (a), both `diff` outputs, and where the dropped window ended in (b), in the Comments of [MVP 03 Issue 07](../.scratch/mvp-03-multi-display/issues/07-display-changes-keep-each-displays-workspace.md).
+**Record:** the menu bar label after the unplug in (a), both `diff` outputs, and where the dropped window ended in (b), in the Comments of [MVP 03 Issue 07](../.scratch/archived/mvp-03-multi-display/issues/07-display-changes-keep-each-displays-workspace.md).
 
 **Last done:** not recorded.
 
@@ -162,7 +162,7 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
 
 **Why by hand:** F1–F9 are media keys on this Mac (`com.apple.keyboard.fnState` unset), and a synthesized key skips the fn layer, so only a finger on the physical keyboard shows what macOS does.
 
-**Points here:** [daily-workflow-gaps Issue 06](../.scratch/daily-workflow-gaps/issues/06-a-hotkey-puts-the-focused-window-in-a-zone.md); [daily-workflow-gaps Issue 20](../.scratch/daily-workflow-gaps/issues/20-the-open-hand-checks-of-daily-workflow-gaps.md) criterion 5; [D4 Manual checks](../.scratch/archived/real-e2e/work/design/D4-two-displays.md#manual-checks-not-afk-need-hands) item 6; [Putting the front window in a zone](spec/send-and-hotkeys.md#putting-the-front-window-in-a-zone) ("Not yet pressed on the real Mac").
+**Points here:** [daily-workflow-gaps Issue 06](../.scratch/archived/daily-workflow-gaps/issues/06-a-hotkey-puts-the-focused-window-in-a-zone.md); [daily-workflow-gaps Issue 20](../.scratch/outdated/daily-workflow-gaps-20-the-open-hand-checks-of-daily-workflow-gaps.md) criterion 5; [D4 Manual checks](../.scratch/archived/real-e2e/work/design/D4-two-displays.md#manual-checks-not-afk-need-hands) item 6; [Putting the front window in a zone](spec/send-and-hotkeys.md#putting-the-front-window-in-a-zone).
 
 **Setup:** arrangement A. A Halves workspace shown on the MacBook with a window of an app the check launched focused (click it first), and a Halves workspace shown on the AW2724HF with another such window.
 
@@ -186,7 +186,7 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
 
 **Why by hand:** the SwiftUI colour picker cannot be reached by Accessibility, so no script can pick a colour in it.
 
-**Points here:** [daily-workflow-gaps Issue 21](../.scratch/daily-workflow-gaps/issues/21-the-open-hand-checks-of-mvp-02-and-mvp-03.md) criterion 1, for [MVP 02 Issue 13](../.scratch/mvp-02-daily-polish/issues/13-focus-border-and-bar-inset-in-settings.md); [Changing the border in the Settings window](spec/focus-border.md#changing-the-border-in-the-settings-window) ("Issue 13's hand checks … are still open").
+**Points here:** [daily-workflow-gaps Issue 21](../.scratch/outdated/daily-workflow-gaps-21-the-open-hand-checks-of-mvp-02-and-mvp-03.md) criterion 1, for [MVP 02 Issue 13](../.scratch/archived/mvp-02-daily-polish/issues/13-focus-border-and-bar-inset-in-settings.md); [Changing the border in the Settings window](spec/focus-border.md#changing-the-border-in-the-settings-window).
 
 **Setup:** the focus border on (the owner's colour is #00AE75), and a zoned window focused, so the border shows. Note the width and the accordion padding (`jq '{focusBorderWidth, accordionPadding}' "$D/settings.json"`): step 18 puts them back.
 
@@ -228,7 +228,7 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
 
 **Why by hand:** the Accessibility list in System Settings is a macOS dialog no script may change.
 
-**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) items 1 and 17; [cli-evolution Release gate](../.scratch/cli-evolution/spec.md#release-gate) item 6; [Launching without the permission](spec/permissions-and-setup.md#launching-without-the-permission) ("No hand check records a launch without the permission"); [The setup window opens at launch while untrusted](spec/permissions-and-setup.md#the-setup-window-opens-at-launch-while-untrusted) ("no hand check record names the window opening at launch").
+**Points here:** [MVP 01 Release gate](../.scratch/archived/mvp-01-one-display/spec.md#release-gate) items 1 and 17; [cli-evolution Release gate](../.scratch/archived/cli-evolution/spec.md#release-gate) item 6; [Launching without the permission](spec/permissions-and-setup.md#launching-without-the-permission); [The setup window opens at launch while untrusted](spec/permissions-and-setup.md#the-setup-window-opens-at-launch-while-untrusted).
 
 **Setup:** koko running and trusted, with windows parked (at least one workspace hidden with members). Note which windows are parked.
 
@@ -262,13 +262,13 @@ Revoking parks nothing new, but parked windows stay out of sight until the re-gr
 
 **Record:** each step's result and the four `koko ping` lines, in the cli-evolution release-gate record (item 6) or the MVP release gate that runs it.
 
-**Last done:** the MVP 01 release gate passed on 2026-11-19, items 1 and 17 included, with no notes per item ([MVP 01 ledger](../.scratch/mvp-01-one-display/ledger.md), the "release gate passed" line). cli-evolution Release gate item 6: not recorded.
+**Last done:** the MVP 01 release gate passed on 2026-11-19, items 1 and 17 included, with no notes per item ([MVP 01 ledger](https://github.com/diegorv/koko.spaces/blob/relay-ledger/.scratch/archived/mvp-01-one-display/ledger.md#L131), the "release gate passed" line). On 2026-11-24, koko 0.5.0 reported revoked trust, refused a switch, then reported trusted after the owner restored the grant. The fresh-install case without a prior grant remains open. [CLI release gate, item 6](../.scratch/archived/cli-evolution/work/release-gate.md)
 
 ## 7. macOS window tiling toggled by a person
 
 **Why by hand:** the e2e harness turns tiling off by script (real-e2e spec, decision 10); this check is the person's own toggle in System Settings, which the suite leaves out ([real-e2e spec, Out of Scope](../.scratch/archived/real-e2e/spec.md#out-of-scope)).
 
-**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 19; [Detecting macOS's own window tiling](spec/permissions-and-setup.md#detecting-macoss-own-window-tiling).
+**Points here:** [MVP 01 Release gate](../.scratch/archived/mvp-01-one-display/spec.md#release-gate) item 19; [Detecting macOS's own window tiling](spec/permissions-and-setup.md#detecting-macoss-own-window-tiling).
 
 **Setup:** koko running and trusted, a workspace with zones shown on the MacBook. Record the three keys first (a missing key counts as on):
 
@@ -291,59 +291,74 @@ for k in EnableTilingByEdgeDrag EnableTopTilingByEdgeDrag EnableTilingOptionAcce
 **Expected:** as built, from [Detecting macOS's own window tiling](spec/permissions-and-setup.md#detecting-macoss-own-window-tiling), [What you are told when tiling is on](spec/permissions-and-setup.md#what-you-are-told-when-tiling-is-on), [The macOS tiling row](spec/menu-bar-and-login.md#the-macos-tiling-row):
 
 - The row "macOS Window Tiling Is On…" appears the next time the menu opens, and opens the setup window, which shows the tiling section.
-- Because step 1 turns tiling on while the menu is closed, the row may show cut short, as "macOS wind…tiling is on…": that is as built, not a new bug ([Permissions and setup, Not covered](spec/permissions-and-setup.md#not-covered); [MVP 01 Issue 29](../.scratch/mvp-01-one-display/issues/29-menu-rows-added-on-open-are-not-cut-off.md), wontfix).
+- Because step 1 turns tiling on while the menu is closed, the row may show cut short, as "macOS wind…tiling is on…": that is as built, not a new bug ([Permissions and setup, Not covered](spec/permissions-and-setup.md#not-covered); [MVP 01 Issue 29](../.scratch/archived/mvp-01-one-display/issues/29-menu-rows-added-on-open-are-not-cut-off.md), wontfix).
 - While tiling is on, koko's zones and drags work as usual, and macOS's tiling may still grab the window.
 - With tiling off, the row is gone the next time the menu opens, and the drop snaps into koko's zone ([Dropping on a zone snaps the window](spec/zones-drag-and-snap.md#dropping-on-a-zone-snaps-the-window)).
 
 **Record:** whether the row appeared and went, what the setup window showed, and whether macOS grabbed the window in step 5, in the release-gate record of the release that runs it.
 
-**Last done:** the MVP 01 release gate passed on 2026-11-19, item 19 included ([MVP 01 ledger](../.scratch/mvp-01-one-display/ledger.md)); the row was then seen cut off ([MVP 01 Issue 29](../.scratch/mvp-01-one-display/issues/29-menu-rows-added-on-open-are-not-cut-off.md), wontfix).
+**Last done:** the MVP 01 release gate passed on 2026-11-19, item 19 included ([MVP 01 ledger](https://github.com/diegorv/koko.spaces/blob/relay-ledger/.scratch/archived/mvp-01-one-display/ledger.md#L131)); the row was then seen cut off ([MVP 01 Issue 29](../.scratch/archived/mvp-01-one-display/issues/29-menu-rows-added-on-open-are-not-cut-off.md), wontfix).
 
 ## 8. A reboot, and a logout
 
 **Why by hand:** a restart ends the session that runs any script, and only the owner chooses when the Mac restarts.
 
-**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 12; [apps-come-back Release gate](../.scratch/archived/apps-come-back/spec.md#release-gate) items 4 and 5; [After the Mac restarts](spec/persistence-and-recovery.md#after-the-mac-restarts); [Logging back in is like a restart for window membership](spec/persistence-and-recovery.md#logging-back-in-is-like-a-restart-for-window-membership).
+**Points here:** [MVP 01 Release gate](../.scratch/archived/mvp-01-one-display/spec.md#release-gate) item 12; [apps-come-back Release gate](../.scratch/archived/apps-come-back/spec.md#release-gate) items 4 and 5; [After the Mac restarts](spec/persistence-and-recovery.md#after-the-mac-restarts); [Logging back in is like a restart for window membership](spec/persistence-and-recovery.md#logging-back-in-is-like-a-restart-for-window-membership).
 
-**Setup:** the owner alone, at a time the owner chooses. The logout and the restart quit every app, Herdr and T3 Code included, so this check is the one exception to rule 1, and no agent runs it from a live session. Chrome has three windows: one in a zone of workspace 1, one in workspace 3, hidden, and one in workspace 5 on the built-in display; other workspaces hold windows of other apps, some of them parked. Write down the folder `$B` names after rule 3's backup: `B` and `D` are shell variables and are gone after a logout, so after each login set `B` to that same folder and `D` as rule 3 does, before the next step. A window's key changes when it fills a place, so this check's desk snapshot lists each workspace's windows by app, title and placement, and its waiting places:
+**Setup:** the owner alone, at a time the owner chooses. For this check, use a backup directory that survives logout and restart. In rule 3, set `B=$(mktemp -d "$HOME/koko-manual.XXXXXXXX")`. The logout and the restart quit every app, Herdr and T3 Code included, so this check is the one exception to rule 1, and no agent runs it from a live session.
+
+Start in normal view. If build mode is on, press the configured Arrange workspace hotkey (default ⌃⌥⌘M). If the new-workspace name prompt is open, that hotkey closes it and keeps the workspace. Close any remaining prompts, then run `koko show-all --off`. Before arranging the windows, select variant 1 in every workspace (including hidden ones) with `koko variant 1 --workspace id:<id>` for each workspace ID in `koko state`. A relaunch selects the first variant. Set up three Chrome windows: one in a zone of workspace 1, one in workspace 3, hidden, and one in workspace 5 on the built-in display; other workspaces hold windows of other apps, some of them parked.
+
+Write down the folder `$B` names after rule 3's backup: `B` and `D` are shell variables and are gone after a logout, so after each login set `B` to that same folder and `D` as rule 3 does, before the next step. Window keys can change after the apps reopen. For each snapshot, substitute the requested name in the output filename. Compare the workspace shown on each display and each window’s app, title, workspace, placement, zone and visibility. Compare a window’s display only when shown. A window that fills a hidden workspace’s place can park on the display where it reopened. Take the after snapshots once the apps have finished restoring their windows. If the command fails, wait for koko to be ready and repeat that snapshot.
 
 ```sh
-koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bundleId, title, placement, visibility}] | sort_by(.bundleId, .title)), waiting: [.waiting[].bundleId]}]' > "$B/<name>.json"
+koko state | jq -eS '
+if .source == "live" and .ready then . else error("koko is not live and ready") end |
+{
+  displays: ([.displays[] | {id, activeWorkspace}] | sort_by(.id)),
+  workspaces: ([.workspaces[] | {
+    id, number, name,
+    windows: ([.windows[] | {bundleId, title, placement, zoneNumber, visibility}
+      + (if .visibility == "shown" then {display} else {} end)] | sort),
+    waiting: ([.waiting[] | {bundleId, title}] | sort),
+    zones: [.zones[] | {number, x, y, width, height}]
+  }] | sort_by(.id))
+}' > "$B/<name>.json"
 ```
 
 **Steps:**
 
-1. Take a desk snapshot `before-logout`.
-2. Run `koko state | jq '[.workspaces[] | {number, name, zones: [.zones[].number]}]' > "$B/workspaces-before.json"`.
+1. Return to normal view as in Setup if you used build mode or show all to arrange the windows. Take a desk snapshot `before-logout`.
+2. Look at each shown window and note its display and zone alongside the snapshot.
 3. Log out.
 4. Log back in, and set `B` and `D` again. Note whether koko or Chrome started first, and whether Chrome reopened its windows by itself.
 5. Wait 60 s, then take a desk snapshot `after-logout`.
 6. Look at each display's bottom corners for a window sitting at a park point.
 7. Run `diff "$B/before-logout.json" "$B/after-logout.json"`.
-8. Set the desk up again as in Setup, and take a desk snapshot `before-reboot`.
+8. Arrange the windows again as in Setup, return to normal view as in step 1, and take a desk snapshot `before-reboot`.
 9. Restart the Mac.
 10. Log in, and set `B` and `D` again. Note which started first, koko or Chrome.
 11. Wait 60 s, then take a desk snapshot `after-reboot`.
 12. Look at each display's bottom corners for a window sitting at a park point.
 13. Run `diff "$B/before-reboot.json" "$B/after-reboot.json"`.
-14. Run `koko state | jq '[.workspaces[] | {number, name, zones: [.zones[].number]}]' | diff "$B/workspaces-before.json" -`.
+14. Compare the visible windows with step 2. The snapshot compares koko’s record of each workspace, zone and layout, and the display of each shown window. A window can still be physically elsewhere if macOS refused a move.
 
 **Expected:** as built, from [Logging out, restarting or shutting down](spec/persistence-and-recovery.md#logging-out-restarting-or-shutting-down), [After the Mac restarts](spec/persistence-and-recovery.md#after-the-mac-restarts), [Logging back in is like a restart for window membership](spec/persistence-and-recovery.md#logging-back-in-is-like-a-restart-for-window-membership) and [An app that relaunches while koko runs fills its waiting places](spec/windows-come-and-go.md#an-app-that-relaunches-while-koko-runs-fills-its-waiting-places):
 
-- koko holds the logout back until every parked window is restored, so no window sits at a park point after login.
+- At logout koko waits up to three seconds for the restores to finish. If an app hangs, logout can proceed with windows still parked. On the next launch koko uses the saved state for recovery. Record any window still at a park point after login.
 - Workspaces, their numbers, names and zone layouts, and the active workspace are kept.
-- Whichever starts first, koko or the apps, each window an app reopens within 10 min of the login goes back to its workspace: Chrome's zoned window in its zone of workspace 1, its workspace 3 window parked, and its workspace 5 window on the built-in display. The HUD names the fills, for example `Chrome → Workspace 1, Chrome → Workspace 3 (hidden), Chrome → Workspace 5`: at koko's launch when the apps came first, or as each app's windows arrive when koko came first. The `diff` lists only the windows an app did not reopen, as waiting places (or gone once 10 min passed), and the windows beyond an app's places, which join the workspace shown where they opened.
-- Chrome's profile picker may take a place before Chrome restores its windows; note it.
+- With the default settings, a matching window that reopens during its app’s restore burst and within ten minutes of koko starting can fill its waiting place in either launch order. For the windows in this setup, expect Chrome's zoned window in its zone of workspace 1, its workspace 3 window parked, and its workspace 5 window on the built-in display. The HUD names the fills, for example `Chrome → Workspace 1, Chrome → Workspace 3 (hidden), Chrome → Workspace 5`: at koko's launch when the apps came first, or as each app's windows arrive when koko came first. A window the app did not reopen leaves a waiting place until it expires. Extra on-screen windows already present at koko’s launch join the workspace shown where they opened. At that first observation koko applies no app rules or seats. An extra window that arrives later follows the usual [new-window routing](spec/windows-come-and-go.md#a-window-you-open-joins-the-active-workspace-where-it-opened). Account for these differences in the `diff`.
+- If Chrome’s profile picker fills a place, inspect the restored window again after the picker closes. Check 23 describes the give-back.
 
 **Record:** the four snapshots, both `diff` outputs, which started first after each login, whether Chrome reopened its windows by itself and whether any window sat at a park point after each login, in the release-gate record of the release that runs it. Restoring `state.json` after a reboot gives the same result, because the file is from the earlier boot: restore only what the check changed.
 
-**Last done:** the MVP 01 release gate passed on 2026-11-19, item 12 included (the logout and the reboot), with no notes per item ([MVP 01 ledger](../.scratch/mvp-01-one-display/ledger.md)). The apps-come-back result (both start orders) is not recorded yet.
+**Last done:** the MVP 01 release gate passed on 2026-11-19, item 12 included (the logout and the reboot), with no notes per item ([MVP 01 ledger](https://github.com/diegorv/koko.spaces/blob/relay-ledger/.scratch/archived/mvp-01-one-display/ledger.md#L131)). The apps-come-back result (both start orders) is not recorded yet.
 
 ## 9. A real ⌘Tab
 
 **Why by hand:** a synthesized ⌘Tab does not reach the app switcher, and the e2e suite uses `NSRunningApplication.activate` as its stand-in ([real-e2e spec](../.scratch/archived/real-e2e/spec.md), implementer decisions).
 
-**Points here:** [MVP 01 Release gate](../.scratch/mvp-01-one-display/spec.md#release-gate) item 6; [MVP 03 Issue 18](../.scratch/mvp-03-multi-display/issues/18-cmd-tab-to-a-parked-window-with-the-other-display-focused.md); [D4 Manual checks](../.scratch/archived/real-e2e/work/design/D4-two-displays.md#manual-checks-not-afk-need-hands) item 7; [⌘-Tab to an app whose windows are all elsewhere: the desk follows](spec/switching-and-show-all.md#-tab-to-an-app-whose-windows-are-all-elsewhere-the-desk-follows) ("the hand check after install (arrangement A) is still open"); [Multiple displays at a glance](spec/README.md#multiple-displays-at-a-glance) ("⌘Tab to a window on the other display").
+**Points here:** [MVP 01 Release gate](../.scratch/archived/mvp-01-one-display/spec.md#release-gate) item 6; [MVP 03 Issue 18](../.scratch/archived/mvp-03-multi-display/issues/18-cmd-tab-to-a-parked-window-with-the-other-display-focused.md); [D4 Manual checks](../.scratch/archived/real-e2e/work/design/D4-two-displays.md#manual-checks-not-afk-need-hands) item 7; [⌘-Tab to an app whose windows are all elsewhere: the desk follows](spec/switching-and-show-all.md#-tab-to-an-app-whose-windows-are-all-elsewhere-the-desk-follows); [Multiple displays at a glance](spec/README.md#multiple-displays-at-a-glance).
 
 **Setup:** arrangement A, with apps the check launched: one with all its windows parked in a hidden workspace; one with its focused window shown on the MacBook; one with its focused window shown on the AW2724HF; one with its focused window parked while another of its windows is shown. Note the number of the workspace the AW2724HF shows. In a terminal that is not the Herdr session, run `log stream --level debug --predicate 'subsystem == "dev.diegorv.koko-spaces" AND category == "events"'`.
 
@@ -371,13 +386,13 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 
 **Record:** the events lines of each, in the Comments of MVP 03 Issue 18.
 
-**Last done:** the MVP 01 release gate passed on 2026-11-19, item 6 included, on one display ([MVP 01 ledger](../.scratch/mvp-01-one-display/ledger.md)). With two displays, not recorded: MVP 03 Issue 18's checks of 2026-11-22 activated the app by script, not with a real ⌘Tab.
+**Last done:** the MVP 01 release gate passed on 2026-11-19, item 6 included, on one display ([MVP 01 ledger](https://github.com/diegorv/koko.spaces/blob/relay-ledger/.scratch/archived/mvp-01-one-display/ledger.md#L131)). With two displays, not recorded: MVP 03 Issue 18's checks of 2026-11-22 activated the app by script, not with a real ⌘Tab.
 
 ## 10. An app that resizes itself after a restore
 
 **Why by hand:** the e2e suite has no self-resizing test app ([real-e2e spec, Out of Scope](../.scratch/archived/real-e2e/spec.md#out-of-scope)), and the case comes from the owner's T3 Code alone. Optional.
 
-**Points here:** [daily-workflow-gaps Issue 16](../.scratch/daily-workflow-gaps/issues/16-koko-keeps-the-frame-an-app-settles-on-after-a-restore.md); [daily-workflow-gaps Issue 20](../.scratch/daily-workflow-gaps/issues/20-the-open-hand-checks-of-daily-workflow-gaps.md) criterion 6; [A free window keeps the frame another app gives it](spec/zones-drag-and-snap.md#a-free-window-keeps-the-frame-another-app-gives-it) ("nor is Issue 16's").
+**Points here:** [daily-workflow-gaps Issue 16](../.scratch/archived/daily-workflow-gaps/issues/16-koko-keeps-the-frame-an-app-settles-on-after-a-restore.md); [daily-workflow-gaps Issue 20](../.scratch/outdated/daily-workflow-gaps-20-the-open-hand-checks-of-daily-workflow-gaps.md) criterion 6; [A free window keeps the frame another app gives it](spec/zones-drag-and-snap.md#a-free-window-keeps-the-frame-another-app-gives-it).
 
 **Setup:** arrangement A. The owner's T3 Code free on the AW2724HF, about 1712 pt wide. Never close it. Find its process name, read-only, with `osascript -e 'tell application "System Events" to get name of every process whose background only is false'`.
 
@@ -401,7 +416,7 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 
 **Why by hand:** whether macOS lets a terminal that has the keyboard give it to another app's window cannot be faked by a script, which is not a terminal a person types in.
 
-**Points here:** [cli-evolution Release gate](../.scratch/cli-evolution/spec.md#release-gate) item 8, for [cli-evolution Issue 14](../.scratch/cli-evolution/issues/14-koko-focus-brings-a-window-forward-by-its-key.md); [koko focus](spec/cli.md#koko-focus) ("Not yet run: the hand check from a terminal on arrangement A, release gate item 8").
+**Points here:** [cli-evolution Release gate](../.scratch/archived/cli-evolution/spec.md#release-gate) item 8, for [cli-evolution Issue 14](../.scratch/archived/cli-evolution/issues/14-koko-focus-brings-a-window-forward-by-its-key.md); [koko focus](spec/cli.md#koko-focus).
 
 **Setup:** arrangement A. A Terminal or iTerm2 window the check opened on the MacBook, never the Herdr session. A window shown on the AW2724HF that does not have the keyboard.
 
@@ -409,22 +424,22 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 
 1. Click the terminal window on the MacBook.
 2. Run `koko state | jq '.workspaces[].windows[] | {key, app, title, display}'`, and find the key of the AW2724HF window.
-3. Run `koko focus '<key>'`.
+3. Run `koko focus '<key>' --json`.
 4. Note whether the window came forward and whether any workspace switched.
 5. Type a few characters, and note which window gets them.
 6. Check the log for a refused activation or a failed raise: `log show --last 2m --predicate 'subsystem == "dev.diegorv.koko-spaces"'`.
 
 **Expected:** as built, from [koko focus](spec/cli.md#koko-focus), [koko focus moves the keyboard on purpose](spec/cli.md#koko-focus-moves-the-keyboard-on-purpose): koko raises the window with that key and activates its app; the reply has `"focusOnly":true` and `"changed":false`. The keyboard leaves the terminal and goes to the window, and no switch, restore or park follows. macOS can refuse the activation, which is only logged.
 
-**Record:** the reply, whether macOS refused the activation, and where the keyboard went, in the cli-evolution release-gate record (`.scratch/cli-evolution/work/release-gate.md`, which the gate names; it does not exist until the gate runs).
+**Record:** the reply, whether macOS refused the activation, and where the keyboard went, in the issue or release gate that requested the terminal check (rule 8).
 
-**Last done:** not recorded (cli-evolution ledger, 2026-11-24: "release gate 8 hand check pending (owner)").
+**Last done:** On 2026-11-24, koko 0.5.0 brought GitHub Desktop on the AW2724HF to the front when an agent process ran the command. A run from the terminal that holds the keyboard remains open. [CLI release gate, item 8](../.scratch/archived/cli-evolution/work/release-gate.md)
 
 ## 12. Connected displays on the Displays page
 
-**Why by hand:** the SwiftUI view has no unit test, and plugging a cable or closing the lid needs a person ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
+**Why by hand:** the SwiftUI view has no unit test, and plugging a cable or closing the lid needs a person ([settings-profiles-ui spec, Testing](../.scratch/archived/settings-profiles-ui/spec.md#testing)).
 
-**Points here:** [settings-profiles-ui Issue 01](../.scratch/settings-profiles-ui/issues/01-connected-displays.md) criterion 4; [settings-ux-redesign Issue 06](../.scratch/settings-ux-redesign/issues/06-one-displays-page-scoped-by-the-profile.md) (the drawing and the selected display); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 12").
+**Points here:** [settings-profiles-ui Issue 01](../.scratch/archived/settings-profiles-ui/issues/01-connected-displays.md) criterion 4; [settings-ux-redesign Issue 06](../.scratch/archived/settings-ux-redesign/issues/06-one-displays-page-scoped-by-the-profile.md) (the drawing and the selected display); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window).
 
 **Setup:** arrangement A. Note the active profile from `koko state | jq .arrangement.profile`, and the displays with `koko state | jq '.displays[] | {name, slot, isMain, uuid}'`.
 
@@ -445,13 +460,13 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 
 **Record:** what the drawing and the detail showed after each step, in the Comments of settings-ux-redesign Issue 06.
 
-**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments).
+**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B, on the earlier Displays page. The drawing and the display detail changed with the redesign. [Original check](../.scratch/archived/settings-profiles-ui/issues/01-connected-displays.md)
 
 ## 13. The profile on the Displays page
 
-**Why by hand:** the SwiftUI view has no unit test, and the displays choosing a profile needs a cable ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
+**Why by hand:** the SwiftUI view has no unit test, and the displays choosing a profile needs a cable ([settings-profiles-ui spec, Testing](../.scratch/archived/settings-profiles-ui/spec.md#testing)).
 
-**Points here:** [settings-profiles-ui Issue 02](../.scratch/settings-profiles-ui/issues/02-profiles-page.md) criterion 6; [settings-ux-redesign Issue 06](../.scratch/settings-ux-redesign/issues/06-one-displays-page-scoped-by-the-profile.md) (the Profiles page went into the Displays page); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 13").
+**Points here:** [settings-profiles-ui Issue 02](../.scratch/archived/settings-profiles-ui/issues/02-profiles-page.md) criterion 6; [settings-ux-redesign Issue 06](../.scratch/archived/settings-ux-redesign/issues/06-one-displays-page-scoped-by-the-profile.md) (the Profiles page went into the Displays page); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window).
 
 **Setup:** arrangement A, with an active profile whose slot rules match the AW2724HF. Note it and the profiles with `koko profile list`. No profile named `check13` exists.
 
@@ -477,13 +492,13 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 
 **Record:** what the picker, the line, the footer and the rows showed after each step, in the Comments of settings-ux-redesign Issue 06.
 
-**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments).
+**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B, on the former Profiles page. The full sequence on the combined Displays page still needs a recorded run. [Original check](../.scratch/archived/settings-profiles-ui/issues/02-profiles-page.md)
 
 ## 14. Naming displays on the Displays page
 
-**Why by hand:** the SwiftUI view and its dialog have no unit test, and the page changing on screen needs a person to look ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
+**Why by hand:** the SwiftUI view and its dialog have no unit test, and the page changing on screen needs a person to look ([settings-profiles-ui spec, Testing](../.scratch/archived/settings-profiles-ui/spec.md#testing)).
 
-**Points here:** [settings-profiles-ui Issue 03](../.scratch/settings-profiles-ui/issues/03-slot-rules-editing.md) criterion 6; [settings-ux-redesign Issue 06](../.scratch/settings-ux-redesign/issues/06-one-displays-page-scoped-by-the-profile.md) criterion 5 (renaming a display on the page); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 14").
+**Points here:** [settings-profiles-ui Issue 03](../.scratch/archived/settings-profiles-ui/issues/03-slot-rules-editing.md) criterion 6; [settings-ux-redesign Issue 06](../.scratch/archived/settings-ux-redesign/issues/06-one-displays-page-scoped-by-the-profile.md) criterion 5 (renaming a display on the page); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window).
 
 **Setup:** arrangement A, on power. Note the active profile with `koko profile list`. No profile named `check14` exists. The desk has at least one window.
 
@@ -511,28 +526,28 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 
 **Record:** what the dialog, the drawing, the field and the help texts showed after each step, in the Comments of settings-ux-redesign Issue 06.
 
-**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments).
+**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B, on the earlier page. On 2026-11-30, build 0.1.584-46243e8, the renamed slot appeared in `koko rules`, five preferred displays and two saved arrangements followed it, and restoring the name restored the settings. That run covered the rename portion of the current check. [Displays page check](../.scratch/archived/settings-ux-redesign/issues/06-one-displays-page-scoped-by-the-profile.md)
 
 ## 15. Preferred slots in the Settings window
 
-**Why by hand:** the SwiftUI view has no unit test, and the picker following a change made elsewhere needs a person to look ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
+**Why by hand:** the SwiftUI view has no unit test, and the picker following a change made elsewhere needs a person to look ([settings-profiles-ui spec, Testing](../.scratch/archived/settings-profiles-ui/spec.md#testing)).
 
-**Points here:** [settings-profiles-ui Issue 04](../.scratch/settings-profiles-ui/issues/04-preferred-slot-picker.md) criterion 4; [settings-ux-redesign Issue 05](../.scratch/settings-ux-redesign/issues/05-the-workspaces-page-takes-over-the-apps-page.md) (the picker moved to the Workspaces page); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window). Until settings-ux-redesign Issue 05 the pickers were rows of the Displays page, with a saved-arrangement line above them ([menu-settings-usability Issue 09](../.scratch/menu-settings-usability/issues/09-displays-page-names-the-saved-arrangement.md)) and a row for a number no workspace had ([menu-settings-usability Issue 07](../.scratch/menu-settings-usability/issues/07-displays-page-lists-only-numbers-that-apply.md)); both went with them.
+**Points here:** [settings-profiles-ui Issue 04](../.scratch/archived/settings-profiles-ui/issues/04-preferred-slot-picker.md) criterion 4; [settings-ux-redesign Issue 05](../.scratch/archived/settings-ux-redesign/issues/05-the-workspaces-page-takes-over-the-apps-page.md) (the picker moved to the Workspaces page); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window). Until settings-ux-redesign Issue 05 the pickers were rows of the Displays page, with a saved-arrangement line above them ([menu-settings-usability Issue 09](../.scratch/archived/menu-settings-usability/issues/09-displays-page-names-the-saved-arrangement.md)) and a row for a number no workspace had ([menu-settings-usability Issue 07](../.scratch/archived/menu-settings-usability/issues/07-displays-page-lists-only-numbers-that-apply.md)); both went with them.
 
 **Setup:** arrangement A, with an active profile whose slot rules give the AW2724HF a slot. Note the profile with `koko profile list`, and the preferences and slots with `koko rules`. Workspace 2 exists (`koko state`). No workspace is named `scratch15`. No profile named `check15` exists.
 
 **Steps:**
 
-1. Open koko's menu › Settings… › Workspaces. Pick each box in turn and compare its "Preferred display" with `koko rules`. Then open Displays.
+1. Open koko's menu › Settings… › Workspaces. Pick each box in turn and compare its "Preferred display" with `koko rules`. Then open Displays to confirm it has no per-workspace preferred-display pickers, only the "Preferred displays" row whose Show Workspaces button leads back, and return to Workspaces.
 2. Pick workspace 2's box, open its "Preferred display" picker and read its choices; choose `Built-in`. Then run `koko rules`.
 3. With the window open, run `koko prefer 2 --clear` in a terminal.
-4. With the window open, run `koko new --name scratch15 --display focused` and note the number N its reply gives. Pick the scratch15 box and choose `Built-in`. Delete scratch15 with its "Delete Workspace…" button on the page, then run `koko rules`.
+4. With the window open, run `koko new --name scratch15 --display focused --json` and note the number N in `acted.workspace.number`. Pick the scratch15 box and choose `Built-in`. Delete scratch15 with its "Delete Workspace…" button on the page, then run `koko rules`.
 5. Run `koko profile add check15 && koko profile use check15`, pick workspace 2's box and open its picker.
 6. Leave no profile active: `koko profile remove check15`. Hover over the picker. Then run `koko profile use <the profile noted in Setup>`, and put workspace 2's noted preference back with `koko prefer 2 <slot>` (or `--clear` if it had none).
 
 **Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
 
-- In step 1 each numbered workspace's picker shows the slot `koko rules` lists for its number, else "None", with "Used when no saved arrangement decides what a display shows." under its title; an unnumbered workspace has no picker. The Displays page has no preferred-display rows.
+- In step 1 each numbered workspace's picker shows the slot `koko rules` lists for its number, else "None", with "Used when no saved arrangement decides what a display shows." under its title; an unnumbered workspace has no picker. The Displays page has no per-workspace preferred-display pickers, only a "Preferred displays" row with a Show Workspaces button.
 - In step 2 the choices are "None", `Built-in`, the profile's rule slots, then any connected display's slot not already listed; after choosing, the picker shows `Built-in` and `koko rules` lists `built-in` for workspace 2. No window moves.
 - After step 3 the picker shows "None" without reopening the window.
 - In step 4, without reopening the window: after `koko new` a scratch15 box appears among the others in number order; after choosing, its picker shows `Built-in`. After the delete its box is gone, and `koko rules` lists no preference for N.
@@ -545,9 +560,9 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 
 ## 16. Saved arrangements on the Displays page
 
-**Why by hand:** the SwiftUI view and its alerts have no unit test, and the combination following the lid and a cable, and Apply moving windows, need a person to look ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing)).
+**Why by hand:** the SwiftUI view and its alerts have no unit test, and the combination following the lid and a cable, and Apply moving windows, need a person to look ([settings-profiles-ui spec, Testing](../.scratch/archived/settings-profiles-ui/spec.md#testing)).
 
-**Points here:** [settings-profiles-ui Issue 05](../.scratch/archived/settings-profiles-ui/issues/05-saved-arrangements.md) criterion 7; [arrangement-details-ui Issue 01](../.scratch/arrangement-details-ui/issues/01-saved-arrangement-shows-workspaces.md) (what each row lists); [arrangement-details-ui Issue 02](../.scratch/arrangement-details-ui/issues/02-saved-arrangement-time-and-layouts.md) (the save time, `koko arrangement show`); [menu-settings-usability Issue 05](../.scratch/menu-settings-usability/issues/05-the-connected-arrangement-is-listed-once.md) (the connected combination listed once); [settings-ux-redesign Issue 06](../.scratch/settings-ux-redesign/issues/06-one-displays-page-scoped-by-the-profile.md) (the section and the other saved arrangements on the Displays page); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window) ("manual check 16").
+**Points here:** [settings-profiles-ui Issue 05](../.scratch/archived/settings-profiles-ui/issues/05-saved-arrangements.md) criterion 7; [arrangement-details-ui Issue 01](../.scratch/archived/arrangement-details-ui/issues/01-saved-arrangement-shows-workspaces.md) (what each row lists); [arrangement-details-ui Issue 02](../.scratch/archived/arrangement-details-ui/issues/02-saved-arrangement-time-and-layouts.md) (the save time, `koko arrangement show`); [menu-settings-usability Issue 05](../.scratch/archived/menu-settings-usability/issues/05-the-connected-arrangement-is-listed-once.md) (the connected combination listed once); [settings-ux-redesign Issue 06](../.scratch/archived/settings-ux-redesign/issues/06-one-displays-page-scoped-by-the-profile.md) (the section and the other saved arrangements on the Displays page); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window).
 
 **Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`, and the app rules with `koko rules`: every save in this check updates the rules of the apps on the desk. No profile named `check16` exists. At least two workspaces exist (`koko state`).
 
@@ -579,15 +594,15 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 
 **Record:** what the section, the alerts and the other saved arrangements showed after each step, with the lid open and closed, in the Comments of settings-ux-redesign Issue 06.
 
-**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B (see the Issue's Comments).
+**Last done:** 2026-11-28, koko 0.1.1043-df4bf65, arrangement B, on the former Profiles page. The run covered Save, Apply, Replace, Remove and a lid change while the Replace alert was open. The timestamp, `arrangement show` zone detail and complete sequence on the redesigned Displays page still need a recorded run. [Profiles page check](../.scratch/archived/settings-profiles-ui/issues/05-saved-arrangements.md) · [Timestamp and layout criterion](../.scratch/archived/arrangement-details-ui/issues/02-saved-arrangement-time-and-layouts.md)
 
 ## 17. The workspace section and the profile submenu in the status menu
 
-**Why by hand:** the SwiftUI menu has no unit test, and whether the section header draws, whether the rows fit, the HUD over the desk, the menu following the focus and the lid, and Display Settings… opening the window on its page need a person to look ([settings-profiles-ui spec, Testing](../.scratch/settings-profiles-ui/spec.md#testing); [settings-ux-redesign spec](../.scratch/settings-ux-redesign/spec.md)).
+**Why by hand:** the SwiftUI menu has no unit test, and whether the section header draws, whether the rows fit, the HUD over the desk, the menu following the focus and the lid, and Display Settings… opening the window on its page need a person to look ([settings-profiles-ui spec, Testing](../.scratch/archived/settings-profiles-ui/spec.md#testing); [settings-ux-redesign spec](../.scratch/archived/settings-ux-redesign/spec.md)).
 
-**Points here:** [settings-profiles-ui Issue 06](../.scratch/settings-profiles-ui/issues/06-status-menu.md) criterion 3; [settings-ux-redesign Issue 07](../.scratch/settings-ux-redesign/issues/07-the-status-menu-says-where-each-workspace-is.md) (the header draws and the rows fit); [The menu lists the workspaces by number, unnumbered ones last](spec/menu-bar-and-login.md#the-menu-lists-the-workspaces-by-number-unnumbered-ones-last); [The action items, in order](spec/menu-bar-and-login.md#the-action-items-in-order) ("manual check 17").
+**Points here:** [settings-profiles-ui Issue 06](../.scratch/archived/settings-profiles-ui/issues/06-status-menu.md) criterion 3; [settings-ux-redesign Issue 07](../.scratch/archived/settings-ux-redesign/issues/07-the-status-menu-says-where-each-workspace-is.md) (the header draws and the rows fit); [The menu lists the workspaces by number, unnumbered ones last](spec/menu-bar-and-login.md#the-menu-lists-the-workspaces-by-number-unnumbered-ones-last); [The action items, in order](spec/menu-bar-and-login.md#the-action-items-in-order).
 
-**Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`, the app rules with `koko rules` (every save in this check updates the rules of the apps on the desk), and the workspace the AW2724HF shows and its name. No profile named `check17` exists. The desk has at least one window, and at least one workspace is hidden and empty (`koko new --name check17-empty`, then switch back).
+**Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`, the app rules with `koko rules` (every save in this check updates the rules of the apps on the desk), and the workspace the AW2724HF shows and its name. No profile named `check17` exists. The desk has at least one window, and at least one workspace is hidden and empty (`koko new --name check17-empty --display focused`, then switch back).
 
 **Steps:**
 
@@ -615,9 +630,9 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 
 ## 18. A save writes the app rules, and a reopened app follows them
 
-**Why by hand:** the E2E catalogue's app rule scenario (presets-03) has no scenario file yet, and the HUD, the Workspaces page's rules and a real app opening a window need a person to look ([arrangement-app-rules spec, Testing](../.scratch/arrangement-app-rules/spec.md#testing)).
+**Why by hand:** the E2E catalogue's app rule scenario (presets-03) has no scenario file yet, and the HUD, the Workspaces page's rules and a real app opening a window need a person to look ([arrangement-app-rules spec, Testing](../.scratch/archived/arrangement-app-rules/spec.md#testing)).
 
-**Points here:** [arrangement-app-rules Issue 01](../.scratch/arrangement-app-rules/issues/01-saving-an-arrangement-writes-the-app-rules.md) (the hand step); [settings-ux-redesign Issue 02](../.scratch/settings-ux-redesign/issues/02-a-save-keeps-the-rules-of-apps-not-on-the-desk.md) (a closed app's rule kept, a moved app's rule following it); [menu-settings-usability Issue 01](../.scratch/menu-settings-usability/issues/01-removing-an-app-rule-or-a-slot-rule-asks-first.md) (the remove step, now on the Workspaces page); [A ruled app's new window opens in its workspace](spec/windows-come-and-go.md#a-ruled-apps-new-window-opens-in-its-workspace); [koko arrangement](spec/cli.md#koko-arrangement).
+**Points here:** [arrangement-app-rules Issue 01](../.scratch/archived/arrangement-app-rules/issues/01-saving-an-arrangement-writes-the-app-rules.md) (the hand step); [settings-ux-redesign Issue 02](../.scratch/archived/settings-ux-redesign/issues/02-a-save-keeps-the-rules-of-apps-not-on-the-desk.md) (a closed app's rule kept, a moved app's rule following it); [menu-settings-usability Issue 01](../.scratch/archived/menu-settings-usability/issues/01-removing-an-app-rule-or-a-slot-rule-asks-first.md) (the remove step, now on the Workspaces page); [A ruled app's new window opens in its workspace](spec/windows-come-and-go.md#a-ruled-apps-new-window-opens-in-its-workspace); [koko arrangement](spec/cli.md#koko-arrangement).
 
 **Setup:** arrangement A, with a profile active (`koko profile list`). Note the app rules with `koko rules`: the saves in this check update the rules of the apps on the desk. If `koko rules` lists Spotify with `switch`, run `koko rule-set com.spotify.client 5` without `--switch` first (step 7 restores it): a save keeps an updated rule's `switch`. Workspaces 4 and 5 exist. Spotify is running with its one window alone in workspace 5 (`koko send 5 --window <key>`), and workspace 5 is hidden. Chrome has windows in two workspaces. Slack is not running; run `koko rule-set com.tinyspeck.slackmacgap 3 --switch`.
 
@@ -649,7 +664,7 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 
 **Why by hand:** the SwiftUI menu has no unit test. The tests post menu-tracking notifications only, so they cannot show that AppKit opens a real menu with Debug, or that a probe chosen from it still runs: the menu closes, and koko hides Debug again, before AppKit sends the chosen item's action ([Peter Ammon, Apple, cocoa-dev](https://markmail.org/message/lyrehputclpweh6m)).
 
-**Points here:** [menu-settings-usability Issue 03](../.scratch/menu-settings-usability/issues/03-the-debug-submenu-shows-only-with-option.md) criterion 3; [Debug submenu: tracked windows](spec/menu-bar-and-login.md#debug-submenu-tracked-windows).
+**Points here:** [menu-settings-usability Issue 03](../.scratch/archived/menu-settings-usability/issues/03-the-debug-submenu-shows-only-with-option.md) criterion 3; [Debug submenu: tracked windows](spec/menu-bar-and-login.md#debug-submenu-tracked-windows).
 
 **Setup:** arrangement A, koko trusted, the desk has at least one tracked window.
 
@@ -673,9 +688,9 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 
 ## 20. Quitting koko saves the arrangement the lid brings back
 
-**Why by hand:** the lid has to be closed and opened, and koko quit and started again as an app; the tests stop at the `state.json` the quit writes ([arrangement-autosave spec, Testing](../.scratch/arrangement-autosave/spec.md#testing)).
+**Why by hand:** the lid has to be closed and opened, and koko quit and started again as an app; the tests stop at the `state.json` the quit writes ([arrangement-autosave spec, Testing](../.scratch/archived/arrangement-autosave/spec.md#testing)).
 
-**Points here:** [arrangement-autosave Issue 01](../.scratch/arrangement-autosave/issues/01-save-arrangement-on-quit.md) (the hand step); [A saved arrangement per profile and monitor combination](spec/displays.md#a-saved-arrangement-per-profile-and-monitor-combination); [Quitting koko brings every window back](spec/persistence-and-recovery.md#quitting-koko-brings-every-window-back).
+**Points here:** [arrangement-autosave Issue 01](../.scratch/archived/arrangement-autosave/issues/01-save-arrangement-on-quit.md) (the hand step); [A saved arrangement per profile and monitor combination](spec/displays.md#a-saved-arrangement-per-profile-and-monitor-combination); [Restoring parked windows on quit](spec/persistence-and-recovery.md#restoring-parked-windows-on-quit).
 
 **Setup:** arrangement A, on power, with an external keyboard and mouse so the MacBook can run with its lid closed. Note the active profile with `koko profile list`, and the app rules with `koko rules`: the save in step 1 updates the rules of the apps on the desk. No profile named `check20` exists. The desk has at least one window, and at least two workspaces exist.
 
@@ -699,9 +714,9 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 
 ## 21. Restore Default Hotkeys
 
-**Why by hand:** the alert is SwiftUI code no test drives; the tests stop at the Engine's reset ([settings-ux-redesign spec, Testing](../.scratch/settings-ux-redesign/spec.md#testing)).
+**Why by hand:** the alert is SwiftUI code no test drives; the tests stop at the Engine's reset ([settings-ux-redesign spec, Testing](../.scratch/archived/settings-ux-redesign/spec.md#testing)).
 
-**Points here:** [settings-ux-redesign Issue 04](../.scratch/settings-ux-redesign/issues/04-general-hotkeys-and-appearance-small-fixes.md); [Restore defaults](spec/menu-bar-and-login.md#restore-defaults).
+**Points here:** [settings-ux-redesign Issue 04](../.scratch/archived/settings-ux-redesign/issues/04-general-hotkeys-and-appearance-small-fixes.md); [Restore defaults](spec/menu-bar-and-login.md#restore-defaults).
 
 **Setup:** note the hotkeys, the border width and the accordion padding: `jq '{hotkeys, focusBorderWidth, accordionPadding}' "$D/settings.json"`.
 
@@ -728,9 +743,9 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 
 ## 22. The Workspaces page in the Settings window
 
-**Why by hand:** the SwiftUI page has no unit test; the tests stop at the model and at the requests the Engine answers ([settings-ux-redesign spec, Testing](../.scratch/settings-ux-redesign/spec.md#testing)). This can also be driven with `agent-desktop` (`agent-desktop snapshot --app koko.spaces`).
+**Why by hand:** the SwiftUI page has no unit test; the tests stop at the model and at the requests the Engine answers ([settings-ux-redesign spec, Testing](../.scratch/archived/settings-ux-redesign/spec.md#testing)). This can also be driven with `agent-desktop` (`agent-desktop snapshot --app koko.spaces`).
 
-**Points here:** [settings-ux-redesign Issue 05](../.scratch/settings-ux-redesign/issues/05-the-workspaces-page-takes-over-the-apps-page.md) (renaming, renumbering, a rule's switch and its removal); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window); [apps-come-back Issue 08](../.scratch/archived/apps-come-back/issues/08-koko-state-and-settings-show-waiting-places.md) (step 10, "N waiting" and `koko state`'s `waiting`).
+**Points here:** [settings-ux-redesign Issue 05](../.scratch/archived/settings-ux-redesign/issues/05-the-workspaces-page-takes-over-the-apps-page.md) (renaming, renumbering, a rule's switch and its removal); [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window); [apps-come-back Issue 08](../.scratch/archived/apps-come-back/issues/08-koko-state-and-settings-show-waiting-places.md) (step 10, "N waiting" and `koko state`'s `waiting`).
 
 **Setup:** arrangement A with a profile active, and at least three workspaces, one of them hidden (`koko state`). Note the hidden workspace's id `<id>`, number N (2 to 8) and name, and the app rules with `koko rules`. No workspace has the number N+1, or note the one that has it. No rule names `com.apple.TextEdit`.
 
@@ -749,7 +764,7 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 
 **Expected:** as built, from [Settings… opens the Settings window](spec/menu-bar-and-login.md#settings-opens-the-settings-window):
 
-- In step 1 the boxes are in number order, each with its name and `Built-in`, the AW2724HF's slot, or `Hidden`, and the box of the workspace the focused display shows is outlined. The sidebar lists General, Workspaces, Displays, Hotkeys and Appearance, and the Displays page has no preferred-display rows. The hidden workspace's detail reads "Number N" with "⌃⌥⌘N switches to it", "Shown on" `Hidden`, its windows by app, and its rules as `koko rules` lists them for N.
+- In step 1 the boxes are in number order, each with its name and `Built-in`, the AW2724HF's slot, or `Hidden`, and the box of the workspace the focused display shows is outlined. The sidebar lists General, Workspaces, Displays, Hotkeys and Appearance, and the Displays page has no per-workspace preferred-display pickers, only a "Preferred displays" row with a Show Workspaces button. The hidden workspace's detail reads "Number N" with "⌃⌥⌘N switches to it", "Shown on" `Hidden`, its windows by app, and its rules as `koko rules` lists them for N.
 - After step 2 its box and `koko state` read `check22`, exactly as `koko rename id:<id> check22` leaves it; `settings.json` is unchanged.
 - After step 3 the detail reads "Number N+1" with the same workspace selected, and `koko state` shows it with N+1 (and the workspace that had N+1 with N), as `koko renumber id:<id> N+1` leaves it; its rules moved with it. After step 4 both are back.
 - After step 5 `koko rules` lists TextEdit with workspace N and no `switch`; the rule shows under "New windows of these apps open here" with the TextEdit icon and its full name.
@@ -761,7 +776,7 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 
 **Record:** each step's result, with the `koko state`, `koko rules` and `settings.json` lines read, in the Comments of settings-ux-redesign Issue 05. Step 10's result, with the hidden workspace's `waiting` from `koko state` before and after the 10 min, in the Comments of apps-come-back Issue 08.
 
-**Last done:** not recorded.
+**Last done:** 2026-11-30, koko 0.1.584-46243e8. The run covered rename, renumber, toggling an app rule and confirming removal of a temporary rule. The complete procedure, including waiting-place expiry, still needs a recorded run. [Workspaces page check](../.scratch/archived/settings-ux-redesign/issues/05-the-workspaces-page-takes-over-the-apps-page.md)
 
 ## 23. ⌘Q and reopen, and a simulated reboot in both orders
 
@@ -769,34 +784,34 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 
 **Points here:** [apps-come-back Release gate](../.scratch/archived/apps-come-back/spec.md#release-gate) items 1 to 3; [An app that relaunches while koko runs fills its waiting places](spec/windows-come-and-go.md#an-app-that-relaunches-while-koko-runs-fills-its-waiting-places); [After the Mac restarts](spec/persistence-and-recovery.md#after-the-mac-restarts).
 
-**Setup:** arrangement A. Chrome has three windows: one in a zone of workspace 1, one in workspace 3, hidden, and one in workspace 5 on the built-in display. Slack, kitty and Terminal have one window each in a hidden workspace. Take check 8's desk snapshot as `before` (its `jq` line, from check 8's Setup).
+**Setup:** arrangement A. Start in normal view and select variant 1 in every workspace as in check 8’s Setup. Show workspace 1 on the AW2724HF and workspace 5 on the built-in display. Place one Chrome window in a zone of workspace 1, one in hidden workspace 3 and one in workspace 5. Slack, kitty and Terminal have one window each in a hidden workspace. If arranging the windows opened build mode or show all, return to normal view as in check 8’s Setup, with all prompts closed. Take check 8’s desk snapshot as `before`.
 
 **Steps:**
 
 1. ⌘Q Chrome. Within 10 min, open Chrome. If its profile picker shows, pick the profile. Read the HUD.
 2. Take a desk snapshot `after-chrome`, and run `diff "$B/before.json" "$B/after-chrome.json"`.
 3. ⌘Q Slack, kitty and Terminal, then open each again within 10 min. Take a desk snapshot `after-apps` and `diff` it with `before`.
-4. In Chrome, after its windows came back, press ⌘N. Note where the window opens.
-5. Close the ⌘N window. Simulated reboot, apps first: ⌘Q Chrome, quit koko from its menu, open Chrome, wait until its windows show, then open koko. Take a desk snapshot `apps-first` and `diff` it with `before`.
-6. Simulated reboot, koko first: ⌘Q Chrome, quit koko, open koko, then open Chrome. If its profile picker shows, pick the profile. Take a desk snapshot `koko-first` and `diff` it with `before`.
+4. Simulate a reboot with apps first. ⌘Q Chrome, quit koko from its menu, then open Chrome. If its profile picker shows, pick the profile. Wait until its restored windows show, then open koko. Take a desk snapshot `apps-first` and `diff` it with `before`.
+5. Simulate a reboot with koko first. ⌘Q Chrome, quit koko, open koko, then open Chrome. If its profile picker shows, pick the profile. After its windows have returned, take a desk snapshot `koko-first` and `diff` it with `before`.
+6. After the comparisons in steps 4 and 5, confirm that all three Chrome windows have returned and none of its places is still waiting. Press ⌘N in Chrome. Record the new window’s workspace and zone, and whether a display switched. Close that window.
 
 **Expected:** as built, from [An app that relaunches while koko runs fills its waiting places](spec/windows-come-and-go.md#an-app-that-relaunches-while-koko-runs-fills-its-waiting-places) and [After the Mac restarts](spec/persistence-and-recovery.md#after-the-mac-restarts):
 
-- In steps 1 and 2 each Chrome window goes back to its workspace: the zoned one in its zone, the workspace 3 one parked, the workspace 5 one on the built-in display. No display switches and nothing is focused by koko. One HUD line names them, for example `Chrome → Workspace 1, Chrome → Workspace 3 (hidden), Chrome → Workspace 5`. The `diff` is empty.
+- In steps 1 and 2 each Chrome window goes back to its workspace: the zoned one in its zone, the workspace 3 one parked, the workspace 5 one on the built-in display. The fills switch no display and request no focus. One HUD line names them, for example `Chrome → Workspace 1, Chrome → Workspace 3 (hidden), Chrome → Workspace 5`. The `diff` is empty.
 - In step 3 each app's window is parked back in its hidden workspace, and the `diff` is empty. Terminal reopens its window at its park point (it restores its exact frame): it is parked back in its workspace, not centred on the main display.
-- In step 4 the ⌘N window opens where it opens, or follows Chrome's app rule: it fills no place.
-- In steps 5 and 6 the `diff` is empty in both orders: the fills happen at koko's launch in step 5, and as Chrome's windows arrive in step 6.
-- Chrome's profile picker (1024 × 822) may take a place before the window that needs it comes back; then that window follows Chrome's rule or joins where it opened. Note it (apps-come-back Give-back).
+- In steps 4 and 5 the `diff` is empty in both orders. The fills happen at koko’s launch in step 4 and as Chrome’s windows arrive in step 5.
+- In step 6 the ⌘N window has no place to fill. Chrome’s app rule can route it and, if the rule has `switch`, switch a display to a hidden workspace. If no rule routes it elsewhere, it joins where it opens and can take a seat there. A seat on the other display is ineligible because its shown workspace already has a Chrome window.
+- Chrome’s profile picker can fill a waiting place first. While the picker is open, an extra on-screen window at koko’s launch joins where it opened. A later arrival may follow Chrome’s rule, take an eligible seat, or join where it opens. If the picker disappears during the restore burst, it gives the place back. An eligible restored window can then move into that place. After the picker closes, check the window’s workspace, zone and visibility, and its display if shown.
 
-**Record:** the HUD lines, the `diff` outputs, where the ⌘N window went and whether the profile picker took a place, in the apps-come-back release-gate record.
+**Record:** the HUD lines, the `diff` outputs from steps 2–5, the ⌘N window’s workspace and zone and any display switch in step 6, and the restored window’s workspace, zone and visibility after the picker closes, with its display if shown, in the apps-come-back release-gate record.
 
 **Last done:** not recorded.
 
 ## 24. The pointer follows a switch to another display
 
-**Why by hand:** the tests stop at a fake window system that records the warp; only a real Mac shows where `CGWarpMouseCursorPosition` puts the pointer with two displays, whether the next mouse move stalls, and where the next click goes, and only a real sketchybar click shows that a pill no longer opens a hidden workspace on the bar clicked, and only a real terminal shows that `koko switch` leaves the pointer alone ([pointer-follows-display Issue 01](../.scratch/pointer-follows-display/issues/01-the-pointer-follows-a-switch-to-another-display.md), [preferred-display-switch Issue 01](../.scratch/preferred-display-switch/issues/01-a-hidden-workspace-opens-on-its-preferred-display.md), [Issue 02](../.scratch/preferred-display-switch/issues/02-koko-switch-without-a-display-follows-the-rule.md)).
+**Why by hand:** the tests stop at a fake window system that records the warp; only a real Mac shows where `CGWarpMouseCursorPosition` puts the pointer with two displays, whether the next mouse move stalls, and where the next click goes, and only a real sketchybar click shows that a pill no longer opens a hidden workspace on the bar clicked, and only a real terminal shows that `koko switch` leaves the pointer alone ([pointer-follows-display Issue 01](../.scratch/archived/pointer-follows-display/issues/01-the-pointer-follows-a-switch-to-another-display.md), [preferred-display-switch Issue 01](../.scratch/archived/preferred-display-switch/issues/01-a-hidden-workspace-opens-on-its-preferred-display.md), [Issue 02](../.scratch/archived/preferred-display-switch/issues/02-koko-switch-without-a-display-follows-the-rule.md)).
 
-**Points here:** [Switching to the workspace another display shows](spec/switching-and-show-all.md#switching-to-the-workspace-another-display-shows); [A pill or ⌃⌥⌘N shows a hidden workspace on its own display](spec/switching-and-show-all.md#a-pill-or-n-shows-a-hidden-workspace-on-its-own-display); [koko switch](spec/cli.md#koko-switch); ADR-0017.
+**Points here:** [Switching to the workspace another display shows](spec/switching-and-show-all.md#switching-to-the-workspace-another-display-shows); [Showing a hidden workspace with a pill or a numbered hotkey](spec/switching-and-show-all.md#a-pill-or-digit-hotkey-shows-a-hidden-workspace-on-its-own-display); [koko switch](spec/cli.md#koko-switch); ADR-0017.
 
 **Setup:** the AW2724HF as the main display (the one with the menu bar), not arrangement A; profile `home` active (workspaces 1–4 prefer the AW2724HF, 5 the built-in display; `koko state` lists `workspaces[].preferredDisplay`), with `pointerFollowsDisplay` missing or `true` in `settings.json` (`jq '.pointerFollowsDisplay' "$D/settings.json"` prints `null` or `true`). The AW2724HF shows workspace 2 and the built-in display shows workspace 5, with at least one window there; workspaces 1, 3 and 4 are hidden. The pointer is on the AW2724HF.
 
@@ -830,3 +845,40 @@ After steps 1, 2 and 4, move the mouse a little and note whether the pointer fol
 **Record:** each step's result, with `koko --version`, in the Comments of preferred-display-switch Issue 01, and steps 8 and 9 in those of Issue 02.
 
 **Last done:** 2026-12-02, koko 0.2.709-0354a05: all nine steps as expected, by Claude driving the owner's Mac; the pointer stall and the next click after steps 1, 2 and 4 as expected, by the owner's hand (see preferred-display-switch Issues 01 and 02's Comments).
+
+## 25. Window identity on a new macOS major version
+
+**Why by hand:** koko reads CoreGraphics window IDs through a private Accessibility symbol. This check exercises the installed app and the Accessibility implementation shipped with the new macOS release.
+
+**Points here:** [ADR-0004’s check for each new macOS major release](adr/0004-private-axuielementgetwindow-for-identity.md#consequences).
+
+**Setup:** grant koko Accessibility access and leave a few identifiable standard windows open throughout the check.
+
+**Steps:** Hold Option while opening koko’s status menu. Under Debug › Tracked windows, record each sample window’s app, title and CoreGraphics window ID. Quit koko from its menu, reopen it and record the IDs again.
+
+**Expected:** Each sample appears in both Debug lists with the same nonzero CoreGraphics window ID across koko’s restart in the same boot session. [Debug submenu: tracked windows](spec/menu-bar-and-login.md#debug-submenu-tracked-windows) · [Relaunching koko in the same boot](spec/persistence-and-recovery.md#relaunching-koko-in-the-same-boot-windows-are-re-matched)
+
+**Record:** Attach the macOS version, koko build and before/after IDs to the issue or release gate requesting the check.
+
+**Last done:** 2026-11-18, macOS 26, build 1d09d63. GitHub Desktop, Chrome and Herdr each kept its nonzero window ID after koko restarted. [Platform check](../.scratch/archived/mvp-01-one-display/issues/07-platform-check-on-this-mac.md)
+
+## 26. Escape in the variant name prompts
+
+**Why by hand:** `EngineHotkeyTests` uses a fake hotkey registry, so it shows only that koko releases its global Esc while a variant prompt is open. That the physical key then reaches the prompt's Cancel is view code no test presses, and the `presets-01` scenario adds a variant through accessibility actions without pressing Escape.
+
+**Points here:** [bug-audit-2026-11-30 Issue 08](../.scratch/bug-audit-2026-11-30/issues/08-variant-prompt-escape.md) (the hands-only criterion); [Esc while a name prompt is open in build mode](spec/build-mode-and-templates.md#esc-while-a-name-prompt-is-open-in-build-mode).
+
+**Setup:** any arrangement. Show a workspace that has at least two variants, and note its variant names and which one is active.
+
+**Steps:**
+
+1. Press ⌃⌥⌘M to enter build mode on that workspace.
+2. Click New variant…, keep the name field focused and press Escape.
+3. Control-click a variant, choose Rename…, keep the name field focused and press Escape.
+4. Press Escape again, with no prompt open.
+
+**Expected:** after steps 2 and 3 the prompt closes, and the build panel stays open on the same display with the same workspace, variant names and active variant. Step 4 leaves build mode. [Esc while a name prompt is open in build mode](spec/build-mode-and-templates.md#esc-while-a-name-prompt-is-open-in-build-mode)
+
+**Record:** what each Escape did, in the Comments of the Issue that sent you here (rule 8).
+
+**Last done:** not recorded.

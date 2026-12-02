@@ -1,8 +1,10 @@
 # Classification, group a1
 
-Units: `.scratch/archive/mvp-02-apps-come-back/issues/01`, `02`, `03`, plus the spec items in `.scratch/archive/mvp-02-apps-come-back/spec.md` that no Issue covers.
+This classification records the November 20, 2026 review of MVP 02 against the implementation at [`5e6579f7`](https://github.com/diegorv/koko.spaces/commit/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f). “Today” and the estimates below refer to that baseline.
 
-Context in one paragraph: the MVP 02 chain is long. To get from "today" to "Chrome comes back to its zone after a reboot", the plan runs 01 → 02 → 08 → 09 → 03. Issue 01 can't be seen on its own: a missing member does nothing for the user until 02 (refill on reopen), 03 (reboot) or 04/12 (HUD) reads it. The one thing the user would see from 01 alone is the menu's "N windows" count, which goes up by one for each missing app ([menu-bar-and-login.md](../../spec/menu-bar-and-login.md), "Name · N windows" counts members; Issue 01 owner answer (f) keeps that).
+The review covers archived Issues [01](../../../.scratch/archived/mvp-02-apps-come-back/issues/01-closed-apps-stay-as-missing-members.md), [02](../../../.scratch/archived/mvp-02-apps-come-back/issues/02-new-window-fills-its-waiting-zone.md), [03](../../../.scratch/archived/mvp-02-apps-come-back/issues/03-relaunch-re-matches-instead-of-forgetting.md) and the parts of the [MVP 02 spec](../../../.scratch/archived/mvp-02-apps-come-back/spec.md) without an Issue.
+
+Context in one paragraph: the MVP 02 chain is long. To get from "today" to "Chrome comes back to its zone after a reboot", the plan runs 01 → 02 → 08 → 09 → 03. Issue 01 can't be seen on its own: a missing member does nothing for the user until 02 (refill on reopen), 03 (reboot) or 04/12 (HUD) reads it. The one thing the user would see from 01 alone is the menu's "N windows" count, which goes up by one for each missing app ([menu-bar-and-login.md](https://github.com/diegorv/koko.spaces/blob/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/docs/spec/menu-bar-and-login.md#the-menu-lists-the-workspaces-by-number-unnumbered-ones-last), "Name · N windows" counts members; Issue 01 owner answer (f) keeps that).
 
 ---
 
@@ -15,7 +17,7 @@ Class: `discuss` (bundled; split below)
 
 What the user gets: once Chrome quits, the workspace still knows "Chrome goes in the left zone". On its own that is invisible; it is the base that 02 (refill on reopen), 03 (reboot) and 04/12 (HUD) build on. The picker lets each workspace choose show / reopen / forget.
 
-Today (as-built): an app quit forgets every one of its windows: member and placements leave every workspace, the zones stay empty, and no "missing" entry exists. `closedAppPolicy` is stored ("show missing") but nothing reads it and nothing in the UI shows it ([windows-come-and-go.md](../../spec/windows-come-and-go.md), "An app that quits: every window is forgotten" and Not covered; [build-mode-and-templates.md](../../spec/build-mode-and-templates.md), Not covered: "a closed-app setting in the panel").
+Today (as-built): an app quit forgets every one of its windows: member and placements leave every workspace, the zones stay empty, and no "missing" entry exists. `closedAppPolicy` is stored ("show missing") but nothing reads it and nothing in the UI shows it ([windows-come-and-go.md](https://github.com/diegorv/koko.spaces/blob/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/docs/spec/windows-come-and-go.md#an-app-that-quits-every-window-is-forgotten), "An app that quits: every window is forgotten" and Not covered; [build-mode-and-templates.md](https://github.com/diegorv/koko.spaces/blob/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/docs/spec/build-mode-and-templates.md#not-covered), Not covered: "a closed-app setting in the panel").
 
 Cost signals: invariant 2 changes ("every member *with a window* points at a tracked window"), which every reader of `members` must now respect (the Issue lists the call sites already checked). New event (policy). Panel model and view change. A display-change rule for windowless members. One existing test changes, with owner approval. No new platform API and no timers. **Unchecked platform risk**: an observation reads running apps before the CoreGraphics list, so a real ⌘Q may be seen as "window gone, app still running", which forgets the member instead. No probe has been done, and the ~2 s quit grace is not built (Issue 01 Known risk, Comments 2026-11-19). If that race is common, the core part gives nothing.
 
@@ -23,11 +25,11 @@ Why this class: "quit Chrome, the workspace keeps its shape" is the base of the 
 
 Simpler alternative: build the core with a fixed "show missing" behaviour and no picker. Add the picker in the same MVP as reopen (04/10/11), if reopen is wanted at all. Run the ⌘Q probe on the Mac before building (one log line per observation during a quit).
 
-Depends on: nothing for the code. Its value depends on 02 or 03. The ⌘Q probe (see "Spec items with no Issue", S2) should come first.
+Depends on: nothing for the code. Its value depends on 02 or 03. The [⌘Q probe](#quit-probe) should come first.
 
 Reviewer note: class kept. Two things the cost signals miss. (1) Missing members pile up. A missing member leaves only when a window fills it (02's exact title), by a ✕ (Issue 13, build mode) or when the policy is switched to forget. When an app reopens with new titles (kitty, Chrome without session restore, Terminal), its window joins as a new member and the old one stays missing (Issue 04, Q-G). So every quit and reopen of such an app adds one more missing member, and nothing removes it until 13 exists. The "N windows" count grows, and later 04's HUD offers apps that are already open. "01 core + 02" therefore needs a cleanup path in the same slice: a looser fill rule (see 02) or 13's ✕. (2) The ⌘Q race is checked against the code below, under "Issue 01 known risk". The claim is right, but the read order is the smaller part of it.
 
-Reviewer note on the context paragraph: the "N windows" count does not go up when an app quits. It stops going down, since the missing member still counts (`StatusMenuModel.swift:171`). It goes up only when the reopened app's window joins as a new member beside the missing one.
+Reviewer note on the context paragraph: the "N windows" count does not go up when an app quits. It stops going down, since the missing member still counts ([`StatusMenuModel.swift:171`](https://github.com/diegorv/koko.spaces/blob/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/Sources/KokoCore/StatusMenu/StatusMenuModel.swift#L171)). It goes up only when the reopened app's window joins as a new member beside the missing one.
 
 ---
 
@@ -37,7 +39,7 @@ Class: `discuss`
 
 What the user gets: quit Slack, reopen it later, and its window goes back into its old zone in the right workspace. If the user is in that workspace the window is restored there; if not, it is parked there quietly. Instead of landing where macOS put it in whatever workspace is active.
 
-Today (as-built): a relaunched app's windows are new windows. They join the **active** workspace as free members at the frame the app chose, so windows from other workspaces pile up on the current desk ([windows-come-and-go.md](../../spec/windows-come-and-go.md), "An app that relaunches while koko runs: new windows, nothing re-matched").
+Today (as-built): a relaunched app's windows are new windows. They join the **active** workspace as free members at the frame the app chose, so windows from other workspaces pile up on the current desk ([windows-come-and-go.md](https://github.com/diegorv/koko.spaces/blob/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/docs/spec/windows-come-and-go.md#an-app-that-relaunches-while-koko-runs-new-windows-nothing-re-matched), "An app that relaunches while koko runs: new windows, nothing re-matched").
 
 Cost signals: one pure matcher (app + exact non-empty title, one to one, active workspace first). A new path that makes a newcomer a member of a non-active workspace and parks it (no such path exists today). Restore and park effect ordering in `apply` changes. Table tests plus reducer tests, all in the core with fakes. No new platform API, no timers, no persisted fields. Blocked by 01. Issue 09 later rewrites the matcher. Limits the owner accepted: generic titles collide (Chrome "New Tab", Terminal "~"), a window whose title arrives after it joins never fills, and an app that reopens with new titles fills nothing.
 
@@ -60,7 +62,7 @@ Class: `discuss` (bundled; split below)
 
 What the user gets: after a reboot, workspace 2 comes back with its windows in it, parked, rather than empty, with every window piled onto the active workspace.
 
-Today (as-built): after a reboot every window record and member is dropped. Workspaces, names, numbers, zone layouts and the active workspace are kept. Every window on the main display joins the active workspace as a free member, and the other workspaces come back empty ([persistence-and-recovery.md](../../spec/persistence-and-recovery.md), "After the Mac restarts", and Not covered, first item).
+Today (as-built): after a reboot every window record and member is dropped. Workspaces, names, numbers, zone layouts and the active workspace are kept. Every window on the main display joins the active workspace as a free member, and the other workspaces come back empty ([persistence-and-recovery.md](https://github.com/diegorv/koko.spaces/blob/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/docs/spec/persistence-and-recovery.md#after-the-mac-restarts), "After the Mac restarts", and Not covered, first item).
 
 Cost signals: it rewrites `relaunch` in five steps. It is blocked by 01 **and** 09, so in practice by 01, 02, 08 and 09 (four Issues before it). A new optional persisted field (`guessed`), a Debug list change, and drop and send paths that clear the flag. Two existing relaunch tests and the `RandomSequenceTests` reboot check change (approved). Parks at login are new: a wrong guess hides a window off screen. **Timing risk the owner accepted**: with launch at login, koko usually starts before apps restore their windows. Then the relaunch assignment sees few windows, and the late windows are filled only by Issue 02's exact-title or document rule, so the scored frame and creation-order step never sees them (Issue 03 Notes, owner Q6: "release gate item 2 can fail"). Same-boot cases (an app restarted while koko was stopped, logout and login) still forget everything (owner Q2 (b)).
 
@@ -70,7 +72,7 @@ Simpler alternative: after a reboot, turn every record whose live binding is dea
 
 Depends on: 01 and 09 as planned; 01 and 02 under the simpler alternative.
 
-Reviewer note: class kept, and the simpler alternative holds up against the code. After a reboot no binding is live, so every window in relaunch's `observe` is a newcomer, and 02's matcher sees them all. One limit applies to the plan as well: relaunch drops `observe`'s effects (`WorkspaceState+Relaunch.swift:50`). A filled member of the active workspace is not moved into its zone (the glitch the owner accepted in 02 Q4), while `assertDesk` parks fills of other workspaces. Apps usually reopen windows at their old frame anyway. "Today" also leaves out one detail: a window centred on no display is rescued after a reboot ([persistence-and-recovery.md](../../spec/persistence-and-recovery.md), "After the Mac restarts").
+Reviewer note: class kept, and the simpler alternative holds up against the code. After a reboot no binding is live, so every window in relaunch's `observe` is a newcomer, and 02's matcher sees them all. One limit applies to the plan as well: relaunch drops `observe`'s effects ([`WorkspaceState+Relaunch.swift:50`](https://github.com/diegorv/koko.spaces/blob/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift#L47-L53)). A filled member of the active workspace is not moved into its zone (the glitch the owner accepted in 02 Q4), while `assertDesk` parks fills of other workspaces. Apps usually reopen windows at their old frame anyway. "Today" also leaves out one detail: a window centred on no display is rescued after a reboot ([persistence-and-recovery.md](https://github.com/diegorv/koko.spaces/blob/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/docs/spec/persistence-and-recovery.md#after-the-mac-restarts), "After the Mac restarts").
 
 ---
 
@@ -84,9 +86,9 @@ Class: `corner case`
 
 What the user gets: after a logout and login (or after quitting koko, restarting an app, and starting koko again), windows go back to their workspaces as they would after a reboot.
 
-Today (as-built): logout and login is "like a restart for window membership". Every record is dropped and every window joins the active workspace, because the boot session is the same while the processes are new ([persistence-and-recovery.md](../../spec/persistence-and-recovery.md), "Logging back in is like a restart for window membership", `untested`). After Issue 03 this stays the same: in the same boot, dead records are forgotten (owner Q2 (b)). The spec's story says "after an app restarts or the Mac reboots", and no Issue covers the same-boot restart with koko stopped.
+Today (as-built): logout and login is "like a restart for window membership". Every record is dropped and every window joins the active workspace, because the boot session is the same while the processes are new ([persistence-and-recovery.md](https://github.com/diegorv/koko.spaces/blob/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/docs/spec/persistence-and-recovery.md#logging-back-in-is-like-a-restart-for-window-membership), "Logging back in is like a restart for window membership", `untested`). After Issue 03 this stays the same: in the same boot, dead records are forgotten (owner Q2 (b)). The spec's story says "after an app restarts or the Mac reboots", and no Issue covers the same-boot restart with koko stopped.
 
-Cost signals: almost none once 03 (or its simpler alternative) exists. The change is to apply the "dead record becomes a missing member" step in the same boot too, instead of gating it on the boot session. One relaunch test (`:70-92`, process start drift) would change.
+Cost signals: almost none once 03 (or its simpler alternative) exists. The change is to apply the "dead record becomes a missing member" step in the same boot too, instead of gating it on the boot session. The [relaunch test for process start drift](https://github.com/diegorv/koko.spaces/blob/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/Tests/KokoCoreTests/RelaunchTests.swift#L70-L92) would change.
 
 Why this class: koko runs all the time, so an app restarting while koko is stopped is rare. Logout and login is uncommon on a personal Mac. It is worth knowing because it is nearly free once 03 lands, and because the owner may not know that logout behaves like today's reboot.
 
@@ -94,13 +96,15 @@ Simpler alternative: drop the boot-session gate for records whose live binding i
 
 Depends on: 03 (or its simpler alternative).
 
+<a id="quit-probe"></a>
+
 ### mvp-02-apps-come-back / Issue 01 known risk: the ⌘Q probe and the ~2 s quit grace
 
 Class: probe `discuss` (cheap, gates the value of 01); quit grace `corner case` until the probe shows it is needed
 
 What the user gets: confidence that a real ⌘Q makes a missing app rather than a forgotten one. Without that, story 1 silently fails for some apps.
 
-Today (as-built): moot, since every quit and every close forgets ([windows-come-and-go.md](../../spec/windows-come-and-go.md), "When koko notices a new or closed window" and "An app that quits"). The plan says the probe "is not part of any Issue" and the grace "is built only if a probe on the Mac shows" the race (Issue 01 Comments, 2026-11-19).
+Today (as-built): moot, since every quit and every close forgets ([windows-come-and-go.md](https://github.com/diegorv/koko.spaces/blob/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/docs/spec/windows-come-and-go.md#when-koko-notices-a-new-or-closed-window), "When koko notices a new or closed window" and "An app that quits"). The plan says the probe "is not part of any Issue" and the grace "is built only if a probe on the Mac shows" the race (Issue 01 Comments, 2026-11-19).
 
 Cost signals: the probe is a hand check with a log line, about an hour. The grace would add a timer and a "pending close" state in the Engine or the core (states plus a timer).
 
@@ -110,7 +114,7 @@ Simpler alternative: if the probe shows the race, re-read the running-apps list 
 
 Depends on: none. Should run before 01.
 
-Reviewer note: class kept. The claim is right, but the simpler alternative above does not fix it. Checked in the code. `LiveWindowSystem.observe` reads `NSWorkspace.shared.runningApplications` at `:22` and the CoreGraphics list after an `await` at `:27`. `decide` counts a window as gone when either read says so (`WorkspaceState+Observed.swift:91-96`), and that is the spot where Issue 01 would tell a close from a quit. The read order is the smaller gap: a scan still in flight when the terminate notification arrives is cancelled, and the new scan replaces it (`Engine+Observing.swift:17-35`). The larger gap is a scan that has already landed. An app that closes its windows during quit sends AX "destroyed" (and the 2 s id check sees the ids leave), each of which asks for a scan. That scan can finish while the process is still alive, or while `runningApplications` still lists it. `runningApplications` changes only when the main run loop runs (Apple's NSWorkspace docs, from memory, not re-checked), so it can trail CoreGraphics no matter which is read first. Issue 01's own Known risk names this AX route. Swapping the reads does not close it. The cheap fixes that would: delay the forget of "gone while its app runs" until the next scan (a pending close, cleared when that scan still shows the pid alive), or check the process directly. Either one is the quit grace in a smaller form, so the probe still decides. How many apps close their windows before exiting was not checked. That is what the probe is for.
+Reviewer note: class kept. The claim is right, but the simpler alternative above does not fix it. Checked in the code. [`LiveWindowSystem.observe`](https://github.com/diegorv/koko.spaces/blob/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift#L21-L27) reads `NSWorkspace.shared.runningApplications` before it awaits the CoreGraphics window list. `decide` counts a window as gone when either read says so ([`WorkspaceState+Observed.swift:91-96`](https://github.com/diegorv/koko.spaces/blob/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/Sources/KokoCore/Workspace/WorkspaceState+Observed.swift#L90-L96)), and that is the spot where Issue 01 would tell a close from a quit. The read order is the smaller gap: a scan still in flight when the terminate notification arrives is cancelled, and the new scan replaces it ([`Engine+Observing.swift:17-35`](https://github.com/diegorv/koko.spaces/blob/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/Sources/KokoPlatform/Engine/Engine+Observing.swift#L17-L35)). The larger gap is a scan that has already landed. An app that closes its windows during quit sends AX "destroyed" (and the 2 s id check sees the ids leave), each of which asks for a scan. That scan can finish while the process is still alive, or while `runningApplications` still lists it. `runningApplications` changes only when the main run loop runs (Apple's NSWorkspace docs, from memory, not re-checked), so it can trail CoreGraphics no matter which is read first. Issue 01's own Known risk names this AX route. Swapping the reads does not close it. The cheap fixes that would: delay the forget of "gone while its app runs" until the next scan (a pending close, cleared when that scan still shows the pid alive), or check the process directly. Either one is the quit grace in a smaller form, so the probe still decides. How many apps close their windows before exiting was not checked. That is what the probe is for.
 
 ### mvp-02-apps-come-back / Issue 03 owner Q6: windows that apps restore after koko launched at login
 
@@ -118,7 +122,7 @@ Class: `discuss` (fold it into the 03 discussion, not a separate unit)
 
 What the user gets: after a reboot with launch at login, windows that apps reopen a few seconds after koko started still go back to their workspaces.
 
-Today (as-built): every window open after a reboot joins the active workspace ([persistence-and-recovery.md](../../spec/persistence-and-recovery.md), "After the Mac restarts"). Windows that open later join the active workspace too ([windows-come-and-go.md](../../spec/windows-come-and-go.md), "A window you open joins the active workspace"). The plan accepts that late untitled windows still join the active workspace and that release gate item 2 can fail ("No new Issue", Issue 03 Notes and Comments 2026-11-20).
+Today (as-built): every window open after a reboot joins the active workspace ([persistence-and-recovery.md](https://github.com/diegorv/koko.spaces/blob/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/docs/spec/persistence-and-recovery.md#after-the-mac-restarts), "After the Mac restarts"). Windows that open later join the active workspace too ([windows-come-and-go.md](https://github.com/diegorv/koko.spaces/blob/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/docs/spec/windows-come-and-go.md#a-window-you-open-joins-the-active-workspace-where-it-opened), "A window you open joins the active workspace"). The plan accepts that late untitled windows still join the active workspace and that release gate item 2 can fail ("No new Issue", Issue 03 Notes and Comments 2026-11-20).
 
 Cost signals: under the plan, nothing extra, but 03's scored assignment never sees these windows. Under 03's simpler alternative they are handled by 02's fill with no extra cost.
 

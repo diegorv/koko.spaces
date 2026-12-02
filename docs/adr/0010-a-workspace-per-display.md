@@ -1,6 +1,6 @@
 # 10. A workspace per display
 
-Status: accepted, 2026-11-21. Supersedes [ADR-0007](0007-one-desk-across-displays.md). Amended by [ADR-0011](0011-a-workspace-may-prefer-a-display.md), [ADR-0014](0014-move-hides-swap-is-explicit.md) and the 2026-11-25 owner decisions on crossings ([below](#amendment-2026-11-25-only-a-drag-moves-a-window-to-another-displays-workspace)) and on replugs ([below](#amendment-2026-11-25-a-replug-takes-back-only-a-hidden-or-held-workspace)). Amended by [ADR-0015](0015-waiting-places-live-beside-members.md) (an empty workspace has no members and no waiting or provisional place). Amended by [ADR-0017](0017-a-number-switch-shows-a-hidden-workspace-on-its-own-display.md) (a pill or ⌃⌥⌘N shows a hidden workspace on its own display, not on the focused one).
+Status: accepted, 2026-11-21. Supersedes [ADR-0007](0007-one-desk-across-displays.md). Amended by [ADR-0011](0011-a-workspace-may-prefer-a-display.md), [ADR-0014](0014-move-hides-swap-is-explicit.md) and the 2026-11-25 owner decisions on crossings ([below](#amendment-2026-11-25-only-a-drag-moves-a-window-to-another-displays-workspace)) and on replugs ([below](#amendment-2026-11-25-a-replug-takes-back-only-a-hidden-or-held-workspace)). Amended by [ADR-0015](0015-waiting-places-live-beside-members.md) (an empty workspace has no members and no waiting or provisional place). Amended by [ADR-0017](0017-a-number-switch-shows-a-hidden-workspace-on-its-own-display.md) (a pill, a number hotkey or `koko switch` without `--display` shows a hidden workspace on its own display, not on the focused one).
 
 ## Context
 
@@ -36,7 +36,7 @@ AeroSpace keeps one global pool of workspaces. Each monitor shows one, a workspa
 - A hotkey acts on the display you are working on. If focus drifts (a late activation, a click into a dialog), the wrong display switches. That is visible and recoverable, so it is accepted.
 - Cross-display restores and parks through Accessibility become routine. They need real-Mac checks, because macOS clamps sizes and y positions per display.
 - Multi-display behaviour has been hand-checked only in the 2026-11-21 checks (MVP 02 Issues 22 and 23). Unplug, replug and the lid have not been checked by hand.
-- Not built: AeroSpace's move-workspace-to-monitor, summon-workspace and workspace-to-monitor force assignment, next/prev monitor, focus-follows-mouse, per-display settings.
+- Not built: AeroSpace's summon-workspace and workspace-to-monitor force assignment, next/prev monitor, focus-follows-mouse, per-display settings. (Move-workspace-to-monitor was built by [ADR-0014](0014-move-hides-swap-is-explicit.md).)
 
 ## Owner answers, 2026-11-21
 
@@ -73,4 +73,4 @@ Bullet 7 and the owner's 2026-11-21 answer ("until the lost display comes back")
 
 ## Note, 2026-12-01: a number switch reads the workspace's own display
 
-[ADR-0017](0017-a-number-switch-shows-a-hidden-workspace-on-its-own-display.md) amends "a workspace has no home display" and "the focused display is the target of hotkeys" for one case: a pill (`koko://switch?number=N` with no display) or ⌃⌥⌘N for a hidden workspace shows it on its own display (its preferred display, else where its most recently used window is parked, else the main display), and the pointer follows. Every other switch keeps the rules above.
+[ADR-0017](0017-a-number-switch-shows-a-hidden-workspace-on-its-own-display.md) amends "a workspace has no home display" and "the focused display is the target of hotkeys" for one case: a pill (`koko://switch?number=N` with no display), a number hotkey (⌃⌥⌘1–9 by default) or `koko switch <workspace>` without `--display` shows a hidden workspace on its own display (its connected preferred display, else the display where its most recently focused member's window is parked, else the main display). The pointer follows for a pill or hotkey; the CLI leaves it in place. Every other switch keeps the rules above.

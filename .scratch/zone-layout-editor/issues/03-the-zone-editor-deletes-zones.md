@@ -65,7 +65,11 @@ The change:
   - `GLOSSARY.md:88` "Divider" loses "the layout stays a tiling" for layouts the editor drew.
   - New entries "Heal" and "Hole", kept apart from the spacing "gap" of `docs/spec/zones-drag-and-snap.md`.
   - `docs/spec/build-mode-and-templates.md`: `:81` says built-in templates tile and an edited layout may have holes, and the editor section gains delete.
-- [ ] Manual check after install, in Comments: delete in Halves, Thirds, Quarters and Priority, and once leaving a hole. The windows move or stay as described. The overlay numbers follow, and ⌃⌥⌘F-n use the new numbers. A relaunch keeps the layout.
+- [ ] Once delete is implemented, add a runnable desk scenario that clicks ✕ and Done in Halves, Thirds, Quarters, Priority and a layout that leaves a hole. Check the window frames after Done against the receiver or hole rule above. Check the remaining overlay numbers, send a window to a renumbered zone with ⌃⌥⌘F-n, and relaunch to verify that the edited layout persists. Include the scenario in this Issue’s E2E selection when it is runnable.
+- [ ] For the physical function-key check, follow [manual check 4 on the MacBook keyboard](../../../docs/manual-checks.md#4-fnf1-on-the-macbooks-own-keyboard) and record whether koko receives ⌃⌥⌘F1 with or without fn in the stock Halves layout.
+- [ ] Run the existing divider-resize and window-placement regressions. Record the report path, verdict and scenario results in Comments following the [E2E sign-off instructions](../../../docs/agents/issue-tracker.md#e2e-sign-off-for-issues-that-touch-the-desk).
 - [ ] The typecheck check and the full suite pass.
+
+E2E: zones-01, zones-02
 
 ## Comments

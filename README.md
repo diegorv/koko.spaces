@@ -32,7 +32,7 @@ A menu-bar app that groups your windows by task, switches between them with one 
 
 ### 🖱 Built by dragging
 
-Drag a window and the zones of its display appear; drop it and it fits. Pick a zone layout from the templates in build mode. Everything is in the menu and the Settings window, and every hotkey can be recorded there. No TOML to edit.
+Drag a window to see the zones on its display, then drop it into one. Choose a layout in build mode and record your shortcuts in Settings > Hotkeys.
 
 </td>
 <td width="33%" valign="top">
@@ -44,9 +44,9 @@ Windows of a hidden workspace are moved just off-screen into a corner of their d
 </td>
 <td width="33%" valign="top">
 
-### 🛟 Never strands a window
+### 🛟 Recover your workspace
 
-The whole desk is written to disk before any window moves. After a quit, a crash or a reboot, koko brings every window back. Show all (⌃⌥⌘0) is always one key away. koko makes no network calls.
+koko reads the saved desk each time it starts. After a reboot, apps can reopen their windows in their saved places. By default, koko holds those places for ten minutes from its first successful window scan after it has Accessibility permission. Outside build mode, press ⌃⌥⌘0 to bring parked windows back into view.
 
 </td>
 </tr>
@@ -58,7 +58,7 @@ The whole desk is written to disk before any window moves. After a quit, a crash
 <tr>
 <td width="33%" valign="top">
 🗂 <a href="docs/spec/workspaces.md"><b>Workspaces</b></a><br />
-<sub>Numbered 1 to 9, named, live: whatever you do in one is saved as you go. Membership is per window, not per app.</sub>
+<sub>Numbered 1 to 9, named, live: changes take effect as you make them, with no save step. Membership is per window, not per app.</sub>
 </td>
 <td width="33%" valign="top">
 🔀 <a href="docs/spec/switching-and-show-all.md"><b>Switching and show all</b></a><br />
@@ -80,13 +80,13 @@ The whole desk is written to disk before any window moves. After a quit, a crash
 </td>
 <td width="33%" valign="top">
 🖥 <a href="docs/spec/displays.md"><b>Multiple displays</b></a><br />
-<sub>Each display shows its own workspace and switches on its own. Unplug and replug, and each display gets its workspace back.</sub>
+<sub>Each display shows its own workspace. When you reconnect a monitor, koko applies any arrangement saved for that combination in the active profile. Otherwise the monitor gets back the workspace it showed, unless you switched or moved that workspace onto another display that still shows it.</sub>
 </td>
 </tr>
 <tr>
 <td width="33%" valign="top">
 📌 <a href="docs/spec/windows-come-and-go.md"><b>App rules and seats</b></a><br />
-<sub>A new window of an app joins the workspace you chose for it, and a seated app's window goes straight to its zone.</sub>
+<sub>App rules choose a workspace for new windows, and seats assign zones. A reopening window that fills a waiting place returns to its saved workspace and placement first.</sub>
 </td>
 <td width="33%" valign="top">
 ⌨️ <a href="docs/spec/cli.md"><b>The <code>koko</code> command</b></a><br />
@@ -108,7 +108,7 @@ The whole desk is written to disk before any window moves. After a quit, a crash
 </td>
 <td width="33%" valign="top">
 💾 <a href="docs/spec/persistence-and-recovery.md"><b>Persistence and recovery</b></a><br />
-<sub>A runtime state file kept apart from <code>settings.json</code>, written before every move, read back after a crash.</sub>
+<sub>Before moving windows, koko normally attempts to save the desk. If the write fails, koko logs the error and can still move the windows. On quit, koko tries to restore parked windows before attempting its final save. Revoking Accessibility permission can prevent those restores.</sub>
 </td>
 </tr>
 </table>
@@ -121,7 +121,7 @@ The defaults. Every one can be changed in Settings > Hotkeys or in `settings.jso
 
 | Keys | What it does |
 |---|---|
-| ⌃⌥⌘ 1–9 | Switch the focused display to that workspace |
+| ⌃⌥⌘ 1–9 | Focus the display showing that workspace, or show it on its own display |
 | ⌃⌥⌘⇧ 1–9 | Send the front window to that workspace |
 | ⌃⌥⌘ F1–F9 | Put the front window in that zone |
 | ⌃⌥⌘N | New workspace |
@@ -133,7 +133,7 @@ The defaults. Every one can be changed in Settings > Hotkeys or in `settings.jso
 | ⌃⌥⌘⇧→ / ⌃⌥⌘⇧← | Move the workspace to the next or previous display |
 | ⌃⌥⌘→ / ⌃⌥⌘← | Give the workspace the next number up or down |
 
-All of it is also in the menu bar, so no action needs a hotkey. The full table is in [Send and hotkeys](docs/spec/send-and-hotkeys.md).
+For a hidden workspace, the number hotkey tries its preferred display first, then the display where its last focused window is parked, then the main display. The menu bar also lets you switch, create and arrange workspaces, and show all windows. See [Send and hotkeys](docs/spec/send-and-hotkeys.md) for the full list.
 
 ## 📦 Download
 
@@ -183,7 +183,7 @@ The build number (`CFBundleVersion`) is the total commit count. Unlike the patch
 | Workflow | Status | What it checks |
 |---|---|---|
 | **Main** | [![Main][ci-badge]][ci-url] | On every push to `main` that is not docs only: `swift build`, `scripts/lint.sh` (swift-format and module fences) and `swift test`, the E2E harness's `bun test` and type check, and actionlint and shellcheck over the workflows and scripts. When the push changes the app, every one of them runs, and the Nightly is built only after they pass |
-| **PR** | [![PR][pr-badge]][pr-url] | The same CI, plus Security and Privacy, on every pull request |
+| **PR** | [![PR][pr-badge]][pr-url] | CI on PRs to `main`, except changes confined to Markdown, `docs/`, `.scratch/` or `LICENSE`. Security and Privacy run when their respective [path filters](.github/workflows/pr.yml) match |
 | **Secret Scan** | [![Secret Scan][secrets-badge]][secrets-url] | gitleaks on every push to `main` and every PR, docs included |
 | **Commit policy** | [![Commit policy][commit-policy-badge]][commit-policy-url] | Flags a `fix:` commit that changes app code without a test or a `Test-Exempt:` trailer |
 | **Security** | [![Security][security-badge]][security-url] | `bun audit` of the E2E harness, and a daily full-history gitleaks scan |
@@ -206,7 +206,7 @@ The checks only a person can run on the real Mac (unplugging a display, the lid,
 
 A native Swift package with no dependencies, in Swift 6 language mode with strict concurrency. `KokoCore` holds the workspace state as a pure, unit-tested reducer with no AppKit inside; `KokoPlatform` talks to Accessibility, CoreGraphics and the event tap; `KokoSpaces` is the menu-bar app and `KokoCLI` the `koko` command. Why it is built this way is in the [ADRs](docs/adr/).
 
-koko.spaces is written with [Claude Code](https://docs.anthropic.com/en/docs/claude-code), with human review.
+koko.spaces runs locally and makes no network calls. It is written with [Claude Code](https://docs.anthropic.com/en/docs/claude-code), with human review.
 
 ## 📚 Learn more
 
@@ -218,7 +218,7 @@ koko.spaces is written with [Claude Code](https://docs.anthropic.com/en/docs/cla
 
 ## 🙏 Credits
 
-[AeroSpace](https://github.com/nikitabobko/AeroSpace) showed the way with off-screen parking and per-window identity. Zone geometry, the zone overlay, the event tap and the Accessibility wrapper are adapted from [Plonk](https://github.com/ostapondo/Plonk) under the MIT license; [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists every copied file.
+[AeroSpace](https://github.com/nikitabobko/AeroSpace) showed the way with off-screen parking and per-window identity. Zone geometry, the zone overlay and focus border panels, the event tap and the Accessibility wrapper are adapted from [Plonk](https://github.com/ostapondo/Plonk) under the MIT license. See the [third-party notices](THIRD_PARTY_NOTICES.md) for file credits and licenses.
 
 ## 📄 License
 

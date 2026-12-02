@@ -10,7 +10,7 @@ VERDICT: CHANGES_REQUESTED
 
 ## Findings
 
-1. minor: docs/spec/menu-bar-and-login.md:110. The sentence "Hotkeys and Apps show a note over their rows, as the header of their one section, saying how the rows work" no longer describes the Hotkeys page, which now has four titled sections with the note above the first one's title. Fix: say that Apps shows its note as the header of its one section, and that Hotkeys shows its note above its first section's title, "Workspaces" (see [Send and hotkeys](send-and-hotkeys.md)).
+1. minor: docs/spec/menu-bar-and-login.md:110. The sentence "Hotkeys and Apps show a note over their rows, as the header of their one section, saying how the rows work" no longer describes the Hotkeys page, which now has four titled sections with the note above the first one's title. Fix: say that Apps shows its note as the header of its one section, and that Hotkeys shows its note above its first section's title, "Workspaces" (see [Send and hotkeys](../../../../../docs/spec/send-and-hotkeys.md)).
 2. nit: .scratch/menu-settings-usability/issues/08-the-hotkeys-page-groups-its-rows.md:3,11. The Issue says "14 rows", but `HotkeyRow` has 13 cases and the four sections list those 13. No code change is needed: the branch adds no row, which is right. This is noted so deliver or the owner is not misled by the count.
 
 ## Checks run in this review

@@ -2,16 +2,16 @@
 
 koko.spaces is a macOS menu-bar app that groups windows into named workspaces and switches between them by parking the windows that are not in use just off-screen. This glossary fixes the words used in specs, tickets, code and tests.
 
-Entries that cite ADR-0010 describe MVP 03's model. Until its Issues land, `docs/spec/` is the as-built behaviour.
+Each connected display shows its own workspace (ADR-0010). The [as-built spec](docs/spec/README.md) describes how the desk behaves.
 
 ## Workspaces and windows
 
 **Workspace**:
-A named, numbered group of windows together with how they are arranged on each display, in each of its variants. A workspace is live state: whatever the user does in it is saved immediately, and there is no save step. It is not a snapshot and not a macOS Space.
+A named, numbered group of windows together with how they are arranged on each display, in each of its variants. A workspace is live state: changes take effect as the user makes them, with no save step. It is not a snapshot and not a macOS Space.
 _Avoid_: space, desktop, profile, preset, snapshot
 
 **Workspace number**:
-The digit (1 to 9) a workspace gets when it is created: the lowest number that is free at that moment. It never changes because of a rename, only by a reorder or `koko renumber`, and decides which ⌃⌥⌘ digit switches to it. A workspace created when 1 to 9 are all taken has no number and is reached from the menu, until `koko renumber` gives it one.
+The digit (1 to 9) a workspace gets when it is created: the lowest number that is free at that moment. It never changes because of a rename, only by a reorder or `koko renumber`, and decides which ⌃⌥⌘ digit switches to it. A workspace created when 1 to 9 are all taken has no number. The menu and `koko switch` by name or ID can still reach it, and `koko renumber` can give it a number.
 _Avoid_: index, position, slot
 
 **Reorder**:
@@ -43,7 +43,7 @@ A workspace's entry for one window: "this window belongs here, and here is where
 _Avoid_: item, entry, slot
 
 **Shared window**:
-A window that is a member of more than one workspace, with its own placement in each. Switching takes it along and fits it into the target workspace's placement. Allowed by the model from day one; offered to the user from MVP 04. Until then every window is a member of exactly one workspace.
+A proposed window with membership and a placement in more than one workspace. Today each tracked window belongs to exactly one workspace.
 _Avoid_: pinned window, global window, sticky window
 
 **Send**:
@@ -65,15 +65,15 @@ The set of zones a workspace uses, one per display configuration: it follows the
 _Avoid_: zone set, preset, grid, bare "layout"
 
 **Template**:
-A reusable zone layout the user picks from (Halves, Thirds, 60 / 40, Quarters…). Choosing a template copies it into the workspace; later edits never flow back to the template or to other workspaces. Built-in templates ship with the app; "Save as template…" (MVP 02) adds the user's own, zones only (with their accordion marks: a template keeps its zones' marks), kept in `settings.json` and listed after the built-ins; each of them can be renamed or overwritten with the zones being built from its context menu in the build-mode panel. Built-in templates are never renamed or overwritten. Apps per zone are seats of a workspace's variant, not part of a template.
+A reusable zone layout the user picks from (Halves, Thirds, 60 / 40, Quarters…). Choosing a template copies it into the workspace; later edits never flow back to the template or to other workspaces. Built-in templates ship with the app; "Save as template…" adds the user's own, zones only (with their accordion marks: a template keeps its zones' marks), kept in `settings.json` and listed after the built-ins; each of them can be renamed or overwritten with the zones being built from its context menu in the build-mode panel. Built-in templates are never renamed or overwritten. Apps per zone are seats of a workspace's variant, not part of a template.
 _Avoid_: preset, library layout, shared layout
 
 **Seat**:
-An app a variant names for one of its zones, per display configuration. Seats change only when asked: a snap in build mode on the build display seats the window's app there, `koko zone --seat` seats it from anywhere, `koko seat` seats an app with no window, and `koko unseat` removes one; outside build mode a snap or a drop only places the window, and a send or a crossing never changes a seat; a seated app's window that opens in or joins the workspace goes to that zone (a fill wins over a seat: a window that fills a waiting place gets the place's placement back), and only an explicit gather (`koko variant --gather`, the build panel's Gather) takes one from a hidden workspace; no variant change gathers. A seated app's new window that opens on another display, whose workspace does not seat it, goes to its seat when this workspace is shown and has no window of the app yet. A seat never switches a display. A seat outlives its window.
+An app a variant names for one of its zones, per display configuration. In build mode, snapping a window to a zone on the build display seats its app there, even when the window comes from another display. A free drop within the build display can move or remove an existing seat. Sends, free crossings, and ordinary snaps or drops outside build mode preserve seats. `koko zone --seat` seats the window's app explicitly, `koko seat` can seat an app with no window, and `koko unseat` removes its seat. A seated app's window that opens in or is sent to the workspace goes to that zone (a fill wins over a seat: a window that fills a waiting place gets the place's placement back), and only an explicit gather (`koko variant --gather`, the build panel's Gather) takes one from a hidden workspace; no variant change gathers. A seated app's new window that opens on another display, whose workspace does not seat it, goes to its seat when this workspace is shown and has no window of the app yet. A seat never switches a display. A seat outlives its window.
 _Avoid_: slot, pin, preset (alone)
 
 **App rule**:
-An app's bundle id and a workspace number, kept in `settings.json`: a new window of that app joins that workspace instead of the one shown where it opened, without switching any display or taking the keyboard (shown on another display, it moves there; hidden, it is parked). A rule with `switch` also switches a display to that workspace and gives the window the keyboard. It never moves a window koko already tracks. A rule wins over a seat: a ruled app's new window is never moved by a seat elsewhere. A fill wins over a rule: a window of the app's new process that fills a waiting place inside its restore burst ignores the rule, which routes the windows left over (ADR-0016). Set on the Settings window's Workspaces page, under the workspace it opens in, or by `koko rule-set`, and updated at every save of an arrangement by the rules the desk gives: one per app whose windows are all in one numbered workspace; the rules of other apps (not running, or split across workspaces) are kept.
+An app's bundle id and a workspace number, kept in `settings.json`: a new window of that app joins that workspace instead of the one shown where it opened, without switching any display or taking the keyboard (shown on another display, it moves there; hidden, it is parked). A rule with `switch` also switches a display to that workspace and gives the window the keyboard. It never moves a window koko already tracks. A rule wins over a seat: a ruled app's new window is never moved by a seat elsewhere. A fill wins over a rule: a window of the app's new process that fills a waiting place inside its restore burst ignores the rule, which routes the windows left over (ADR-0016). The owner can set a rule on the Workspaces page in Settings or with `koko rule-set`. An explicit save adds or updates a rule for an app with a nonempty bundle id and at least one tracked window when all its windows, waiting places and provisional places belong to the same numbered workspace. Other apps keep their rules.
 _Avoid_: window rule, on-window-detected, home workspace
 
 **Placement**:
@@ -105,7 +105,7 @@ Everything a variant remembers for one display configuration: its zone layout an
 _Avoid_: layout (alone), setup, scene
 
 **Saved arrangement**:
-The desk `koko arrangement save` saved for one profile and one combination: the workspace each slot showed and every workspace's active variant and its arrangement there. Written only by a save, replaced only by another, kept under the new combination when one of its slots is renamed, and applied exactly when that combination comes back in that profile; nothing is copied from another combination. A save by the CLI, the menu or the Settings window also updates the app rules of the apps on the desk and keeps the others.
+A record of the workspace each slot showed and every workspace's active variant and arrangement for one profile and display combination. An explicit save creates or replaces it and updates the **app rules**. Quitting also replaces an existing record for the connected combination in the active profile if there is at least one tracked window. Renaming a slot carries the record to the new combination name. Reconnecting that combination in the same profile applies it.
 _Avoid_: snapshot, memory, preset
 
 **Variant**:
@@ -147,7 +147,7 @@ The workspace a display shows. After launch each connected display shows one, an
 _Avoid_: current space, focused workspace, visible workspace, "the active workspace" with no display
 
 **Focused display**:
-The display hotkeys and menu actions act on: the display of the last activated tracked window, the last click or the last switch. It defaults to the main display and is never saved. A pill or ⌃⌥⌘N for a hidden workspace does not read it: that workspace opens on its own display (ADR-0017).
+The display hotkeys and menu actions act on: the display of the last activated tracked window, the last click or the last switch. It defaults to the main display and is never saved. A hidden workspace opens on its **own display** when selected by pill, number hotkey or `koko switch` without `--display` (ADR-0017).
 _Avoid_: active display, current monitor
 
 **Returning workspace**:
@@ -155,20 +155,20 @@ The workspace a display that is gone gets back when it is plugged in again: when
 _Avoid_: saved workspace, lost workspace
 
 **Preferred display**:
-The slot a numbered workspace prefers in the active profile (`koko prefer <workspace> <slot>`), kept in that profile; another profile keeps its own. The display that has the slot is the workspace's preferred display while it is connected. A monitor that arrives with no returning workspace shows the lowest-numbered hidden workspace that prefers its slot, read only when the active profile has no saved arrangement for the new combination. A switch rule's new window shows its hidden workspace there; a rule without `switch` does not read it. A workspace move reads it too, to pick what the display a workspace left shows (ADR-0014), and so does a replug, for a display whose returning workspace stays on another display (ADR-0010). A pill or ⌃⌥⌘N reads it as the first choice of a hidden workspace's own display (ADR-0017). Nothing else reads it: other switches, ⌘Tab and other display changes ignore it, and it never moves a shown workspace. `koko state` prints the slot as `workspaces[].preferredDisplay`; it is part of the revision, so `--if-rev` guards it, while app rules are not.
+The slot a numbered workspace prefers in the active profile (`koko prefer <workspace> <slot>`), kept in that profile; another profile keeps its own. The display that has the slot is the workspace's preferred display while it is connected. A monitor that arrives with no returning workspace shows the lowest-numbered hidden workspace that prefers its slot, read only when the active profile has no saved arrangement for the new combination. A switch rule's new window shows its hidden workspace there; a rule without `switch` does not read it. A workspace move reads it too, to pick what the display a workspace left shows (ADR-0014), and so does a replug, for a display whose returning workspace stays on another display (ADR-0010). It is the first choice for a hidden workspace's **own display** (ADR-0017). Setting the preference leaves a shown workspace where it is. `koko state` prints the slot as `workspaces[].preferredDisplay`; it is part of the revision, so `--if-rev` guards it, while app rules are not.
 _Avoid_: force assignment, assigned monitor
 
 **Own display**:
-A workspace's own display is where a pill, ⌃⌥⌘N or `koko switch` without `--display`, which name a workspace and no display, shows it while it is hidden: its preferred display, else the display its most recently used window is parked on, else the main display. The display that was clicked or has the keyboard is not read. A workspace a display already shows stays there. Every other switch ignores it (ADR-0017).
+The display where a hidden workspace opens when selected by pill, number hotkey (⌃⌥⌘1–9 by default) or `koko switch` without `--display`. koko uses its connected **preferred display**, then the parking display of its most recently focused member, then the main display (ADR-0017).
 
 **Crossing**:
-A shown window that ends up centred on a display other than its own. Your own drag across moves it to the workspace shown there, keeping its member and taking a free placement where it was dropped; the workspace it left keeps its places in the other variants and display configurations for its return. A send moves it to the workspace it names, on whatever display shows it. A crossing another app or macOS makes (Rectangle, Raycast, the app itself, a script) is put back: the window keeps its workspace and placements, is restored where its placement says on its own display, and the HUD says "<app> moved back to <display>". If it answers that restore still on the other display (its app refused the move or moved it back at once), it joins the workspace shown there instead, with no second restore. Two other crossings are kept: during show all a hidden workspace's window takes the other display and keeps its workspace, and a window left alone (minimized, its app hidden, native fullscreen), which koko never moves, joins the other display's workspace. A display change (unplug, replug, lid) is not a crossing.
+A shown window moving from its display to another. A free drop that crosses displays moves the window to the workspace shown where its centre lands and preserves both workspaces' seats. Dropping on a highlighted zone across displays moves the window to the workspace under the cursor and snaps it to that zone. If the destination is the build display, the snap also seats the app there. In both cases the window keeps its member id, and the workspace it left keeps its placements in the other variants and display configurations for its return. A send moves it to the workspace it names, on whatever display shows it. A crossing another app or macOS makes (Rectangle, Raycast, the app itself, a script) is put back: the window keeps its workspace and placements, is restored where its placement says on its own display, and the HUD says "<app> moved back to <display>". If it answers that restore still on the other display (its app refused the move or moved it back at once), it joins the workspace shown there instead, with no second restore. Two other crossings are kept: during show all a hidden workspace's window takes the other display and keeps its workspace, and a window left alone (minimized, its app hidden, native fullscreen), which koko never moves, joins the other display's workspace. A display change (unplug, replug, lid) is not a crossing.
 _Avoid_: migration, display move (for another app's move)
 
 ## Switching
 
 **Switch**:
-Showing a workspace on one display: its members come back to their placements there, that display's previous workspace is parked, and its zone layout takes effect there. The other displays are untouched. Switching to a workspace another display already shows only moves focus there; no window moves (ADR-0010). A pill or ⌃⌥⌘N shows a hidden workspace on its own display (ADR-0017).
+Showing a workspace on one display: its members come back to their placements there, that display's previous workspace is parked, and its zone layout takes effect there. The other displays are untouched. A pill, number hotkey or `koko switch` without `--display` focuses a workspace where it is already shown, or opens a hidden one on its **own display**. With `--display`, koko refuses the switch when another display already shows the target (ADR-0010, ADR-0017).
 _Avoid_: launch, load, restore (for the whole operation), apply
 
 **Workspace move**:
@@ -192,21 +192,21 @@ The point on the display the window was last shown on where a parked window's to
 _Avoid_: hide point, off-screen position
 
 **Last shown frame**:
-The frame a parked window had the last time it was on screen. Show all and quitting put the window back there. A switch puts a member back at its placement and falls back to the last shown frame only when the placement cannot be resolved.
+The frame a parked window had the last time it was on screen. Show all and quitting use this frame as the target for restoring the window. A switch puts a member back at its placement and falls back to the last shown frame only when the placement cannot be resolved.
 _Avoid_: saved frame, original frame
 
 **Show all**:
-A temporary view in which every parked window on every display comes back to the frame it last had on screen. Memberships do not change, and any switch on any display ends it. It is the escape hatch when something looks lost.
+A temporary view in which every parked window on every display comes back to the frame it last had on screen. Memberships stay the same. Pressing ⌃⌥⌘0 again, the menu row again or `koko show-all --off` ends it. So does any switch (hotkey, menu row or bar pill), a send, entering build mode, a delete confirmed in the status menu or a workspace move. The CLI refuses `koko switch` while it lasts, so run `koko show-all --off` first.
 _Avoid_: reset, unpark all, overview
 
 ## Building
 
 **Build mode**:
 The state in which the workspace shown on the build display (the display build mode started on, fixed until it ends) is being arranged on the real desktop: its zones are drawn on screen and the build-mode panel holds the name, the zone layout picker and Done. Everything done in build mode is saved as it happens; leaving it (Done, Esc or ⌃⌥⌘M) only hides the panel and the zones.
-_Avoid_: edit mode, settings, editor (the editor is the MVP 04 zone layout editor), "modo montagem" in English text
+_Avoid_: edit mode, settings, editor (reserved for the proposed zone layout editor), "modo montagem" in English text
 
 **Build-mode panel**:
-The small floating panel shown in build mode: the workspace name, the template picker for the build display (each of your templates with Rename… and Overwrite in its context menu), Done, "Delete workspace…" and "Save as template…".
+The floating panel for the workspace on the build display. It shows the name, variants, template picker and accordion controls, with Gather when there are windows to bring in. Its actions include “Delete workspace…”, “Save as template…” and “Done”. Each user template has Rename… and Overwrite with These Zones… in its context menu.
 _Avoid_: settings window, inspector
 
 **Name prompt**:
@@ -214,7 +214,7 @@ The small panel that asks for a new workspace's name right after ⌃⌥⌘N (and
 _Avoid_: dialog, alert
 
 **Zone layout editor**:
-The full-screen tool (MVP 04) for drawing a zone layout by hand: split, drag dividers, delete. Not the same as build mode, which only picks templates and places windows.
+A proposed full-screen tool for splitting zones, dragging dividers and deleting zones. The existing build-mode panel offers templates for choosing a zone layout.
 _Avoid_: build mode, designer
 
 ## Apps that come back
@@ -262,7 +262,7 @@ One run of macOS from boot to shutdown, identified by the boot session uuid (`ke
 _Avoid_: session (alone), uptime
 
 **Runtime state**:
-The file in Application Support that holds the whole workspace state (workspaces, members, placements, parked windows, the desk). It is written before koko moves any window, so a crash never strands a window off-screen.
+The file in Application Support that holds the whole workspace state (workspaces, members, placements, parked windows, the desk). During normal operation koko attempts to record changes before moving windows. If the write fails, the moves can still proceed and recovery has only the last successful write. On quit, koko attempts to restore parked windows before its final write. If Accessibility permission has been revoked, parked windows can remain off-screen.
 _Avoid_: config, settings, cache
 
 **Crash recovery**:
@@ -284,7 +284,7 @@ A snapshot of what macOS shows right now (displays, the CoreGraphics window list
 _Avoid_: scan result, refresh
 
 **Effect**:
-An instruction the core returns for the shell to carry out: restore a window to a frame, park it, focus it, activate koko (which shows no window, so none holds the keyboard, when a send or a switch leaves the display's shown workspace no shown window to focus), or show a HUD message. Window effects name the window key and the live binding. The zone overlay and the menu are projections of the state, not effects.
+An instruction the core returns for the shell to carry out: restore a window to a frame, park it, focus it, ask macOS to activate koko when an action leaves the display no shown window to focus, move the pointer onto another display, or show a HUD message. Window effects name the window key and the live binding. The zone overlay and the menu are projections of the state, not effects.
 _Avoid_: side effect (in prose), command
 
 **Invariant**:
@@ -332,7 +332,7 @@ The data that maps each hotkey to the event it sends, built from the hotkeys in 
 _Avoid_: keymap, shortcuts config
 
 **Engine**:
-The imperative shell around the core: it feeds events in one at a time, writes the runtime state, then carries out the effects through the window system.
+The shell that feeds events to the core one at a time, records **runtime state** and carries out the resulting **effects** through the window system.
 _Avoid_: manager, controller, daemon
 
 **Setup window**:

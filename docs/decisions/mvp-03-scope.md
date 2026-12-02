@@ -1,8 +1,8 @@
 # MVP 03 scope
 
-Owner decisions from 2026-11-21, taken against the as-built spec in [`docs/spec/`](../spec/README.md) after MVP 02 shipped. The two-display hand checks of the same day are in [`docs/spec/displays.md`](../spec/displays.md) and in MVP 02 Issues [22](../../.scratch/mvp-02-daily-polish/issues/22-a-dragged-window-stays-while-the-button-is-down.md) and [23](../../.scratch/mvp-02-daily-polish/issues/23-the-spec-records-the-multi-display-hand-checks.md).
+This plan records the owner’s decisions on 2026-11-21, after MVP 02 shipped. See the [as-built spec](../spec/README.md) for current behavior. The [display spec](../spec/displays.md) and archived MVP 02 Issues [22](../../.scratch/archived/mvp-02-daily-polish/issues/22-a-dragged-window-stays-while-the-button-is-down.md) and [23](../../.scratch/archived/mvp-02-daily-polish/issues/23-the-spec-records-the-multi-display-hand-checks.md) record that day’s two-display hand checks.
 
-Today koko manages the main display only. Windows on any other display are untracked, stay visible in every workspace, and leave their workspace when moved there. [ADR-0007](../adr/0007-one-desk-across-displays.md) keeps one desk across all displays.
+In MVP 02, koko managed only the main display. Windows on other displays were untracked and stayed visible in every workspace. Moving a window off the main display removed it from its workspace. [ADR-0007](../adr/0007-one-desk-across-displays.md) specified one desk across all displays.
 
 ## The owner's Mac
 
@@ -17,7 +17,7 @@ These are settled.
 
 1. **A workspace per display**, like AeroSpace. Each display shows its own workspace and switches on its own. This replaces ADR-0007 with ADR-0010.
 2. **Zones on the external display too**, in Issues separate from membership. First every display's windows become members with free placements; then zones, snap and build mode work on every display.
-3. **The bar shows on both displays**, so the top inset applies to both. The single global `barTopInset` already applies to every display (`LiveDisplayProvider.swift:30`), so this needs checks, not settings work.
+3. **The bar shows on both displays**, so the top inset applies to both. The existing global `barTopInset` applied to every display, so the owner asked for checks on both. See [`LiveDisplayProvider.currentDisplays()`](../../Sources/KokoPlatform/Displays/LiveDisplayProvider.swift).
 
 ## The model
 
@@ -45,7 +45,7 @@ Consequences the owner sees:
 
 ## In MVP 03
 
-In this order, each step usable for daily work when merged (owner decision 2: membership first, zones after). Step N is Issue N in `.scratch/mvp-03-multi-display/issues/`.
+In this order, each step usable for daily work when merged (owner decision 2: membership first, zones after). The step numbers match the [archived issues](../../.scratch/archived/mvp-03-multi-display/issues/). [Issue 17](../../.scratch/outdated/mvp-03-multi-display-17-two-display-hand-check-and-spec.md) is filed separately.
 
 1. ADR-0010 and the glossary.
 2. The desk becomes per display, with `state.json` schema 2 (an MVP 02 file starts from zero) and no other behaviour change.
@@ -127,7 +127,7 @@ The planning review of 2026-11-21 raised five more questions; the owner answered
 
 ## Smoke checks
 
-`scripts/smoke.sh` drives the installed app. The owner plugs, unplugs and moves the lid; the scripts do the rest.
+The plan called for the following checks with `scripts/smoke.sh` driving the installed app. The owner would connect and disconnect the monitor and open and close the lid.
 
 - **Every Issue from the desk refactor on**: the existing suite (setup, desk_check, parking, zones, prompts, race) passes in arrangement A, with its workspaces chosen among those shown on no other display. From step 9, `kk.switch(n)` without a display sends the main display's id (`#` as `%23`), so the suite keeps acting on the main display wherever focus is.
 - **Fresh start** (desk refactor): install the branch build over the owner's MVP 02 `state.json`. The old file is in `state.json.bad`, koko starts from zero with every open window in Workspace 1, `settings.json` is unchanged, and `koko state` succeeds.

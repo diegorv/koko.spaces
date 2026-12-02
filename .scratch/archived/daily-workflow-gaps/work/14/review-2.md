@@ -20,7 +20,7 @@ VERDICT: APPROVED
 
 ## Findings
 
-1. **minor** — `docs/spec/displays.md:149`. "On the display that restores it, an observation of the window, the move below the bar included, does not change a free placement centred on another display" is no longer true for another app's move: after the mapped restore is answered, a move by Raycast or a script on the target display now replaces that placement with a free frame on the target display (`followMove` at `WorkspaceState+Observed.swift:487-494`). Not introduced by the fixes and not raised in round 1. Fix: say that koko's own observations (its restore's answer, the move below the bar) do not change it, and that another app's move does (link to [A free window keeps the frame another app gives it](zones-drag-and-snap.md#a-free-window-keeps-the-frame-another-app-gives-it)).
+1. **minor** — `docs/spec/displays.md:149`. "On the display that restores it, an observation of the window, the move below the bar included, does not change a free placement centred on another display" is no longer true for another app's move: after the mapped restore is answered, a move by Raycast or a script on the target display now replaces that placement with a free frame on the target display (`followMove` at `WorkspaceState+Observed.swift:487-494`). Not introduced by the fixes and not raised in round 1. Fix: say that koko's own observations (its restore's answer, the move below the bar) do not change it, and that another app's move does (link to `[A free window keeps the frame another app gives it](zones-drag-and-snap.md#a-free-window-keeps-the-frame-another-app-gives-it)`).
 
 ## Checks run for this review
 
@@ -31,4 +31,4 @@ VERDICT: APPROVED
 
 ## Resolution
 
-1. Fixed. `docs/spec/displays.md` now says koko's own observations (the frame macOS answers the restore with, the move below the bar) do not change a free placement centred on another display, and another app's move or resize on the restoring display does, linking to [A free window keeps the frame another app gives it](../../../../docs/spec/zones-drag-and-snap.md#a-free-window-keeps-the-frame-another-app-gives-it).
+1. Fixed. `docs/spec/displays.md` now says koko's own observations (the frame macOS answers the restore with, the move below the bar) do not change a free placement centred on another display, and another app's move or resize on the restoring display does, linking to [A free window keeps the frame another app gives it](../../../../../docs/spec/zones-drag-and-snap.md#a-free-window-keeps-the-frame-another-app-gives-it).

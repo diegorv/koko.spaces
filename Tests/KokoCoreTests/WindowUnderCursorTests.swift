@@ -57,8 +57,10 @@ struct WindowUnderCursorTests {
         #expect(windowsNearCursor(point, in: Self.halves).map(\.windowID) == expected)
     }
 
-    /// The focus border at layer 0, directly above Terminal's window 11 that
-    /// it outlines, reaching 3 points outside each edge, then Notes' window 21.
+    /// The focus border at layer 0 around Terminal's window 11, reaching 3
+    /// points outside each edge, then Notes' window 21. The list puts the
+    /// border in front of window 11, not below it as koko orders it, so that a
+    /// press inside the window reaches the border first.
     private static let bordered = [
         WindowListEntry(windowID: 99, pid: 400, layer: 0, bounds: Frame(x: 957, y: -3, width: 966, height: 1_006)),
         WindowListEntry(windowID: 11, pid: 501, layer: 0, bounds: Frame(x: 960, y: 0, width: 960, height: 1_000)),

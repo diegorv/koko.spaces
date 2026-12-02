@@ -2,9 +2,9 @@
 
 **What to build:** A failed process inventory at preflight refuses the run instead of quietly emptying the list of protected apps.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 Original audit number: 11
 Priority: owner-prioritized (2026-12-01). Impact is a false PASS only; see below.
 
@@ -12,7 +12,7 @@ Priority: owner-prioritized (2026-12-01). Impact is a false PASS only; see below
 
 `registry.start()` (`e2e/src/drivers/registry.ts:91-97`) runs `ps -A -o pid=,lstart=,comm=` and parses its stdout without checking exit, signal or timeout (`core/proc.ts:248` returns those as data, not errors). A failed `ps` gives no start times, so every app `kh app list` reports is dropped at the intersection (`registry.ts:98-102`), Herdr and T3 Code included. `startSnapshot`, filtered to the protected bundles, is the only protected list for the run (`run.ts:258`). The desk check then loops over an empty list, prints "none listed running" and passes (`safety/session.ts:296` → `oracles/desk.ts:68-73`), even after Herdr exits. A healthy inventory fails that case correctly.
 
-Re-run at `b06c2ce9` (e2e/ unchanged since the audit): `bun tmp/audit-2026-12-01/e2e-owner-inventory.ts` gives `inventoryFailed:true → PASS, code 0`. The script is hermetic (FakeMac, fake pid 701, temp home).
+Re-run at `b06c2ce9` (e2e/ unchanged since the audit): `mkdir -p tmp/audit-2026-12-01 && cp .scratch/bug-audit-2026-12-01/work/repros/e2e-owner-inventory.ts tmp/audit-2026-12-01/ && bun tmp/audit-2026-12-01/e2e-owner-inventory.ts` (the archived script imports `../../e2e/src/...`, so it must run from a folder two levels below the repo root) gives `inventoryFailed:true → PASS, code 0`. The script is hermetic (FakeMac, fake pid 701, temp home).
 
 Kill and quit safety do not depend on this list: protected apps are refused by catalog bundle (`refuseProtected`, `quit: "never"`, the guard's name and bundle rules), and only processes started at or after the run's start second can be registered (`registry.ts:75-78`). This ticket is about a false certification, not about the suite closing an app.
 

@@ -1,6 +1,6 @@
 # 19: docs/manual-checks.md holds the checks that need hands
 
-**What to build:** A permanent page, `docs/manual-checks.md`, that lists every check the AFK e2e suite cannot run because it needs a person's hands, a cable, the lid, a reboot or a macOS dialog. Today these steps are spread over Issue Comments, release gates and the smoke's `unplug`. Each check on the page has the same parts, so a person can run any one of them alone, months from now:
+**What to build:** A permanent page, [`docs/manual-checks.md`](../../../../docs/manual-checks.md), that lists every check the AFK e2e suite cannot run because it needs a person's hands, a cable, the lid, a reboot or a macOS dialog. Today these steps are spread over Issue Comments, release gates and the smoke's `unplug`. Each check on the page has the same parts, so a person can run any one of them alone, months from now:
 
 - `## N. <title>`
 - **Why by hand:** one sentence.
@@ -96,8 +96,8 @@ Last done, from the records today (the builder checks each and corrects it):
 - 11: not recorded.
 
 In `docs/spec/README.md`:
-- Under "How to read a behavior", after the `hand-checked` bullet (`:25`), add the line: "The checks only a person can run (unplugging, the lid, the fn key, the colour well, the Accessibility grant, tiling toggled by hand, a reboot, a real ⌘Tab) are listed with their steps in [Manual checks](../manual-checks.md)."
-- In "Multiple displays at a glance" (`:70`), after the sentence that begins "Not checked by hand:", add: "Their steps are in [Manual checks](../manual-checks.md)." Change nothing else in that paragraph: Issue 20 edits its smoke reference.
+- Under "How to read a behavior", after the `hand-checked` bullet (`:25`), add the line: `The checks only a person can run (unplugging, the lid, the fn key, the colour well, the Accessibility grant, tiling toggled by hand, a reboot, a real ⌘Tab) are listed with their steps in [Manual checks](../manual-checks.md).`
+- In "Multiple displays at a glance" (`:70`), after the sentence that begins "Not checked by hand:", add: `Their steps are in [Manual checks](../manual-checks.md).` Change nothing else in that paragraph: Issue 20 edits its smoke reference.
 
 **Files:** docs/manual-checks.md, docs/spec/README.md
 

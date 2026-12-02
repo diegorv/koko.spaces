@@ -2,9 +2,9 @@
 
 **What to build:** A reopened window rejoins its saved workspace after a temporary Accessibility timeout, even if its CoreGraphics ID stays unchanged.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 Original audit number: 05
 Priority: High — impact and prerequisites described below.
 
@@ -21,11 +21,11 @@ The failed scan records the new IDs as already observed. Periodic checks then sk
 - [ ] Bound retries so a persistently unresponsive app does not block healthy apps or flood scans.
 - [ ] Cover recovery with unchanged IDs, process exit, revoked trust and expiry after a truly unavailable app.
 
-E2E: quick, apps-01
+E2E: quick
 
 The delayed AX answer and silent recovery need the synthetic Engine test.
 
-**Current E2E gap:** apps-01 exist in the catalogue but have no scenario implementation at the audited revision. The required selection is a future acceptance gate, not a command that passes today. Complete the relevant coverage or obtain the documented owner manual sign-off before resolving this ticket; the isolated regression supports implementation now.
+**Current E2E gap:** apps-01 is the covering scenario but has no scenario file yet, and the runner rejects an unwritten ID. Name apps-01 on the `E2E:` line once `e2e/scenarios/` has its file. Complete the relevant coverage or obtain the documented owner manual sign-off before resolving this ticket; the isolated regression supports implementation now.
 
 ## Comments
 

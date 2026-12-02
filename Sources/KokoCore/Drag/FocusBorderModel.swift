@@ -6,8 +6,8 @@
 package struct FocusBorderModel: Equatable, Sendable {
     /// The window's shown frame, global (SW-41); nil when nothing is outlined.
     package var frame: Frame?
-    /// The outlined window's CoreGraphics window id, which the border is
-    /// ordered directly above; nil when nothing is outlined.
+    /// The outlined window's CoreGraphics window id, or nil when nothing is outlined.
+    /// The border panel sits directly below this window and draws its stroke outside the window's frame.
     package var windowID: UInt32?
 
     package init(frame: Frame?, windowID: UInt32? = nil) {

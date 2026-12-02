@@ -1,6 +1,8 @@
 # Future candidates: working files
 
-The per-unit analyses behind [`../future-candidates.md`](../future-candidates.md). Each `classify-*` file classifies one slice of the archived plans; a second agent reviewed it and marked any change with `Reviewer:` or `Reviewer note:` lines. The two `ranking-*` files were written independently from the reviewed classifications.
+These analyses informed the [post-MVP 01 triage](../future-candidates.md). Each `classify-*` file covers one slice of the plans. A second agent reviewed each classification and marked changes with `Reviewer:` or `Reviewer note:` lines. Two agents then ranked the reviewed classifications independently.
+
+The classifications and rankings reflect the [as-built spec at the time of the triage](https://github.com/diegorv/koko.spaces/blob/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/docs/spec/README.md). The [current spec](../../spec/README.md) describes later changes.
 
 | File | Covers |
 | --- | --- |
@@ -19,4 +21,4 @@ The per-unit analyses behind [`../future-candidates.md`](../future-candidates.md
 | [ranking-A.md](ranking-A.md) | Order by everyday value to one owner on one Mac |
 | [ranking-B.md](ranking-B.md) | Order by smallest shippable slices |
 
-The plans themselves are under `.scratch/archive/`.
+The source plans are in [`.scratch/archived/`](../../../.scratch/archived/).

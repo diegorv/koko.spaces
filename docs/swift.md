@@ -4,7 +4,7 @@ The rules every koko.spaces change follows. Tickets and reviews cite them by num
 
 Written for a developer who knows TypeScript and Rust and is new to Swift. Each rule is one line, followed by why.
 
-Target: Swift 6.4 toolchain, Swift 6 language mode, macOS 26, SwiftPM only (ADR-0006).
+The package targets macOS 26 with the Swift 6.4 toolchain, Swift 6 language mode and SwiftPM. [Package manifest](../Package.swift) · [ADR-0006](adr/0006-swiftpm-layout-and-strict-concurrency.md)
 
 ## Concurrency
 
@@ -45,7 +45,7 @@ Target: Swift 6.4 toolchain, Swift 6 language mode, macOS 26, SwiftPM only (ADR-
   _Why:_ this is how the Engine is tested without Accessibility.
 - **SW-16** Inject dependencies through initializers and wire them in one composition root. No DI framework, no `static let shared` outside that root.
   _Why:_ globals make tests share state and hide dependencies (the Plonk AppDelegate problem).
-- **SW-17** SwiftUI for the menu (`MenuBarExtra` with `.menu` style) and for the content of the setup window, the build-mode panel and the name prompt. AppKit owns those windows: the composition root creates them as `NSPanel`s (or an `NSWindow`) hosting SwiftUI through `NSHostingView`. The name prompt is a non-activating panel that can become key (Spotlight-style). `NSApp.activate()` is cooperative on macOS 14 and later and can be refused, so a panel never relies on it to get key focus. AppKit also for overlay `NSPanel`s and event taps. Drop to `NSStatusItem` only for a concrete need.
+- **SW-17** Use SwiftUI for the menu (`MenuBarExtra` with `.menu` style) and for the contents of the setup and Settings windows, build-mode panel and name prompt. AppKit controllers own the windows and panels and host their SwiftUI content. The name prompt uses a non-activating panel that can become key. A panel must be able to get key focus even if macOS declines `NSApp.activate()`. Use AppKit panels for overlays and CoreGraphics for event taps. Drop to `NSStatusItem` only for a concrete need.
   _Why:_ SwiftUI is less code for a learner; AppKit is required where SwiftUI has no equivalent (click-through panels), and SwiftUI's `openWindow` works only from inside a view, which an agent app (`LSUIElement`) without a main window does not have when an event arrives.
 - **SW-46** The single-instance check runs before any UI: the `@main` type is an `enum` whose `static func main()` looks for another running copy with the same bundle id, asks it to show itself and exits if there is one, and otherwise calls the SwiftUI app's `main()` (that `App` type then has no `@main`).
   _Why:_ by the time a SwiftUI `App`'s initializer runs, scene setup has started; the check must come before the runtime state or any window is touched.
@@ -60,14 +60,14 @@ Target: Swift 6.4 toolchain, Swift 6 language mode, macOS 26, SwiftPM only (ADR-
   _Why:_ one failure per row instead of a loop that stops at the first; names document behaviour.
 - **SW-21** Tests share no mutable globals; `.serialized` is a last resort.
   _Why:_ Swift Testing runs tests in parallel by default.
-- **SW-22** Hand-written fakes, no mocking library; a fake keeps a small in-memory world and records calls.
-  _Why:_ fakes stay readable; a test that mocks the AX boundary proves nothing about AX, so AX is verified by hand (SW-24).
+- **SW-22** Use hand-written fakes that keep state in memory and record calls.
+  _Why:_ fakes let tests check which moves the engine requested. SW-24 covers what happens when macOS receives those requests.
 - **SW-23** Core tests assert `(state, event) -> (new state, effects)` with `Equatable` values inline, and check the invariants after every step.
   _Why:_ tests describe behaviour, not implementation details; snapshot libraries hide intent.
 - **SW-47** Randomised tests use a small seeded generator in the test support folder (for example SplitMix64 conforming to `RandomNumberGenerator`) and report the seed when they fail.
   _Why:_ the standard library has no seeded generator, and `SystemRandomNumberGenerator` makes a failing sequence impossible to replay.
-- **SW-24** Real windows, permissions, displays, hotkeys and drawing are verified by a human with a written checklist: the spec's `## Release gate` at the end of an MVP, or a `ready-for-human` Issue when the result gates later Issues (the platform check).
-  _Why:_ these cannot be faked faithfully; agent acceptance criteria never depend on them, and relay-lite records a release gate in the ledger instead of a ticked Issue.
+- **SW-24** For an Issue that changes what someone sees on the desk, name the live E2E profiles and scenario IDs that cover it on its `E2E:` acceptance line, and omit the line when no runnable scenario covers it. For behavior that needs a person, such as unplugging a display or responding to a permission dialog, link the relevant [manual check](manual-checks.md).
+  _Why:_ the live suite exercises real windows and hotkeys. After merge, the Issue stays `ready-for-human` until the owner completes every required desk check (the E2E run passes and its report is recorded, and each linked manual check is recorded). [Issue sign-off rules](agents/issue-tracker.md#e2e-sign-off-for-issues-that-touch-the-desk)
 
 ## Style and hygiene
 
@@ -88,13 +88,13 @@ Target: Swift 6.4 toolchain, Swift 6 language mode, macOS 26, SwiftPM only (ADR-
 
 ## Persistence
 
-- **SW-32** Persist with `Codable` structs and `JSONEncoder` using `[.prettyPrinted, .sortedKeys]`, under `Application Support/dev.diegorv.koko-spaces/`.
+- **SW-32** Persist with `Codable` structs and `JSONEncoder` using `[.prettyPrinted, .sortedKeys]`, under `~/Library/Application Support/dev.diegorv.koko-spaces/`.
   _Why:_ diffable, human-readable files.
 - **SW-33** Write files atomically (`Data.write(to:options: .atomic)`).
   _Why:_ a crash during a write never leaves half a file.
-- **SW-34** The runtime state (`state.json`) is written before any effect runs; user settings, when they exist, live in a separate `settings.json`.
-  _Why:_ crash recovery needs the parked windows on disk before they move (ADR-0005).
-- **SW-35** Every file has a top-level `schemaVersion`. Decode the version first, migrate step by step in pure tested functions, give new fields defaults with `decodeIfPresent`, and move an undecodable file aside as `.bad` instead of crashing.
+- **SW-34** During normal operation, the engine waits for the `state.json` write attempt before dispatching moves from an event that changes anything `state.json` holds other than window titles. The first title-only change schedules a write for three seconds later. On quit, the engine dispatches the restores and waits for them before attempting the final write. User settings live in `settings.json`.
+  _Why:_ writing first lets recovery find a parked window's last on-screen frame. If a write fails, the engine logs the error and still dispatches the moves. Recovery then has only the last successful write. [ADR-0005](adr/0005-runtime-state-written-before-effects.md) · [Persistence and recovery](spec/persistence-and-recovery.md#when-the-runtime-state-is-written)
+- **SW-35** Give `state.json` and `settings.json` a top-level `schemaVersion`. Decode the version first, migrate step by step in pure tested functions, give new fields defaults with `decodeIfPresent`, and set an undecodable file aside with a `.bad` suffix. The bar export, `snapshot.json`, uses `protocolVersion`.
   _Why:_ later MVPs add fields without losing the user's workspaces.
 
 ## Pitfalls for TypeScript and Rust developers
@@ -118,5 +118,5 @@ Target: Swift 6.4 toolchain, Swift 6 language mode, macOS 26, SwiftPM only (ADR-
   _Why:_ the one-file test runner derives its filter from the file name, and Swift Testing treats a filter that matches nothing as a pass.
 - **SW-43** `KokoCore` is deterministic: no `Date()`, `UUID()`, randomness or environment reads. Ids come from counters in the state; time and randomness, if ever needed, are passed in.
   _Why:_ the same events must always produce the same state and effects, or tests and crash recovery stop being trustworthy.
-- **SW-44** Code copied from another project keeps a one-line comment naming its source at the top of the file, is renamed into koko vocabulary, and its licence is listed in the third-party notices file.
+- **SW-44** Code copied from another project keeps a one-line comment naming its source at the top of the file, is renamed into koko vocabulary, and its licence is listed in the [third-party notices](../THIRD_PARTY_NOTICES.md).
   _Why:_ MIT requires the notice; the source comment tells the next reader where to look for history (ADR-0008).

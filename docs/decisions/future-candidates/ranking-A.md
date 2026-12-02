@@ -1,6 +1,6 @@
 # Ranking A
 
-Lens: everyday value to one owner using koko daily on one Mac. Setup-time features (building a workspace, arranging it, renumbering) count for less, and so does anything that rests on platform behavior nobody has checked on the Mac. Inputs: the twelve reviewed `classify-*.md` files and `docs/spec/README.md`. Reviewer changes are applied, and reviewer notes are weighed where they change a position.
+Lens: everyday value to one owner using koko daily on one Mac. Setup-time features (building a workspace, arranging it, renumbering) count for less, and so does anything that rests on platform behavior nobody has checked on the Mac. Inputs: the twelve reviewed `classify-*.md` files and the [as-built spec at triage](https://github.com/diegorv/koko.spaces/blob/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/docs/spec/README.md). “Today” and the costs below refer to that November 20, 2026 baseline; see the [current spec](../../spec/README.md) for later changes. Reviewer changes are applied, and reviewer notes are weighed where they change a position.
 
 This order differs from the owner's roadmap order (MVP 02, then templates with apps, then CLI, then MVP 03) in two places: the parking corner from MVP 03 moves up, and templates and the CLI move down. Both moves come from the lens, and both are listed under Disagreements.
 

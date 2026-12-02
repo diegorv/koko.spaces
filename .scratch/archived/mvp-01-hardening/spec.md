@@ -25,7 +25,7 @@ The owner chose to close both defects before MVP 02, bugs first even when they a
 | 02 | [Observations ignore the position of windows koko is still moving](issues/02-observations-ignore-the-position-of-windows-koko-is-moving.md) | 01 |
 | 03 | [A window left at its park point is reported](issues/03-a-window-left-at-its-park-point-is-reported.md) | 01, 02 |
 | 04 | [The observed rule decides, then applies](issues/04-observe-decides-then-applies.md) | 01, 02, 03 |
-| 05 | [Parked positions on this Mac](issues/05-parked-positions-on-this-mac.md) | 01, 02, 03 |
+| 05 | [Parked positions on this Mac](../../outdated/mvp-01-hardening-05-parked-positions-on-this-mac.md) | 01, 02, 03 |
 | 06 | [How real apps open in the background](issues/06-how-real-apps-open-in-the-background.md) | none |
 
 Each Issue's status is in its own file. Only Issue 06's status comes from an owner answer (E17: a ready-for-human Issue); the others, and this spec's, are proposed, and the owner can reset any of them. Bugs come first (E19: this applies to bugs traced only by reading). The two human Issues are numbered last, so that the agent Issues can run without stopping at a human one. Issue 04 is needs-triage because the owner chose that the split is its own Issue, not when it runs.
@@ -44,6 +44,6 @@ These follow from the owner's answers, or are placements the plan proposes, and 
 
 ## Further Notes
 
-- Issues 01 and 02 each add one sentence to the `observed` row of the MVP 01 spec (`.scratch/mvp-01-one-display/spec.md:264`).
+- Issues 01 and 02 each add one sentence to the `observed` row in the [MVP 01 core rules](../mvp-01-one-display/spec.md#core-rules).
 - Each agent Issue says what to do if its first test does not fail: stop and report. If Issue 04 cannot be done without editing a test, stop and ask.
 - Where Issue 06's timing log comes from, commands outside the repository or a Debug-submenu probe in koko, is for the owner to decide before Issue 06 starts.

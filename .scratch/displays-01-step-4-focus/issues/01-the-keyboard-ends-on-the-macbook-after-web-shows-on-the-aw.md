@@ -6,7 +6,7 @@ displays-01 stopped at step 4 in three of three live runs on 2026-12-02 (koko 0.
 
 A named-display switch is unchanged by preferred-display-switch Issues 01 and 02. Before 2026-12-02 displays-01 never got past its start.
 
-**Blocked by:** None (can start immediately)
+**Blocked by:** none
 
 **Status:** needs-triage
 

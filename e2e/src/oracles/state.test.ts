@@ -23,7 +23,7 @@ function driftOf(text: string): string {
 }
 
 describe("oracles/state", () => {
-  test("the live fixture parses to schema 9 with source, revision, focused display, workspace numbers, window keys, window ids, pids, visibility and zone numbers", () => {
+  test("the live fixture parses to schema 11 with source, revision, focused display, workspace numbers, window keys, window ids, pids, visibility and zone numbers", () => {
     const s = parseState(liveArrangementA.text);
     expect(s.schemaVersion).toBe(11);
     expect(s.source).toBe("live");
@@ -74,7 +74,7 @@ describe("oracles/state", () => {
     expect(all.workspaces[0]?.windows[0]?.leftAlone).toBe(true);
   });
 
-  test("a schema other than 8, a missing key or a wrong type throws ContractDrift naming the key path", () => {
+  test("an unsupported schema version, a missing key or a wrong type throws ContractDrift naming the key path", () => {
     expect(driftOf(edited(liveArrangementA.text, (o) => (o.schemaVersion = 5)))).toContain("schemaVersion 5");
     expect(driftOf(edited(twoDisplays.text, (o) => delete o.workspaces[0].preferredDisplay))).toContain("workspaces[0].preferredDisplay is missing");
     expect(driftOf(edited(twoDisplays.text, (o) => (o.workspaces[2].windows[0].visibility = "maybe")))).toContain("workspaces[2].windows[0].visibility");

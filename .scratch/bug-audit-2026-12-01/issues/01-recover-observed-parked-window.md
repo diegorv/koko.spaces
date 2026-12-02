@@ -2,9 +2,9 @@
 
 **What to build:** Show All and Quit also restore a window koko holds as shown when an observation saw it at its own park point (its restore failed or was ignored). koko still makes no automatic repair while it runs.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 Original audit number: 13
 Priority: owner-prioritized (2026-12-01). Needs a restore that fails and an app that answers again; the owner has logged one failed move so far (Calculator, nothing visibly wrong).
 

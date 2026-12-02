@@ -1,6 +1,6 @@
 # MVP 03: a workspace per display
 
-The owner's decisions, the model and the owner's answers of 2026-11-21 are in [`docs/decisions/mvp-03-scope.md`](../../docs/decisions/mvp-03-scope.md). That file is the spec: what comes in, what stays out, and why. [ADR-0010](../../docs/adr/0010-a-workspace-per-display.md) records the decision and supersedes ADR-0007. This folder holds the Issues that build it.
+The owner's decisions, the model and the owner's answers of 2026-11-21 are in [`docs/decisions/mvp-03-scope.md`](../../../docs/decisions/mvp-03-scope.md). That file is the spec: what comes in, what stays out, and why. [ADR-0010](../../../docs/adr/0010-a-workspace-per-display.md) records the decision and supersedes ADR-0007. This folder holds the Issues that build it.
 
 ## What MVP 03 delivers
 

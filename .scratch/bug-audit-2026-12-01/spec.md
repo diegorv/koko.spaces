@@ -11,4 +11,4 @@ Execution order follows plausible day-to-day exposure first and rare combination
 - [Commands, results and reproduction ledger](work/validation.md)
 - [Rejected candidates, existing issues and limitations](work/triage.md)
 
-The repository tracker is local Markdown under `.scratch/<effort>/issues/`. The owner approved all fourteen tickets in the explicitly invoked skill’s breakdown review. They are published in `issues/` with status `ready-for-agent`; implementation and owner E2E sign-off are future work. Existing issues were not edited or closed.
+The repository tracker is local Markdown under `.scratch/<effort>/issues/`. The owner approved all fourteen tickets in the explicitly invoked skill’s breakdown review. They were published in `issues/` with status `ready-for-agent`. Commit `3c4a00f2` has since resolved ticket 06; implementation and owner sign-off for the other 13 are still open. See the [breakdown](breakdown.md) for current status. Existing issues were not edited or closed.

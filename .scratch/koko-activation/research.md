@@ -24,7 +24,7 @@ None relies on `NSApp.activate()` to move the keyboard across apps. yabai, Ameth
 - `activateKoko` is a bare `NSApp.activate()` (`LiveWindowSystem.swift`), on its own dispatcher lane, with no check of `NSApp.isActive` and no log, so a refusal is silent.
 - It is reached from about fifteen paths. Those from another app's event never get a koko input: branch 1a of `activate` (a minimize), a `--switch` app rule, a window back from being left alone, a display change that parks the focused window. The CLI socket paths have no input either.
 - Issue 20 (2026-11-21) passed its smoke runs through `open koko://switch…`; opening a URL makes LaunchServices activate koko, which may have hidden the refusal.
-- The E8 probe (`.scratch/focus-border-crossing/probes/logs/e8-20261201-182047.log`) saw an accessory probe stay inactive after `NSApp.activate()` on macOS 26.7.3.
+- The E8 probe (`.scratch/focus-border-crossing/probes/e8-own-app-activates.swift`; its log was local and is not kept) saw an accessory probe stay inactive after `NSApp.activate()` on macOS 26.7.3.
 - `FakeWindowSystem.activateKoko()` only records the call; no test can see a refusal.
 
 ## Experiments on the owner's Mac (2026-12-01)

@@ -1,15 +1,16 @@
 # Twelve-issue bug audit: implementation discoveries
 
-Status: discovery complete; implementation pending
+## Status on 2026-12-02
 
-Source revision: `4c3bf683480d41c25b445d5cd9ddebd6da56ea2e`.
+The fixes for [startup profile selection](issues/02-startup-active-profile.md), [unavailable window inventories](issues/03-unavailable-window-inventory.md), [missing variants](issues/06-missing-variant-apply.md), [batched accordion arrivals](issues/07-accordion-batched-newcomers.md) and [Escape in variant prompts](issues/08-variant-prompt-escape.md) shipped. Their tickets record automated checks and await owner sign-off on macOS. The Escape ticket also calls for a physical keypress in both name prompts.
 
-Worktree: `/Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-bug-audit`.
-Branch: `audit/deep-dive-12-issues`. The original checkout remains on `main`.
+The [arrangement removal guard](issues/01-arrangement-removal-profile.md) and its two-profile in-memory regression shipped. The ticket remains open for persisted-state and desk assertions, a disconnected-combination test and an update to manual check 16. The [desk-report harness ticket](issues/10-unwired-desk-oracles.md) is resolved. The issue table below links each ticket's current status and acceptance checklist.
 
 ## Scope and evidence
 
-This effort prepares twelve implementation issues from the reported audit. It changes Markdown only. No app, build, unit test, E2E, probe, or desktop operation ran during this discovery effort. The source paths and examples describe code paths, not observed production incidents. Each issue identifies the boundary between static evidence and future runtime validation.
+On 2026-11-30, the audit prepared twelve implementation issues from source revision `4c3bf683480d41c25b445d5cd9ddebd6da56ea2e`. Discovery used branch `audit/deep-dive-12-issues` in `/Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-bug-audit` while the original checkout stayed on `main`.
+
+Discovery changed Markdown only. The team traced the reported code paths through static inspection. No app, build, unit test, E2E, probe, or desktop operation ran during discovery.
 
 Each issue used three distinct agents: `dNN_evidence` traced and challenged the cause, `dNN_validation` independently reviewed contracts and regression seams, and `dNN_synthesis` reconciled the two against the code and wrote the final issue and discovery. The first two roles ran concurrently across all twelve workflows; synthesis followed their outputs. Total: 36 subagents, three per issue, scheduled within the concurrency limit.
 
@@ -34,16 +35,16 @@ Start with the issue, then its discovery. The evidence and validation files reta
 | 11 | [Refuse unsupported configuration links before modifying owner state](issues/11-backup-settings-symlink.md) | [Plan](work/11/discovery.md) | [Evidence](work/11/evidence.md) | [Validation](work/11/validation.md) |
 | 12 | [Refuse recovery when process liveness is unknown](issues/12-ambiguous-process-liveness.md) | [Plan](work/12/discovery.md) | [Evidence](work/12/evidence.md) | [Validation](work/12/validation.md) |
 
-## Integration order
+## Original integration plan
 
-These are implementation plans, not twelve fixes that can safely edit one shared checkout concurrently. Use an isolated implementation worktree per issue and reconcile shared files at integration.
+At discovery, the team proposed an isolated implementation worktree per issue and the following order for integrating changes to shared files.
 
 - Startup and persistence: land 02 before the broader observation lifecycle work in 03. Land 04 before 05 if both touch the runtime codec. These are integration preferences; each defect has an independent regression.
 - Saved arrangements: review 01, 05 and 06 together when merging because they touch the same feature. Preserve the distinction between UI confirmation identity, combination encoding and assignment eligibility.
 - Geometry and prompts: 07, 08 and 09 can proceed independently. Retain the ordinary Cancel, seat/rule, and global build-mode Escape controls.
 - Harness safety: prioritize 12 and 11 before wiring 10. Review their changes to session, recovery and guard fakes together. None of these discoveries grants permission to run the live harness.
 
-A ticket's `ready-for-agent` status means its scope, implementation decision and acceptance criteria are specified. It does not mean the fix exists or the proposed tests passed. Follow the [repository tracker convention](../../docs/agents/issue-tracker.md) for implementation and later owner sign-off. Desk-changing tickets include future `E2E:` scope; harness-only tickets omit it.
+Desk-changing tickets specify their `E2E:` scope and record the owner's sign-off under the [repository tracker convention](../../docs/agents/issue-tracker.md).
 
 ## Findings refined by the deep dive
 
@@ -57,6 +58,6 @@ A ticket's `ready-for-agent` status means its scope, implementation decision and
 - 11 chooses refusal for unsupported file types before touching the owner's session. Full symbolic-link backup support is outside this fix.
 - 12 requires positive evidence of absence or changed process identity. A timeout alone grants no recovery ownership.
 
-## Completion of this preparation
+## Discovery deliverables
 
-The deliverable is twelve issue files and twelve discoveries, with twelve source traces and twelve independent validation plans. Acceptance checklists remain unchecked for implementation. No production source or test files belong in this effort's diff.
+Each issue links its original discovery, source trace and independent validation plan. Later delivery records and acceptance results belong in the issue.

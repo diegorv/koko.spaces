@@ -2,9 +2,9 @@
 
 **What to build:** Changing border width cannot erase intact display profiles because another profile contains a malformed rule.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 Original audit number: 08
 Priority: High — impact and prerequisites described below.
 
@@ -21,11 +21,11 @@ With two profiles, a type error in one nested rule makes the decoded profile lis
 - [ ] Explicit profile edits still persist, and genuinely invalid whole-file handling remains consistent with the documented recovery policy.
 - [ ] Verify the real load/save round trip and that no valid profile data disappears without a recoverable copy.
 
-E2E: quick, settings-01, displays-01
+E2E: quick, displays-01
 
 The malformed-field round trip is hermetic; existing scenarios cover normal settings behavior.
 
-**Current E2E gap:** settings-01 exist in the catalogue but have no scenario implementation at the audited revision. The required selection is a future acceptance gate, not a command that passes today. Complete the relevant coverage or obtain the documented owner manual sign-off before resolving this ticket; the isolated regression supports implementation now.
+**Current E2E gap:** settings-01 is the covering scenario but has no scenario file yet, and the runner rejects an unwritten ID. Name settings-01 on the `E2E:` line once `e2e/scenarios/` has its file. Complete the relevant coverage or obtain the documented owner manual sign-off before resolving this ticket; the isolated regression supports implementation now.
 
 ## Comments
 

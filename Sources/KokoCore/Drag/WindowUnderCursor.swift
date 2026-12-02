@@ -5,7 +5,7 @@ import CoreGraphics
 /// CoreGraphics window list. Panels and menus at other layers are passed
 /// over, so a background window is found wherever it shows (story 44).
 /// Nil over the bare desktop. Windows in `skipped` (the focus border's
-/// own panel, at layer 0 directly above the window it outlines) are passed over.
+/// own panel, at layer 0 directly below the window it outlines) are passed over.
 ///
 /// macOS also resizes a window from just outside its edge, where the
 /// cursor is over its neighbour or the desktop. Such a grab starts on this

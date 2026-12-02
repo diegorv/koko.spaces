@@ -1,5 +1,8 @@
 # 01: The zone editor splits zones
 
+**Status:** needs-triage
+**Blocked by:** none
+
 **What to build:** the first slice of the zone layout editor ([spec](../spec.md), owner decisions 1–6, 12 and 15–18).
 
 In build mode, the build panel gets an "Edit zones…" button. It opens an editor over the build display's `visibleFrame`, drawing the zones of the workspace shown there (active variant, current display configuration) with their numbers. A click splits the zone under the pointer top and bottom. A right-click or ⇧-click splits it left and right. Each split changes only the editor's draft, and no window moves. Done applies the draft in one event: the windows of changed zones move once, and settings.json is written once. Esc, or Cancel, discards the draft and leaves build mode on as before. While the editor is open, every global hotkey is off and the pointer service arms no drag. A change under the editor discards the draft with a HUD (owner decision 4).
@@ -9,33 +12,29 @@ Delete, divider drags and the zone content come in Issues 03, 04 and 05.
 **Files:**
 - Core: Sources/KokoCore/Zones/ZoneGeometry+Editing.swift (new), Sources/KokoCore/Zones/ZoneGeometry+Divider.swift (`minimumZoneFraction` made `package`), Sources/KokoCore/Zones/ZoneLayoutDraft.swift (new), Sources/KokoCore/Events/Event.swift, Sources/KokoCore/Workspace/WorkspaceState+Handle.swift, Sources/KokoCore/Workspace/WorkspaceState+ZoneEditor.swift (new), Sources/KokoCore/Drag/WorkspaceState+Pointer.swift, Sources/KokoCore/BuildMode/BuildModePanelModel.swift
 - Platform: Sources/KokoPlatform/Engine/Engine.swift (or a new Engine+ZoneEditor.swift), Sources/KokoPlatform/Hotkeys/HotkeyService.swift, Sources/KokoPlatform/Pointer/PointerService.swift
-- App: Sources/KokoSpaces/BuildModePanelView.swift, Sources/KokoSpaces/ZoneEditorPanelController.swift (new), Sources/KokoSpaces/ZoneEditorView.swift (new), AppDelegate.swift (wiring)
-- Tests: Tests/KokoCoreTests/ZoneEditingGeometryTests.swift (new), Tests/KokoCoreTests/ApplyZoneLayoutTests.swift (new), Tests/KokoCoreTests/BuildModePanelModelTests.swift, Tests/KokoCoreTests/Support/RandomEvents.swift, Tests/KokoCoreTests/RandomSequenceTests.swift, Tests/KokoPlatformTests/EngineZoneEditorTests.swift (new), Tests/KokoPlatformTests/EngineHotkeyTests.swift, Tests/KokoPlatformTests/EngineVariantsTests.swift
+- App: Sources/KokoSpaces/BuildModePanelView.swift, Sources/KokoSpaces/ZoneEditorPanelController.swift (new), Sources/KokoSpaces/ZoneEditorView.swift (new), Sources/KokoSpaces/AppDelegate.swift (wiring)
+- Tests: Tests/KokoCoreTests/ZoneEditingGeometryTests.swift (new), Tests/KokoCoreTests/ApplyZoneLayoutTests.swift (new), Tests/KokoCoreTests/BuildModePanelModelTests.swift, Tests/KokoCoreTests/Support/RandomEvents.swift, Tests/KokoCoreTests/RandomSequenceTests.swift, Tests/KokoPlatformTests/EngineZoneEditorTests.swift (new), Tests/KokoPlatformTests/EngineHotkeyTests.swift, Tests/KokoPlatformTests/EnginePointerTests.swift, Tests/KokoPlatformTests/EngineVariantsTests.swift
 - Docs and notices: THIRD_PARTY_NOTICES.md, docs/spec/build-mode-and-templates.md, GLOSSARY.md
-
-**Blocked by:** daily-workflow-gaps 17, 18 and 19 (owner decision 16)
-
-**Status:** needs-triage
 
 **Notes:**
 
-- Line numbers are from main at e4cd69e. Issues 17 to 19 run first and move some of them, so find the code by name.
+Owner decision 16 required three daily-workflow-gaps changes before editor work could start. All three are resolved in the archive: [17, report an app that refuses its zone size](../../archived/daily-workflow-gaps/issues/17-an-app-that-refuses-its-zone-size-is-reported.md), [18, route a seated app to its seat](../../archived/daily-workflow-gaps/issues/18-a-seated-app-that-opens-elsewhere-goes-to-its-seat.md) and [19, spread windows over empty zones](../../archived/daily-workflow-gaps/issues/19-a-variant-without-seats-spreads-windows-over-its-zones.md).
 
 What happens today:
 - Two paths change a zone layout.
-  - A template choice goes through `Arrangement.replaceZones` (`Sources/KokoCore/Workspace/Arrangement.swift:28-59`). It mints a new id for every zone and remaps placements and seats by overlap.
-  - A window-edge resize goes through the private `moveDividers` (`Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:129-177`). It keeps ids by index (`Zone(id:rect:accordion:)` at `:159`) and restores the shown, not-left-alone members of changed zones in window-key order (`:162-177`).
-- The panel's per-zone event `setAccordion` (`Sources/KokoCore/Workspace/WorkspaceState+Accordion.swift:122-130`) shows the guard pattern: `desk.view == .building`, `display == desk.buildDisplay`, and the workspace shown there.
+  - A template choice goes through `Arrangement.replaceZones` (`Sources/KokoCore/Workspace/Arrangement.swift`). It mints a new id for every zone and remaps placements and seats by overlap.
+  - A window-edge resize goes through the private `moveDividers` (`Sources/KokoCore/Drag/WorkspaceState+Pointer.swift`). It keeps ids by index (`Zone(id:rect:accordion:)`) and restores the dragged member and members of changed zones in window-key order when their windows are shown and eligible for a restore.
+- The panel's per-zone event `setAccordion` (`Sources/KokoCore/Workspace/WorkspaceState+Accordion.swift`) shows the guard pattern: `desk.view == .building`, `display == desk.buildDisplay`, and the workspace shown there.
 - A zone's number is its index + 1. It is used by ⌃⌥⌘F-n (`WorkspaceState+Zone.swift`), by the overlay (`ZoneOverlayModel.swift`), and by settings.json seats and marks (`VariantSeat.swift`, `TemplateAccordion.swift`).
-- Transient UI state lives on the Engine as "Not core state" properties (`Sources/KokoPlatform/Engine/Engine.swift:29-51`: `renaming`, `isNamingTemplate`, `isRecordingHotkey`…).
-- `HotkeyService.wanted` unregisters every binding while `isRecordingHotkey`. It turns off the build-mode Esc while a name prompt is open (`Sources/KokoPlatform/Hotkeys/HotkeyService.swift:79-90`).
-- Esc while building is `.setBuildMode(false)` (`Sources/KokoCore/Hotkeys/HotkeyBinding.swift:11-14`, pinned by `HotkeyBindingTests.swift:61-62`). That stays as it is outside the editor.
-- The mouse tap is listen-only. A press over the editor would still arm a drag on the app window under it, because `windowUnderCursor` skips non-zero window layers (`WorkspaceState+Pointer.swift:13-19`, `PointerService.swift:172-225`). If Done then moves that window before the mouse-up is handled, the grab turns into a drop.
-- Zone fractions are of `Display.visibleFrame`, with the menu bar, the Dock and the bar inset already taken off (`Sources/KokoCore/Displays/Display.swift:5-13`). Plonk draws over `NSScreen.visibleFrame`, so do not copy that.
-- After every event, the Engine writes state.json and mirrors the variants into settings.json (`Engine.swift:283`, `Engine+Variants.swift:11-17`).
+- Transient UI state lives on the Engine as "Not core state" properties (`Sources/KokoPlatform/Engine/Engine.swift`: `renaming`, `isNamingTemplate`, `isRecordingHotkey`…).
+- `HotkeyService.wanted` unregisters every binding while `isRecordingHotkey`. It turns off the build-mode Esc while a name prompt is open (`Sources/KokoPlatform/Hotkeys/HotkeyService.swift`).
+- Esc while building is `.setBuildMode(false)` (`Sources/KokoCore/Hotkeys/HotkeyBinding.swift`, pinned by `HotkeyBindingTests.swift`). That stays as it is outside the editor.
+- The mouse tap is listen-only. A press over the editor would still arm a drag on the app window under it, because `windowUnderCursor` skips non-zero window layers (`Sources/KokoCore/Drag/WindowUnderCursor.swift`, called from `PointerService.swift`). If Done then moves that window before the mouse-up is handled, the grab turns into a drop.
+- Zone fractions are of `Display.visibleFrame`, with the menu bar, the Dock and the bar inset already taken off (`Sources/KokoCore/Displays/Display.swift`). Plonk draws over `NSScreen.visibleFrame`, so do not copy that.
+- After an event, `Engine.swift` calls `persist(after:from:)`. A change reported by `updateVariantDefinitions()` in `Engine+Variants.swift` triggers a settings.json write for the variants.
 
 The change:
-- **Geometry** (`ZoneGeometry+Editing.swift`), ported from Plonk `references/Plonk/App/Sources/plonk/Zones.swift`: `split` (`:211-232`), `snapValue` and `grid` (`:33`, `:61-65`). The file gets the header `// Copied in part from Plonk (MIT, Copyright (c) 2026 ostapondo), App/Sources/plonk/Zones.swift (split, snapValue, grid).` (SW-44, as `ZoneGeometry+Divider.swift:1` does), and THIRD_PARTY_NOTICES lists it.
+- **Geometry** (`ZoneGeometry+Editing.swift`), ported from `App/Sources/plonk/Zones.swift` in the workspace’s `references/Plonk` checkout: `split` (`:211-232`), `snapValue` and `grid` (`:33`, `:61-65`). The file gets the header `// Copied in part from Plonk (MIT, Copyright (c) 2026 ostapondo), App/Sources/plonk/Zones.swift (split, snapValue, grid).` (SW-44, as `ZoneGeometry+Divider.swift:1` does), and THIRD_PARTY_NOTICES lists it.
   - Rename into koko vocabulary: `splitting(_ zones: [ZoneRect], at index: Int, at fraction: Double, _ direction: SplitDirection) -> [ZoneRect]?`, with `SplitDirection` being `.topAndBottom` or `.leftAndRight`.
   - Use `minimumZoneFraction` (0.1, made `package`), not a second constant.
   - The kept half stays at `index`, and the new half is appended. Untouched rects are returned unchanged.
@@ -46,7 +45,7 @@ The change:
 - **Event** `.applyZoneLayout(ZoneLayoutDraft)` in `Event.swift`, dispatched in `WorkspaceState+Handle.swift` to the rule in `WorkspaceState+ZoneEditor.swift`:
   - The guards: the draft is not stale. Every rect is in bounds (0…1 with the codec's tolerance), at least `minimumZoneFraction` on each side, and `ZoneGeometry.overlaps` is empty. In this Issue, every original id is still present, because removing one is Issue 03. Anything else returns `[]` and changes nothing.
   - New zones get `nextIDs.mintZoneID()` in draft order, `accordion: nil`. Kept zones keep their id and accordion. Store `ZoneLayout(zones:)` in the draft's arrangement. Placements and seats do not change.
-  - Effects: extract the tail of `moveDividers` (`WorkspaceState+Pointer.swift:158-177`) into one internal helper. It takes the workspace, the configuration, the new zones, the changed ids and the display, and returns the restores in window-key order. Both rules call it. Store the layout first, so accordion counts come from it (`WorkspaceState+Accordion.swift:85-98` skips windows the event restored).
+  - Effects: extract the tail of `moveDividers` (`WorkspaceState+Pointer.swift`) into one internal helper. It takes the workspace, the configuration, the new zones, the changed ids and the display, and returns the restores in window-key order. Both rules call it. For window-edge resize, include the dragged member among the restore targets as today. Store the layout first, so accordion counts come from it (`relayoutAccordions` skips windows the event restored).
 - **Engine** (platform): `zoneEditor: ZoneLayoutDraft?`, documented as "Not core state, like `renaming`."
   - `openZoneEditor()` sets it from `ZoneLayoutDraft.opening`.
   - `editZoneDraft(_:)` replaces it, from the view.
@@ -89,18 +88,21 @@ The change:
 - [ ] Test first: `EngineZoneEditorTests`.
   - Opening sets `zoneEditor`, and no state or file changes.
   - Cancel clears it, with no event and no write.
-  - Done sends one `.applyZoneLayout` and writes settings.json once (like `EngineVariantsTests.swift:142`).
+  - Done sends one `.applyZoneLayout` and writes settings.json once (see the variant-write assertions in `EngineVariantsTests.swift`).
   - A display change that keeps build mode on clears it and announces "Zone edit discarded: displays changed".
   - A window opening elsewhere keeps it.
 - [ ] Test first: `EngineHotkeyTests`. With the editor open, no binding is registered and the build-mode bindings are off. After Cancel, both come back as before.
-- [ ] Test first, if `PointerService` has a test seam (`EnginePointerTests`): a press and release with the editor open arms no grab. If it has no seam, the manual check below covers it, and the review records that.
+- [ ] Test first in `EnginePointerTests` using the injected pointer service. A press and release with the editor open arms no grab and leaves the tracked desktop click alone.
 - [ ] Guard, passing before and after: `ZoneResizeTests`, `ZoneDividerTests`, `BuildModeTests` and `HotkeyBindingTests` unchanged.
 - [ ] Docs, as built:
-  - `docs/spec/build-mode-and-templates.md` gets an editor section, and `:201` "Not covered" keeps only delete and dividers.
-  - GLOSSARY "Zone layout editor" points at this folder instead of MVP 04.
+  - `docs/spec/build-mode-and-templates.md` gets an editor section, and its “Not covered” entry for zone editing keeps delete and editor divider drags for later slices.
+  - Update GLOSSARY “Zone layout editor” to describe the shipped split controls and link to this feature spec.
   - New entries: "Zone draft" (the editor's unapplied layout) and "Split".
   - "Build-mode panel" lists "Edit zones…".
-- [ ] Manual check after install, on the owner's Mac, filled in by Issue 02.
+- [ ] After merge, record the owner’s E2E report and verdict in Comments per the [issue tracker](../../../docs/agents/issue-tracker.md#e2e-sign-off-for-issues-that-touch-the-desk). `zones-01` checks existing window-edge resize, and `zones-02` checks drag placement outside the editor.
+- [ ] Add runnable E2E coverage for opening the editor, splitting without moving a window, applying or discarding the draft, and restoring normal hotkeys and pointer handling. Add its ID to the selection below once the scenario exists. [Issue 02](02-hand-check-the-zone-editor-on-this-mac.md) remains the owner’s installed-build check on both displays, including unplugging the AW2724HF while the editor is open ([cable check](../../../docs/manual-checks.md#1-unplug-and-replug-the-aw2724hf)).
 - [ ] The typecheck check and the full suite pass.
+
+E2E: zones-01, zones-02
 
 ## Comments

@@ -2,9 +2,9 @@
 
 **What to build:** The owner gets the same memberships and placements after restarting during a locked or display-less session.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 Original audit number: 01
 Priority: High — impact and prerequisites described below.
 
@@ -21,11 +21,11 @@ A successful but incomplete initial window inventory can omit a still-running ap
 - [ ] Keep the normal unlocked launch, genuinely closed windows and revoked-trust handling working.
 - [ ] Run the isolated red regression and extend Engine-level coverage to verify that unusable launch input does not overwrite the durable state.
 
-E2E: quick, koko-01
+E2E: quick
 
 Lock/unlock and sleep/wake require the owner checks; the existing scenario does not inject incomplete initial inventories.
 
-**Current E2E gap:** koko-01 exist in the catalogue but have no scenario implementation at the audited revision. The required selection is a future acceptance gate, not a command that passes today. Complete the relevant coverage or obtain the documented owner manual sign-off before resolving this ticket; the isolated regression supports implementation now.
+**Current E2E gap:** koko-01 is the covering scenario but has no scenario file yet. The `quick` profile lists it as `SKIP not written yet`; name koko-01 on the `E2E:` line once `e2e/scenarios/` has its file. Complete the relevant coverage or obtain the documented owner manual sign-off before resolving this ticket; the isolated regression supports implementation now.
 
 ## Comments
 

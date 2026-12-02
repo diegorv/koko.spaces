@@ -1,8 +1,13 @@
 # Future candidates
 
-A triage of everything planned after MVP 01: what deserves a discussion for the next MVPs, what is a corner case, what is too complex for a personal tool, and what already exists. It is input for the owner's decisions, not a plan. Nothing here is decided.
+This is the November 20, 2026 triage of the work planned after MVP 01, written as input for the owner's decisions; the decisions the owner made later are listed under [Later decisions](#later-decisions). The classifications and two rankings below use the [as-built spec at the time](https://github.com/diegorv/koko.spaces/tree/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/docs/spec). “Today,” costs and dependencies in those rankings refer to that baseline. The plans cover [apps coming back](../../.scratch/archived/mvp-02-apps-come-back/), [templates with apps](../../.scratch/archived/mvp-02-templates-with-apps/), [several displays](../../.scratch/archived/mvp-03-several-displays/), [editing and sharing](../../.scratch/archived/mvp-04-edit-and-share/), [polish](../../.scratch/archived/mvp-05-polish/) and [CLI control](../../.scratch/archived/cli-control/).
 
-The plans it covers are archived under `.scratch/archive/`: `mvp-02-apps-come-back`, `mvp-02-templates-with-apps`, `mvp-03-several-displays`, `mvp-04-edit-and-share`, `mvp-05-polish` and `cli-control`. The baseline for "what exists today" is the as-built spec in [`docs/spec/`](../spec/README.md).
+## Later decisions
+
+- **D1 and D2, returning windows and reboot recovery.** A departing process leaves a waiting place for each eligible member with a bundle ID. At launch, koko first preserves live bindings from the same boot. Records from an earlier boot or a process that ended can leave waiting places. During a new process's restore burst, its windows can fill valid places of the same app before app rules or seats apply. When several places fit, koko compares frame, size and exact title in that order, then uses the lowest member ID. These decisions supersede Q5's exact-title requirement and the proposed scored assignment with a `guessed` flag. [Waiting places (ADR-0015)](../adr/0015-waiting-places-live-beside-members.md) · [Fill and routing order (ADR-0016)](../adr/0016-a-waiting-place-beats-an-app-rule.md)
+- **Tier 1 item 2 and D4, D7 and D8.** Settings shows a waiting count on the Workspaces page, and `koko state` lists the places under `workspaces[].waiting`. Unfilled places expire. The accepted scope leaves out the proposed build-mode forget control, dimmed bar entries, missing-app offer, Open button and per-workspace policy picker. [Apps come back](../../.scratch/archived/apps-come-back/spec.md#out-of-scope)
+- **D3 and workspace switching.** Each connected display shows a workspace. A bar pill, a number hotkey or `koko switch <workspace>` without `--display` opens a hidden workspace on its preferred connected display, then falls back to the display where its most recently focused member's window is parked, then to the main display. When another display already shows the selected workspace, koko records it as the focused display and requests focus for an eligible shown member there. If none is available, koko asks macOS to activate koko, which macOS can decline. Reselecting the workspace on koko's focused display makes no focus request. During show all, the CLI refuses the switch. Switching with a bar pill or number hotkey ends show all. [Focus after a switch](../spec/switching-and-show-all.md#which-window-gets-focus-after-a-switch) · [Switch destination (ADR-0017)](../adr/0017-a-number-switch-shows-a-hidden-workspace-on-its-own-display.md)
+- **Other ranked features now available.** Owners can save a zone layout as a template, record a hotkey in Settings and use the CLI to arrange workspaces. [Save a layout](../spec/build-mode-and-templates.md#saving-the-zones-as-your-own-template) · [Record a hotkey](../spec/send-and-hotkeys.md#recording-a-hotkey-in-the-settings-window) · [CLI](../spec/cli.md)
 
 ## How this was made
 
@@ -11,7 +16,7 @@ Twelve agents each classified a slice of the archived plans (every Issue, plus e
 - **Ranking A**: everyday value to one owner on one Mac; setup-time features and unverified platform behavior count for less.
 - **Ranking B**: smallest shippable slices, each a visible change on its own, so the owner can build one, live with it, and pick the next.
 
-The two rankings agree on almost everything. The places where they differ are listed under [Where the rankings differ](#where-the-rankings-differ). The full per-unit analyses and both rankings are in [`future-candidates/`](future-candidates/).
+The two rankings agree on almost everything. The places where they differ are listed under [Where the rankings differ](#where-the-rankings-differ). The full per-unit analyses and both rankings are in the [working files](future-candidates/README.md).
 
 Classes:
 
@@ -28,7 +33,7 @@ The core of MVP 02 is worth building and is smaller than its 15 Issues suggest: 
 
 ## Before any code: checks on the real Mac
 
-Each takes minutes to an hour, and each changes what gets built.
+These were the proposed checks before implementation. The later [apps-come-back probes](../../.scratch/archived/apps-come-back/spec.md) record what the owner observed when quitting and reopening apps.
 
 | Check | Cost | Decides |
 | --- | --- | --- |
@@ -39,13 +44,13 @@ Each takes minutes to an hour, and each changes what gets built.
 
 ## Decisions for the owner
 
-These gate several units at once. The first one matters most.
+These were the questions behind the original rankings. The November 30 decisions on D1 and D2 are recorded [above](#later-decisions).
 
 | # | Decision | What hinges on it |
 | --- | --- | --- |
-| D1 | **Fill rule for a returning window**: exact title only (owner answer Q5 as it stands), or match by app (one missing member and one new window of the same app pair up whatever the titles; the title only breaks ties). | Whether reopened kitty, Terminal and Chrome windows ever fill their zones (their titles rarely match). Whether missing members pile up after every quit and reopen. Whether an already-running app gets offered as missing (Q-G). Whether launch claims, and with them MVP 02 Issues 04, 10, 11 and 14, are needed. Whether the reboot re-match needs Issues 08 and 09. Whether a template member stored by app can fill without a launch. |
-| D2 | **How hard should a reboot re-match?** Simple: records whose window is gone become missing members, and D1's rule fills them as apps restore their windows. Or the scored assignment (Issues 08 and 09: frame, document, normalized title, creation order, a `guessed` flag), with guessed windows parked out of sight (Q9). | MVP 02 Issues 03, 08, 09. Both rankings recommend the simple form first and a real reboot test before anything more. |
-| D3 | **Is a lid-open laptop plus an external display daily use?** Answered on 2026-11-21: daily dual-display use. | All of MVP 03 except the parking corner; MVP 02 Issues 06 and 15 (skip them, since `.scratch/mvp-03-multi-display/` Issues 04-06 replace them); templates per display configuration. |
+| D1 | **Fill rule for a returning window (resolved November 30)**: exact title only (the original owner answer Q5), or match by app (one missing member and one new window of the same app pair up whatever the titles; the title only breaks ties). | Whether reopened kitty, Terminal and Chrome windows ever fill their zones (their titles rarely match). Whether missing members pile up after every quit and reopen. Whether an already-running app gets offered as missing (Q-G). Whether launch claims, and with them MVP 02 Issues 04, 10, 11 and 14, are needed. Whether the reboot re-match needs Issues 08 and 09. Whether a template member stored by app can fill without a launch. |
+| D2 | **How hard should a reboot re-match?** (Resolved November 30.) Simple: records whose window is gone become missing members, and D1's rule fills them as apps restore their windows. Or the scored assignment (Issues 08 and 09: frame, document, normalized title, creation order, a `guessed` flag), with guessed windows parked out of sight (Q9). | MVP 02 Issues 03, 08, 09. Both rankings recommend the simple form first and a real reboot test before anything more. |
+| D3 | **Is a lid-open laptop plus an external display daily use?** Answered on 2026-11-21: daily dual-display use. | All of MVP 03 except the parking corner; MVP 02 Issues 06 and 15 (skip them, since `.scratch/archived/mvp-03-multi-display/` Issues 04-06 replace them); templates per display configuration. |
 | D4 | **Should koko launch apps for you at all?** (an Open button, a reopen policy) | MVP 02 Issues 04 (reopen), 10, 11, 12 (the button), 14; templates applying apps; the CLI no-launch rule. The alternative is a reminder only: you reopen the app and D1's rule puts it back. |
 | D5 | **How often is a workspace built from scratch, or would you ask an agent to arrange one, once apps come back?** Also: apply a template only to an empty workspace, or merge, instead of decision 4b's replace. | Templates with apps; the whole CLI group; the MVP 04 zone editor (now `.scratch/zone-layout-editor/`, wanted by the owner, 2026-11-23). |
 | D6 | **Shared windows: is one frame shown in every workspace enough** (an "always visible" app list), or must each workspace place the window differently? | MVP 04 Issue 03. The app list is in no Issue yet. |
@@ -87,7 +92,7 @@ The rankings place the rest differently; see [Where the rankings differ](#where-
 
 ### After MVP 03 (owner-requested)
 
-- **Move this workspace to the other monitor** (AeroSpace's move-workspace-to-monitor). The owner asked for it on 2026-11-21 (answer 9 in [`mvp-03-scope.md`](mvp-03-scope.md)). Built after MVP 03 by daily-workflow-gaps Issue 02 as a swap (owner answers 2026-11-22), then made a move by workspace-move-swap Issue 01 (ADR-0014, owner decisions 2026-11-24): ⌃⌥⌘⇧→ and ⌃⌥⌘⇧← move the focused display's workspace to the next or previous display and hide the one shown there, and the keyboard goes with it; `koko swap` is the explicit swap (see [Displays](../spec/displays.md#moving-the-shown-workspace-to-the-next-display)). Summon, force assignment and next/prev monitor focus stay candidates (below); a workspace's preferred display (daily-workflow-gaps Issue 03) is a separate feature.
+- **Move this workspace to the other monitor** (AeroSpace's move-workspace-to-monitor). The owner asked for it on 2026-11-21 (answer 9 in [`mvp-03-scope.md`](mvp-03-scope.md)). Built after MVP 03 by daily-workflow-gaps Issue 02 as a swap (owner answers 2026-11-22), then made a move by workspace-move-swap Issue 01 (ADR-0014, owner decisions 2026-11-24): ⌃⌥⌘⇧→ and ⌃⌥⌘⇧← move the focused display's workspace to the next or previous display and hide the one shown there. koko requests focus as it does after a switch. `koko swap` is the explicit swap (see [Displays](../spec/displays.md#moving-the-shown-workspace-to-the-next-display)). Summon, force assignment and next/prev monitor focus stay candidates (below); a workspace's preferred display (daily-workflow-gaps Issue 03) is a separate feature.
 
 ## Where the rankings differ
 
@@ -95,14 +100,14 @@ The rankings place the rest differently; see [Where the rankings differ](#where-
 | --- | --- | --- | --- |
 | **Templates with apps** (applied to an empty workspace) | Tier 3 | Tier 2, after a "save a zone layout as a template" step | A discounts setup-time features; B keeps the owner's order but builds the smaller zones-only template first. Both note that most zones stay empty on apply, because running apps already belong to other workspaces. |
 | **Save a zone layout as your own template** (no Issue yet) | Tier 3, as the first step of templates | Tier 2, its own slice | Same reason. It needs a new Issue either way. |
-| **CLI, first version** (an agent reads the state, sends windows and places them in zones) | Tier 3 | Tier 2 | A: arranging is a setup task, and presets cover the repeatable case. B: the owner placed the CLI right after MVP 02 and templates. Both cut it to a much smaller first version (no revision guards, dry-run, watch stream, apply plans or exit-code table). (2026-11-23: the owner took up the CLI in `.scratch/cli-evolution`, which keeps dry-run, revision guards, the confirmation flag and the exit-code table; see ADR-0013.) |
+| **CLI, first version** (an agent reads the state, sends windows and places them in zones) | Tier 3 | Tier 2 | A: arranging is a setup task, and presets cover the repeatable case. B: the owner placed the CLI right after MVP 02 and templates. Both cut it to a much smaller first version (no revision guards, dry-run, watch stream, apply plans or exit-code table). (2026-11-23: the owner took up the CLI in `.scratch/archived/cli-evolution`, which keeps dry-run, revision guards, the confirmation flag and the exit-code table; see ADR-0013.) |
 | **Cycle the windows in a zone** (MVP 04 Issue 04) | Tier 2 | Tier 3 | Cheap either way. Its place depends only on D9: if you stack windows, it moves to Tier 1. |
 | **An "always visible" app list** (instead of MVP 04 shared windows; no Issue yet) | Tier 2 | Tier 3 | An everyday need for Slack or Music, but nothing shows the owner wants it. Depends on D6. |
-| **Swap two workspace numbers** (MVP 05 Issue 02) | Tier 3 | Tier 2 | Tiny and pure, but needed once after setup, and rename plus send already works around it. (2026-11-25: built as the reorder, ⌃⌥⌘→/⌃⌥⌘←, in `.scratch/workspace-move-swap` Issue 03; see [Workspaces](../spec/workspaces.md#a-reorder-gives-the-workspace-the-next-number).) |
+| **Swap two workspace numbers** (MVP 05 Issue 02) | Tier 3 | Tier 2 | Tiny and pure, but needed once after setup, and rename plus send already works around it. (2026-11-25: built as the reorder, ⌃⌥⌘→/⌃⌥⌘←, in `.scratch/archived/workspace-move-swap` Issue 03; see [Workspaces](../spec/workspaces.md#a-reorder-gives-the-workspace-the-next-number).) |
 
 Both rankings put these in Tier 3, "only if a need shows up":
 
-- **Every display's windows become members** (archived MVP 03 Issue 01, cheap form: free placements only, no zones on the second display). The largest item in any plan: it removes an invariant, needs per-display mapping and seeding, and has never been hand-checked on two displays. Moves to Tier 2 only if D3 says daily. D3 said daily, so it is planned in `.scratch/mvp-03-multi-display/` (Issues 04-06). Then a template per display (archived MVP 03 Issue 03, picker follows the cursor's display) and zones on the second display.
+- **Every display's windows become members** (archived MVP 03 Issue 01, cheap form: free placements only, no zones on the second display). The largest item in any plan: it removes an invariant, needs per-display mapping and seeding, and has never been hand-checked on two displays. Moves to Tier 2 only if D3 says daily. D3 established daily use. The later MVP 03 implemented membership on every display. [Windows on every display](../spec/displays.md#windows-on-every-display-are-members-of-the-workspace-shown-there) The original sequence then called for a template per display (archived MVP 03 Issue 03, picker follows the cursor's display) and zones on the second display.
 - **Scored reboot re-match** (MVP 02 Issues 08 and 09, simplified to exact title, then the only window of its app, then frame, then guess). Only if item 3's real reboot test puts windows in the wrong place.
 - **Missing zone shapes** (MVP 04 Issue 01's need). Cheapest version: add the shape to the built-in templates (one table entry, no UI). Split and delete in build mode only if many custom shapes are wanted (D9). (Superseded 2026-11-23: the owner wants the zone layout editor; see `.scratch/zone-layout-editor/spec.md` and ADR-0012.)
 - **Reopen on enter and the per-workspace policy picker** (MVP 02 Issue 04 reopen + Issue 01 picker). After item 6, if D4 and D8 say yes.
@@ -113,7 +118,7 @@ What happens if each is never built.
 
 **Apps come back (MVP 02)**
 
-- Window moved to another display (Issues 06 and 15, one decision): it leaves its workspace and rejoins the active one, free, when dragged back. Visible, fixed with one send or drag. `.scratch/mvp-03-multi-display/` Issues 04-06 replace both.
+- Window moved to another display (Issues 06 and 15, one decision): it leaves its workspace and rejoins the active one, free, when dragged back. Visible, fixed with one send or drag. `.scratch/archived/mvp-03-multi-display/` Issues 04-06 replace both.
 - Per-workspace policy picker (Issue 01): every workspace uses "show missing".
 - Restart or logout in the same boot: every window joins the active workspace, as today. Nearly free once item 3 lands.
 - The ~2 s quit grace: needed only if the ⌘Q probe shows the race.
@@ -133,8 +138,8 @@ What happens if each is never built.
 
 **Several displays (MVP 03)**
 
-- A per-display bar inset: closed. One global `barTopInset` already applies to every display (`Sources/KokoPlatform/Displays/LiveDisplayProvider.swift:28-30`), and the bar shows on both of the owner's displays.
-- AeroSpace's summon-workspace and next/prev monitor: nobody requested them (answer 9, 2026-11-21). A hidden workspace already shows on the display you are working on when you switch to it. Workspace-to-monitor force assignment came back as a preferred display, read only when a ruled app's window opens (daily-workflow-gaps Issue 03, [ADR-0011](../adr/0011-a-workspace-may-prefer-a-display.md)) and when a workspace move fills the display it left ([ADR-0014](../adr/0014-move-hides-swap-is-explicit.md)).
+- A per-display bar inset: closed. One global `barTopInset` already applies to every display, and the bar shows on both of the owner's displays. [Bar inset](../spec/bar-bridge.md#the-top-inset)
+- AeroSpace's summon-workspace and next/prev monitor: nobody requested them (answer 9, 2026-11-21). MVP 03 initially showed a hidden workspace on the focused display when switched by number. The owner later chose preferred display slots and the fallback order above for a bar pill, number hotkey or CLI switch without a display. [Preferred display (ADR-0011)](../adr/0011-a-workspace-may-prefer-a-display.md) · [Switch destination (ADR-0017)](../adr/0017-a-number-switch-shows-a-hidden-workspace-on-its-own-display.md)
 - Placements of a removed display: mapped onto the main display, as today.
 - Drawing every display's zones at once in build mode: zones show on one display at a time.
 - The "Arrange" HUD for a new display setup, settle steps, placeholder displays: a new setup is seeded silently, and ⌃⌥⌘M enters build mode. When a dock sends several display changes in a row, the limit of 3 re-parks per window per minute can leave parked windows visible; take a docking log before building anything.
@@ -155,7 +160,7 @@ What happens if each is never built.
 
 - Dry-run and revision guards, a confirmation flag, the exit-code table, extra verbs, a verify step, retiring `snapshot.json`, an MCP server, most open questions: the agent acts, re-reads the state and corrects itself. Keep `snapshot.json`; the bar depends on it.
 - The no-launch rule for a CLI switch: the owner chose it knowingly ("differs from the hotkey by design"); it costs an origin field threaded through two tested paths.
-- 2026-11-23: the owner took up the CLI in `.scratch/cli-evolution`, which keeps dry-run, revision guards, the confirmation flag and the exit-code table (see [ADR-0013](../adr/0013-cli-over-a-per-user-socket.md)).
+- 2026-11-23: the owner took up the CLI in `.scratch/archived/cli-evolution`, which keeps dry-run, revision guards, the confirmation flag and the exit-code table (see [ADR-0013](../adr/0013-cli-over-a-per-user-socket.md)).
 
 ## Too complex
 
@@ -185,14 +190,14 @@ Each line names the simpler alternative.
 - **One way in for every input** (CLI prerequisite): every input is already an `Event`.
 - **Dragging a divider with snap points** (MVP 04 Issue 01): covered enough by [zone resize](../spec/zone-resize.md); a divider between two empty zones cannot be moved. (Superseded 2026-11-23: the owner wants the zone layout editor; see `.scratch/zone-layout-editor/spec.md` and ADR-0012.)
 - **Per-configuration arrangements, identical monitors told apart, re-park when a display disappears, unmatched new main display, random tests with plug and unplug** (MVP 03): covered, but only while koko manages the main display alone. See [Displays](../spec/displays.md).
-- **Save a layout as a template** (MVP 04 Issue 02): not built. It was closed as `wontfix` and moved to templates with apps; its ledger row still says `todo`.
+- **Save a layout as a template** (MVP 04 Issue 02) was unimplemented at triage. The original issue was closed as `wontfix` and moved to templates with apps. A later implementation added [saving a zone layout as a template](../spec/build-mode-and-templates.md#saving-the-zones-as-your-own-template).
 
 ## Where this departs from earlier owner answers
 
-These are flagged for the owner, not overridden:
+The reviewers flagged these differences for the owner in November 2026.
 
-- **Q5, exact-title matching.** Most of MVP 02's machinery follows from it. D1 asks to revisit it.
+- **Q5, exact-title matching.** Most of MVP 02's machinery follows from it. D1 asked to revisit it. ADR-0016 subsequently made exact title the third matching tier.
 - **Q9, guessed windows parked out of sight.** A wrong guess after a reboot would hide a window in an inactive workspace; today every window at least stays on the current desk.
 - **Decision 4b, templates replace members.** Nothing says where removed windows go; "empty workspace only" or "merge" avoids the question.
 - **Roadmap order: templates and CLI before MVP 03.** Ranking A moves the parking corner up and templates and the CLI down; ranking B keeps templates and the CLI in Tier 2 but after the parking corner.
-- **B10: MVP 02 Issues 06 and 15 before MVP 03.** Both exist only until `.scratch/mvp-03-multi-display/` Issues 04-06; build them only if those Issues are far away.
+- **B10: MVP 02 Issues 06 and 15 before MVP 03.** Both exist only until `.scratch/archived/mvp-03-multi-display/` Issues 04-06; build them only if those Issues are far away.

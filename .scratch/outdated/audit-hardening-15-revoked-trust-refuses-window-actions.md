@@ -2,7 +2,7 @@
 
 **What to build:** Window-moving user actions cannot change the desk's membership or visibility after Accessibility is revoked, including actions from a still-open build panel, an existing confirmation or the event queue.
 
-**Files:** .scratch/audit-hardening/issues/15-revoked-trust-refuses-window-actions.md, Sources/KokoPlatform/Engine/Engine.swift, Sources/KokoPlatform/Engine/Engine+Trust.swift, Sources/KokoPlatform/Engine/Engine+Settings.swift, Sources/KokoPlatform/Engine/Engine+Menu.swift, Sources/KokoPlatform/Engine/Engine+Variants.swift, Sources/KokoCore/Events/Event.swift, Sources/KokoSpaces/BuildModePanelView.swift, Sources/KokoSpaces/DeleteConfirmation.swift, Sources/KokoSpaces/VariantDeleteConfirmation.swift, Sources/KokoSpaces/SettingsWindowView.swift, Tests/KokoPlatformTests/EngineTrustTests.swift, Tests/KokoPlatformTests/EngineRequestTests.swift, Tests/KokoPlatformTests/EngineSettingsTests.swift, Tests/KokoPlatformTests/EngineMenuTests.swift, Tests/KokoPlatformTests/EngineVariantsTests.swift, Tests/KokoPlatformTests/EngineTemplatesTests.swift, Tests/KokoPlatformTests/EngineEffectsTests.swift, docs/spec/permissions-and-setup.md, docs/spec/build-mode-and-templates.md, docs/spec/menu-bar-and-login.md
+**Files:** .scratch/outdated/audit-hardening-15-revoked-trust-refuses-window-actions.md, Sources/KokoPlatform/Engine/Engine.swift, Sources/KokoPlatform/Engine/Engine+Trust.swift, Sources/KokoPlatform/Engine/Engine+Settings.swift, Sources/KokoPlatform/Engine/Engine+Menu.swift, Sources/KokoPlatform/Engine/Engine+Variants.swift, Sources/KokoCore/Events/Event.swift, Sources/KokoSpaces/BuildModePanelView.swift, Sources/KokoSpaces/DeleteConfirmation.swift, Sources/KokoSpaces/VariantDeleteConfirmation.swift, Sources/KokoSpaces/SettingsWindowView.swift, Tests/KokoPlatformTests/EngineTrustTests.swift, Tests/KokoPlatformTests/EngineRequestTests.swift, Tests/KokoPlatformTests/EngineSettingsTests.swift, Tests/KokoPlatformTests/EngineMenuTests.swift, Tests/KokoPlatformTests/EngineVariantsTests.swift, Tests/KokoPlatformTests/EngineTemplatesTests.swift, Tests/KokoPlatformTests/EngineEffectsTests.swift, docs/spec/permissions-and-setup.md, docs/spec/build-mode-and-templates.md, docs/spec/menu-bar-and-login.md
 
 **Blocked by:** none
 
@@ -32,7 +32,7 @@ Second product round: revocation is uncommon but persisted desk divergence is re
 
 ## Manual checks
 
-- Follow [Accessibility grant, revocation and re-grant](../../../docs/manual-checks.md#6-the-accessibility-grant-revocation-and-re-grant), adding the open Gather panel and already-open destructive confirmation cases above. This needs the owner to change the macOS permission; fake-service regressions remain the implementation checks.
+- Follow [Accessibility grant, revocation and re-grant](../../docs/manual-checks.md#6-the-accessibility-grant-revocation-and-re-grant), adding the open Gather panel and already-open destructive confirmation cases above. This needs the owner to change the macOS permission; fake-service regressions remain the implementation checks.
 
 ## Comments
 

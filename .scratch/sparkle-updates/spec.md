@@ -32,7 +32,7 @@ Both workflows feed one appcast, `appcast.xml`, kept as the only asset of a perm
 14. As the owner, I want a scheduled update alert found while I work to open behind my windows, so that a background check does not break my flow. (Sparkle may bring it to the front right after koko launches, at login for example.)
 15. As the owner, I want a **Nightly updates** toggle in the Settings window's General page, so that I can choose between every nightly and only tagged releases.
 16. As the owner, I want Nightly updates on by default, so that updates work today, while nightlies are the only builds published.
-17. As the owner, I want turning Nightly updates off to keep my current build until a tagged release with a higher version exists, so that I am never offered a downgrade. A nightly that automatic install already downloaded before I turned it off may still install at the next quit.
+17. As the owner, I want turning Nightly updates off to keep my current build until a tagged release with a higher build number exists, so that I am never offered a downgrade. A nightly that automatic install already downloaded before I turned it off may still install at the next quit.
 18. As the owner, I want the Nightly updates setting stored in settings.json like my other settings, so that it survives relaunches and updates.
 19. As the owner, I want a settings.json without the new key to read as Nightly updates on, so that existing installs keep getting updates.
 20. As the owner, I want the update to quit koko through its normal quit path, so that parked windows come back before the app is replaced.
@@ -58,7 +58,7 @@ Both workflows feed one appcast, `appcast.xml`, kept as the only asset of a perm
 40. As a maintainer, I want the EdDSA private key to live only in a GitHub secret and only in the job that signs the feed, so that it never shares a job with the Apple signing secrets.
 41. As a maintainer, I want CI to verify the feed's and each `.dmg`'s signature against the public key the app ships, before uploading, so that a broken feed or a wrong secret is never published.
 42. As a maintainer, I want CI to fail loudly if the appcast step fails, so that I notice when users stop getting updates.
-43. As a maintainer, I want CFBundleVersion to carry the same computed version as CFBundleShortVersionString, so that Sparkle compares builds correctly.
+43. As a maintainer, I want the feed to compare updates by the app's build number and show its short version, so that a new minor release is offered even when its patch resets to zero.
 44. As a maintainer, I want Sparkle pinned to an exact stable version, so that a beta or a surprise upgrade never reaches the updater.
 45. As a maintainer, I want Dependabot to watch the Swift package, so that Sparkle security fixes reach koko.
 46. As a maintainer, I want the bundled Sparkle.framework without its XPC services, so that a non-sandboxed app does not carry code it never uses.
@@ -82,7 +82,7 @@ Both workflows feed one appcast, `appcast.xml`, kept as the only asset of a perm
 **Bundle and signing**
 - The app bundle gets `Contents/Frameworks/Sparkle.framework`, copied with symlinks and permissions preserved. The KokoSpaces executable gets an rpath to `@executable_path/../Frameworks`. A plain `swift build` gives only `@loader_path`.
 - The framework's XPC services are removed, both the versioned `XPCServices` directory and the top-level `XPCServices` symlink, so no dangling link is left. The app is not sandboxed and never enables them.
-- CFBundleVersion is written with the same `major.minor.commit-count` value as CFBundleShortVersionString. Sparkle compares CFBundleVersion against `sparkle:version` component by component as numbers, so 0.2.1000 > 0.2.647.
+- Keep the two version fields the bundle already ships. For `CFBundleShortVersionString`, the major and minor come from the plist and the patch counts commits since that major and minor were set. The commit that sets a new minor has patch zero. `CFBundleVersion` is the total commit count at the same revision and keeps increasing along main across that reset. See [version calculation](../../scripts/version.sh) and [bundle assembly](../../scripts/bundle.sh).
 - Signing order, each with the hardened runtime and a secure timestamp in CI: Autoupdate, Updater.app, Sparkle.framework, the `koko` tool, the app. `--deep` is never used. install.sh signs the same nested code with its local identity.
 - Bundle Info.plist gains:
   - `SUFeedURL` = `https://github.com/diegorv/koko.spaces/releases/download/appcast/appcast.xml`
@@ -101,7 +101,7 @@ Both workflows feed one appcast, `appcast.xml`, kept as the only asset of a perm
 - Status menu model: a new item, **Check for Updates…**, whose action the app handles itself, like Settings and Quit. Its place is directly after Settings… and before the Debug submenu and Quit. It is always enabled; a second click while a check is open brings Sparkle's window forward.
 - Settings: a new boolean, Nightly updates, defaulting to on. It is a flat settings.json key; a missing key reads as on (SW-35). It has a settings field and an Engine setter that writes only that field. The Settings window model's General page shows it as a toggle titled "Nightly updates", with a one-line note saying that off means only tagged releases.
 - Quit: no change. Sparkle's installer sends the normal quit Apple Event. `applicationShouldTerminate` already stops the command socket, answers `terminateLater`, lets the Engine restore parked windows and write its state, and replies within the 3 s termination timeout, never cancelling. The installer waits for the process to exit before it replaces and relaunches the app, so the new copy should not meet the single-instance check. The hand check confirms this.
-- The Settings window footer needs no code change. It shows the version and commit whenever `KokoGitCommit` is present, and bundle.sh always writes it. The build fallback only appears in builds with no commit. Only the AppVersion doc comment and the menu-bar-and-login spec line that give "1" as the example CFBundleVersion are updated.
+- The Settings footer already shows the short version and commit from the bundle. If the commit is missing, it shows the build number alongside the short version. bundle.sh always writes the commit, so the fallback appears only in bundles it did not make. [AppVersion](../../Sources/KokoCore/SettingsWindow/AppVersion.swift).
 
 **Appcast and CI**
 - A permanent release tagged `appcast` holds one asset, `appcast.xml`. It is a pre-release created with Latest off, so it never takes `releases/latest`. It is created on first use when missing.
@@ -110,26 +110,27 @@ Both workflows feed one appcast, `appcast.xml`, kept as the only asset of a perm
 - Secrets: it is the only job that sees the EdDSA secret, `SPARKLE_ED_PRIVATE_KEY`, read from stdin by `sign_update --ed-key-file -`. The Apple secrets are never in this job. The calling jobs forward the secret explicitly and grant `contents: write`.
 - Runner and tools: it runs on the macOS runner, because Sparkle's tools are macOS binaries. It takes them from the pinned Sparkle release archive, checked against a pinned SHA-256.
 - Steps:
-  1. List the releases. The wanted set is the 10 newest `nightly-*` releases (channel `nightly`) and the 10 newest `X.Y.Z` releases (default channel), by version.
+  1. List the releases. The wanted set is the 10 newest `nightly-*` releases (channel `nightly`) and the 10 newest `X.Y.Z` releases (default channel), by tagged version.
   2. Download the current `appcast.xml`, or start an empty feed when the `appcast` release does not exist yet.
-  3. For each wanted release with no item for its version and channel:
+  3. For each wanted release with no item for its tagged version and channel:
      1. Download its `.dmg` and `checksums-sha256.txt` and check the hash.
      2. Run `sign_update` on the `.dmg` to get `sparkle:edSignature` and `length`.
      3. Add an item with:
-        - `sparkle:version` and `sparkle:shortVersionString` (both the version, from the tag)
+        - `sparkle:version` from the packaged `CFBundleVersion` (numeric build number)
+        - `sparkle:shortVersionString` from the packaged `CFBundleShortVersionString` (display version)
         - `sparkle:channel`, for nightlies only
         - `sparkle:minimumSystemVersion` 26.0.0
         - `pubDate` (the release's publish date)
         - a `link` to the release page
         - `<description sparkle:format="markdown">` holding only the "What's Changed" commit list from the release body (`gh release view`); the install and checksum sections are left out
         - an enclosure with the release's `.dmg` download URL, length, `application/octet-stream` type and EdDSA signature
-  4. Drop items not in the wanted set. Order the rest by version, highest first; when a release and a nightly share a version, the release item comes first.
+  4. Drop items outside the wanted set. Sort by numeric `sparkle:version`, highest first. A tagged release comes before a nightly with the same build number.
   5. If nothing changed, stop without uploading: a rerun is a no-op.
   6. Sign the feed with `sign_update` and check that the XML is well-formed.
   7. Verify the feed signature and every `.dmg` signature against the `SUPublicEDKey` the app ships, read from the Bundle Info.plist, not against the private key. `sign_update --verify` derives the public key from the private key it is given, so it alone would pass with a wrong secret. A plain Ed25519 verify with that public key, such as with openssl, is enough.
   8. Upload the feed to the `appcast` release with `--clobber`.
 - Any failure fails the calling workflow. Nightly and release publishing stay as they are: the `.dmg` and the release are already out when the sync runs.
-- **Same version on both channels.** release.yml requires the tag to equal `major.minor.commit-count`, so a release and the nightly of the same commit share a version. Sparkle offers the highest version and, between equals, the first item in feed order (hence the release-first tie order). A user already on that nightly is not offered the release; it is the same build. Skip This Version skips both. This is accepted as is.
+- **One commit on both channels.** The tagged release and the nightly built from the same commit share both bundle values. The feed places the default-channel item first for older installations eligible for both. An installation already running that build gets its next offer when an eligible channel publishes a higher build number. Skip This Version applies to both items. [Release workflow](../../.github/workflows/release.yml) and [nightly workflow](../../.github/workflows/nightly.yml).
 - The appcast logic is inline bash in that workflow (owner decision on 2026-12-01). It is checked by actionlint/shellcheck and by the steps above, with no unit test.
 - release.yml's secrets list gains `SPARKLE_ED_PRIVATE_KEY`. main.yml's app paths filter includes the new workflow, so changing it runs a nightly.
 - `THIRD_PARTY_NOTICES.md` gains a section for Sparkle as a redistributed binary with its license text, extending the file beyond copied code.
@@ -179,6 +180,7 @@ Both workflows feed one appcast, `appcast.xml`, kept as the only asset of a perm
   4. Back up the exported key. Losing it means rotating keys through a Developer ID-signed `.dmg` update, which `SUVerifyUpdateBeforeExtraction` allows only for dmg archives.
 - **The first build with Sparkle cannot update itself into existence.** Every copy before it has no updater, so it is installed by hand once. From then on, updates flow.
 - **Feed signing must be on from the first Sparkle build.** Turning `SURequireSignedFeed` on later would need a feed migration.
+- **Legacy build numbers.** Before the version-script change, multiple releases shipped with `CFBundleVersion` set to `1`. If the first sync includes several of them in the same channel, their tagged versions identify separate items but their build numbers tie. Ordering within that tie is open.
 - **Unverified so far:**
   - the path of Sparkle's tools inside SwiftPM's artifacts (the spec uses the release archive instead);
   - whether `swift build` with the binary target leaves anything else to copy;

@@ -2,9 +2,9 @@
 
 **What to build:** On a live monitor reconnection whose name, and so its profile slot, arrives only in a later observation, koko applies the saved arrangement of the combination once the name arrives, instead of keeping the fallback desk that the next Quit saves over the saved arrangement.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 Original audit number: 02
 Priority: owner-prioritized (2026-12-01). **Does not affect the owner's current setup:** the only profile (`home`) names the Alienware by UUID, and a UUID rule matches before and without the name (`SlotRule.rule(for:in:)`). It matters for name rules, which the Displays page's "Name This Display…" dialog creates by default ("Name contains").
 
@@ -14,7 +14,7 @@ With a name-only rule, the first observation after a replug sees the monitor wit
 
 Re-run at `b06c2ce9` (Sources unchanged since the audit): `AuditDisplayLateNameTests` (the ticket's test, name nil) fails at lines 28 and 30, expected workspace 3, got 2, on the live desk and in the saved arrangement after Quit. `AuditLateDisplayNameTests` (the profiles audit's copy, name `""`, roles swapped) fails the same way. Both drive the real `handle(.observed)` → `chooseProfile` → `observe` path. No live run has shown a late name; whether macOS delivers one on hotplug is unconfirmed.
 
-The spec allows today's behaviour: `docs/spec/displays.md:43` applies a saved arrangement "when a display change changes which displays are connected". This ticket changes that rule. It does not touch [preferred-display-switch](../../preferred-display-switch/) (no-display switches), and the rule that a saved arrangement overrides the preferred display (`DisplayAssignment.swift:29`, ADR-0011, `displays.md:105`) still holds.
+The spec allows today's behaviour: `docs/spec/displays.md:43` applies a saved arrangement "when a display change changes which displays are connected". This ticket changes that rule. It does not touch [preferred-display-switch](../../archived/preferred-display-switch/) (no-display switches), and the rule that a saved arrangement overrides the preferred display (`Sources/KokoCore/Workspace/WorkspaceState+DisplayAssignment.swift:29`, ADR-0011, `docs/spec/displays.md:109`) still holds.
 
 [Discovery](../work/03/discovery.md) · [Investigation and reproduction](../work/evidence/audit_displays.md) · [Validation ledger](../work/validation.md)
 

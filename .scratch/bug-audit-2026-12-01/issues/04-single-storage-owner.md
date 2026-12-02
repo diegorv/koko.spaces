@@ -2,9 +2,9 @@
 
 **What to build:** Starting a SwiftPM copy before an installed or second development copy never creates two managers for the same desk.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 Original audit number: 07
 Priority: High — impact and prerequisites described below.
 
@@ -21,11 +21,11 @@ The bundle-ID detector cannot discover a running unbundled first copy. Both isol
 - [ ] Verify unbundled-first and bundled-first order with two isolated processes.
 - [ ] After normal exit or termination of the first process, a new process can acquire ownership; unrelated stores remain independent.
 
-E2E: quick, koko-01
+E2E: quick
 
 Use the isolated process regression; app launch-order validation on the real desk remains an owner check.
 
-**Current E2E gap:** koko-01 exist in the catalogue but have no scenario implementation at the audited revision. The required selection is a future acceptance gate, not a command that passes today. Complete the relevant coverage or obtain the documented owner manual sign-off before resolving this ticket; the isolated regression supports implementation now.
+**Current E2E gap:** koko-01 is the covering scenario but has no scenario file yet. The `quick` profile lists it as `SKIP not written yet`; name koko-01 on the `E2E:` line once `e2e/scenarios/` has its file. Complete the relevant coverage or obtain the documented owner manual sign-off before resolving this ticket; the isolated regression supports implementation now.
 
 ## Comments
 

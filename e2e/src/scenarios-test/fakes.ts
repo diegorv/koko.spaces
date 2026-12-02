@@ -1,5 +1,5 @@
 // Test-only: a run's ports for the desk fixtures' self-tests. koko is the real koko driver behind the real
-// guard and proc, on a FakeMac whose koko CLI answers from a mutable schema-7 state that rename, new,
+// guard and proc, on a FakeMac whose koko CLI answers from a mutable read-model state that rename, new,
 // template, variant-add, variant, send, zone and switch change, and `templates` from the built-in and seeded ones
 // that `save` adds to; every argv is recorded. kh, the apps driver, desktop and the
 // events log are small fakes on the same FakeClock, and the AX frames follow koko's zones.
@@ -37,7 +37,7 @@ export const awMainDisplays: KhDisplay[] = [
   { cgId: 1, uuid: MB.slice(0, -2), main: false, builtIn: true, name: "Built-in Retina Display", frame: { x: -1470, y: 711, w: 1470, h: 956 }, visible: { x: -1470, y: 744, w: 1470, h: 923 } },
 ];
 
-/** A fake schema-6 reply with the two original workspaces numbered as in AW-main first launch. */
+/** A fake reply with the two original workspaces numbered as in AW-main first launch. */
 export function awMainState(base: KokoState): KokoState {
   const s = structuredClone(base);
   for (const k of s.displays) {

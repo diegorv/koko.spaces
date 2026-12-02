@@ -2,6 +2,8 @@
 
 Owner decisions from a grilling session on 2026-11-20, taken against the as-built spec in [`docs/spec/`](../spec/README.md) and the triage in [`future-candidates.md`](future-candidates.md). MVP 01's release gate passed the same day, so these rest on the spec, not on daily use.
 
+This is the plan as decided on 2026-11-20; “today” means that date. See [Later decisions](#later-decisions) below and the [as-built spec](../spec/README.md) for current behavior.
+
 ## Checks on the real Mac, 2026-11-20
 
 Run on the MacBook Air with the AW2724HF external display, mostly through [`scripts/smoke.sh`](../../scripts/smoke.sh); the owner only plugged, unplugged and moved the lid. A failure became an item below; a pass stands as a hand check for the spec's next snapshot.
@@ -12,7 +14,7 @@ Run on the MacBook Air with the AW2724HF external display, mostly through [`scri
 | Opening the lid with the external display connected | The built-in display becomes the main one; every workspace keeps its windows; zoned windows land in the built-in display's zones. |
 | Unplugging and replugging the external display with a window parked (gate item 14) | No parked window shows; workspaces keep their windows. Each display change logs one `effect not carried out: AccessibilityError 0`, with nothing visibly wrong. |
 | Closing the lid, then opening it again (zones on a stored configuration with another main display) | Zones are not stuck: snapping works in both halves on the external display alone and again on the built-in one (`smoke.sh zones`). |
-| Focus border (`smoke.sh zones`) | Drawn around a zoned focused window at the configured colour and width, none around a free window; the panel ignores the mouse (`FocusBorder.swift:32`). Spotlight and a Space switch not checked. |
+| Focus border (`smoke.sh zones`) | Drawn around a zoned focused window at the configured colour and width, none around a free window; the [focus border panel](../../Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift) ignores the mouse. Spotlight and a Space switch not checked. |
 | `koko://switch` that launches koko | Launches without switching. The URL passes the trust guard (no "dropped" log line) and the core drops the switch before `launched`, without a log. |
 | An activation followed at once by a switch (`smoke.sh race`) | Passes 20 of 20: once the app is in front, the desk stays on the target. The earlier "snap back" readings came from an activation landing after the switch, which follows its window on purpose. |
 | Name prompt, Rename… and Esc (`smoke.sh prompts`) | Pre-filled name selected and replaced by typing; Esc cancels a new workspace; in build mode the first Esc closes Rename and the second leaves build mode; Rename… during a new workspace's prompt opens no second prompt. |
@@ -50,10 +52,12 @@ Run on the MacBook Air with the AW2724HF external display, mostly through [`scri
 - Workspace-name HUD, send and follow, swapping workspace numbers.
 - New built-in zone shapes, gaps between zones, spanning two zones, Esc to cancel a drag.
 - A visible launch-at-login error, an alert on quitting without the Accessibility permission, a CLI that changes anything.
-  - 2026-11-23: the owner reopened "a CLI that changes anything"; see `.scratch/cli-evolution/spec.md` and [ADR-0013](../adr/0013-cli-over-a-per-user-socket.md).
 
 ## Docs aligned with the code
 
-The code wins for every divergence the spec listed except deleting a non-active workspace, which MVP 02 builds. ADR-0005 and the glossary ("Crash recovery", "Last shown frame") now describe the code, and Issues 03, 14, 15, 20, 21 (MVP 01), zone-resize 02 and hardening 07 carry a comment.
+On 2026-11-20 the owner kept the implemented behavior for every divergence the spec listed except deleting a non-active workspace, which went into MVP 02. [ADR-0005](../adr/0005-runtime-state-written-before-effects.md) and the [glossary](../../GLOSSARY.md) ("Crash recovery", "Last shown frame") were updated to describe the code. Issues 03, 14, 15, 20, 21 (MVP 01), zone-resize 02 and hardening 07 recorded the discrepancies in comments.
 
-Still worded for the old plan, left for when the work is picked up: [`ux-decisions.md`](ux-decisions.md) items 9, 16 and 17 (missing apps).
+## Later decisions
+
+- On 2026-11-23 the owner reopened “a CLI that changes anything” so scripts could drive the running app over a per-user socket. [CLI evolution spec](../../.scratch/archived/cli-evolution/spec.md) and [ADR-0013](../adr/0013-cli-over-a-per-user-socket.md).
+- On 2026-11-30 the waiting-place decisions superseded the proposed closed-app policy. When an app quits, koko can remember each eligible window’s workspace and placements. A returning window can fill a valid place during its new process’s restore burst, including after a reboot. [ADR-0015](../adr/0015-waiting-places-live-beside-members.md), [ADR-0016](../adr/0016-a-waiting-place-beats-an-app-rule.md) and [UX decisions 9, 16 and 17](ux-decisions.md).

@@ -10,7 +10,7 @@ extension WorkspaceState {
     }
 
     /// The `switchToNumber` rule for a switch that names no display, a
-    /// pill's or ⌃⌥⌘N's: the workspace numbered `number` on its own display
+    /// pill's or a number hotkey's: the workspace numbered `number` on its own display
     /// (`switchToOwnDisplay(_:)`); with no such workspace, the announcement
     /// alone, even with no display to switch.
     mutating func switchToOwnDisplay(number: Int) -> [Effect] {

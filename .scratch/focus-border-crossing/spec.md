@@ -2,29 +2,21 @@
 
 Status: ready-for-agent
 
+[Issue 00](issues/00-experiments-on-the-real-mac.md) records the experiments. [Issue 05](issues/05-draft-the-border-in-the-window-stack.md) merged the layer-0 border and its 250 ms placement check into `main` on 2026-12-01 (`e908484b`). Issues 01 to 04 track the remaining tests, harness changes, event triggers and documentation.
+
 ## Problem Statement
 
-The owner sometimes sees the focus border drawn on top of windows that should cover it. A Chrome bubble, a free window, a second window of the same app or another app's window sits in front of the focused zoned window, and the coloured outline is painted across it as if the outlined window were in front. No reproduction steps are known, but the cause is certain from the code and from a probe on the owner's Mac.
+The owner reported that the focus border sometimes crossed a Chrome bubble, a free window or another window in front of the focused zoned window. In the version that prompted the investigation, the border panel sat at AppKit's floating level (CG layer 3). Each frame or style change brought it to the front. The window server painted it over normal app windows at layer 0 even when koko tracked focus correctly. Stale focus could leave the border on the old window for up to one scan.
 
-The border panel sits at AppKit's floating level (CG layer 3) and is ordered with "front regardless" each time its frame or style changes. App windows are at layer 0, and the window server paints a higher layer over a lower one whatever their order. So whenever any window covers an edge of the outlined window, the border crosses it. This happens even when koko's focus state is right. A stale focus (the border staying on a window that no longer has the keyboard for up to one scan) only widens the time in which it shows.
-
-The "sometimes" is the presence of something in front of the outlined window: bubbles and the omnibox popup of Chrome (layer 0 child windows), free windows, windows of apps koko does not track, picture-in-picture.
-
-Layer 3 was chosen on purpose. koko's drag tracker takes the first layer-0 window under the cursor with no owner check, so a layer-0 border would be grabbed as the window under the cursor. That was the owner's old problem with JankyBorders, recorded under "The border never gets in the way" in the focus-border spec.
+Layer 3 had kept the border out of koko's drag tracker, which took the first layer-0 window under the cursor. When the owner used JankyBorders, a press just outside a window's edge landed on its layer-0 border. The window resized on screen, but koko kept its old placement. [Zone resize, “Not covered”](../../docs/spec/zone-resize.md#not-covered)
 
 ## Solution
 
-The border lives in the window stack next to the window it outlines instead of above every window. It sits at the normal window level and is ordered directly below the outlined window, using public AppKit ordering relative to that window's CoreGraphics window id. Any window in front of the outlined window is then in front of the border too: a Chrome bubble, a free window, another app's window, and the window's own popups and child windows. The border keeps its colour and width; the stroke now lies fully outside the window's edge instead of centred on it.
+The border on `main` sits at the normal window level. AppKit orders it directly below the outlined window using that window's CoreGraphics id. A window in front, including a child window or popup, covers the overlapping part of the border. The stroke lies fully outside the target's edge. The drag tracker skips the border's window id so a press can still arm a drag or resize.
 
-When the outlined window is raised (a click, ⌘Tab, koko's own focus), the border stays behind the windows the outlined window jumped over, and koko orders it directly below the window again at the next event it already receives: the mouse-up, the activation (plus one order about 100 ms later), koko's own focus effect. Until then the ring has gaps where those windows overlap it, but it never crosses another window.
+Raising the target can leave gaps in its border where the windows it passed still cover the panel. [FocusBorder.swift](../../Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift) checks placement when the drawing changes and every 250 ms while the service runs. If the target is missing from the on-screen order, it hides the panel. If the panel is out of place, it orders it directly below the target.
 
-koko's drag tracker skips the border's own window, so pressing on the focused zoned window still arms a drag or a resize exactly as today. The e2e harness and the smoke scripts find the border by its owner and frame (a koko window at layer 0 around another window) instead of by layer 3.
-
-Before any of this is built, a set of standalone experiments on the owner's Mac (Issue 00) checks that the window server really keeps the border between the outlined window and the windows in front of it, including Chrome's child windows. They also:
-- measure the raise race, for a click, ⌘Tab and a programmatic raise;
-- check whether koko activating itself (the Settings window) pulls the border to the front;
-- choose the panel's collection behaviour for Mission Control, Spaces and Stage Manager;
-- decide what happens when the outlined window's id is gone. Their outcomes can switch the plan to a fallback (below the window with the stroke fully outside), add an escalation (a cheap periodic order check), or stop it.
+[Issue 03](issues/03-the-border-sits-directly-above-its-window.md) plans a placement check after koko's focus effect completes and after koko activates itself. [Issue 04](issues/04-the-border-is-whole-again-after-a-raise.md) would replace the timer with checks on every handled activation and mouse-up, plus a second check about 100 ms after activation. [Issue 02](issues/02-e2e-and-smoke-find-the-border-without-its-layer.md) tracks the changes to the e2e harness and smoke scripts to find the layer-0 border by its owner and frame.
 
 ## User Stories
 
@@ -94,10 +86,11 @@ Before any of this is built, a set of standalone experiments on the owner's Mac 
 - Collection behaviour: transient and ignores cycle, not join all Spaces. E3 found no side effect of the panel with either flag set (clicks, resizing from outside the edge, the ⌘⇧4 space picker, ⌘`, the Dock menu). E4 found that with join all Spaces an orphan ring floats on other Desktops and on a native-fullscreen Space. A normal-level window does not ignore the cycle by default, so it is set explicitly.
 - The panel is hidden while its target id is not in the on-screen list: ordered relative to a closed, minimized, hidden or other-Space window it lands at the front of the level (E5).
 
-**Re-ordering without a change of state (the restack signal).**
+**Re-ordering without a change of state (the restack signal).** Issues 03 and 04 specify these triggers.
+
 - The Engine keeps an observed restack counter that is not part of the core state and is not persisted. The border's drawing includes it, so a bump redraws and orders the panel below its current target again even when nothing else changed.
 - It is bumped:
-  - after the effect dispatcher completes a focus effect (G1). The model changes when the state changes, before effects run, so without this every koko focus (switch, send, cycle, the sibling branch, bringing a window into the active workspace, focusing the already-focused window) orders the border before koko's own raise and leaves it thin. The dispatcher counts completed focus effects today but has no completion callback, so it gains one. **This trigger lands with the level change (Issue 03)**, so the nightly never ships a thin border after every koko focus;
+  - after the effect dispatcher completes a focus effect (G1). The model changes when the state changes, before effects run, so without this every koko focus (switch, send, cycle, the sibling branch, bringing a window into the active workspace, focusing the already-focused window) orders the border before koko's own raise and leaves it thin. The dispatcher counts completed focus effects today but has no completion callback, so it gains one. Issue 03 adds this trigger so the border can recover immediately after koko raises its target.
   - after every handled activation, whether or not it changed the state (G2), from the Engine's processing of an activation;
   - on every mouse-up (G5: a press and release coalesced into one turn would otherwise leave no redraw). Today a mouse-up reaches the Engine only as a scan request, and a pointer-up event only when a window was grabbed, so the pointer service gains a mouse-up entry point on the Engine.
   - G2 and G5 are Issue 04.
@@ -119,7 +112,7 @@ Before any of this is built, a set of standalone experiments on the owner's Mac 
 - Not changed: the join oracle's unmanaged windows (no consumer outside its tests) and build-01's window list (read while koko is not running). Both are inferred by the review, and the implementer re-checks them.
 - The level change is already on `main`, so live e2e and the smoke scripts fail until these land (Issue 02 runs first).
 
-**No new ADR.** The ordering uses public AppKit, so no private API is added. That an AppKit window number equals the CoreGraphics window id of another process's window is undocumented: Apple's documentation is contradictory, and three open-source projects rely on it. A manual check (Issue 03) records it, to re-verify on each macOS major. ADR-0004 says its own "verify on each macOS major" item stays in the manual checklist, but `docs/manual-checks.md` has no such item, so this check stands alone.
+**No new ADR.** The ordering uses public AppKit, so no private API is added. That an AppKit window number equals the CoreGraphics window id of another process's window is undocumented: Apple's documentation is contradictory, and three open-source projects rely on it. A manual check (Issue 03) records it, to re-verify on each macOS major. ADR-0004's macOS-major check is [manual check 25](../../docs/manual-checks.md#25-window-identity-on-a-new-macos-major-version); this check sits beside it.
 
 **Docs updated with the level change.**
 - The focus-border spec (Issue 03; Issue 04 adds when the border re-orders):
@@ -198,6 +191,6 @@ The exploratory tests from the two investigations are not merged:
 - **Elsewhere:**
   - the Codex exploration: `FOCUS_BORDER_INVESTIGATION.md` in the `codex/focus-border-debug` worktree (`../koko-spaces-focus-border-debug`);
   - its three diagnostic tests were re-run on 2026-12-01 and still fail at their stale-border assertions.
-- **The crossing was never reproduced on screen.** That this fixes what the owner saw is inferred from the mechanism. Every window-server claim rests on one probe with an invisible 8×8 panel against two targets. Issue 00 exists to close that gap.
-- **The owner's usage is unknown** for Spaces, Stage Manager, the window screenshot picker and padding 0. Several judgements depend on it, so Issue 00 asks.
+- The owner's original crossing has no recorded reproduction. Issue 00's visible helper panels and Chrome checks showed that a panel ordered above its target also lands above its child windows. E7 tested the ring below the target, and E6 checked ordering and frame in display arrangement B. Issue 05 records a separate drag and resize check on the owner's Mac with the draft installed, before it merged as `e908484b`.
+- Issue 00 recorded three macOS Desktops. Stage Manager, scrolling inside the target, visible flicker during repeated orders and activation of the panel's own app remain unverified. The owner's use of Stage Manager, the window screenshot picker and zero zone padding was not recorded.
 - **Evidence for the JankyBorders comparison:** the local copy at `../references/felixkratz-jankyborders`. It copies the target's level and orders relative to it with SkyLight, below the target by default. Its open issues on Mission Control, Stage Manager and flicker are recorded in the evaluation.

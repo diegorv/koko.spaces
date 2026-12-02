@@ -110,7 +110,7 @@ Docs:
   - add two rows to the command index Issue 10 built (command, what it does, the Event, the error codes `no_such_display`, `no_such_variant`, `no_such_zone`, `refused`, and Issue 13);
   - add evidence lines naming the tests below.
 - `docs/spec/build-mode-and-templates.md`, "Seats: which app goes in which zone" (`:129-143`):
-  - the opening paragraph's last sentence (`:133`) "There is no Save step and no UI that lists seats: koko records them from what you do." becomes "There is no Save step and no UI that lists seats: koko records them from what you do, and `koko seat` records one with no window ([cli.md](cli.md#seat-and-unseat)); `koko state` lists them.";
+  - the opening paragraph's last sentence (`:133`) "There is no Save step and no UI that lists seats: koko records them from what you do." becomes "There is no Save step and no UI that lists seats: koko records them from what you do, and `koko seat` records one with no window (`[cli.md](cli.md#seat-and-unseat)`); `koko state` lists them." See [seat and unseat](../../../../docs/spec/cli.md#seat-and-unseat).
   - "To remove a seat" (`:141`) adds "or run `koko unseat <bundle-id>`";
   - the evidence line (`:143`) adds the new `SeatsTests` and `GatherTests` cases.
 - `GLOSSARY.md` "Seat" (`:67-69`): after "Snapping a window to a zone seats its app there;" add "`koko seat` seats an app with no window;". Keep the rest.

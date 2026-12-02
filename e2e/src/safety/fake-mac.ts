@@ -45,7 +45,7 @@ function lingering(pid: number, onStop: () => void, onOut?: (write: (line: strin
   return child;
 }
 
-/** A live schema-6 read model, on one line: the show-all fixture of ReadModelTests, as a running app gives it. */
+/** A live read model, on one line: the show-all fixture of ReadModelTests, as a running app gives it. */
 const liveState = JSON.stringify({
   ...(JSON.parse(showAll.text) as object),
   focusedDisplay: "37D8832A-2D66-02CA-B9F7-8F30A301B230#0",

@@ -14,4 +14,5 @@ The live identity of a window is its CoreGraphics window id, read with the priva
 
 - Windows keep their membership across koko restarts and crashes, because CG ids survive koko's own process.
 - CG ids are valid only within one boot session; the runtime state records the boot session and drops bindings from an older one.
-- A private symbol can disappear in a future macOS. If it does, the C target is the single place to change, and the "verify on each macOS major" item stays in the manual checklist.
+- A private symbol can disappear in a future macOS release. If it does, the C target is the single place to change. On each new major release, verify that open windows have nonzero ids and keep them across a koko restart. [Manual check 25](../manual-checks.md#25-window-identity-on-a-new-macos-major-version)
+- On macOS 26, all three windows sampled on 2026-11-18 kept their nonzero ids after koko restarted. [Archived platform check](../../.scratch/archived/mvp-01-one-display/issues/07-platform-check-on-this-mac.md#comments)

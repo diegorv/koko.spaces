@@ -14,9 +14,9 @@ Window-edge resize keeps its 0.02 magnet and its tests. It gains only the fix th
 
 **Notes:**
 
-What happens today (find the code by name; lines are from main at e4cd69e):
-- `movingDivider(_:at:edge:to:)` (`ZoneGeometry+Divider.swift:40`) always calls `magnet(position, tolerance: DragTuning.standard.magnetDistance)` (`:89`), at 0.02 of the frame, to the five `magnetStops` (`:14`). It has no edges input. Its only caller is window-edge resize (`WorkspaceState+Pointer.swift:151`).
-- Its clamp uses the run's zones only. An edge with zones on one side defaults to 0 or 1 (`:84-89`), so over a hole a zone can grow into a zone outside the run, and nothing checks for overlap (`:91-102`, result stored at `WorkspaceState+Pointer.swift:150-160`).
+What happens today (find the code by name; line numbers were current on main on 2026-12-02):
+- `movingDivider(_:at:edge:to:)` (`ZoneGeometry+Divider.swift:40`) always calls `magnet(position, tolerance: DragTuning.standard.magnetDistance)` (`:89`), at 0.02 of the frame, to the five `magnetStops` (`:14`). It has no edges input. Its only caller is window-edge resize (`WorkspaceState+Pointer.swift:170`).
+- Its clamp uses the run's zones only. An edge with zones on one side defaults to 0 or 1 (`:84-89`), so over a hole a zone can grow into a zone outside the run, and nothing checks for overlap (`:91-102`, result stored at `WorkspaceState+Pointer.swift:177-179`).
 - The pinned values: `ZoneDividerTests.swift:48-57` (0.49 snaps to 0.5, 0.34 snaps to 1/3, 0.42 stays 0.42) and `:100-101` (0.02), `ZoneResizeTests.swift:217` (49 %). The owner checked them by hand (`docs/spec/zone-resize.md:28-32`).
 - Plonk's editor: a 12-pt grab band and the border excluded (`references/Plonk/App/Sources/plonk/ZoneCanvas.swift:196-222`), a live magnet to the stops plus the edges of zones not being moved, 12 pt per axis (`:40`, `:128-164`; `Zones.swift:88-96`), and an overlapping drag dropped through `lastValid` (`:95-101`).
 
@@ -46,12 +46,15 @@ The change:
   - `docs/spec/build-mode-and-templates.md`: the editor section gains dividers, and "Not covered" loses them.
   - `docs/spec/zone-resize.md`: the hole clamp.
   - GLOSSARY "Divider" adds "or by dragging it in the zone layout editor", and "Magnet" is added.
-- [ ] Manual check after install, in Comments, on both displays.
-  - Drag a divider between two empty zones.
-  - The magnet pulls at halves, thirds and quarters and at other zones' edges, but not from far away.
-  - The label reads right (51.6 % and the points).
-  - A drag toward a hole stops at the next zone.
-  - Done applies, and window-edge resize still behaves as before.
+- [ ] After merge, record the live regression report in Comments using the [tracker sign-off instructions](../../../docs/agents/issue-tracker.md#e2e-sign-off-for-issues-that-touch-the-desk). `day-01` checks the 49 % window-edge drop back to half. `zones-01` checks window-edge drags on Halves, including the half and third magnets and the minimum-width clamp.
+- [ ] Once the editor ships, check these editor gestures on the MacBook and the AW2724HF. The scenarios above use a window edge. Follow the [manual check setup](../../../docs/manual-checks.md#rules-for-every-check) and record the build and observations for each display in Comments.
+  - Grab the divider between two empty zones within 12 pt. The display border cannot be dragged.
+  - Drag near each quarter, third and half stop and near another zone's edge. Check that the draft snaps within the 12 pt band and follows the pointer outside it.
+  - Check the percentage and point labels on both sides against the display's visible frame.
+  - Drag across a hole. The divider stops at the next zone's edge.
+  - Release the divider. The draft keeps the new split and the windows stay in place until Done applies it.
 - [ ] The typecheck check and the full suite pass.
+
+E2E: day-01, zones-01
 
 ## Comments

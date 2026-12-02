@@ -31,14 +31,14 @@ E2E: day-02, day-03
 
 ## Manual checks
 
-- Use [a real Command-Tab](../../../docs/manual-checks.md#9-a-real-tab) for the platform assumptions identified in Issue 19. The listed scenarios check ordinary focus behavior; controlled pending-focus ordering and ambiguous-notification refusals are proved with fake services.
+- Use [a real Command-Tab](../../docs/manual-checks.md#9-a-real-tab) for the platform assumptions identified in Issue 19. The listed scenarios check ordinary focus behavior; controlled pending-focus ordering and ambiguous-notification refusals are proved with fake services.
 
 ## Comments
 
 - 2026-11-26: Owner-requested prioritization review; renumbered from audit-hardening 13 to 20. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
 - 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.
 
-- 2026-11-26, local coordinated delivery of 16/18/20. The approved Issue 19 evidence contract removes obsolete queued focus before persistence without canceling required moves or issued native focus. The suspended-write regression went red then green and stale/AX/feedback controls pass; independently approved at bd9fc88. Owner day-02/day-03 and Command-Tab notification check remain pending. Full suite: Swift 1,771; Bun 577 passed, one compiled-native selftest skipped; TypeScript/build/lint passed. Local squash only; no push. Live checks were not run during implementation. See [delivery evidence](../work/20/delivery.md).
+- 2026-11-26, local coordinated delivery of 16/18/20. The approved Issue 19 evidence contract removes obsolete queued focus before persistence without canceling required moves or issued native focus. The suspended-write regression went red then green and stale/AX/feedback controls pass; independently approved at bd9fc88. Owner day-02/day-03 and Command-Tab notification check remain pending. Full suite: Swift 1,771; Bun 577 passed, one compiled-native selftest skipped; TypeScript/build/lint passed. Local squash only; no push. Live checks were not run during implementation. See [delivery evidence](../archived/audit-hardening/work/20/delivery.md).
 
-- 2026-11-26, owner-authorized AFK attempt `20261126-193859-2820375` on `0.1.940-2820375`: full profile FAIL (11 failed, 6 not implemented), recovery complete and leftovers empty. Shared display-role preparation blocked scenario execution; koko-01 was not implemented. This is not a passing sign-off; status stays ready-for-human. See [live results and confirmed harness causes](../../real-e2e/work/live-20261126/report.md).
+- 2026-11-26, owner-authorized AFK attempt `20261126-193859-2820375` on `0.1.940-2820375`: full profile FAIL (11 failed, 6 not implemented), recovery complete and leftovers empty. Shared display-role preparation blocked scenario execution; koko-01 was not implemented. This is not a passing sign-off; status stays ready-for-human. See [live results and confirmed harness causes](../archived/real-e2e/work/live-20261126/report.md).
 - 2026-11-28: its code is on main (merged); the owner closed the open validation as wontfix and moved it to `.scratch/outdated/`, so audit-hardening could be archived.

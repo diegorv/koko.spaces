@@ -8,10 +8,17 @@ Parking moves windows almost entirely off-screen. In the PoC, which windows were
 
 ## Decision
 
-The whole `WorkspaceState` (workspaces, members, placements, parked windows with their last on-screen frames, the desk, the boot session id and a clean-shutdown flag) is persisted as one JSON file in Application Support. The Engine writes it atomically (temp file, then rename) after the reducer returns and before it carries out any effect. Changes that move no window (title refreshes) are written debounced. At every launch, after a clean quit as well as after a crash (MVP 01 Issue 12), the Engine runs crash recovery: re-match windows by live binding (same boot session only), resume the desk (idempotent park and restore), and rescue any managed window that sits off-screen but is not known to be parked. The clean-shutdown flag only relaxes an invariant check at launch. On a clean quit koko unparks every window, then records the desk it should resume. An unreadable file is moved aside with a `.bad` suffix and koko starts fresh rather than crashing.
+Keep the persistent fields of `WorkspaceState` in one JSON file in Application Support, including the desk, workspace membership, placements, parked windows’ last on-screen frames, the boot session ID and the clean-shutdown flag. During normal operation, write the new state atomically after the reducer returns and before carrying out its effects, so recovery has the frame it needs even if koko crashes immediately after parking a window. Debounce title-only changes. On clean quit, restore parked windows first, then record the desk to resume.
+
+Run recovery at every launch, including after a clean quit. Re-match windows by live binding within the same boot session, resume the desk and rescue stray managed windows left off-screen. If the runtime file is unreadable, try to set it aside with a `.bad` suffix and start fresh. [MVP 01 Issue 12](../../.scratch/archived/mvp-01-one-display/issues/12-switching-survives-crashes-quits-and-stubborn-apps.md)
+
+## Implementation
+
+For normal events that change persisted state beyond titles, the Engine waits for the write attempt before dispatching window effects. On quit, it dispatches the restores, waits for the effects to finish, then attempts the clean-shutdown write. [Engine event handling](../../Sources/KokoPlatform/Engine/Engine.swift#L478-L512)
+
+The implementation falls short of the decision’s durability requirement when a write fails. The writer logs the error and the Engine continues dispatching effects. If koko parks a window and crashes before a later successful write, the file can lack that window’s latest frame or workspace membership. [Runtime state writer](../../Sources/KokoPlatform/Engine/Engine+RuntimeState.swift#L71-L100) · [Write failure and recovery](../spec/persistence-and-recovery.md#a-write-that-fails)
 
 ## Consequences
 
-- A crash at any point leaves a file that describes every parked window.
 - One file, one schema version, step-by-step migrations in tested pure functions.
-- Recovery needs koko to start again; it cannot help while koko is not running.
+- Recovery runs when koko next starts.

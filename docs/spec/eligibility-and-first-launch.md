@@ -1,6 +1,6 @@
 # Which windows koko manages and the first launch
 
-koko only takes charge of some windows: a regular app's standard, movable, normal-level window on a display. Everything else (dialogs, panels, sheets, always-on-top players, windows of menu-bar apps, koko's own windows) is left alone and stays visible in every workspace. On the very first launch, once koko holds the Accessibility permission, it creates Workspace 1 and takes in every managed window already open, on the main display or another one, without moving any of them.
+koko groups a regular app’s standard, movable, normal-level windows into workspaces. Dialogs, panels, sheets, always-on-top players, windows of menu-bar apps and koko’s own windows stay outside those workspaces. At first launch with Accessibility permission, each connected display shows a workspace. Managed windows already on a display join its workspace at their existing frames. koko brings eligible off-screen windows back to the main display.
 
 ## Behaviors
 
@@ -10,7 +10,7 @@ koko only takes charge of some windows: a regular app's standard, movable, norma
 
 A window is managed only when all of these hold: its app is a regular app (one with a Dock icon) and is not koko; it is an `AXWindow` with the `AXStandardWindow` subrole; it has a non-zero CoreGraphics window id; it sits at CoreGraphics layer 0; it is at least 100 × 50 points; and its position can be set. A window that fails any one of these is not managed. Tested cases that are not managed: a dialog, a system dialog, a floating panel, a sheet, a window with no subrole, a window at layer 3 or -1, a 99 × 49, 99 × 600 or 900 × 49 window, a zero window id, a window whose position cannot be set, koko's own window, and a window of an accessory or prohibited app. Rows taken from AeroSpace's AX dumps cover Finder, Terminal and Calendar settings (managed) and Chrome picture-in-picture, the Spotify mini player, a Chrome extension popup, an alert, a Transmission inspector, Raycast and About This Mac (not managed). The release gate recorded that dialogs and a mini player stay visible everywhere. An app's launch panel that reports a standard window is managed: TextEdit's Open panel, shown when TextEdit opens with no document, was joined and seated like a document window on the owner's Mac (2026-11-22, daily-workflow-gaps Issue 08), and no field the rule reads tells the two apart. What happens to the panel and to the window after it is in [Windows that come and go](windows-come-and-go.md#a-window-you-open-joins-the-active-workspace-where-it-opened).
 
-Evidence: `Sources/KokoCore/Eligibility/Eligibility.swift:55-62`, `EligibilityTests.the eligibility rule decides at first sight` (tables `rules` and `axDumps`), release gate item 2 (`.scratch/mvp-01-one-display/spec.md:398`, passed per `.scratch/mvp-01-one-display/ledger.md:131`)
+Evidence: `Sources/KokoCore/Eligibility/Eligibility.swift` (`passesRule`), `EligibilityTests.the eligibility rule decides at first sight` (tables `rules` and `axDumps`), [MVP 01 release gate](../../.scratch/archived/mvp-01-one-display/spec.md#release-gate), item 2. The [MVP 01 ledger](https://github.com/diegorv/koko.spaces/blob/2e9c4e874376b7980dc123f93cfe018a3e74cddf/.scratch/archived/mvp-01-one-display/ledger.md#L131) records the owner completing the gate on 2026-11-19.
 
 ### Apps koko never reads
 
@@ -44,45 +44,45 @@ Evidence: `Sources/KokoCore/Eligibility/Eligibility.swift:33`, `EligibilityTests
 
 koko drops what it decided about a window once the window leaves the CoreGraphics window list or its app quits. The decisions are not saved in the runtime state, and a relaunch from a saved state also starts with none, so every start of koko decides every window afresh. A window that stayed unmanaged for good in the last run (it opened tiny, then grew) is decided again at the next start, and is managed at once if it now passes. The app-quit case has no test of its own.
 
-Evidence: `Sources/KokoCore/Eligibility/Eligibility.swift:47-53`, `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:85`, `Sources/KokoCore/Workspace/WorkspaceState.swift:19-20`, `Sources/KokoCore/Workspace/WorkspaceState.swift:88-95`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:30`, `ObservedTests.a window gone from the window list stops being an eligibility sighting`, `RuntimeStateCodecTests.the drag state and the eligibility decisions are not in the JSON`
+Evidence: `Sources/KokoCore/Eligibility/Eligibility.swift:47-53`, `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:149`, `Sources/KokoCore/Workspace/WorkspaceState.swift:39-40`, `Sources/KokoCore/Workspace/WorkspaceState.swift:210`, `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:78`, `ObservedTests.a window gone from the window list stops being an eligibility sighting`, `RuntimeStateCodecTests.the drag state and the eligibility decisions are not in the JSON`
 
 ### Ignored windows stay visible in every workspace
 
 `core` · `untested` · `hand-checked`
 
-A window koko does not manage never becomes a member of a workspace, so switching never parks or moves it: it stays where it is, on top of whatever workspace you switch to. Every window move koko makes names a tracked window, and an ignored window is never tracked. Grabbing an ignored window does not show zones. Clicking or ⌘Tabbing to one changes nothing except that koko no longer considers any tracked window focused. The release gate recorded dialogs and a mini player staying visible everywhere; no unit test asserts that a switch leaves an ignored window alone.
+A window koko does not manage never becomes a member of a workspace, so switching never parks or moves it: it stays where it is, on top of whatever workspace you switch to. Every window move koko makes names a tracked window, and an ignored window is never tracked. Grabbing an ignored window does not show zones. Activating one clears the focused window. If the last click was on the bare desktop, koko can return focus tracking to that display. The release gate recorded dialogs and a mini player staying visible everywhere; no unit test asserts that a switch leaves an ignored window alone.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Membership.swift:6-20` (the only way a window becomes tracked), `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:156-167`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:21-29`, `DragTrackerTests.a mouse-down during show all, over the bare desktop or over a window koko does not track does not arm`, `ActivatedTests.activated for a window koko does not track changes nothing but the focused window`, release gate item 2
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Membership.swift:6-20` (the only way a window becomes tracked), `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:18, 213-222`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:35-43`, `DragTrackerTests.a mouse-down during show all, over the bare desktop or over a window koko does not track does not arm`, `ActivatedTests.activated for a window koko does not track changes nothing but the focused window`, release gate item 2
 
 ### Sending while an ignored window is in front
 
-`corner case` · `untested`
+`corner case` · `tested` (Show All) · `untested` (normal view with an ignored window in front)
 
-With a dialog or panel in front, ⌃⌥⌘⇧ + digit does not act on that window. It sends the active workspace's most recently focused managed window, because focusing an ignored window does not change which member was focused last. See [Send and hotkeys](send-and-hotkeys.md).
+With a dialog or panel in front, ⌃⌥⌘⇧ + digit can send the most recently focused managed member of the workspace shown on the focused display. During Show All the shortcut uses the window with the keyboard. When that window is ignored, the HUD says “No koko window has the keyboard” and nothing moves. See [Send and hotkeys](send-and-hotkeys.md).
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:21-29`, `Sources/KokoCore/Workspace/WorkspaceState+Send.swift:24-31`
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift` (`activate`), `Sources/KokoCore/Workspace/WorkspaceState+Send.swift` (`sendFrontWindow`, `sendKeyboardWindowDuringShowAll`), `ShowAllTests.during show all the send hotkey with the keyboard on a window koko does not track only says so`.
 
 ### First launch: Workspace 1 with the managed windows, nothing moves
 
 `core` · `tested` · `hand-checked`
 
-The first time koko launches (no runtime state on disk), it creates Workspace 1: number 1, named "Workspace 1", active, in the normal view, with a copy of the Halves template on the main display. Every managed window whose centre is on the main display becomes a member of Workspace 1 with a free placement at the frame it has now (windows on another display join that display's workspace, below). No window moves and none is snapped into the Halves zones, even when it happens to overlap one. Windows that are not managed, and windows of an app that does not answer within the scan, are not taken in. The platform check after the grant showed "Workspace 1 · 3 windows" for three open windows, and the release gate's first launch with five windows passed.
+With no runtime state to resume, koko creates Workspace 1 and shows it on the main display in the normal view. Its default layout is Halves. If settings already define variants for a numbered workspace, it starts on the first variant. Each eligible window centred on a connected display joins the workspace shown there at its current frame, with a free placement. An app that misses the scan deadline contributes no windows to this observation. Off-screen windows are handled by the rescue rule below. On the owner’s Mac, the platform check showed “Workspace 1 · 3 windows” after the grant.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:85-109`, `Sources/KokoCore/Workspace/WorkspaceState+Membership.swift:6-20`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:95-103`, `FirstLaunchTests.a first launch on one display creates Workspace 1 with Halves on the main display`, `FirstLaunchTests."a first launch makes exactly the managed windows members of the workspace shown on their display, moving nothing"`, `FirstLaunchTests.at first launch an app that is not answering adds no member`, `FirstLaunchTests.every zone copied into Workspace 1 gets its own id`, `.scratch/mvp-01-one-display/issues/07-platform-check-on-this-mac.md:33`, release gate item 2
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift` (`firstLaunch`), `WorkspaceState+Membership.swift` (`joinWorkspace`), `FirstLaunchTests.a first launch on one display creates Workspace 1 with one Halves layout`, `FirstLaunchTests.a first launch makes exactly the managed windows members of the workspace shown on their display, moving nothing`, `FirstLaunchTests.at first launch an app that is not answering adds no member`, [MVP 01 platform check](../../.scratch/archived/mvp-01-one-display/issues/07-platform-check-on-this-mac.md).
 
 ### First launch with a second display: it shows a workspace of its own, with its windows
 
 `core` · `tested` · `multi-display`
 
-Every other connected display gets a new workspace at first launch, numbered and named as ⌃⌥⌘N would, and every managed window centred on that display becomes a member of it with a free placement on that display at the frame it has now. With the AW2724HF connected, Workspace 1 shows on the MacBook with the MacBook's windows and Workspace 2 on the AW2724HF with the AW2724HF's. Nothing moves on either display. See [Displays](displays.md#windows-on-every-display-are-members-of-the-workspace-shown-there).
+Each additional display gets a new workspace with the next available number and the default Halves layout, unless settings supply a variant for that number. In arrangement A, the MacBook is the main display and shows Workspace 1. The AW2724HF shows Workspace 2. Each eligible window joins the workspace of the display containing its centre and keeps its frame. See [Displays](displays.md#windows-on-every-display-are-members-of-the-workspace-shown-there).
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:80-112`, `Sources/KokoCore/Workspace/WorkspaceState+DisplayAssignment.swift`, `DisplayAssignmentTests."a first launch in arrangement A shows Workspace 1 on the MacBook and Workspace 2 on the AW2724HF, each with its display's window"`, `FirstLaunchTests."a first launch makes exactly the managed windows members of the workspace shown on their display, moving nothing"`, `MembersOnEveryDisplayTests."a first launch makes the managed windows on each display members of that display's workspace"`. Core-tested on arrangement A and with a display to the right; not checked by hand.
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift`, `Sources/KokoCore/Workspace/WorkspaceState+DisplayAssignment.swift`, `DisplayAssignmentTests."a first launch in arrangement A shows Workspace 1 on the MacBook and Workspace 2 on the AW2724HF, each with its display's window"`, `FirstLaunchTests."a first launch makes exactly the managed windows members of the workspace shown on their display, moving nothing"`, `MembersOnEveryDisplayTests."a first launch makes the managed windows on each display members of that display's workspace"`. Core-tested on arrangement A and with a display to the right. The [2026-11-22 installed-app check](../../.scratch/archived/mvp-03-multi-display/issues/04-windows-on-every-display-are-members.md) confirmed that Finder on the AW belonged to Workspace 2 while the MacBook switched workspaces (build `f4eebd5`).
 
 ### First launch: hidden, fullscreen and minimized windows
 
 `core` · `tested`
 
-A window of a hidden app (⌘H) and a window in native fullscreen become members of Workspace 1 marked left alone, with a free placement at their current frame. A minimized window is not taken in at first launch; it is decided when you restore it (see [Windows come and go](windows-come-and-go.md)).
+A window of a hidden app (⌘H) and a window in native fullscreen join the workspace shown on their display. koko marks them left alone and records their current frames as free placements. A minimized window is not taken in at first launch; it is decided when you restore it (see [Windows come and go](windows-come-and-go.md)).
 
 Evidence: `Sources/KokoCore/Events/WindowCandidate.swift:40`, `Sources/KokoCore/Workspace/WorkspaceState+Membership.swift:15`, `FirstLaunchTests.at first launch windows of a hidden app and fullscreen windows are members left alone`, `FirstLaunchTests.at first launch a minimized window is not tracked`, `RandomSequenceTests.random first launches track windows, some of them left alone`
 
@@ -90,56 +90,54 @@ Evidence: `Sources/KokoCore/Events/WindowCandidate.swift:40`, `Sources/KokoCore/
 
 `safety` · `tested`
 
-A managed window whose centre is on no connected display (for example one left at the park point by an earlier run whose state is gone) is moved to the centre of the main display's visible area, keeping its size, and joins Workspace 1 with a free placement there. This is the only window first launch moves. A window left alone is never moved this way. Rescue in general is described in [Parking and rescue](parking-and-rescue.md).
+A managed window whose centre lies outside every connected display is rescued to the main display and joins Workspace 1 with a free placement. koko centres its existing frame within the visible area. With a bar top inset, a window too tall to fit is shortened and moved below the bar. koko skips windows marked left alone. See [Parking and rescue](parking-and-rescue.md).
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift:82-123`, `FirstLaunchTests.at first launch a managed window centred on no display is centred on the main display and joins Workspace 1`
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Relaunch.swift` (`rescue`, `rescueFrame`), `Sources/KokoCore/Displays/Display.swift` (`keptBelowBar`), `FirstLaunchTests.at first launch a managed window centred on no display is centred on the main display and joins Workspace 1`.
 
 ### First launch also happens after a lost or damaged state
 
 `safety` · `tested`
 
-koko launches as on a first launch when the runtime state file is missing, when it holds no active workspace, or when it cannot be decoded, including a file written with a newer schema version (the file is set aside first). Everything from the earlier run is then dropped. See [Persistence and recovery](persistence-and-recovery.md).
+koko starts a fresh desk when the runtime state file is missing, when the saved desk has no workspace shown on its main display, or when the file cannot be read or decoded. On a read or decode error, koko tries to set the file aside as `state.json.bad`. Settings, including saved variant definitions, are stored separately. See [Persistence and recovery](persistence-and-recovery.md).
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:12-16`, `Sources/KokoPlatform/Engine/Engine+RuntimeState.swift:16-29`, `RelaunchTests.a persisted state without its active workspace launches as a first launch`, `EngineRuntimeStateTests.a runtime state that cannot be decoded is set aside under the bad name and koko launches as on first launch`
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:56-62`, `Sources/KokoPlatform/Engine/Engine+RuntimeState.swift:16-29`, `RelaunchTests.a persisted state without its active workspace launches as a first launch`, `EngineRuntimeStateTests.a runtime state that cannot be decoded is set aside under the bad name and koko launches as on first launch`
 
 ### First launch without the Accessibility permission
 
 `core` · `tested` · `hand-checked`
 
-While koko is not trusted it reads no window and creates no workspace: the launch waits. On the grant (or right away when koko starts already trusted) it reads the runtime state, takes one scan of the windows and launches with it, without a restart. The launch happens once per run: revoking and granting again later does not launch a second time. If the permission is revoked before the launch's scan starts, no window is read and the next grant launches. The platform check recorded "Workspace 1 · 3 windows" right after the grant, and the release gate recorded zones working after the grant without a restart. What the menu and the setup window show meanwhile, and the tip shown on the grant, are in [Permissions and setup](permissions-and-setup.md).
+While koko lacks Accessibility permission it leaves the desk uninitialized. On grant, or immediately when started with permission, it reads the runtime state and requests a window scan. If the CoreGraphics window list is unavailable, it retries every 2 seconds without sending a launch event or writing desk state. Once the window list is available, koko reads the apps in parallel. A hung app can delay launch until its 3-second scan deadline. koko then marks it as not answering and launches with the other apps’ answers, without retrying the whole scan. Revoking trust before scanning or during the retry wait lets the next grant try again. Once launch succeeds, later grants resume services on the same desk. See [Permissions and setup](permissions-and-setup.md).
 
-Evidence: `Sources/KokoPlatform/Engine/Engine+Trust.swift:14-32`, `Sources/KokoPlatform/Engine/Engine+Launch.swift:12-28`, `EngineTests.no observation is requested before the grant, and after it one observation leads to one launch`, `EngineTests.start takes no observation while untrusted, and the grant takes one`, `EngineTests.a grant revoked before the launch's scan starts reads no window, and the next grant launches`, `EngineTests.launching already trusted takes the first observation at once`, `.scratch/mvp-01-one-display/issues/07-platform-check-on-this-mac.md:33`, release gate item 1 (`.scratch/mvp-01-one-display/spec.md:397`)
+Evidence: `Sources/KokoPlatform/Engine/Engine+Launch.swift` (`launchObservation`), `Engine+Observing.swift` (`windowListCheckInterval`), `Sources/KokoPlatform/WindowSystem/WindowScan.swift` (`answers`, `answerTimeout`), `EngineTests.an app that hangs past the timeout is not answering, the others answer, and the scan does not wait for it`, `EngineRelaunchResolutionTests.a launch that cannot read the window list sends and writes nothing and reads again until it can`, `EngineRelaunchResolutionTests.a revocation while the launch waits for the window list ends the wait, and the next grant launches`, [MVP 01 platform check](../../.scratch/archived/mvp-01-one-display/issues/07-platform-check-on-this-mac.md).
 
 ### Nothing happens before the first launch
 
 `safety` · `tested`
 
-Hotkeys start on the grant, a moment before the launch has read the runtime state and scanned the windows. Until the launch is handled, koko ignores every input except the launch itself: a ⌃⌥⌘ digit announces nothing (no "No workspace n" for a workspace that exists), and switching, new workspace, build mode, renaming, window scans and Quit change nothing.
+Hotkeys start on the grant, a moment before the launch has read the runtime state and scanned the windows. Until the launch is handled, koko accepts the launch settings for accordion padding, waiting places and pointer-following, but ignores desk actions: a ⌃⌥⌘ digit announces nothing (no "No workspace n" for a workspace that exists), and switching, new workspace, build mode, renaming, window scans and Quit change nothing.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:8-10`, `SendTests.switching to a number before the first launch announces nothing and changes nothing`, `SwitchTests.a switch before the first launch or to an unknown workspace changes nothing`, `NewWorkspaceTests.a new workspace before the first launch changes nothing`, `BuildModeTests.build-mode events before the first launch change nothing`, `ObservedTests.an observation before the first launch changes nothing`, `RelaunchTests.quit before the first launch changes nothing`
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:25-30`, `SendTests.switching to a number before the first launch announces nothing and changes nothing`, `SwitchTests.a switch before the first launch or to an unknown workspace changes nothing`, `NewWorkspaceTests.a new workspace before the first launch changes nothing`, `BuildModeTests.build-mode events before the first launch change nothing`, `ObservedTests.an observation before the first launch changes nothing`, `RelaunchTests.quit before the first launch changes nothing`
 
 ### First launch takes the scan as it is
 
-`corner case` · `untested`
+`corner case` · `tested` (no display) · `untested` (button down or session locked at first launch)
 
-Unlike later scans, the first launch takes windows in even when the left mouse button is down or the screen is locked: neither is checked on that path. A launch scan with no display at all creates Workspace 1 with no zones and no members.
+First launch admits eligible windows even when the left mouse button is down or the screen is locked. If the scan reports no displays, koko creates Workspace 1 with no members and shows it nowhere. It starts on the first valid variant defined for Workspace 1 in settings, or with Halves by default. When the main display first appears, it shows Workspace 1 with that variant’s zones and seats. Eligible windows that join there keep their observed frames unless the active variant seats their app. A matching seat can move the window to its zone.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:85-109`, `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift:95-103`, compare `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:26` and `:216`
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift` (`firstLaunch`), `WorkspaceState+VariantDefinitions.swift` (`adoptVariantDefinitions`), `WorkspaceState+DisplayChange.swift` (`adoptDisplays`), `WorkspaceState+Observed.swift` (`apply`), `WorkspaceState+Seats.swift` (`seatNewcomer`), `FirstLaunchTests.a first launch with no main display shows Workspace 1 nowhere, and the next observation on the main display gives the MVP 02 result`.
 
 ## Not covered
 
-- Choosing which apps or windows koko ignores, or keeping an app visible in every workspace on purpose. Only the fixed rule decides. (Why: per-app ignore lists and pinned apps are out of scope for MVP 01, `.scratch/mvp-01-one-display/spec.md:388`, OQ-11, and an ignore list is out of MVP 02 scope too.)
+- Choosing which apps or windows koko ignores, or keeping an app visible in every workspace on purpose. Only the fixed rule decides. (Why: per-app ignore lists and pinned apps are out of scope for MVP 01, `.scratch/archived/mvp-01-one-display/spec.md:388`, OQ-11, and an ignore list is out of MVP 02 scope too.)
 - Managing a window the rule rejects, such as a picture-in-picture player, an always-on-top window, or a menu-bar app's settings window. It stays visible everywhere. (Why: the eligibility rule; no override exists.)
 - A window that opened small or non-standard and only became a normal window more than 5 seconds later is never managed while it exists. It stays visible everywhere until it is closed or koko restarts. (Why: settling time in the eligibility rule.)
-- Snapping the windows open at first launch into Workspace 1's Halves zones. They keep free placements at their current frames. (Why: first launch moves nothing, story 20.)
+- Snapping existing on-screen windows into zones on first launch. They start with free placements on their own displays.
 
 ## Multiple displays
 
-- First launch takes in the managed windows centred on every display, each into the workspace its display shows (above). Hidden later, each parks at its own display's corner (MVP 03 Issue 05). Core-tested with a second display and on the owner's arrangement A (`FirstLaunchTests`, `MembersOnEveryDisplayTests`, `DisplayAssignmentTests`); not checked by hand.
-- Workspace 1 gets the Halves template on the main display only; no other display gets zones. The state lists the main display first. Tested with a second display: `FirstLaunchTests.the main display comes first among the displays the state keeps` (it checks the main display's layout comes first, not that the other display has none). No hand check with multiple displays recorded.
-- A window on another display is decided by the eligibility rule like any other and joins the workspace shown there (`ObservedTests."a new window on another display joins the workspace shown there, and an unmanaged one does not join"`). No hand check with multiple displays recorded.
-- Rescue at first launch only moves windows centred on no display. A window that sits at the main display's park point but whose centre falls on another display (possible only when no parking corner is clear) counts as on a display: it is neither rescued nor taken in, and stays at the corner. No test uses more than one display for rescue. No hand check with multiple displays recorded.
-- The random-sequence tests start with first launches on random display setups (laptop alone, laptop with an external display, external display alone or main, three displays with two identical monitors) and check the invariants, including "every tracked window's display is a connected display" (invariant 8, which checks the display a window is recorded on, not its frame): `RandomSequenceTests.a thousand random events keep every invariant and the same seed replays to the same state`. No hand check with multiple displays recorded.
+- First launch uses the same eligibility and membership rules on every display. The state lists the main display first. Each new workspace starts with its own layout. See `FirstLaunchTests`, `DisplayAssignmentTests` and `MembersOnEveryDisplayTests`.
+- An eligible window whose centre falls on a neighbouring display joins the workspace shown there, even if the frame starts at the main display’s parking corner. First-launch rescue only applies when the centre falls outside every connected display.
+- The random-sequence tests cover the laptop alone, the laptop with an external display, the external alone or main, and three displays with two identical monitors. They check that every tracked window belongs to a connected display. The installed-app result for arrangement A is recorded above.
 
 ## Fixed values
 
@@ -149,8 +147,9 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:85-109`, `Sour
 | 100 × 50 pt | Smallest window koko manages | `Sources/KokoCore/Eligibility/Eligibility.swift:11-12` |
 | layer 0 | Only normal-level windows are managed | `Sources/KokoCore/Eligibility/Eligibility.swift:59` |
 | `AXWindow` / `AXStandardWindow` | Required AX role and subrole | `Sources/KokoCore/Eligibility/Eligibility.swift:57` |
-| 1, "Workspace 1" | Number and name of the workspace first launch creates | `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:91-93` |
-| Halves | Template copied onto the main display at first launch | `Sources/KokoCore/Zones/BuiltInTemplates.swift:7` |
+| 1, "Workspace 1" | Number and name of the workspace first launch creates | `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:300-303` |
+| Halves | Default layout of each new workspace | `Sources/KokoCore/Zones/BuiltInTemplates.swift:7` |
+| 2 s | Delay before retrying an unavailable CoreGraphics window list at launch | `Sources/KokoPlatform/Engine/Engine+Observing.swift:47` |
 | 3 s | Scan deadline per app; an app slower than this is "not answering" and adds no window | `Sources/KokoPlatform/WindowSystem/WindowScan.swift:14` |
 
 ## Divergences
@@ -160,5 +159,4 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Handle.swift:85-109`, `Sour
 ## Open points
 
 - Windows on other macOS Spaces (Mission Control desktops): whether Accessibility lists them during the scan cannot be settled from the code. If it does and their centre is on a display, they would join that display's workspace like any other window.
-- A first launch whose scan reports no display creates Workspace 1 with no zones. What the next scan with displays does to that workspace (seeding from an arrangement with no zones) was not traced here; see [Displays](displays.md).
 - The live filter that skips non-regular apps and koko's own process (`LiveWindowSystem.swift:29`) has no test; only the core rule's equivalent checks are tested.

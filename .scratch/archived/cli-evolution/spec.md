@@ -1,20 +1,20 @@
 # CLI evolution
 
-Status: ready-for-agent
+This archived plan records the original CLI contract. Source and decision line numbers refer to the [2026-11-23 baseline](https://github.com/diegorv/koko.spaces/tree/e4cd69e8105da4a8b8360bb22abfddb7b6fe7a67). For current commands, selectors and replies, see the [CLI reference](../../../docs/spec/cli.md).
 
 On 2026-11-23 the owner asked for a `koko` command that drives the running app: a functional CLI for scripts, Raycast and Claude Code agents. By the owner's own choice, this request reopens three earlier decisions:
 
-- [MVP 02 scope](../../docs/decisions/mvp-02-scope.md) cut "a CLI that changes anything" (line 52) and kept `koko state` read-only, with no socket.
-- The [cli-control spec](../archive/cli-control/spec.md) was archived, and this spec replaces it. Its research ([discovery.md](../archive/cli-control/discovery.md)) still stands where its "Corrections from the checker" section confirms it. This spec keeps that plan's transport, reply, revision, dry-run, if-rev and exit-code ideas. It drops these parts: the plan's order (MVP 02, then the template-with-apps slice, then a prerequisites batch), the prerequisites batch as a separate feature (Issues 02 and 03 here cover it), the premise that the CLI acts "on the main display only", and the v2 verb `build on|off` (see Out of Scope). `save <name>` stays, now meaning a zones-only template (see the Premises row on roadmap decision 9-order).
-- [Future candidates](../../docs/decisions/future-candidates.md) cut dry-run, revision guards, the exit-code table and the confirmation flag from a first CLI (its CLI row at line 98 and its CLI cut list at lines 154-157). The owner's 2026-11-23 definition of a functional CLI asks for them, so this feature keeps them.
+- [MVP 02 scope](../../../docs/decisions/mvp-02-scope.md) cut "a CLI that changes anything" (line 52) and kept `koko state` read-only, with no socket.
+- The [cli-control spec](../cli-control/spec.md) was archived, and this spec replaces it. Its research ([discovery.md](../cli-control/discovery.md)) still stands where its "Corrections from the checker" section confirms it. This spec keeps that plan's transport, reply, revision, dry-run, if-rev and exit-code ideas. It drops these parts: the plan's order (MVP 02, then the template-with-apps slice, then a prerequisites batch), the prerequisites batch as a separate feature (Issues 02 and 03 here cover it), the premise that the CLI acts "on the main display only", and the v2 verb `build on|off` (see Out of Scope). `save <name>` stays, now meaning a zones-only template (see the Premises row on roadmap decision 9-order).
+- [Future candidates](../../../docs/decisions/future-candidates.md) cut dry-run, revision guards, the exit-code table and the confirmation flag from a first CLI (its CLI row at line 98 and its CLI cut list at lines 154-157). The owner's 2026-11-23 definition of a functional CLI asks for them, so this feature keeps them.
 
 It also takes up question 5 of the [aeroespace-fork spec](../aeroespace-fork/spec.md), which asked whether the owner wants an outside control surface for agents, Raycast or scripts. Option C left the question unanswered. This feature answers yes, built as a koko feature.
 
 It contradicts no accepted ADR:
 
-- [ADR-0005](../../docs/adr/0005-runtime-state-written-before-effects.md) is kept: a reply comes after the state write.
-- [ADR-0009](../../docs/adr/0009-bar-bridge-before-the-cli.md) ordered the bar bridge first. The bridge has landed, and its contract (`snapshot.json`, `deskChanged`, `koko://switch`) does not change. ADR-0009 says the snapshot file "can go" once the CLI serves the same state (line 23). This feature does not take that step.
-- [ADR-0010](../../docs/adr/0010-a-workspace-per-display.md) and [ADR-0011](../../docs/adr/0011-a-workspace-may-prefer-a-display.md) replace the archived spec's "main display only" premise, and this spec follows them.
+- [ADR-0005](../../../docs/adr/0005-runtime-state-written-before-effects.md) is kept: a reply comes after the state write.
+- [ADR-0009](../../../docs/adr/0009-bar-bridge-before-the-cli.md) ordered the bar bridge first. The bridge has landed, and its contract (`snapshot.json`, `deskChanged`, `koko://switch`) does not change. ADR-0009 says the snapshot file "can go" once the CLI serves the same state (line 23). This feature does not take that step.
+- [ADR-0010](../../../docs/adr/0010-a-workspace-per-display.md) and [ADR-0011](../../../docs/adr/0011-a-workspace-may-prefer-a-display.md) replace the archived spec's "main display only" premise, and this spec follows them.
 - ADR-0013, written by Issue 01, records the socket transport. ADR-0012 belongs to other work.
 
 The owner's decisions D1-D5 and the roadmap decisions named in the archived spec apply as written. Where code that landed since changes what a decision means, the Premises table says so.
@@ -158,7 +158,7 @@ Some errors are decided by the client, with no server reply: `usage`, `not_runni
 - at the top level: `source` (`"live"` or `"file"`), `revision`, `pid`, `ready` (`state.isLaunched`, which turns true once the first `launched` event has given koko its workspaces), `trust` (`"trusted"`, `"untrusted"` or `"revoked"`) and `focusedDisplay` (a display key);
 - `showingAll` (`desk.view == .showingAll`), from both sources;
 - `windows[].key` and `windows[].leftAlone`;
-- `windows[].windowID` and `windows[].pid`: the CoreGraphics window id and app pid of the window's live binding, from both sources and outside the revision key (owner request for `.scratch/real-e2e`, Issue 03);
+- `windows[].windowID` and `windows[].pid`: the CoreGraphics window id and app pid of the window's live binding, from both sources and outside the revision key (owner request for the [real-e2e plan](../real-e2e/spec.md), Issue 03);
 - `zones[].number`;
 - `displays[].name`: the name macOS gives the display, or null. It is a live field, outside the revision key;
 - each workspace's `variants`: `[{"active", "name", "number", "zones"}]` in variant order, `number` 1-based. `zones` lists the variant's zones for the current display configuration in layout order, each `{"accordion", "apps", "height", "number", "width", "x", "y"}` with `apps` the seated bundle ids, and is `[]` for a variant with no layout there. A variant zone has no `id` and no `display`.

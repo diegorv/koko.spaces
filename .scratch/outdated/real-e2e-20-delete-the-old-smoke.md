@@ -77,7 +77,7 @@ Feature specs (the cli-evolution spec ends with no hit; the others keep theirs a
 - Do not link this Issue's file from `docs/spec/` or from the cli-evolution spec. Its file name contains "smoke", which the acceptance grep would catch. Name it in words ("real-e2e Issue 20").
 
 Decision records (dated history, kept):
-- `docs/decisions/mvp-02-scope.md:7`, `:11`, `:14`, `:15`, `:17`, `:18`, `:19`, `:26` and `docs/decisions/mvp-03-scope.md:128`, `:130`, `:140`, `:148`. Change no record. Add one sentence after the first mention in each file (mvp-02 after `:7`'s paragraph; mvp-03 under "## Smoke checks"): "`scripts/smoke.sh` was deleted by real-e2e Issue 20; [its map](../../.scratch/real-e2e/issues/20-delete-the-old-smoke.md) names the e2e scenario that replaced each check." In `mvp-02-scope.md:7`, unlink `[`scripts/smoke.sh`](../../scripts/smoke.sh)` to plain code, because the target is gone.
+- `docs/decisions/mvp-02-scope.md:7`, `:11`, `:14`, `:15`, `:17`, `:18`, `:19`, `:26` and `docs/decisions/mvp-03-scope.md:128`, `:130`, `:140`, `:148`. Change no record. Add one sentence after the first mention in each file (mvp-02 after `:7`'s paragraph; mvp-03 under "## Smoke checks"): `` `scripts/smoke.sh` was deleted by real-e2e Issue 20; [its map](../../.scratch/real-e2e/issues/20-delete-the-old-smoke.md) names the e2e scenario that replaced each check. `` In `mvp-02-scope.md:7`, unlink ``[`scripts/smoke.sh`](../../scripts/smoke.sh)`` to plain code, because the target is gone.
 
 Kept, not about the script:
 - `GLOSSARY.md` "Platform check" entry, `_Avoid_: smoke test, spike` (`:313` today): word guidance.

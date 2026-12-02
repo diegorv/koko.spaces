@@ -1,5 +1,5 @@
 // Test-only: the owner's desk behind a FakeMac, for the re-homing self-tests. koko's state is a mutable
-// schema-7 read model that `send`, `zone` and `switch --window/--display` change the way the Contract says,
+// read model that `send`, `zone` and `switch --window/--display` change the way the Contract says,
 // and `kh` is a frame store. The real koko driver and guard sit in front of it.
 import type { GuardContext } from "../core/guard";
 import { createKoko } from "../drivers/koko";

@@ -24,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Sends a switch URL's number, and the display it names if any, as the
-    /// ⌃⌥⌘N hotkey does, only while trusted. Any local process can open the
+    /// number hotkey does, only while trusted. Any local process can open the
     /// URL; it does no more than the hotkey. A dropped URL is logged private:
     /// it comes from outside koko. A sent one logs only its number and
     /// display key, public, in the `events` category.

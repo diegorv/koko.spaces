@@ -1,6 +1,6 @@
-// The spec's Scenario catalogue (.scratch/real-e2e/spec.md), the one place the run order, the profiles and the
-// minutes live. Titles are the spec's, word for word; minutes are the designers' estimates (R1 §2), and the two
-// partial rows' quick minutes and the preflight and restore come from work/review/R1-realism.md §2.
+// The runner uses this catalogue for scenario order, titles, profiles and estimated durations.
+// The original scenario plan is in .scratch/archived/real-e2e/spec.md. Its timing estimates are in
+// .scratch/archived/real-e2e/work/review/R1-realism.md §2, including quick cuts, preflight and restore.
 
 export const profiles = ["quick", "day", "full"] as const;
 export type Profile = (typeof profiles)[number];

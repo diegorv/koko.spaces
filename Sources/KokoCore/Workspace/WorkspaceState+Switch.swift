@@ -39,7 +39,7 @@ extension WorkspaceState {
         return moves + focus + (other.map { pointerMove(onto: $0, after: focus) } ?? [])
     }
 
-    /// The switch of a pill or ⌃⌥⌘N, which name `workspace` and no display
+    /// The switch of a pill or a number hotkey, which name `workspace` and no display
     /// (ADR-0017). A workspace a display shows stays there: the switch is
     /// `switchTo(_:on:)` on the target display, and when the target display
     /// is the one showing it, the pointer also moves onto it, aimed at its
@@ -65,7 +65,7 @@ extension WorkspaceState {
         return moves + focus + (movesPointer ? pointerMove(onto: own, after: focus) : [])
     }
 
-    /// Where a pill, ⌃⌥⌘N or `koko switch` with no `--display` shows
+    /// Where a pill, a number hotkey or `koko switch` with no `--display` shows
     /// `workspace` while it is hidden (ADR-0017):
     /// its preferred display when connected (`preferredDisplays`), else the
     /// display its most recently focused member's window parks on

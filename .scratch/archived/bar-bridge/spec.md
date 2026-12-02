@@ -2,11 +2,11 @@
 
 Status: ready-for-agent
 
-The owner's status bar (sketchybar-v2, in the owner's dotfiles) shows one pill per workspace, highlights the active one, shows the apps in each, and switches workspace on a click. It already has a koko backend, built against the contract below. koko does not yet give it anything to read. This feature adds the smallest bridge that does it, ahead of the CLI: a snapshot file, a change notification, a switch URL, and a top inset so windows do not cover the bar. Why it runs before the CLI, and the two rule exceptions it takes, are in [ADR-0009](../../docs/adr/0009-bar-bridge-before-the-cli.md).
+The owner's status bar (sketchybar-v2, in the owner's dotfiles) shows one pill per workspace, highlights the active one, shows the apps in each, and switches workspace on a click. It already has a koko backend, built against the contract below. koko does not yet give it anything to read. This feature adds the smallest bridge that does it, ahead of the CLI: a snapshot file, a change notification, a switch URL, and a top inset so windows do not cover the bar. Why it runs before the CLI, and the two rule exceptions it takes, are in [ADR-0009](../../../docs/adr/0009-bar-bridge-before-the-cli.md).
 
 ## Problem Statement
 
-With koko as the window manager, the bar's workspace pills stay frozen, and every koko window covers the bar. The bar has no way to learn which workspace is active, which apps each one holds, or that something changed. It also has no way to switch workspaces. The CLI that would answer this is several batches away ([cli-control](../archive/cli-control/spec.md)), and it still would not push a change to the bar.
+With koko as the window manager, the bar's workspace pills stay frozen, and every koko window covers the bar. The bar has no way to learn which workspace is active, which apps each one holds, or that something changed. It also has no way to switch workspaces. The CLI that would answer this is several batches away ([cli-control](../cli-control/spec.md)), and it still would not push a change to the bar.
 
 ## Solution
 
@@ -44,7 +44,7 @@ The bar's side is merged in the dotfiles and reads exactly this. A change here i
 
 **Change notification.** The distributed notification `dev.diegorv.koko-spaces.deskChanged`, no payload, posted with `deliverImmediately: true` after each snapshot write. The bar registers it with `sketchybar --add event koko_desk_change dev.diegorv.koko-spaces.deskChanged`.
 
-**Switch URL.** `koko://switch?number=N`, N in 1...9, is handled as `Event.switchToNumber(N)`, the same event as the ⌃⌥⌘N hotkey. koko acts on it only while `Engine.trust` is `.trusted`. The scheme is declared in `Bundle/Info.plist`.
+**Switch URL.** `koko://switch?number=N`, N in 1...9, is handled as `Event.switchToNumber(N)`, the same event as the ⌃⌥⌘N hotkey. koko acts on it only while `Engine.trust` is `.trusted`. The scheme is declared in [`Bundle/Info.plist`](../../../Bundle/Info.plist).
 
 **Top inset.** The defaults key `barTopInset` in koko's domain (`defaults write dev.diegorv.koko-spaces barTopInset 54`), in points, default 0. koko subtracts it from the top of each display's visible frame. The owner sets 54, the gap AeroSpace kept for the bar.
 
@@ -72,32 +72,32 @@ Checked on 2026-11-19 from the dotfiles side with a throwaway SwiftUI `MenuBarEx
 
 ## Implementation Decisions
 
-- The snapshot is a pure projection of `WorkspaceState` in KokoCore, built like `StatusMenuModel`, never the runtime-state codec. Its shape is a subset of the read model the CLI plans (cli-control spec, Read model), so the CLI can reuse it.
+- The snapshot is a pure projection of `WorkspaceState` in KokoCore, built like [`StatusMenuModel`](../../../Sources/KokoCore/StatusMenu/StatusMenuModel.swift), never the runtime-state codec. Its shape is a subset of the read model the CLI plans ([cli-control spec, Read model](../cli-control/spec.md#implementation-decisions)), so the CLI can reuse it.
 - The app name is resolved in KokoPlatform and passed in, so KokoCore stays pure (SW-14, SW-43).
 - The Engine writes the snapshot in `persist`, after `state.json`, and posts only when the projection differs from the last one it wrote. A title-only change cannot change the projection, so it writes nothing.
-- The snapshot is an export: koko never reads it back. It is versioned by `protocolVersion`, has no `schemaVersion`, no migration and no `.bad` copy (ADR-0009).
-- `barTopInset` is read once at launch from the composition root and passed to `LiveDisplayProvider`. Changing it needs a koko relaunch.
+- The snapshot is an export: koko never reads it back. It is versioned by `protocolVersion`, has no `schemaVersion`, no migration and no `.bad` copy ([ADR-0009](../../../docs/adr/0009-bar-bridge-before-the-cli.md)).
+- `barTopInset` is read once at launch from the composition root and passed to [`LiveDisplayProvider`](../../../Sources/KokoPlatform/Displays/LiveDisplayProvider.swift). Changing it needs a koko relaunch.
 - The URL check for trust lives where the URL arrives, in the app delegate; `switchToNumber` itself is unchanged.
 
 ## Testing Decisions
 
 - The projection, the inset arithmetic and the URL parser are pure and tested in KokoCoreTests (SW-23, SW-20).
-- The Engine's write order and when it posts are tested with fakes for the snapshot file and the notifier (SW-22), like `EngineRuntimeStateTests`.
-- The live notifier gets one live post-and-receive test, like `LiveSystemNotificationCenterTests`.
-- URL delivery, the inset on real windows and the bar's behaviour are checked by the owner on the machine (SW-24, Issue 05).
+- The Engine's write order and when it posts are tested with fakes for the snapshot file and the notifier (SW-22), like [`EngineRuntimeStateTests`](../../../Tests/KokoPlatformTests/EngineRuntimeStateTests.swift).
+- The live notifier gets one live post-and-receive test, like [`LiveSystemNotificationCenterTests`](../../../Tests/KokoPlatformTests/LiveSystemNotificationCenterTests.swift).
+- URL delivery, the inset on real windows and the bar's behaviour are checked by the owner on the machine (SW-24, [Issue 05](issues/05-bar-works-end-to-end.md)).
 
 ## Out of Scope
 
 - The CLI, its socket and its `watch` stream.
 - Workspace names in the bar's pills, and a pill for an unnumbered workspace (the bar's choice, not koko's).
-- A per-display snapshot: one desk across displays (ADR-0007).
-- A `settings.json`. The inset moves there when one exists (ADR-0009).
+- A per-display snapshot: one desk across displays ([ADR-0007](../../../docs/adr/0007-one-desk-across-displays.md)).
+- A `settings.json`. The inset moves there when one exists ([ADR-0009](../../../docs/adr/0009-bar-bridge-before-the-cli.md)).
 
 ## Open questions
 
-- Does `appName` match `lsappinfo`'s `LSDisplayName` for every app the owner runs? A mismatch shows a generic logo or no highlight in the bar. Issue 05 checks it.
-- Does `scripts/install.sh` (`ditto` then `open`) register the URL scheme, or does it need an `lsregister -f` call? Issue 05 checks it.
-- MVP 02 adds members whose app is not running. This feature lists only members with a window; the owner chose that MVP 02 lists their apps too, with a `missing` flag on each app entry (mvp-02-apps-come-back Issue 07).
+- Does `appName` match `lsappinfo`'s `LSDisplayName` for every app the owner runs? A mismatch shows a generic logo or no highlight in the bar. [Issue 05](issues/05-bar-works-end-to-end.md) checks it.
+- Does [`scripts/install.sh`](../../../scripts/install.sh) (`ditto` then `open`) register the URL scheme, or does it need an `lsregister -f` call? [Issue 05](issues/05-bar-works-end-to-end.md) checks it.
+- MVP 02 adds members whose app is not running. This feature lists only members with a window; the owner chose that MVP 02 lists their apps too, with a `missing` flag on each app entry ([mvp-02-apps-come-back Issue 07](../mvp-02-apps-come-back/issues/07-the-bar-snapshot-lists-missing-apps.md)).
 
 ## Tickets
 

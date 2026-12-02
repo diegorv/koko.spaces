@@ -1,6 +1,6 @@
 # 07. Give windows admitted together their final accordion frames
 
-**Status:** resolved
+**Status:** ready-for-human
 Priority: P2
 **Blocked by:** none
 
@@ -31,3 +31,5 @@ E2E: quick, day-01
 - 2026-11-30, discovery against `4c3bf683480d41c25b445d5cd9ddebd6da56ea2e`. Static source inspection established the divergent requests. Runtime manifestation and owner sign-off remain open.
 
 - 2026-12-01, branch `issue/07-accordion-batched-newcomers`: docs(bug-audit): re-check Issue 07 discovery against the worktree; fix: lay out windows admitted together from the completed accordion stack; test: cover two in-place switch-rule windows in an accordion seat; docs(bug-audit): review Issue 07 batched accordion newcomers. Deliver: no findings to fix. Tests: exit=0 at fa6e1e54 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/bug-audit-2026-11-30/07-deliver.log). Reviews: round 1: APPROVED (.scratch/bug-audit-2026-11-30/work/07/review.md, by claude).
+
+- 2026-12-02. The accordion fix and reducer tests shipped in `f3d80e09`. The [review](../work/07/review.md) confirms that both batched-arrival cases passed with the fix and failed when it was disabled. Owner sign-off is pending for the everyday accordion flow. Run `quick, day-01` on the owner’s Mac and record the AFK report path, verdict and required scenario results here.

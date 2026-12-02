@@ -31,14 +31,14 @@ E2E: koko-01
 
 ## Manual checks
 
-- Using the preparation and restore rules in [manual checks](../../../docs/manual-checks.md#rules-for-every-check), quit Koko, change the connected display resolution, relaunch and inspect one free and one zoned window. The koko-01 scenario covers ordinary relaunch regression, not this offline-resolution trigger; the exact trigger is also covered by fake window-system tests.
+- Using the preparation and restore rules in [manual checks](../../docs/manual-checks.md#rules-for-every-check), quit Koko, change the connected display resolution, relaunch and inspect one free and one zoned window. The koko-01 scenario covers ordinary relaunch regression, not this offline-resolution trigger; the exact trigger is also covered by fake window-system tests.
 
 ## Comments
 
 - 2026-11-26: Owner-requested prioritization review; audit-hardening number 16 retained. Scheduling and scope limits updated; this does not resolve the issue or approve an undecided product policy.
 - 2026-11-26: Individual planning review by a dedicated reviewer: approved with no blocking findings in priority, scope, dependencies or references. Implementation criteria and any outstanding policy decisions remain open.
 
-- 2026-11-26, local coordinated delivery of 16/18/20. Offline resolution restoration now emits the final free/zoned placement after variant/settings adoption. Free and zoned regressions went red then green; independent review also reproduced the adjacent-display duplicate restore, fixed and re-approved at 4e6bb82. Owner koko-01 and exact offline-resolution hand check remain pending. Full suite: Swift 1,771; Bun 577 passed, one compiled-native selftest skipped; TypeScript/build/lint passed. Local squash only; no push. Live checks were not run during implementation. See [delivery evidence](../work/16/delivery.md).
+- 2026-11-26, local coordinated delivery of 16/18/20. Offline resolution restoration now emits the final free/zoned placement after variant/settings adoption. Free and zoned regressions went red then green; independent review also reproduced the adjacent-display duplicate restore, fixed and re-approved at 4e6bb82. Owner koko-01 and exact offline-resolution hand check remain pending. Full suite: Swift 1,771; Bun 577 passed, one compiled-native selftest skipped; TypeScript/build/lint passed. Local squash only; no push. Live checks were not run during implementation. See [delivery evidence](../archived/audit-hardening/work/16/delivery.md).
 
-- 2026-11-26, owner-authorized AFK attempt `20261126-193859-2820375` on `0.1.940-2820375`: full profile FAIL (11 failed, 6 not implemented), recovery complete and leftovers empty. Shared display-role preparation blocked scenario execution; koko-01 was not implemented. This is not a passing sign-off; status stays ready-for-human. See [live results and confirmed harness causes](../../real-e2e/work/live-20261126/report.md).
+- 2026-11-26, owner-authorized AFK attempt `20261126-193859-2820375` on `0.1.940-2820375`: full profile FAIL (11 failed, 6 not implemented), recovery complete and leftovers empty. Shared display-role preparation blocked scenario execution; koko-01 was not implemented. This is not a passing sign-off; status stays ready-for-human. See [live results and confirmed harness causes](../archived/real-e2e/work/live-20261126/report.md).
 - 2026-11-28: its code is on main (merged); the owner closed the open validation as wontfix and moved it to `.scratch/outdated/`, so audit-hardening could be archived.

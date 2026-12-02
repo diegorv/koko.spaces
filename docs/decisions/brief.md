@@ -1,5 +1,7 @@
 # Brief: koko.spaces (product context and early decisions)
 
+> Historical. This is the brief the project started from (2026-11-17). [UX decisions](ux-decisions.md) superseded it where they differ, and the menu names, hotkey set and some decisions below changed later. For current behavior see the [as-built spec](../spec/README.md).
+
 
 ## Product
 
@@ -13,7 +15,7 @@ Core experience, validated by a hands-on proof of concept on 2026-11-17:
 - **Empty desk**: park everything, so the user can open/bring apps, arrange them and save a new workspace.
 - **Show all**: bring every parked window back (escape hatch).
 
-## Decisions already made (do not reopen unless you find a hard blocker; then flag it)
+## Decisions made at the start (do not reopen unless you find a hard blocker; then flag it)
 
 1. Language: Swift, native AppKit/SwiftUI. Not Tauri/TS (the app's core is Accessibility, global mouse events, overlay windows).
 2. New repo, from scratch: this repository (remote github.com/diegorv/koko.spaces). Issues/specs live in `.scratch/<feature>/` per docs/agents/issue-tracker.md.

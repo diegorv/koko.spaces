@@ -2,9 +2,9 @@
 
 **What to build:** When `kh` cannot read the CoreGraphics window list, it reports "unavailable" instead of an empty list, so the harness neither takes a window nor awards PASS based on a list it never read.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 Original audit number: 10
 Priority: owner-prioritized (2026-12-01). The trigger has never been observed on the owner's Mac; the fix is small.
 

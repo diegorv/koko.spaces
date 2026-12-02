@@ -17,6 +17,7 @@ Copied into koko.spaces:
 - The event tap, made main-actor, listen-only and mouse-only, with its port invalidated on teardown: `Sources/KokoPlatform/MouseTap/LiveMouseTap.swift`.
 - The Carbon hotkey pattern, trimmed to one hotkey per registration, with a signature check: `Sources/KokoPlatform/Hotkeys/CarbonHotkeyRegistry.swift`.
 - The zone overlay, trimmed to one click-through panel with a plain appearance struct and the six-colour zone palette (no config, no interactive picker, no zone names): `Sources/KokoPlatform/ZoneOverlay/ZoneOverlay.swift` and `Sources/KokoPlatform/ZoneOverlay/ZoneOverlayAppearance.swift`.
+- `Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift` reuses the panel setup from koko.spaces’ copy of Plonk’s zone overlay to draw a single outline.
 
 ```
 MIT License

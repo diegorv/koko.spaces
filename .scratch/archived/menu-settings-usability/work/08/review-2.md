@@ -4,7 +4,7 @@ VERDICT: APPROVED
 
 | # | Severity | Finding | Status | Evidence |
 |---|----------|---------|--------|----------|
-| 1 | minor | docs/spec/menu-bar-and-login.md:110 said Hotkeys shows its note "as the header of their one section" | resolved | Commit 89d801aa changes only that sentence. It now reads "Apps shows a note over its rows, as the header of its one section, and Hotkeys shows its note above its first section's title, "Workspaces" ([Send and hotkeys](send-and-hotkeys.md))". That matches the view: `Sources/KokoSpaces/SettingsWindowView.swift:183-196` draws one `Section` per `hotkeySections` entry, and only the first section's header puts `note` above `Text(section.title)`. The model's first section is "Workspaces" (`SettingsWindowModelTests` checks the order). |
+| 1 | minor | docs/spec/menu-bar-and-login.md:110 said Hotkeys shows its note "as the header of their one section" | resolved | Commit 89d801aa changes only that sentence. It now reads "Apps shows a note over its rows, as the header of its one section, and Hotkeys shows its note above its first section's title, "Workspaces" (`[Send and hotkeys](send-and-hotkeys.md)`)". That matches the view: `Sources/KokoSpaces/SettingsWindowView.swift:183-196` draws one `Section` per `hotkeySections` entry, and only the first section's header puts `note` above `Text(section.title)`. The model's first section is "Workspaces" (`SettingsWindowModelTests` checks the order). |
 | 2 | nit | Issue file says "14 rows", `HotkeyRow` has 13 cases | rejection stands | The Issue file is workflow input, and the branch correctly adds no row. The Resolution records the count for deliver and the owner. |
 
 ## Acceptance criteria re-checked

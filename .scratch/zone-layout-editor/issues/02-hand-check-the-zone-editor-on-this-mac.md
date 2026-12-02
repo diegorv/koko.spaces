@@ -1,15 +1,16 @@
 # 02: Hand check: the zone editor on this Mac
 
-**What to build:** nothing. This is the owner's hand check of Issue 01 on an installed build (SW-24). The editor is koko's first window that takes clicks and keys over a display, and Issues 03 to 05 build on it, so it is checked before them. The precedent is `.scratch/zone-resize/issues/03-divider-resize-on-this-mac.md`.
+**What to build:** nothing. This is the owner's hand check of Issue 01 on an installed build (SW-24). The editor is koko's first window that takes clicks and keys over a display, and Issues 03 to 05 build on it, so it is checked before them. The precedent is [`.scratch/archived/zone-resize/issues/03-divider-resize-on-this-mac.md`](../../archived/zone-resize/issues/03-divider-resize-on-this-mac.md).
 
 **Files:** none (results in Comments)
 
 **Blocked by:** 01
 
-**Status:** needs-triage (becomes ready-for-human when 01 is resolved)
+**Status:** needs-triage
 
 **Notes:**
 
+- The status becomes `ready-for-human` when Issue 01 is resolved.
 - Setup: the MacBook Air as the main display, with the AW2724HF above it. Back up `~/Library/Application Support/dev.diegorv.koko-spaces/settings.json` first, and restore it byte for byte at the end.
 - Record each check as pass or fail with one line of what was seen. A failure becomes a new Issue in this folder, not a fix here.
 

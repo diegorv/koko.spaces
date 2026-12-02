@@ -1,12 +1,18 @@
 # A real end-to-end suite
 
-Status: ready-for-agent
+Archived implementation plan and owner decisions, November 2026.
 
-On 2026-11-23 the owner asked for an end-to-end suite that drives the installed koko.spaces on their real Mac, with their real apps, through the scenarios of a normal day. It replaces `scripts/smoke.sh` and `scripts/smoke/*`.
+**Current harness (2026-12-02).** From `e2e/`, run `bun run e2e --list` to see the 11 implemented catalogue scenarios and the two harness checks. Run `bun run e2e --profile full --list` to see all 17 catalogue rows, their planned order and time estimates. Both commands only list scenarios. [Catalogue](../../../e2e/src/catalogue.ts) · [Runner](../../../e2e/src/run.ts)
 
-**Starts after cli-evolution.** Every Issue here assumes `.scratch/cli-evolution/` Issues 01–15 are merged, installed and pass that feature's Release gate. The suite uses the socket CLI (`koko ping`, live `koko state` with a revision, and the mutation commands) for setup, waits and oracles. `Blocked by` lines below name only Issues of this feature.
+Six rows have no scenario file, namely `presets-03`, `apps-01`, `day-05`, `koko-01`, `settings-01` and `displays-02`. Profiles mark those rows `SKIP not written yet`. Naming one explicitly with `--only` or as an ID on an issue’s `E2E:` line returns a usage error (exit 2) before preflight. The legacy smoke scripts are still in the tree. [Selection rules](../../../e2e/src/selection.ts) · [Smoke runner](../../../scripts/smoke.sh)
 
-Working material, all tracked: the owner's brief and decisions (`work/brief.md`), ten research notes (`work/research/01..10`), seven designs (`work/design/D1..D7`) and three reviews (`work/review/R1..R3`). Where this spec and a design disagree, this spec wins; where a review corrected a design, the correction is restated here.
+The plan below records the intended coverage, owner decisions and dated live observations. The ticket labels record their original planning status.
+
+On 2026-11-23 the owner asked for an end-to-end suite that drives the installed koko.spaces on their real Mac, with their real apps, through the scenarios of a normal day. The owner intended it to replace the existing smoke scripts.
+
+**Original prerequisite.** The plan depended on Issues 01–15 of [cli-evolution](../cli-evolution/spec.md) reaching that feature’s release gate. The suite uses the socket CLI (`koko ping`, live `koko state` with a revision, and the mutation commands) for setup, waits and oracles. `Blocked by` lines below name only Issues of this feature.
+
+Working material, all tracked: the owner's brief and decisions (`work/brief.md`), ten research notes (`work/research/01..10`), seven designs (`work/design/D1..D7`) and three reviews (`work/review/R1..R3`). This spec records the decisions and review corrections that governed the original design.
 
 ## Problem Statement
 
@@ -26,13 +32,13 @@ The suite:
 
 ## Owner decisions
 
-All from 2026-11-23, in this session. They are binding.
+The owner set the original requirements on 2026-11-23. Later decisions are dated below.
 
 1. **Herdr is never closed or quit.** It may be moved and snapped. No key other than koko's own global hotkeys ever reaches it, and Herdr is placed by `koko zone --window` so it never holds the keyboard for a test step.
 2. **Any app except Herdr and T3 Code may be quit and reopened.** An app that was running before the run is quit only after its unsaved-work check passes. When the check cannot tell (for example, an Electron app with no edited mark), the step is a CHECK (skipped and reported), never a quit. Preflight lists the owner apps whose quit steps will be skipped unless the owner quits them first. Every owner app the suite quit is relaunched at the end.
 3. **"Presets" means both** variants with seats (⌃⌥⌘L, the build panel, `koko variant`) and the owner's own templates (Save as template…, apply, rename, overwrite).
 4. **Backup and restore**, not a separate profile. A crash leaves a pending backup that `bun run e2e:restore` puts back; preflight refuses to start while one is pending.
-5. **AFK.** The owner is away; about 30–60 minutes; hands-only checks are outside the suite (decision 15).
+5. **AFK.** The owner is away; about 30–60 minutes; hands-only checks are outside the suite (decision 17).
 6. **Bun + TypeScript**, patterned on the owner's earlier suite (`/Users/diegorv/dev/workspace-ai/aeroespace-spaces/test/e2e`, research 05). Native input and AX go through one small Swift helper, `kh`.
 7. **`scripts/smoke.sh` and `scripts/smoke/*` are deleted** once the suite covers every check worth keeping.
 8. **The suite depends on the cli-evolution CLI.** The owner asked cli-evolution Issue 03 to add `windows[].windowID` and `windows[].pid` to `koko state` (commits 88cc4b0, 1876fde), so koko windows join macOS windows by id, not by title.
@@ -53,7 +59,7 @@ Decisions the implementer takes, stated so nobody re-asks:
 - Synthesized ⌘Tab does not reach the app switcher (cli-evolution spec, Problem Statement). The suite activates the app with `NSRunningApplication.activate` and the report says "activated Chrome (⌘Tab stand-in)". A real ⌘Tab is a manual check.
 - On owner input mid-run (HID idle time shorter than the suite's own last input, read on two consecutive polls, the second newer than the first; Issue 26), on SIGINT or on SIGTERM: stop all input, release modifiers and the mouse button, restore the files and the macOS settings, relaunch koko, re-home, and quit the apps the suite launched (Apple Event, or `kill -TERM` for `quitVia: term`, with no input), naming any that still run in Leftovers.
 - Reports live in `~/Library/Application Support/koko-spaces-e2e/runs/<runId>/`, with `e2e/out/latest` as a symlink, so removing a worktree never loses one.
-- Run profiles, with 3 min of preflight and restore included: `quick` (about 10 min), `day` (about 32.5 min, the story), `full` (about 60.5 min, 63.5 with displays-02). Issue 18 re-times them.
+- The catalogue estimates 10 min for `quick`, 32.5 min for `day` and 63.5 min for `full`. Each total includes 1.5 min for preflight and backup, 1.5 min for restore, and the estimates for any unwritten rows in the profile.
 
 ### Catalogue display roles
 
@@ -61,16 +67,18 @@ The built-in MacBook and external AW2724HF keep separate physical roles through 
 
 The main screen receives workspace 1 on first launch. The other receives workspace 2. The story renames the laptop's initial workspace Ai and leaves the initial AW workspace as its spare. With AW main, Ai is workspace 2 and the spare is workspace 1. With MacBook main, Ai is workspace 1 and the spare is workspace 2. Dev, Web, Call and Notes are created in their normal order. Physical frame checks use the screen's measured coordinates, menu labels list the main screen first, and workspace hotkeys use the target workspace's number. In day-02 the Dock click shows Dev on the screen containing the tile. Back on that same screen restores the prior desk before Dev returns to the AW.
 
-## What exists and what it becomes
+The 2026-11-26 AW-main run confirmed that the laptop received workspace 2. Of the 11 implemented catalogue scenarios it selected, one finished CHECK and ten failed. Day-01 stopped while focusing VS Code, and the following nine scenarios failed while setting up their starting desk. [AW-main run report](work/live-aw-main-20261126/report.md)
 
-| Piece | Today | After this feature |
+## Original migration plan
+
+| Piece | At design time | Planned change |
 |---|---|---|
 | `scripts/smoke.sh`, `scripts/smoke/*.py` | One Python script per check, no backup, sleeps | Deleted (Issue 20). D7 §3 is the replacement map |
 | `scripts/smoke/{probe,ax,drag,pointer}.swift` | Four separate helpers | Ported into `e2e/native/kh/` (Issue 04), then deleted |
 | Manual checks | Spread over Issue Comments and the smoke's `unplug` | `docs/manual-checks.md` (Issue 19) |
 | `.agent-relay-lite/config.json` `checks.suite` | `swift test` | `swift test && cd e2e && bun test && bun run typecheck` (Issue 01) |
 | koko Issues' manual-check boxes | Hand checks, ticked by a person | An `E2E:` line naming scenarios; `ready-for-human` until the run posts its report (Issue 17 documents it in `docs/agents/issue-tracker.md`) |
-| `koko state` | Live read model, schema 6, with `windowID`/`pid` (cli-evolution 03) | Unchanged; the suite's main state oracle |
+| `koko state` | Live read model with `windowID` and `pid` (cli-evolution 03) | Join each Koko window to its macOS window by ID |
 
 ## Architecture
 
@@ -97,7 +105,7 @@ e2e/
 | Action | Driver | Why |
 |---|---|---|
 | Fixtures, waits, state reads | `koko` CLI (`drivers/koko.ts`) | Deterministic, answers after the state write, carries the revision |
-| Hotkeys (⌃⌥⌘ digits, F1–F9 by key code, ⌃⌥⌘L/C/B/M/N/0/→/←, ⇧ families) | `kh keys` (CGEvent, posted at the HID tap) | koko registers Carbon hotkeys (`RegisterEventHotKey`); synthesized events reach them (research 04, R2). Key codes avoid the MacBook's media-key fn layer |
+| Hotkeys (⌃⌥⌘ digits to switch, ⌃⌥⌘⇧ digits to send, ⌃⌥⌘F1–F9 by key code, ⌃⌥⌘L/C/B/M/N/0, ⌃⌥⌘⇧→ and ⌃⌥⌘⇧← to move between displays) | `kh keys` (CGEvent, posted at the HID tap) | koko registers Carbon hotkeys (`RegisterEventHotKey`); synthesized events reach them (research 04, R2). Key codes avoid the MacBook's media-key fn layer |
 | Title-bar drags, edge drags, ⇧-drags, desktop clicks | `kh mouse` | Paced events through koko's mouse tap. ⇧ is a real shift key-down event held through the drag (koko reads the system modifier state, R2), not a flag on the mouse events |
 | Window frames, focus, close button, grab points | `kh windows` (AX + CG list) | Independent of koko |
 | Build panel, menu rows, alerts, name prompt buttons | `agent-desktop` headless (`click @ref`, `snapshot`), or `kh` AX press | No cursor movement, no keyboard focus needed (research 06). Never `--headed` |
@@ -108,7 +116,7 @@ The CLI wrapper branches on the reply's error `code`, never on the exit code alo
 
 ### Oracles
 
-- **State:** live `koko state` (schema 6): displays and their shown workspace, `focusedDisplay`, windows with `key`, `windowID`, `pid`, placement and zone, zones with `number`, `accordion`, `apps` (seats), variants with `active`.
+- **State.** The harness reads schema 11 from `koko state`. It reads each display’s shown workspace, the focused display, window keys, IDs, PIDs and placements, zone numbers, accordion direction, seats, active variants and waiting places. [State oracle](../../../e2e/src/oracles/state.ts)
 - **Geometry, independent of koko:** a zone's expected rectangle is computed from macOS's visible frame of the display as `kh displays` reads it, minus the `barTopInset` the suite itself seeded, times the zone fractions of the template or the drag plan. It is never computed from koko's own `visibleFrame`, which would let koko's math check itself and miss the bar-inset class of bug (R3 §2.1). koko's `visibleFrame` already has the inset removed (`LiveDisplayProvider.swift:19-22`, live y = 87 on the MacBook = 33 + 54, R2), so a mismatch between the two is itself a failing checkpoint.
 - **Frames:** AX frames read by `kh` and joined to koko windows by `windowID`. Tolerance ±2 pt for native apps, ±4 pt for Electron apps after a stable-frame wait. A parked window is checked as "at most the one-point sliver inside any display's visible frame" (overlap ≤ 2 pt; `ParkingGeometry` keeps that sliver on purpose), never by its exact y (macOS lifts parks 27–51 pt).
 - **What koko did:** the events log (`log stream --level info`, subsystem `dev.diegorv.koko-spaces`, category `events`), captured for the whole run and sliced per step. Every "nothing changed" checkpoint names the log line that proves koko handled the input (a positive control), so a lost key never passes as "nothing moved" (R3 §2.2).
@@ -124,7 +132,7 @@ The CLI wrapper branches on the reply's error `code`, never on the exit code alo
 
 The full design is `work/design/D1-harness.md` §4. With the review corrections (R3 §1):
 
-- **Backup** copies the whole `~/Library/Application Support/dev.diegorv.koko-spaces/` folder (state.json, settings.json, snapshot.json) and koko's defaults domain to `~/Library/Application Support/koko-spaces-e2e/pending/`, with sha256s, before koko is touched. Defaults capture requires a clean process result (exit zero, no signal or timeout) and a readable regular export file. Failed capture blocks fresh-state removal, seeding and scenarios. Generic nonzero status or missing-domain stderr is uncertainty, not proof of absence; absence is unsupported until discriminating evidence is verified. The restore file is rewritten atomically before each entry is used.
+- **Backup** records the owner’s window baseline before quitting Koko. After Koko quits, the harness backs up its regular files (including state.json, settings.json and snapshot.json when present) and exports its defaults to `~/Library/Application Support/koko-spaces-e2e/pending/backup/`. It verifies SHA-256 digests before starting fresh. Defaults capture requires a clean process result (exit zero, no signal or timeout) and a readable regular export file. Failed capture blocks fresh-state removal, seeding and scenarios. Generic nonzero status or missing-domain stderr is uncertainty, not proof of absence; absence is unsupported until discriminating evidence is verified. The restore file is rewritten atomically before each entry is used.
 - **Restore** verifies each declared file, defaults plist and extra against the backup manifest and prepares checked copies under `pending/`. It then quits koko, preserves the current domain, and moves the current files aside. Before installing each prepared file it checks that koko is still quit and the bytes match. It verifies the installed files and imports the verified prepared plist. An essential failure keeps `pending/` and the displaced evidence, skips koko's relaunch and window re-homing, and reports the independent cleanup steps. A missing manifest for a recorded completed backup is an essential failure (audit-hardening Issue 04). `e2e:restore` refuses when the installed koko build differs from the one the backup recorded, or when the owner's files changed after the backup, unless told otherwise; `--dry-run` prints the plan. Before importing defaults, the current domain must be preserved successfully. Unknown or failed preservation leaves recovery pending without importing or deleting defaults. Legacy absent-domain records lack verified absence evidence and cannot authorize deletion; recovery refuses them for manual inspection (audit-hardening Issue 01).
 - **Baselines** are taken before koko is quit for the fresh start (afterwards every window has been unparked and the baseline would be wrong).
 - **Herdr guard, three layers:** `kh keys` refuses at post time when the focused AX element belongs to Herdr or T3 Code (global koko hotkeys are allowed: koko consumes them); `core/guard.ts` refuses any spawned argv that could quit, close or kill a protected app; a canary check after each koko relaunch proves the hotkeys are registered again before any ⌃⌥⌘ key is posted, so an unregistered hotkey never falls through to the front app.
@@ -182,12 +190,14 @@ The report (D1 §6) opens with the summary table, then per scenario: the story, 
 
 ## Scenario catalogue
 
-From R1 §2, which consolidated the 56 design scenarios into one day that grows. Each row's sources are the design sections a scenario Issue implements. Workspace numbers stay stable across the run: 1 on the MacBook (renamed "Ai"), 2 on the AW, then Dev (made with ⌃⌥⌘N on the AW), Web, Call, Notes in the order the day creates them. Minutes are the designers' estimates; Issue 07 and the live runs re-time them.
+R1 §2 consolidated 56 design scenarios into the following 17 rows. The first-launch workspace numbers follow the main display. Ai is the MacBook’s workspace (2 when the AW is main, 1 when the MacBook is main). Dev is created on the AW, followed by Web, Call and Notes as the story progresses. [Display preflight](../../../e2e/src/safety/preflight.ts)
 
-| Order | Id | Title | Sources | Min | Profiles |
+The minutes column gives the estimates printed by the runner, including estimates for unwritten rows. The measured November 26 durations follow the table.
+
+| Order | Id | Title | Sources | Est. min | Profiles |
 |---|---|---|---|---|---|
-| 1 | build-01 | koko starts with nothing: two screens, nothing moves | D2-01, D4-01 C1 | 0.25 | quick, day, full |
-| 2 | day-01 | Morning: the coding desk on the big screen (Herdr left; GitHub Desktop and VS Code ↕ right); Claude alone on the laptop, then Chrome joins 50/50 | R1 §2b day-01; D7 S-day-01; D2-02; D3-01, D3-04 s5, D3-05; D5-01 seats; D2-05 menu rename | 1.4 (quick cut 1.2) | quick (to "Chrome joins"), day, full |
+| 1 | build-01 | koko starts with nothing: two screens, nothing moves | D2-01, D4-01 C1 | 1 | quick, day, full |
+| 2 | day-01 | Morning: the coding desk on the big screen (Herdr left; GitHub Desktop and VS Code ↕ right); Claude alone on the laptop, then Chrome joins 50/50 | R1 §2b day-01; D7 S-day-01; D2-02; D3-01, D3-04 s5, D3-05; D5-01 seats; D2-05 menu rename | 6.5 (quick cut 4.5) | quick (to "Chrome joins"), day, full |
 | 3 | day-02 | A focus hour with Claude alone, back to 50/50; docs in a second Chrome window on the big screen | D7 S-day-02; D5-03 (no trap), D5-05; D3-07; D6-01; D4-07; D2-05 (⌃⌥⌘N + Esc) | 5.5 | day, full |
 | 4 | zones-01 | Fiddling with the split: give Chrome 60 %, overshoot to the edge, resize from the outer edge, ⇧-resize | D3-02, D3-03 | 3 | full |
 | 5 | day-03 | A call: WhatsApp and the shared Chrome page on the big screen, then everything goes home | D7 S-day-03; D4-04; D4-05 s1–3 | 5 | day, full |
@@ -204,11 +214,11 @@ From R1 §2, which consolidated the 56 design scenarios into one day that grows.
 | 16 | presets-04 | Planning in thirds: Halves → Thirds remap; a variant made before any window spreads them | D2-06, D5-09 | 2.5 | full (corners) |
 | 17 | displays-02 | The main display flipped and back: the first switch after it still works; displays sleep and wake at lunch | D4-10; R1 §3.5 | 3 | full (guarded, decision 9) |
 
-Rows 1–2 re-timed by live run 2 on 2026-11-26 (Issue 09): runs `20261126-020723-065d4d4` and `20261126-021015-065d4d4` (build-01 13.8 s and 13.4 s, day-01 84.2 s and 84.4 s), and `--profile quick` run `20261126-021306-065d4d4` (day-01 to its quick cut 71.6 s). The other rows are Issue 18's to re-time.
+Issue 09 recorded the elapsed times for rows 1–2 on 2026-11-26 in runs `20261126-020723-065d4d4` and `20261126-021015-065d4d4` (build-01 13.8 s and 13.4 s, day-01 84.2 s and 84.4 s), and `--profile quick` run `20261126-021306-065d4d4` (day-01 to its quick cut 71.6 s). The archived table rounded those measurements to 0.25 and 1.4 min (1.2 min to the quick cut). [Issue 09 run record](issues/09-live-run-2-the-morning-desk-twice.md)
 
 Owner variations R1 §3 added, and where they go: a link opening in a Chrome window parked in another workspace (day-02); two Chrome windows in two workspaces on one screen, flipped with ⌘` (day-02); an app replacing another in its zone, then the first returns (apps-01); alternating quickly between two apps in workspaces that are hidden in turn (day-03); displays sleeping and waking (displays-02); the owner's real ~52/48 split where GitHub Desktop just fits (presets-01). A Chrome tab torn out into a window waits until the probe run shows the drag driver is safe on Chrome's tab strip. Spotify is not in the owner's app list and is not used.
 
-Each behaviour has one home (R1 §2b): "doesn't fit its zone" → displays-01 (plus the ↔ case in day-01); workspace move ⌃⌥⌘→/← → displays-01; app rule and preferred display → presets-03; koko quit and relaunch → koko-01; show all → day-05; a seat catching a reopened window → day-01 (Chrome), day-02 (Claude), day-04 (Todoist).
+Each behaviour has one home (R1 §2b): "doesn't fit its zone" → displays-01 (plus the ↔ case in day-01); workspace move ⌃⌥⌘⇧→ / ⌃⌥⌘⇧← → displays-01; app rule and preferred display → presets-03; koko quit and relaunch → koko-01; show all → day-05; a seat catching a reopened window → day-01 (Chrome), day-02 (Claude), day-04 (Todoist).
 
 **Switch rule.** Every switch states its reason in the owner's words and is followed by a checkpoint on what came back where. A round trip goes to a workspace with something on it (Chat, Web, Dev), never to an empty workspace made for the test (R1 §0.3). CLI contract checks (exit codes, dry runs, refusals for typos) stay in cli-evolution's own tests and are not in this report.
 
@@ -236,14 +246,14 @@ A relay-lite build is AFK in a worktree. It can run `cd e2e && bun test && bun r
 
 - Hands-only checks (decision 17): unplug and replug, lid close and open, the physical fn key, the Settings colour well, the Accessibility grant and revocation, a reboot, a real ⌘Tab, and macOS tiling toggled by a person.
 - Native fullscreen (off by default behind a flag; flaky Spaces animation).
-- The zone layout editor (not built), missing apps, the closed-app policy and fingerprint re-match (not built; as built, a quit app's members are forgotten, which scenarios assert under "Works as built").
+- The original plan excluded the zone layout editor, missing apps, the closed-app policy and fingerprint re-match. Koko now retains waiting places for eligible members of an app that quits. [Window lifecycle](../../../docs/spec/windows-come-and-go.md#an-app-that-quits-leaves-a-waiting-place)
 - A self-resizing test app for daily-workflow-gaps Issue 16; it stays a manual check.
 - Running the live suite in CI or a VM.
 - Changing koko's behaviour. A scenario that finds a bug files a `needs-triage` Issue; it never loosens a checkpoint.
 
 ## Tickets
 
-In [`issues/`](issues/), numbered in the order they can run.
+The original sequence and labels are recorded below. The [archived issues](issues/) hold the implementation records. Issues 14–16, 18 and 20 are filed under [outdated work](../../outdated/).
 
 | # | Issue | Blocked by | Status |
 |---|---|---|---|
@@ -274,4 +284,4 @@ In [`issues/`](issues/), numbered in the order they can run.
 - 19 can run at any time.
 - 20 runs last: it deletes the smoke only after the full suite has passed twice (18).
 
-Create the ledger with `/relay-lite:ledger real-e2e`, never by hand. Each Issue cites the spec sections and design sections it needs, because the relay agent reads only the docs listed in `.agent-relay-lite/config.json` and the Issue itself.
+The original plan called for `/relay-lite:ledger real-e2e` to create the ledger. Each Issue cited the design and spec sections its implementation needed.

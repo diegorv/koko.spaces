@@ -39,7 +39,7 @@ package final class PointerService: Service {
     /// Called once per mouse-up, after its pointer event.
     package var onMouseUp: (@MainActor () -> Void)?
     /// koko's own windows a mouse-down never grabs: the focus border, which
-    /// sits at layer 0 directly above the window it outlines.
+    /// sits at layer 0 directly below the window it outlines.
     package var skippedWindows: @MainActor () -> Set<UInt32> = { [] }
     /// The handling of the last input queued. Each waits for the one before
     /// it, so the core sees the inputs in order (SW-7); `stop()` turns the

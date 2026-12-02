@@ -6,7 +6,7 @@ Re-review, round 2, of the fixes after d151cd3 (791e931, d769f6a, 13ade0a, 8dd60
 
 | # | Severity | Status | Evidence |
 |---|---|---|---|
-| 1 | major | resolved | `docs/manual-checks.md:291` now reads "the row was then seen cut off ([MVP 01 Issue 29](…), wontfix)". The link resolves, and Issue 29 says `**Status:** wontfix`. |
+| 1 | major | resolved | `docs/manual-checks.md:291` now reads "the row was then seen cut off (`[MVP 01 Issue 29](…)`, wontfix)". The link resolves, and Issue 29 says `**Status:** wontfix`. |
 | 2 | minor | resolved | `docs/manual-checks.md:285`: a new Expected bullet for the cut-short row "macOS wind…tiling is on…", linked to `spec/permissions-and-setup.md#not-covered`. That anchor matches `## Not covered` (`permissions-and-setup.md:135`), and line 140 there carries the same wording. |
 | 3 | major | resolved | Check 9 Setup notes the AW2724HF's workspace number. Step 4 (`:344`) switches back with ⌃⌥⌘ and that digit before the (b) cases. ⌃⌥⌘1–9 switches the focused display (`send-and-hotkeys.md:15`), and step 4 clicks an AW2724HF window first, so the AW2724HF is the display that switches. Step 9's (b) now hits a shown window. No Expected or Record cites the old step numbers. |
 | 4 | major | resolved | Check 8 steps 1–15 (`:303-317`): `before-logout` is diffed against `after-logout`, step 8 sets the desk up again with windows parked, then `before-reboot` is taken, the Mac restarts, and the result is diffed against `after-reboot`. This matches MVP 01 gate item 12 (`.scratch/mvp-01-one-display/spec.md:408`, "Then reboot with windows parked"). Record asks for the four snapshots and both diffs. |

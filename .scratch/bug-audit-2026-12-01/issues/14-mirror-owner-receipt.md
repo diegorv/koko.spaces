@@ -2,9 +2,9 @@
 
 **What to build:** After failed mirror writes and a number exchange, an offline variant edit cannot silently replace another workspace’s layouts.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 Original audit number: 14
 Priority: High — impact and prerequisites described below.
 
@@ -21,11 +21,11 @@ Two failed mirror writes, a number exchange and a return to equal definitions al
 - [ ] A later offline edit with ambiguous ownership follows the documented conflict recovery policy, preserving both workspaces and all display configurations.
 - [ ] Test the supported offline sequence with two injected pre-write failures, plus normal renumber and unambiguous offline edit controls.
 
-E2E: quick, koko-01
+E2E: quick
 
 Use the supported offline regression, not the earlier online-edit exploratory fixture.
 
-**Current E2E gap:** koko-01 exist in the catalogue but have no scenario implementation at the audited revision. The required selection is a future acceptance gate, not a command that passes today. Complete the relevant coverage or obtain the documented owner manual sign-off before resolving this ticket; the isolated regression supports implementation now.
+**Current E2E gap:** koko-01 is the covering scenario but has no scenario file yet. The `quick` profile lists it as `SKIP not written yet`; name koko-01 on the `E2E:` line once `e2e/scenarios/` has its file. Complete the relevant coverage or obtain the documented owner manual sign-off before resolving this ticket; the isolated regression supports implementation now.
 
 ## Comments
 

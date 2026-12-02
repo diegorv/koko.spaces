@@ -8,11 +8,17 @@ The user's first proof of concept was a TypeScript/Tauri app that drove AeroSpac
 
 ## Decision
 
-koko.spaces is 100% Swift, using AppKit and SwiftUI directly. The TypeScript/Tauri PoC is a source of requirements and lessons only; no code is carried over. There is no Rust, no web view and no second runtime.
+Write the app in Swift and use AppKit and SwiftUI directly. The TypeScript/Tauri proof of concept supplied the requirements and lessons for the native implementation; no code was carried over. The shipped app has no Rust, web view or JavaScript runtime. The TypeScript under `e2e/` is a test harness and is not bundled.
 
 ## Consequences
 
-- One language, one process, one build tool (SwiftPM), and one test runner (Swift Testing).
-- Window code can be copied from proven MIT Swift projects (Plonk, AeroSpace; see ADR-0008).
-- The user learns Swift through this codebase, so code must be idiomatic and the rules in `docs/swift.md` apply to every ticket.
+- The menu-bar app runs as one Swift process; the `koko` CLI is a separate executable (see Later implementation). SwiftPM builds the project, and Swift Testing runs the tests.
+- Window code can be copied from MIT-licensed Swift projects such as Plonk and AeroSpace under the [attribution rules](0008-copy-mit-code-with-attribution.md).
+- The user learns Swift through this codebase, so code must be idiomatic and the [Swift rules](../swift.md) apply to every ticket.
 - macOS only, permanently. Accepted: the product is a macOS window manager.
+
+## Later implementation
+
+The menu-bar app (`KokoSpaces`) manages the windows. SwiftPM also builds `koko` from the separate `KokoCLI` executable target. Commands that control the running app reach it over a per-user Unix socket. [Package manifest](../../Package.swift) · [CLI decision](0013-cli-over-a-per-user-socket.md)
+
+The `CKokoPrivate` target exposes the C declaration Swift uses to obtain a window ID from an Accessibility element. [Header](../../Sources/CKokoPrivate/include/CKokoPrivate.h) · [Window identity decision](0004-private-axuielementgetwindow-for-identity.md)

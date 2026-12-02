@@ -1,6 +1,6 @@
 # MVP 02: daily polish
 
-The owner's decisions and the checks behind them are in [`docs/decisions/mvp-02-scope.md`](../../docs/decisions/mvp-02-scope.md). That file is the spec: what comes in, what stays out, and why. This folder holds the Issues that build it.
+The owner's decisions and the checks behind them are in [`docs/decisions/mvp-02-scope.md`](../../../docs/decisions/mvp-02-scope.md). That file is the spec: what comes in, what stays out, and why. This folder holds the Issues that build it.
 
 ## What MVP 02 delivers
 

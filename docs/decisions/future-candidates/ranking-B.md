@@ -1,6 +1,6 @@
 # Ranking B: smallest shippable slices
 
-Lens: each slice is the smallest build that gives a visible change on its own, so the owner can ship it, live with it for a while, and then pick the next one. Each entry names the cheapest version, what it needs first, and the owner decision it waits on. Sources: the twelve reviewed `classify-*.md` files and `docs/spec/README.md`.
+Lens: each slice is the smallest build that gives a visible change on its own, so the owner can ship it, live with it for a while, and then pick the next one. Each entry names the cheapest version, what it needs first, and the owner decision it waits on. Sources: the twelve reviewed `classify-*.md` files and the [as-built spec at triage](https://github.com/diegorv/koko.spaces/blob/5e6579f7c5d2bd1bf66a3c23e713af675d6fe28f/docs/spec/README.md). “Today” and the costs below refer to that November 20, 2026 baseline; see the [current spec](../../spec/README.md) for later changes.
 
 ## 0. Before any code
 

@@ -1,12 +1,12 @@
 # Zone layout editor
 
-Status: needs-triage
+Status: needs-triage (proposed editor)
 
-The owner wants a visual zone layout editor in koko (2026-11-23). Today a zone layout comes only from a template, and the only way to reshape one is to resize a zoned window by a shared edge ([zone resize](../zone-resize/spec.md)). A shape no template has, such as a column split top and bottom, cannot be made at all.
+The owner wants a visual zone layout editor in koko (2026-11-23). Today a zone layout comes only from a template, and the only way to reshape one is to resize a zoned window by a shared edge ([resizing zoned windows](../../docs/spec/zone-resize.md)). A shape no template has, such as a column split top and bottom, cannot be made at all.
 
-This replaces the archived `.scratch/archive/mvp-04-edit-and-share/issues/01-zone-layout-editor.md`, which predates variants, seats, accordion zones and build mode on several displays. Two multi-agent reviews of that Issue are in `work/`. `work/review.md` holds 103 confirmed findings with path:line evidence, and `work/open-items.json` holds the checks behind the decisions below. The reviews ran before the owner answered, so where they disagree with this spec, this spec wins.
+This replaces the [archived MVP 04 editor Issue](../archived/mvp-04-edit-and-share/issues/01-zone-layout-editor.md), which predates variants, seats, accordion zones and build mode on several displays. Two multi-agent reviews of that Issue are in `work/`. `work/review.md` holds 103 confirmed findings with path:line evidence, and `work/open-items.json` holds the checks behind the decisions below. The reviews ran before the owner answered, so where they disagree with this spec, this spec wins.
 
-The aeroespace-fork spec's "No visual editor is planned" (`.scratch/aeroespace-fork/spec.md:12`) is superseded. Its evidence was the owner's presets.toml, which holds one preset only because koko is not yet in real use.
+The owner corrected the earlier decision against a visual editor in the [archived aeroespace-fork spec](../archived/aeroespace-fork/spec.md#decision-2026-11-23). At the time, the owner had only one preset and had yet to use koko daily.
 
 ## Problem Statement
 
@@ -48,8 +48,8 @@ What the editor shows:
 14. **Read-only content.** Each zone shows its number, its accordion mark (↔ or ↕), and the icon and name of each app seated there, as Done will leave it. Editing seats in the editor is out of scope.
 
 Scope and order:
-15. **Prerequisites: the MVP 01 gate and zone resize, both done.** The archived Issue's "release gates of MVP 01 to 03" named plans that were never built in that form. MVP 03's two-display hand check (Issue 17) stays in its own queue.
-16. **The editor starts after daily-workflow-gaps Issues 17, 18 and 19.** They touch the same seat, spec and random-test files, and 19 settles which zones count as taken before the editor creates empty ones.
+15. **Prerequisites: the MVP 01 gate and zone resize, both done.** The archived Issue's "release gates of MVP 01 to 03" named plans that were never built in that form. The separate [MVP 03 two-display hand check](../outdated/mvp-03-multi-display-17-two-display-hand-check-and-spec.md) is now marked `wontfix`.
+16. **The daily-workflow prerequisites are resolved.** They covered [apps that refuse their zone size](../archived/daily-workflow-gaps/issues/17-an-app-that-refuses-its-zone-size-is-reported.md), [apps that open away from their seat](../archived/daily-workflow-gaps/issues/18-a-seated-app-that-opens-elsewhere-goes-to-its-seat.md) and [how a variant without seats fills its zones](../archived/daily-workflow-gaps/issues/19-a-variant-without-seats-spreads-windows-over-its-zones.md). The last rule also governs empty zones the editor will create.
 17. **No keyboard editing in the first version** (Plonk's `adjust`, Tab and arrows).
 18. **Slices:** the editor with split first, then delete, then divider drags, then the zone content (below).
 19. **Decisions recorded in ADR-0012.**
@@ -97,7 +97,8 @@ Scope and order:
 - Geometry: Plonk's ported tests, plus table tests over the built-in templates (SW-20). For every row, the result is in bounds, with no overlap and no zone under 0.1.
 - Reducer: `(state, event) -> (state, effects)` for `applyZoneLayout` (SW-23), with the invariants after every step. `RandomEvents` gets an `applyZoneLayout` branch, and `RandomSequenceTests` checks it fires for every seed (SW-47).
 - Engine: the draft's lifecycle (opening suspends hotkeys, a configuration change discards it with a HUD, Done sends one event and writes settings.json once) through the existing fakes.
-- Real clicks, keys, panels and drawing are verified by hand (SW-24): Issue 02, plus a manual checklist in each later Issue.
+- For each slice that changes the desk, follow the [issue tracker’s E2E sign-off](../../docs/agents/issue-tracker.md#e2e-sign-off-for-issues-that-touch-the-desk). Put one `E2E:` line in the Issue’s acceptance criteria naming the runnable scenarios that exercise the affected behavior. Existing regression coverage includes [`zones-01`](../../e2e/scenarios/zones/zones-01-fiddling-with-the-split.scenario.ts) for resizing a zoned window by its edge and [`zones-02`](../../e2e/scenarios/zones/zones-02-rearranging-by-hand.scenario.ts) for moving windows between zones or floating them.
+- Neither scenario opens the proposed editor. Until a runnable scenario covers an editor action, verify that action on the installed build. [Issue 02](issues/02-hand-check-the-zone-editor-on-this-mac.md) gives the first checks for split, Done and Esc, hotkeys, panel alignment on both displays and discarding the draft on unplug. As each slice ships, record its hands-on procedure in [Manual checks](../../docs/manual-checks.md) and link the relevant check from the Issue. After merge, record the owner’s run report, scenario verdicts and hands-on results in the Issue before resolving it.
 
 ## Out of Scope
 
@@ -108,15 +109,15 @@ Scope and order:
 - Editing a variant that is not active, or a display configuration that is not connected.
 - An editor on every display at once.
 - Deleting your own templates (a possible companion Issue).
-- Size warnings for apps that refuse a zone (daily-workflow-gaps Issue 17 reports them).
+- Size warnings for apps that refuse a zone (covered by [daily-workflow-gaps Issue 17](../archived/daily-workflow-gaps/issues/17-an-app-that-refuses-its-zone-size-is-reported.md)).
 
 ## Records changed with this spec
 
 - `docs/adr/0012-zone-editor-draft-and-holes.md` (new).
-- `.scratch/aeroespace-fork/spec.md`: a correction under the 2026-11-23 decision.
+- The [aeroespace-fork spec](../archived/aeroespace-fork/spec.md) records the correction to the 2026-11-23 decision.
 - `docs/decisions/future-candidates.md`: the editor rows marked superseded.
 - `docs/decisions/ux-decisions.md`: decision 1 points at ADR-0012.
-- `.scratch/zone-resize/spec.md`: points here instead of the archived Issue.
+- The [archived zone-resize spec](../archived/zone-resize/spec.md) points to this editor plan.
 - The archived Issue: a Comments line pointing here.
 
 `GLOSSARY.md` and `docs/spec/` describe the app as built, so each Issue updates them when it ships.

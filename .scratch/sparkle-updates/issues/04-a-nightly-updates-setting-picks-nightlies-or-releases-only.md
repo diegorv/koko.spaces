@@ -1,10 +1,12 @@
 # 04: A Nightly updates setting picks nightlies or tagged releases only
 
-**What to build:** The Settings window's General page gains a **Nightly updates** toggle, with a one-line note that off means only tagged releases. It is on by default. On, the updater is offered every nightly. Off, it is offered only builds on the default channel (release.yml), and the current build is kept until a release with a higher version exists. A toggle takes effect at the next check without a relaunch. The value is a flat settings.json key; a missing key reads as on. The mapping from the setting to Sparkle's allowed channels is a pure function in KokoCore.
+**What to build:** The Settings window's General page gains a **Nightly updates** toggle, with a one-line note that off means only tagged releases. It is on by default. On, the updater is offered every nightly. Off, it is offered only builds on the default channel (release.yml), and the current build is kept until a release with a higher build number exists. A toggle takes effect at the next check without a relaunch. The value is a flat settings.json key; a missing key reads as on. The mapping from the setting to Sparkle's allowed channels is a pure function in KokoCore.
 
 See the spec's Implementation Decisions: App (allowed channels, Settings).
 
-**Blocked by:** 02, 03 (03 creates the update hand check this Issue extends)
+**Blocked by:** 02, 03
+
+Issue 03 creates the update hand check this Issue extends.
 
 **Status:** ready-for-agent
 

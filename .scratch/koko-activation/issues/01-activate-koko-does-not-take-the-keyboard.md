@@ -1,22 +1,25 @@
 # 01: koko's own activation does not take the keyboard from another app
 
 **Status:** needs-triage
+
 **Blocked by:** none
 
 ## Problem
 
-`Effect.activateKoko` exists so the keyboard never stays with a window koko just parked or that left the screen (`focusEffect(on:)` in `Sources/KokoCore/Workspace/WorkspaceState+Switch.swift`, branch 1a of `activate` in `WorkspaceState+Activated.swift`, the sends in `WorkspaceState+Send.swift`). The platform carries it out with `NSApp.activate()` (`LiveWindowSystem.activateKoko`).
+On the owner's Mac (build 0.2.688-3a29256, Darwin 25.6.0), switching to an empty workspace from the CLI can leave Google Chrome frontmost with the keyboard on a parked window. In the December 1 comparison, Chrome remained frontmost after both CLI switches. The same switch through a synthetic koko hotkey made koko frontmost in both runs. [Experiment results](../research.md#experiments-on-the-owners-mac-2026-12-01)
 
-On the owner's Mac (build 0.2.688-3a29256, Darwin 25.6.0) it does not take the keyboard from Google Chrome:
+The owner reported two ways to encounter the bug.
 
 1. Chrome in front with a window in workspace 1 on the AW2724HF; `koko switch` to an empty workspace on that display. Chrome stays the frontmost app, its keyboard on a window that is now parked.
 2. Chrome with one window in workspace 1 (shown) and one parked in workspace 3. Minimizing the first makes Chrome focus the parked one; koko returns `activateKoko` (commit 3a292563), and Chrome stays in front with the keyboard on the off-screen window, so typing goes into a window nobody sees.
 
 In case 2 the minimized window also stays koko's `focusedWindow`, since the activation of koko never arrives, so ⌘` to another parked window of the app switches nothing until the focus moves elsewhere.
 
-## Cause, unverified
+## Activation behavior
 
-From memory, not checked against Apple's documentation: since macOS 14, `NSApplication.activate()` is cooperative, and the system may refuse it when the user did not interact with koko (a CLI request, or a reaction to another app's event). A hotkey, which koko receives, may still work; not checked.
+`Effect.activateKoko` asks koko to take the keyboard when no eligible shown window is left to focus. Most requests come from `focusEffect(on:)` in [WorkspaceState+Switch.swift](../../../Sources/KokoCore/Workspace/WorkspaceState+Switch.swift), which switches, Back, Cancel, workspace moves and swaps, `koko focus-display`, ending show all, `--switch` app rules and a display change that parks the focused window all use. Branch 1a of [window activation](../../../Sources/KokoCore/Workspace/WorkspaceState+Activated.swift) also goes through `focusEffect(on:)`. The only other requests come from the sends in [WorkspaceState+Send.swift](../../../Sources/KokoCore/Workspace/WorkspaceState+Send.swift): the front-window send and, during show all, the send of the window with the keyboard. The research counts about fifteen paths. [LiveWindowSystem.activateKoko](../../../Sources/KokoPlatform/WindowSystem/LiveWindowSystem.swift) calls `NSApp.activate()`.
+
+Since macOS 14, AppKit treats activation as a request it may decline. Apple does not specify the refusal criteria. The hotkey and CLI runs establish which app ended up frontmost on this Mac. Why AppKit treated the two triggers differently and whether the same behavior occurs on other macOS versions remain open. [AppKit documentation collected in the research](../research.md#apples-documentation)
 
 ## To decide
 
@@ -25,4 +28,4 @@ From memory, not checked against Apple's documentation: since macOS 14, `NSAppli
 
 ## Comments
 
-- 2026-12-01, research: cause confirmed and options measured in `../research.md`. A koko hotkey takes the keyboard (2/2); `koko switch` from the CLI does not (2/2). In a harness, `kAXFrontmostAttribute` set on the app's own element took the keyboard from Chrome 3/3, with public API.
+- 2026-12-01, research. In a separate harness, setting `kAXFrontmostAttribute` on its own Accessibility element took the keyboard from Chrome in all three runs. This option still needs testing inside koko. [Experiments and options](../research.md#options)

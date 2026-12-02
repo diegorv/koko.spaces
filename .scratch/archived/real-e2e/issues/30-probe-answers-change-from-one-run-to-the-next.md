@@ -19,7 +19,7 @@ What to decide (owner):
 3. **P07 for Issue 08's drags.** Step 7 drags GitHub Desktop and step 18 drags Chrome. In 1f, GitHub Desktop's title bar was covered by another window, and Chrome's drag from an `AXGroup` point moved nothing. Should the scenario raise the window first (`kh windows focus`), and which `followAfter` should a drag use? Issue 29 left this to the owner.
 4. **P05 "Doesn't fit".** It was read in three runs, then in 1f koko "took it and announced nothing". This may be a koko bug (no HUD for a window that does not fit) or a timing miss. Triage it as a koko bug or drift once a scenario run shows it again.
 
-**Files:** .scratch/real-e2e/issues/30-probe-answers-change-from-one-run-to-the-next.md
+**Files:** .scratch/archived/real-e2e/issues/30-probe-answers-change-from-one-run-to-the-next.md
 
 **Blocked by:** none
 
@@ -30,5 +30,5 @@ What to decide (owner):
 - 2026-11-26, owner decisions:
   1. Merge: a probe run replaces a fact only with an answer, never with "no answer". [Issue 39](39-a-probe-run-merges-into-the-committed-facts.md).
   2. A lost scenario key still stops the run, as now (a lost key may have reached an app, D1 §4). No change; the canary's extra re-assert from Issue 29 stays. Since Issue 36 no key was lost in live run 2's last runs.
-  3. P07: investigate and fix the drags. [Issue 40](40-the-p07-drags-move-github-desktop-chrome-and-the-divider.md).
+  3. P07: investigate and fix the drags. [Issue 40](../../../outdated/real-e2e-40-the-p07-drags-move-github-desktop-chrome-and-the-divider.md).
   4. P05 "Doesn't fit": nothing to decide now. Issue 36 showed that the F-key hotkeys never reached koko, which explains "No zone 5". "Doesn't fit" passed in live run 2 (day01.c11).

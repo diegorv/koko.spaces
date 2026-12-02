@@ -62,7 +62,7 @@ The revision key is the read model without titles, app names and live fields (sp
 
 ### A1. `koko state` shows every variant's zones and seated apps
 
-**Why.** Issue 03 plans `variants: [{"active", "name", "number"}]`. Seats and zones are printed only for the active variant, through the workspace's `zones[]` ([ReadModel.swift:163-190](../../../Sources/KokoCore/ReadModel/ReadModel.swift) reads `workspace.arrangements`, which is the active variant's, [Workspace.swift:34-37](../../../Sources/KokoCore/Workspace/Workspace.swift)). An agent cannot tell what `koko variant 2` holds before applying it, and applying it moves windows.
+**Why.** Issue 03 plans `variants: [{"active", "name", "number"}]`. Seats and zones are printed only for the active variant, through the workspace's `zones[]` ([ReadModel.swift:163-190](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoCore/ReadModel/ReadModel.swift#L163-L190) reads `workspace.arrangements`, which is the active variant's, [Workspace.swift:34-37](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoCore/Workspace/Workspace.swift#L34-L37)). An agent cannot tell what `koko variant 2` holds before applying it, and applying it moves windows.
 
 **Contract.** Each entry of a workspace's `variants` gains `zones`, for the current display configuration, in layout order:
 
@@ -80,9 +80,9 @@ The revision key is the read model without titles, app names and live fields (sp
 - A variant zone has no `id` and no `display`: zone ids are not selectors (spec.md:98), and an inactive variant is shown nowhere. `number` is the selector N3 uses.
 - The workspace's own `zones[]` stays as it is (every schema 5 key stays). For the active variant the two lists describe the same zones.
 - Both sources print it: variants are saved in `state.json`.
-- It enters the revision key. Seats change only in the arrangement in use ([WorkspaceState+Seats.swift:2-13](../../../Sources/KokoCore/Workspace/WorkspaceState+Seats.swift)), which the key already covers through `zones[].apps`, so this adds no new revision movement today.
+- It enters the revision key. Seats change only in the arrangement in use ([WorkspaceState+Seats.swift:2-13](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoCore/Workspace/WorkspaceState+Seats.swift#L2-L13)), which the key already covers through `zones[].apps`, so this adds no new revision movement today.
 
-**Reuses.** `Variant.arrangements[currentConfiguration]` and the mapping the read model already does for zones. No Event, no Engine change. The shape matches what `variantDefinitions` writes to `settings.json` ([WorkspaceState+VariantDefinitions.swift:10-24](../../../Sources/KokoCore/Workspace/WorkspaceState+VariantDefinitions.swift)), but it is read from the state, so unnumbered workspaces are covered too.
+**Reuses.** `Variant.arrangements[currentConfiguration]` and the mapping the read model already does for zones. No Event, no Engine change. The shape matches what `variantDefinitions` writes to `settings.json` ([WorkspaceState+VariantDefinitions.swift:10-24](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoCore/Workspace/WorkspaceState+VariantDefinitions.swift#L10-L24)), but it is read from the state, so unnumbered workspaces are covered too.
 
 **Size, seam.** S. `ReadModelTests`, exact JSON.
 
@@ -113,7 +113,7 @@ The revision key is the read model without titles, app names and live fields (sp
 ```
 
 - Order as planned: `BuiltInTemplates.all`, then the owner's in saved order.
-- `zones` uses the same keys as A1 without `apps` (a template is zones only, GLOSSARY "Template"). `accordion` comes from the template's marks ([Template.swift:4-8](../../../Sources/KokoCore/Zones/Template.swift), [TemplateAccordion.swift](../../../Sources/KokoCore/Zones/TemplateAccordion.swift)).
+- `zones` uses the same keys as A1 without `apps` (a template is zones only, GLOSSARY "Template"). `accordion` comes from the template's marks ([Template.swift:4-8](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoCore/Zones/Template.swift#L4-L8), [TemplateAccordion.swift](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoCore/Zones/TemplateAccordion.swift)).
 - The `choices` of `no_such_template` stay names.
 - An agent can compare a workspace's `zones[]` with a template's to see which template a workspace uses, as the build panel does.
 
@@ -150,7 +150,7 @@ The revision key is the read model without titles, app names and live fields (sp
 
 ### A5. `koko save <name> --overwrite` (NEEDS OWNER YES, Q5)
 
-**Why.** `save` refuses a taken name. An agent that adjusts a layout it saved earlier must invent a new name each time, and templates pile up with no delete (D3). The panel already has Overwrite ([UserSettings+Templates.swift:47-56](../../../Sources/KokoCore/Settings/UserSettings+Templates.swift)).
+**Why.** `save` refuses a taken name. An agent that adjusts a layout it saved earlier must invent a new name each time, and templates pile up with no delete (D3). The panel already has Overwrite ([UserSettings+Templates.swift:47-56](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoCore/Settings/UserSettings+Templates.swift#L47-L56)).
 
 **Contract.** `koko save <name> [--overwrite] [--display <display>] [--json] [--dry-run] [--if-rev <revision>]`.
 - Without `--overwrite`: as planned.
@@ -159,7 +159,7 @@ The revision key is the read model without titles, app names and live fields (sp
 - With `--overwrite` and a built-in name: `refused`, "a built-in template cannot be overwritten" (exit 4).
 - Focus: none. No window moves.
 
-**Reuses.** `UserSettings.overwriteTemplate`, then `writeSettings([.templates])`, as `Engine.overwriteTemplate` does without its build-mode guard ([Engine+Templates.swift:62-70](../../../Sources/KokoPlatform/Engine/Engine+Templates.swift)).
+**Reuses.** `UserSettings.overwriteTemplate`, then `writeSettings([.templates])`, as `Engine.overwriteTemplate` does without its build-mode guard ([Engine+Templates.swift:62-70](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoPlatform/Engine/Engine+Templates.swift#L62-L70)).
 
 **Size, seam.** S. `EngineRequestTests`, `CommandParserTests`.
 
@@ -173,7 +173,7 @@ The revision key is the read model without titles, app names and live fields (sp
 
 **Contract.** Each entry of `displays` gains `name`: the name macOS gives the display, or `null`. From the file it is always `null`. It is a live field and is not in the revision key. No selector is added (R2): the agent maps the name to the key itself.
 
-**Reuses.** `LiveDisplayProvider.names()` ([LiveDisplayProvider.swift:26-32](../../../Sources/KokoPlatform/Displays/LiveDisplayProvider.swift)), which the Settings window already uses ([SettingsWindowView.swift:36](../../../Sources/KokoSpaces/SettingsWindowView.swift)). The core `Display` has no name ([Display.swift](../../../Sources/KokoCore/Displays/Display.swift)) and should not gain one: the names reach the read model through `ReadModelLiveInputs` (a `[String: String]` by display key), and the Engine gets them from an injected closure, as it gets `appName`.
+**Reuses.** `LiveDisplayProvider.names()` ([LiveDisplayProvider.swift:26-32](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoPlatform/Displays/LiveDisplayProvider.swift#L26-L32)), which the Settings window already uses ([SettingsWindowView.swift:36](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoSpaces/SettingsWindowView.swift#L36)). The core `Display` has no name ([Display.swift](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoCore/Displays/Display.swift)) and should not gain one: the names reach the read model through `ReadModelLiveInputs` (a `[String: String]` by display key), and the Engine gets them from an injected closure, as it gets `appName`.
 
 **Size, seam.** S. `ReadModelTests` (live and file), `EngineRequestTests` with a fake names closure.
 
@@ -215,7 +215,7 @@ koko prefer <workspace> --clear
 The mutations take `--json`, `--dry-run` and `--if-rev`:
 
 - `<bundle-id>` is taken as typed. Blank, or with whitespace, is a usage error (exit 2).
-- `<workspace>` is the workspace selector (spec.md:81-85). It must resolve to a numbered workspace, because a rule and a preferred display are kept by number ([AppRule.swift:4-14](../../../Sources/KokoCore/Settings/AppRule.swift), ADR-0011). Unknown: `no_such_workspace` with choices. Unnumbered: `refused`, "workspace <name> has no number".
+- `<workspace>` is the workspace selector (spec.md:81-85). It must resolve to a numbered workspace, because a rule and a preferred display are kept by number ([AppRule.swift:4-14](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoCore/Settings/AppRule.swift#L4-L14), ADR-0011). Unknown: `no_such_workspace` with choices. Unnumbered: `refused`, "workspace <name> has no number".
 - `<display>` is the display selector (spec.md:87-94), resolved to a key when the request runs, and that key is stored. Not connected: `no_such_display`.
 - `rule-set` adds the rule last, or changes the app's rule in place. The same value again is `ok: true, changed: false`.
 - `rule-remove` for an app with no rule is `ok: true, changed: false`.
@@ -224,7 +224,7 @@ The mutations take `--json`, `--dry-run` and `--if-rev`:
 - Focus: none. No window moves: a rule "never moves a window koko already tracks" (GLOSSARY "App rule"). To move open windows the agent uses `send --window`.
 - Trust and ready are checked as for every mutation.
 
-**Reuses and what is new.** The mutation is `Engine.setAppRule` and `Engine.setPreferredDisplay` ([Engine+Settings.swift:53-78](../../../Sources/KokoPlatform/Engine/Engine+Settings.swift)). They cannot be called as they are, for three reasons the comparison did not note: they return nothing and silently ignore a bad value, they have no dry run, and they hand the rules to the core with `send(.appRulesChanged)`, which enqueues the event behind the request. The Issue therefore:
+**Reuses and what is new.** The mutation is `Engine.setAppRule` and `Engine.setPreferredDisplay` ([Engine+Settings.swift:53-78](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoPlatform/Engine/Engine+Settings.swift#L53-L78)). They cannot be called as they are, for three reasons the comparison did not note: they return nothing and silently ignore a bad value, they have no dry run, and they hand the rules to the core with `send(.appRulesChanged)`, which enqueues the event behind the request. The Issue therefore:
 - validates in the resolver, so the setters' silent guards are never reached;
 - follows the path Issue 08's `save` ships for a settings write inside a request (skipped on a dry run);
 - returns `[.appRulesChanged(rules:preferredDisplays:)]` as the request's events, so the core has the new rules before the reply and a dry run handles the event on its copy. No new core Event.
@@ -259,7 +259,7 @@ All take `--json`, `--dry-run` and `--if-rev`. They act on the workspace the dis
 - Reply: `display` is the display used; `changed` from the revision (variant names and, with A1, their zones are in the key).
 - Focus: none.
 
-**Reuses and what is new.** The rule bodies of `addVariant`, `renameVariant` and `deleteVariant` ([WorkspaceState+Variants.swift:137-190](../../../Sources/KokoCore/Workspace/WorkspaceState+Variants.swift)) and `Workspace.refusal(forVariantName:renaming:)`. All three are guarded by `workspaceOnBuildDisplay` (`:191-196`), so three unguarded twins are added, as Issue 08 does for `applyTemplate` and `applyVariant`: each body is extracted, and the existing event becomes the build-display guard followed by the body. `settings.variants` follows through `writeVariantsIfChanged` in `Engine.process` ([Engine.swift:283](../../../Sources/KokoPlatform/Engine/Engine.swift)), with nothing added. Each twin gets a `RandomEvents` branch.
+**Reuses and what is new.** The rule bodies of `addVariant`, `renameVariant` and `deleteVariant` ([WorkspaceState+Variants.swift:137-190](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoCore/Workspace/WorkspaceState+Variants.swift#L137-L190)) and `Workspace.refusal(forVariantName:renaming:)`. All three are guarded by `workspaceOnBuildDisplay` (`:191-196`), so three unguarded twins are added, as Issue 08 does for `applyTemplate` and `applyVariant`: each body is extracted, and the existing event becomes the build-display guard followed by the body. `settings.variants` follows through `writeVariantsIfChanged` in `Engine.process` ([Engine.swift:283](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoPlatform/Engine/Engine.swift#L283)), with nothing added. Each twin gets a `RandomEvents` branch.
 
 **Size, seam.** M. `VariantTests` ("in build mode on that display the twin gives the same state and effects as the panel's event", and each rule outside build mode), `CommandResolverTests`, `CommandParserTests`, one `EngineRequestTests` case showing the variants copy is written.
 
@@ -271,7 +271,7 @@ All take `--json`, `--dry-run` and `--if-rev`. They act on the workspace the dis
 
 ### N3. Issue 13: koko seat and koko unseat (NEEDS OWNER YES, Q4)
 
-**Why.** A seat is how a variant says "Slack goes in zone 2". Today a seat is recorded only by snapping a live window (docs/spec/build-mode-and-templates.md, "Seats", Recording), so an agent can seat only an app that has a window on a shown workspace. A seat for an app whose window sits in a hidden workspace is useful at once: a variant change gathers that window into the zone (`gatherSeatedApps`, [WorkspaceState+Seats.swift:101-139](../../../Sources/KokoCore/Workspace/WorkspaceState+Seats.swift)). A seat for a closed app takes effect when the owner opens it. D2 holds: nothing is launched.
+**Why.** A seat is how a variant says "Slack goes in zone 2". Today a seat is recorded only by snapping a live window (docs/spec/build-mode-and-templates.md, "Seats", Recording), so an agent can seat only an app that has a window on a shown workspace. A seat for an app whose window sits in a hidden workspace is useful at once: a variant change gathers that window into the zone (`gatherSeatedApps`, [WorkspaceState+Seats.swift:101-139](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoCore/Workspace/WorkspaceState+Seats.swift#L101-L139)). A seat for a closed app takes effect when the owner opens it. D2 holds: nothing is launched.
 
 **Contract.**
 
@@ -313,7 +313,7 @@ Both take `--json`, `--dry-run` and `--if-rev`.
 - Otherwise the window is raised and its app activated. The keyboard moves to it, away from the agent's terminal. That is the purpose of the command, and the skill says to use it last.
 - Reply: `focusOnly: true`, `display` the window's display, `changed: false` (focus is not in the revision key).
 
-**Reuses and what is new.** `Effect.focus(window:binding:)` ([Effect.swift:15](../../../Sources/KokoCore/Events/Effect.swift)). One new core event, `focusWindow(WindowKey)`, which returns that effect and changes no state: the `activated` event that follows does the focus bookkeeping, as after a click.
+**Reuses and what is new.** `Effect.focus(window:binding:)` ([Effect.swift:15](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoCore/Events/Effect.swift#L15)). One new core event, `focusWindow(WindowKey)`, which returns that effect and changes no state: the `activated` event that follows does the focus bookkeeping, as after a click.
 
 **Size, seam.** S. A `(state, event) -> effects` test, `CommandResolverTests`, one `EngineRequestTests` case asserting the focus call in `FakeWindowSystem.calls`.
 
@@ -334,7 +334,7 @@ Both take `--json`, `--dry-run` and `--if-rev`.
 - Another display shows it: the two displays swap their shown workspaces, as ⌃⌥⌘→/← do. Like the hotkey, it ends show all, build mode and the name prompt, the destination becomes the focused display, and the moved workspace's front member is focused.
 - Reply: `display` is the destination; `focusOnly: false`.
 
-**Reuses and what is new.** The swap body of `moveShownWorkspace` ([WorkspaceState+MoveWorkspace.swift:21-36](../../../Sources/KokoCore/Workspace/WorkspaceState+MoveWorkspace.swift)), extracted to take the two displays; the hotkey's rule becomes "pick the neighbour, then swap". One new core event, `swapShownWorkspaces(DisplayID, DisplayID)`. The hidden case resolves to `switchTo(id, display:)` from Issue 04, with no new event.
+**Reuses and what is new.** The swap body of `moveShownWorkspace` ([WorkspaceState+MoveWorkspace.swift:21-36](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoCore/Workspace/WorkspaceState+MoveWorkspace.swift#L21-L36)), extracted to take the two displays; the hotkey's rule becomes "pick the neighbour, then swap". One new core event, `swapShownWorkspaces(DisplayID, DisplayID)`. The hidden case resolves to `switchTo(id, display:)` from Issue 04, with no new event.
 
 **Size, seam.** S-M. `MoveWorkspaceTests` (the swap event equals the hotkey's result for the neighbouring display), `CommandResolverTests` on fixture A.
 
@@ -347,11 +347,11 @@ Both take `--json`, `--dry-run` and `--if-rev`.
 ## DEFER
 
 - **D1. Zone geometry (`zones set --file`, `template define --file`).** The zone-layout-editor feature is `needs-triage` and ADR-0012 changes what a layout may be (holes, one apply event). A CLI path should reuse that apply event and its validation, not precede it. Until then an agent picks among built-in and saved templates, which A2 makes readable. Reopens spec.md:262.
-- **D2. Accordion marks (`koko accordion <zone> horizontal|vertical|off`).** `setAccordion` is guarded by build mode ([WorkspaceState+Accordion.swift:122-130](../../../Sources/KokoCore/Workspace/WorkspaceState+Accordion.swift)) and would need a twin. A template keeps its marks, so an agent can already apply a marked layout the owner saved. It belongs with D1 as "zone authoring". Reopens spec.md:261.
+- **D2. Accordion marks (`koko accordion <zone> horizontal|vertical|off`).** `setAccordion` is guarded by build mode ([WorkspaceState+Accordion.swift:122-130](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoCore/Workspace/WorkspaceState+Accordion.swift#L122-L130)) and would need a twin. A template keeps its marks, so an agent can already apply a marked layout the owner saved. It belongs with D1 as "zone authoring". Reopens spec.md:261.
 - **D3. Template rename and delete.** Rename has little agent value. Delete has no code anywhere (build-mode-and-templates.md, Not covered). A5 removes the main reason to delete. Reopens spec.md:260.
 - **D4. `explain --window`.** `leftAlone` is already in the read model (Issue 03), and `koko rules` plus A1 answer "why did this window go there". Add it when a real agent session shows what is still unclear.
 - **D5. `apply plan.json`.** L, and `--if-rev` chained from each reply already stops a plan when the desk changes. Reopens spec.md:261.
-- **D6. A variant's remembered placements.** `activateVariant` puts a window first where the variant remembers it, then at its seat ([WorkspaceState+Variants.swift:4-31](../../../Sources/KokoCore/Workspace/WorkspaceState+Variants.swift)). A1 shows seats, not that memory, so a prediction can be wrong for a window the variant has placed before. `--dry-run` and a re-read cover it for now.
+- **D6. A variant's remembered placements.** `activateVariant` puts a window first where the variant remembers it, then at its seat ([WorkspaceState+Variants.swift:4-31](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoCore/Workspace/WorkspaceState+Variants.swift#L4-L31)). A1 shows seats, not that memory, so a prediction can be wrong for a window the variant has placed before. `--dry-run` and a re-read cover it for now.
 - **D7. `--workspace` on the variant and seat commands.** The rule bodies take a workspace index and `activateVariant` handles a hidden workspace (step 4 of its doc comment), so twins keyed by workspace would work. The planned `koko variant` uses `--display`; keeping one addressing rule is worth more than the extra reach now.
 - **D8. Reading hotkeys, border, inset and padding.** No customization of workspaces or arrangements depends on them.
 - **D9. `koko place --window <key> --free <x,y,w,h>`.** A free placement by frame needs its own event and frame rules. Reopens spec.md:261.
@@ -362,7 +362,7 @@ Both take `--json`, `--dry-run` and `--if-rev`.
 - **R2. `--display name:<text>`.** With A6 the agent maps a name to a key itself. A name selector adds an `ambiguous` case for two displays of one model, for no gain.
 - **R3. Bounded wait.** The owner answered on 2026-11-23: the verify gap stays a stated limit, with no `--wait`. `koko ping` returns the revision, so polling is one cheap call.
 - **R4. `settings check`, `settings reload`, and a CLI quit.** N1 removes the need to edit `settings.json` by hand. Reload reverses a documented rule (persistence-and-recovery.md, "Reading a hand edit ... while koko runs"), and spec.md:227 says the server never sends `.quit`.
-- **R5. Writing hotkeys, border, inset, padding.** They change how the owner's hands work, not what an agent arranges, and the bar top inset is not live ([Engine+Settings.swift:19-26](../../../Sources/KokoPlatform/Engine/Engine+Settings.swift)).
+- **R5. Writing hotkeys, border, inset, padding.** They change how the owner's hands work, not what an agent arranges, and the bar top inset is not live ([Engine+Settings.swift:19-26](https://github.com/diegorv/koko.spaces/blob/cf683a61861576e7bef58d392b711f2c796a2c96/Sources/KokoPlatform/Engine/Engine+Settings.swift#L19-L26)).
 - **R6. `koko swap`.** Two `zone --window` calls with a chained `--if-rev` do it.
 - **R7. `koko new --template`.** `new` then `template` is two guarded commands, and the option would add a parameter to Issue 07's event.
 - **R8. `rules apply`.** A rule never moves a tracked window (GLOSSARY "App rule"), and UX-16 says koko never re-arranges what the user arranged. The agent reads the rules and sends the windows it means with `send --window`.

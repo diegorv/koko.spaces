@@ -2,9 +2,9 @@
 
 **What to build:** After a crash or write failure during a number exchange, app rules and preferred displays still belong to the original workspace.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 Original audit number: 04
 Priority: High — impact and prerequisites described below.
 
@@ -21,11 +21,11 @@ The settings write lands before the runtime write. An interruption leaves the ne
 - [ ] Keep each rule’s switch flag and every profile’s preferred display associated with the same immutable workspace identity.
 - [ ] Successful changes and unrelated manual settings edits continue to work without loss.
 
-E2E: quick, presets-03, displays-02
+E2E: quick
 
 The write-interruption regression is required; ordinary scenarios alone do not exercise the split commit.
 
-**Current E2E gap:** presets-03, displays-02 exist in the catalogue but have no scenario implementation at the audited revision. The required selection is a future acceptance gate, not a command that passes today. Complete the relevant coverage or obtain the documented owner manual sign-off before resolving this ticket; the isolated regression supports implementation now.
+**Current E2E gap:** presets-03 and displays-02 are the covering scenarios but have no scenario files yet, and the runner rejects an unwritten ID. Name them on the `E2E:` line once `e2e/scenarios/` has their files. Complete the relevant coverage or obtain the documented owner manual sign-off before resolving this ticket; the isolated regression supports implementation now.
 
 ## Comments
 

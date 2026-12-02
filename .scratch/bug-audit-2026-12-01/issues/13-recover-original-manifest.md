@@ -2,9 +2,9 @@
 
 **What to build:** Restoring the original backup manifest lets the owner complete recovery and start a later E2E session.
 
-**Blocked by:** None (can start immediately).
+**Blocked by:** none
 
-Status: ready-for-agent
+**Status:** ready-for-agent
 Original audit number: 09
 Priority: High — impact and prerequisites described below.
 

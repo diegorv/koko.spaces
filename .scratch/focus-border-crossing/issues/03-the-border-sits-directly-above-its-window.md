@@ -5,7 +5,7 @@
 - **The ordering seam.**
   - Today `place()` (`Sources/KokoPlatform/ZoneOverlay/FocusBorder.swift:89-99`) calls AppKit directly. It reads the on-screen order with `NSWindow.windowNumbers(options: [.allApplications])` (`:91`), hides the panel with `orderOut` while its target id is missing (`:94`, only if `panel.isVisible`), and orders it with `panel.order(.below, relativeTo:)` (`:98`). `draw` (`:117`) and `stop` (`:107`) also call `orderOut` directly.
   - One small protocol is injected into `FocusBorder`'s init. It has three calls: order the panel directly below a window id, remove the panel, and read the on-screen order (window ids, front to back). It takes window ids, never another app's `NSWindow`.
-  - The production type wraps exactly those AppKit calls. `FocusBorder()` with no argument uses it, so the composition root (`Sources/KokoSpaces/KokoSpacesApp.swift:53`) does not change.
+  - The production type wraps exactly those AppKit calls. `FocusBorder()` with no argument uses it, so the composition root (`Sources/KokoSpaces/KokoSpacesApp.swift:54`) does not change.
   - Every order and every removal goes through the seam, including `draw`'s no-border path and `stop`. The `panel.isVisible` guard moves to the production side, or a test's never-shown panel would never ask for removal.
   - The check that skips an order while the panel already sits directly below its target (`:97`) stays, and reads the order through the seam. It is Issue 00's answer to flicker from repeated orders (E2).
 - **The panel's configuration** moves from the service's init (`FocusBorder.swift:37-52`) into `FocusBorderPanel` (`Sources/KokoPlatform/ZoneOverlay/FocusBorderPanel.swift:9-13`): the borderless non-activating style, the normal level, `[.transient, .ignoresCycle]`, ignoring mouse events, no shadow, not opaque on a clear background, not released when closed. The service keeps only its content view and layer. The constructor `Tests/KokoPlatformTests/FocusBorderTests.swift:34-35` uses keeps compiling.
@@ -13,7 +13,7 @@
   - The Engine (`@Observable`, `Sources/KokoPlatform/Engine/Engine.swift:25-26`) keeps a counter that is observed (not `@ObservationIgnored`). It is not part of `state`, never reaches the runtime state file, and starts at 0 on each launch.
   - `FocusBorder`'s `Drawing` (`FocusBorder.swift:14-17`) gains the counter, read in the observation at `:60-64`. A bump is then a new drawing even when the model and the style did not change, so `draw` runs and calls `place()`.
 - **Bumped when koko's own focus completes (G1).**
-  - `EffectDispatcher` gains a completion callback. It runs each time a `.focus` effect finishes, where `completedFocusCount` is counted: in the `defer` at `Sources/KokoPlatform/Engine/EffectDispatcher.swift:243-248`, so after a failed focus too. It is passed in like `reparkCapped` (`:64`, init at `:66-79`), and the Engine's callback bumps the counter.
+  - `EffectDispatcher` gains a completion callback. It runs each time a `.focus` effect finishes, where `completedFocusCount` is counted: in the `defer` at `Sources/KokoPlatform/Engine/EffectDispatcher.swift:260-266`, so after a failed focus too. It is passed in like `reparkCapped` (`:65`, init at `:68-81`), and the Engine's callback bumps the counter.
   - Pitfall: the Engine builds the dispatcher inside its own init (`Engine.swift:232-234`), before `self` can be captured, so the callback has to be wired after that.
   - There is no delay. In E2, after a programmatic raise (the stand-in for koko's focus effect), the order made right after held within 50 ms.
 - **Bumped when koko becomes active.** Owner decision of 2026-12-01. E8 could not confirm whether koko's own activation moves the panel, and the re-order is cheap either way.
@@ -45,9 +45,8 @@
     - opening Settings does not bring it to the front;
     - it is whole right after a workspace switch and a zone cycle;
     - dragging and resizing the focused window, including from just outside its edge, still work;
-    - on each macOS major: AppKit's window number still equals the CG window id. The window directly behind the outlined one in the CG window list is koko's border. That is undocumented (spec, "No new ADR"). ADR-0004 (`docs/adr/0004-private-axuielementgetwindow-for-identity.md:17`) mentions a "verify on each macOS major" item, but `docs/manual-checks.md` has none today, so this check stands alone. It is the only "each macOS major" item this feature adds; no other Issue adds one.
+    - on each macOS major: AppKit's window number still equals the CG window id. The window directly behind the outlined one in the CG window list is koko's border. That is undocumented (spec, "No new ADR"). ADR-0004's macOS-major item is manual check 25 in `docs/manual-checks.md`; add this check next to it. It is the only "each macOS major" item this feature adds; no other Issue adds one.
   - Doc comments:
-    - `Sources/KokoCore/Drag/FocusBorderModel.swift:9-10` says "ordered directly above". It should say below.
     - `FocusBorder.swift:78` says "nil before it was first shown". The panel is created with `defer: false`, and E2 logged the same number before and after the first show: the comment says the panel has its number from creation.
     - `FocusBorderPanel`'s comment covers the configuration it now holds.
 - **Multiple displays.**

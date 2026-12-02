@@ -6,7 +6,7 @@ Seen on the owner's Mac on 2026-12-02, koko 0.2.709-0354a05, two displays. The C
 
 The live e2e start `morning` (`e2e/scenarios/fixtures.ts`, `appWindow`) fails on this with `could not build morning: no Claude window in koko state` when Claude runs with no window.
 
-**Blocked by:** None (can start immediately)
+**Blocked by:** none
 
 **Status:** needs-triage
 
