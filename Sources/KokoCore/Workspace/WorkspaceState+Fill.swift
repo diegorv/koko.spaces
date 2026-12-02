@@ -104,12 +104,12 @@ extension WorkspaceState {
     /// pair whose window or place is taken is skipped. In the order taken,
     /// each window joins the place's workspace with the place's member id and
     /// a new window key (`joinWorkspace(at:on:_:of:reusing:)`): a newcomer on
-    /// the display it opened on, a stray at its placement's frame and display
-    /// (`strayPlacement`). It gets back the placements the workspace
-    /// remembers for it (`Workspace.recall`), and the place goes
-    /// (`removePlace`) once a copy of it is kept for a give-back
-    /// (`keepFilledPlace`). Nothing moves here: the caller places the filled
-    /// windows. Returns the fills in the order taken.
+    /// the display it opened on, a stray at its placement's frame on the
+    /// display the place was left on (`strayPlacement`). It gets back the
+    /// placements the workspace remembers for it (`Workspace.recall`), and
+    /// the place goes (`removePlace`) once a copy of it is kept for a
+    /// give-back (`keepFilledPlace`). Nothing moves here: the caller places
+    /// the filled windows. Returns the fills in the order taken.
     mutating func fillPlaces(
         from newcomers: [Newcomer], strays: [(app: ObservedApp, candidate: WindowCandidate)] = [],
         of observation: Observation
@@ -163,7 +163,7 @@ extension WorkspaceState {
                 display = opened
             } else {
                 (candidate.frame, display) = strayPlacement(
-                    of: pair.place.member, inWorkspaceAt: index, size: candidate.frame, main: main)
+                    filling: pair.place, inWorkspaceAt: index, size: candidate.frame, main: main)
             }
             let key = joinWorkspace(at: index, on: display, candidate, of: entry.app, reusing: pair.place.member)
             workspaces[index].recall(pair.place.member)
@@ -177,25 +177,30 @@ extension WorkspaceState {
         return fills
     }
 
-    /// Where a stray filling `member`'s place in the workspace at `index`
-    /// joins, from the placement the workspace's active variant remembers
-    /// for it in the current configuration, read before `recall` empties
-    /// it: a free placement's frame on its display; a zone's frame
-    /// (`zoneFrame`) on the display it names when connected, else on `main`;
-    /// with no placement, or a zone the layout no longer has, the frame
-    /// `rescue` gives a window of `size` on `main` (`rescueFrame`). Its
-    /// observed frame, off every display, would break invariant 6.
-    private func strayPlacement(of member: MemberID, inWorkspaceAt index: Int, size: Frame, main: Display)
+    /// Where a stray filling `place` in the workspace at `index` joins: on
+    /// the display the place was left on, the one its window was last shown
+    /// or parked on (ADR-0010), else on `main` when that one is not
+    /// connected. A placement's display is not read: it is where the
+    /// placement was set, and showing the workspace on another display does
+    /// not change it. The frame comes from the placement the workspace's
+    /// active variant remembers for the place's member in the current
+    /// configuration, read before `recall` empties it: a free placement's
+    /// frame mapped onto that display (`frame(_:mappedOnto:)`); a zone's
+    /// frame (`zoneFrame`) there; with no placement, or a zone the layout no
+    /// longer has, the frame `rescue` gives a window of `size` on `main`
+    /// (`rescueFrame`). Its observed frame, off every display, would break
+    /// invariant 6.
+    private func strayPlacement(filling place: WaitingPlace, inWorkspaceAt index: Int, size: Frame, main: Display)
         -> (frame: Frame, display: Display)
     {
         let workspace = workspaces[index]
         let arrangement = workspace.arrangements[currentConfiguration]
-        switch arrangement?.remembered[member] {
-        case .free(let frame, let id)?:
-            return (frame, displays.first { $0.id == id } ?? main)
-        case .zone(let id, let displayID)?:
+        let display = displays.first { $0.id == place.display } ?? main
+        switch arrangement?.remembered[place.member] {
+        case .free(let frame, _)?:
+            return (self.frame(frame, mappedOnto: display), display)
+        case .zone(let id, _)?:
             guard let zone = arrangement?.zoneLayout?.zones.first(where: { $0.id == id }) else { break }
-            let display = displays.first { $0.id == displayID } ?? main
             // The key the join mints, not yet in any accordion stack: the plain zone frame.
             let next = WindowKey(rawValue: nextIDs.nextWindowKey)
             return (zoneFrame(of: next, in: zone, of: workspace, on: display), display)

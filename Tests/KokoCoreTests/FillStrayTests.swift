@@ -3,8 +3,9 @@ import KokoCore
 import Testing
 
 /// A window that comes back off every display, a stray `rescue` would move,
-/// fills its app's waiting place instead, at its placement's frame and
-/// display (`.scratch/archived/apps-come-back/spec.md`, "Where a filled window goes"
+/// fills its app's waiting place instead, at its placement's frame on the
+/// display the place was left on, else on the main display
+/// (`.scratch/archived/apps-come-back/spec.md`, "Where a filled window goes"
 /// step 3, "Running path", "Launch path").
 struct FillStrayTests {
     private let chromeID = "com.google.Chrome"
@@ -166,7 +167,8 @@ struct FillStrayTests {
 
     /// Where the hidden News place's stray joins: each case's name, the
     /// placement the place remembers, the frame the stray joins at, and
-    /// whether it joins on the MacBook (else on the AW2724HF).
+    /// whether it joins on the MacBook (else on the AW2724HF). The place
+    /// was left on the AW2724HF, whatever display the placement names.
     static let hiddenPlacements: [(String, Placement?, Frame, Bool)] = [
         (
             "free", .free(frame: Frame(x: 300, y: -900, width: 800, height: 600), display: Fixtures.externalID),
@@ -177,9 +179,18 @@ struct FillStrayTests {
             Frame(x: -242, y: -1050, width: 960, height: 1050), false
         ),
         (
+            "zone naming the MacBook", .zone(id: ZoneID(rawValue: 1), display: Fixtures.macBookID),
+            Frame(x: -242, y: -1050, width: 960, height: 1050), false
+        ),
+        (
+            "free on the MacBook",
+            .free(frame: Frame(x: 0, y: 33, width: 1470, height: 857), display: Fixtures.macBookID),
+            Frame(x: -242, y: -1050, width: 1920, height: 1050), false
+        ),
+        (
             "zone on a display not connected",
             .zone(id: ZoneID(rawValue: 1), display: DisplayID(uuid: "00000000-0000-0000-0000-00000000DEAD", index: 0)),
-            Frame(x: 0, y: 33, width: 735, height: 857), true
+            Frame(x: -242, y: -1050, width: 960, height: 1050), false
         ),
         ("no placement", nil, Frame(x: 335, y: 161.5, width: 800, height: 600), true),
         (
@@ -207,6 +218,30 @@ struct FillStrayTests {
                 .park(
                     window: key(4), binding: news,
                     position: TwoDisplayDesk.parkPoint(on: display, app: chromeID, width: joinFrame.width)),
+                .announce("Chrome → Workspace 3 (hidden)"),
+            ])
+    }
+
+    @Test
+    func `after a reboot a stray whose place's display is not connected fills its hidden place on the main display`()
+        throws
+    {
+        var persisted = try quitChromes(newsPlacement: .zone(id: ZoneID(rawValue: 1), display: Fixtures.externalID))
+        let index = try #require(persisted.waitingPlaces.firstIndex { $0.member == member(2) })
+        persisted.waitingPlaces[index].display = DisplayID(uuid: "00000000-0000-0000-0000-00000000DEAD", index: 0)
+        expectInvariantsHold(persisted)
+
+        let (state, effects) = relaunch(persisted, apps: [chromeApp([Fixtures.window(92, offScreen(800, 600))])])
+
+        let macBookLeftHalf = Frame(x: 0, y: 33, width: 735, height: 857)
+        #expect(state.workspaces[1].members[member(2)]?.window == key(4))
+        #expect(state.windows[key(4)]?.visibility == .parked(lastShown: macBookLeftHalf))
+        #expect(state.windows[key(4)]?.display == macBook.id)
+        #expect(
+            effects == [
+                .park(
+                    window: key(4), binding: LiveBinding(pid: 701, processStart: 7_010, windowID: 92),
+                    position: TwoDisplayDesk.parkPoint(on: macBook, app: chromeID, width: macBookLeftHalf.width)),
                 .announce("Chrome → Workspace 3 (hidden)"),
             ])
     }
@@ -302,6 +337,62 @@ struct FillStrayTests {
                     position: TwoDisplayDesk.parkPoint(on: external, app: chromeID, width: hiddenFrame.width))))
         #expect(restoreCount(effects, of: key(4)) == 0)
         #expect(announces(effects) == ["Chrome → Workspace 3 (hidden)"])
+    }
+
+    /// Chrome 601's window 61 on the MacBook, zoned in zone 1 of Halves or
+    /// free over the whole visible frame, then its workspace shown on the
+    /// AW2724HF and hidden there: its placement still names the MacBook,
+    /// and its place was left on the AW2724HF at `lastShown`.
+    @Test(arguments: [
+        (true, Frame(x: -242, y: -1050, width: 960, height: 1050)),
+        (false, Frame(x: -242, y: -1050, width: 1920, height: 1050)),
+    ])
+    func `while running a stray filling a hidden place parks where the window it replaces parked`(
+        isZoned: Bool, lastShown: Frame
+    ) throws {
+        var state = Fixtures.launchedState(
+            displays: Fixtures.arrangementA,
+            apps: [chromeApp([Fixtures.window(61, Frame(x: 0, y: 33, width: 1_470, height: 857))], pid: 601)])
+        expectInvariantsHold(state)
+        let window61 = try #require(state.windows.values.first { $0.binding.windowID == 61 }?.key)
+        let chromeWorkspace = state.shownID(on: macBook.id)
+        let externalWorkspace = state.shownID(on: external.id)
+        var events: [Event] = [
+            .createWorkspace(name: nil, display: macBook.id), .switchTo(chromeWorkspace, display: external.id),
+            .switchTo(externalWorkspace, display: external.id),
+        ]
+        if isZoned { events.insert(.putWindowInZone(window61, zone: 1), at: 0) }
+        for event in events {
+            _ = state.handle(event)
+            expectInvariantsHold(state)
+        }
+        _ = observe(&state, [], at: quitTime)
+        let place = try #require(state.waitingPlaces.first)
+        try #require(place.display == external.id)
+        try #require(place.frame == lastShown)
+        let index = try #require(state.workspaces.firstIndex { $0.id == chromeWorkspace })
+        let placement = state.workspaces[index].arrangements[state.currentConfiguration]?.remembered[place.member]
+        let named: DisplayID? =
+            switch placement {
+            case .zone(_, let display)?, .free(_, let display)?: display
+            case nil: nil
+            }
+        try #require(named == macBook.id)
+
+        let effects = observe(
+            &state, [chromeApp([Fixtures.window(92, offScreen(lastShown.width, lastShown.height))])],
+            at: quitTime + .seconds(3))
+
+        let joined = try #require(state.windows.values.first { $0.binding.windowID == 92 })
+        #expect(membership(of: 92, in: state)! == (chromeWorkspace, place.member))
+        #expect(joined.display == external.id)
+        #expect(joined.visibility == .parked(lastShown: lastShown))
+        #expect(
+            effects.contains(
+                .park(
+                    window: joined.key, binding: joined.binding,
+                    position: TwoDisplayDesk.parkPoint(on: external, app: chromeID, width: lastShown.width))))
+        #expect(restoreCount(effects, of: joined.key) == 0)
     }
 
     @Test func `while running a stray of the new process fills its shown place and is restored to its placement`()
