@@ -35,8 +35,9 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [The restore compares koko's defaults by their bytes, so every live run ends with koko quit](issues/01-the-restore-compares-koko-s-defaults-by-their-bytes.md) | none | todo | | |
+| 01 | [The restore compares koko's defaults by their bytes, so every live run ends with koko quit](issues/01-the-restore-compares-koko-s-defaults-by-their-bytes.md) | none | in-progress | | |
 
 ## Log
 
 - 2026-12-02 06:07 — ledger created (1 Issues)
+- 2026-12-02 06:07 — 01 — start — launched by /relay-lite:run — 7eff1cec
