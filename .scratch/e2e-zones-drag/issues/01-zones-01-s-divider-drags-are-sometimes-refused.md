@@ -18,10 +18,15 @@ Live runs on 2026-12-02, koko 0.2.709-0354a05, the MacBook left of the AW2724HF.
 | 20261202-083423-4d8ce83 | workspace 4, hidden | no | 47/0/1 | none |
 | 20261202-102005-4d8ce83 | workspace 4, hidden | no | 47/0/1 | none |
 | 20261202-102301-4d8ce83 | workspace 4, hidden | no | 43/3/2 | step 5's second drag (c10-c12 FAIL) |
+| 20261202-103011-2940de9 | workspace 4, hidden | no | 47/0/1 | none |
+| 20261202-103304-2940de9 | workspace 4, hidden | no | 47/0/1 | none |
+| 20261202-103603-2940de9 | workspace 4, hidden | no | 47/0/1 | none |
+
+Of the 5 runs where Chrome-A was sent, 4 had refused drags; of the 8 where it was not, 1 had (the late resize).
 
 Claude's workspace is not the trigger. The refusals come in two kinds.
 
-**Chrome-A never resizes (062308, 065431).** Every divider drag is refused from step 1. koko logs no pointer effect at any of their mouse-ups (in passing runs each drop has one), and the split never changes (c10 and c12 PASS), so Chrome-A did not resize even after kh let go. Before the first drag of 065431, Chrome-A was in front over the press point (`Chrome-A > koko's border > Claude > WhatsApp > Spotify`, kh's `neighbour_in_front` agrees) and no app activated between that sample and the press. Which window took those presses is not known: the press tap was not running. Both runs had Chrome-A sent; so did 053024, which passed, so the send is a lead, not the cause.
+**Chrome-A never resizes (062308, 065431).** Every divider drag is refused from step 1. koko logs no pointer effect at any of their mouse-ups (in passing runs each drop has one), and the split never changes (c10 and c12 PASS), so Chrome-A did not resize even after kh let go. Before the first drag of 065431, Chrome-A was in front over the press point (`Chrome-A > koko's border > Claude > WhatsApp > Spotify`, kh's `neighbour_in_front` agrees) and no app activated between that sample and the press. Which window took those presses is not known: the press tap was not running, and the seven runs with it on (070626 and every later one) never refused from step 1. Both runs had Chrome-A sent; so did 053024, which passed, so the send is a lead, not the cause. Since 065814 the fixture has not had to send Chrome-A.
 
 **Chrome-A resizes too late (102301).** A listen-only event tap printed, for every mouse down, the window under the pointer and the window macOS routes it to: Chrome-A in every press of the run, the refused one included. On step 5's second drag (press at -1321, 2 pt inside Chrome-A's edge at -1323 after the clamp to a tenth), kh's three frame reads saw no change, so kh moved back to the press point and let go 51 ms after the press. At that mouse-up Chrome-A's edge was already at -1301: it had followed the last drag step (22 pt), late. koko took it as a drop (a pointer effect and the HUD at the mouse-up), the split went to 0.115, and steps 7-9 then FAILed c10-c12 against a half split that the refused drag never restored. kh's give-up assumes the window "never moved the 4 pt koko needs, so koko ignores it"; a late resize breaks that.
 
