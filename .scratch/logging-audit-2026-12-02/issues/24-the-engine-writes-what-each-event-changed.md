@@ -1,4 +1,4 @@
-# 24: The Engine writes what each event changed: windows joining, going and moving, places, the focused display, display changes, restore bursts and apps that stop answering
+# 24: The Engine writes what each event changed: windows joining, going and moving, zone placements, workspace numbers, places, the focused display, display changes, restore bursts and apps that stop answering
 
 **Status:** ready-for-agent
 **Blocked by:** none
@@ -11,6 +11,7 @@
 Source: MVP cut of the logging audit, Change 3 ([ranking](../work/mvp-ranking/ranking.md), section 3), built from:
 - Issue 08: P1-119, P1-121, P1-127, P1-137 corrected, P1-152, and a membership move that 08 lacks;
 - Issue 08's display rows: P1-130, P1-153, P2-72, and P1-139's profile change without its outcome enum. The ranking left them out; the owner asked for them on 2026-12-02;
+- Issue 08's P1-53, workspace numbers after a reorder, renumber or delete, and a zone placement line. The owner asked for both on 2026-12-02;
 - Issue 13: P2-68, P1-118, P1-124, the Engine side only;
 - Issue 15: P1-74, the Engine side only.
 
@@ -58,6 +59,8 @@ Lines (category `events`, notice; every line carries the event index `<n>`, as t
 | P1-121 | `<n> window <k> gone -> place <m> ws <id> waiting` or `provisional`; `<n> window <k> gone -> forgotten` | a key in the state before and not after, and the waiting places after |
 | new | `<n> window <k> ws <a> -> <b>` | a key kept by the event whose workspace changed: a send, a give-back, a delete into another workspace |
 | P1-127 | `<n> window <k> left alone`, `<n> window <k> back` | the window's left-alone flag before and after |
+| new | `<n> window <k> ws <id> zone <a> -> <b>`, where `<a>` and `<b>` are a zone id or `free` | each member's placement in its workspace's arrangement for the current configuration (`Placement.zone` or `.free`, `Sources/KokoCore/Workspace/Placement.swift`), before and after. Only a change of kind or zone is written, never a free window's new frame. Not compared when the configuration changed: the display-change lines cover that. An accordion zone keeps its windows in ascending key order (GLOSSARY, Accordion zone), so the members placed in a zone give its stack order |
+| P1-53 | `<n> ws <id> number <a> -> <b>`, one per workspace whose number changed; `<n> app rules <x> -> <y>` when the rules changed; `<n> preferred displays changed` when they did; names private | `workspaces[].number`, `appRules` and `preferredSlots` before and after. Read after the re-handle, so the rules and preferences the renumber moved are included |
 | P1-137 | `<n> focus display <a> -> <b> by <event kind>` | `focusedDisplay` before and after, mouse-down included |
 | P1-152 | `<n> place <m> settled ws <id>`, `<n> place <m> expired ws <id>`, `<n> place <m> filled by window <k> ws <id>` | the waiting places before and after |
 | P2-68 | `<n> burst pid <p> started`, `excluded`, `closed` | `restoreBursts.startedAt` keys and `none` before and after (`Sources/KokoCore/Workspace/RestoreBursts.swift`, fields `package`) |
@@ -88,6 +91,8 @@ Rules:
 - [ ] **Transitions:**
   - an app that stays not answering over several observations writes one `not answering` line, then one `answering again`;
   - a stretch of ignored or deferred observations writes one line on entering and one on leaving.
+- [ ] **Zones:** moving a window into a zone, out to free, or into another zone writes one `zone <a> -> <b>` line. A free window moved within its display writes none.
+- [ ] **Workspace numbers:** ⌃⌥⌘→ that exchanges two numbers writes one `number` line per workspace, and the `app rules` and `preferred displays` lines when they moved.
 - [ ] **Display changes:**
   - an unplug writes one `display change`, one `display gone` per gone display, and one `display <d> shows … via` per display whose workspace changed;
   - a replug writes the same with `via returning` for the display that got its workspace back;
@@ -103,14 +108,14 @@ E2E: quick, displays-01
 
 ## Comments
 
-- 2026-12-02: Filed from the MVP cut of the logging audit at 4d54cba0. `Sources/` has not changed since the audit's 1af3eea8. Not built and not reproduced live. The ranking estimates about 130-180 production lines and 250-300 test lines in 3-4 files, without the display rows. The display rows are my estimate, not the ranking's: about 40-70 more production lines and 100 more test lines.
+- 2026-12-02: Filed from the MVP cut of the logging audit at 4d54cba0. `Sources/` has not changed since the audit's 1af3eea8. Not built and not reproduced live. The ranking estimates about 130-180 production lines and 250-300 test lines in 3-4 files, without the display rows. The display, zone and workspace-number rows are my estimate, not the ranking's: about 60-100 more production lines and 150 more test lines.
 - 2026-12-02: Corrections to Issue 08, verified in the code:
   - its pointer rule would hide every click that moves the focused display;
   - the diff must run after the renumber re-handle;
   - its lines lacked the event index;
   - it had no line for a window that changes workspace.
 - 2026-12-02: Left out, and still in their Issues:
-  - **08:** P1-51, P1-52 and P1-53 (profiles, saved arrangements, rule rewrites on reorder); P1-139's outcome enum (no profile matched, or several did), which needs a core change; P2-59 and P2-60; and P2-81, which repeats P1-121.
+  - **08:** P1-51 and P1-52 (profile and saved-arrangement edits); P1-53's dropped-rule count and swap-partner text beyond the lines above; P1-139's outcome enum (no profile matched, or several did), which needs a core change; P2-59 and P2-60; and P2-81, which repeats P1-121.
   - **13:** every `via`, `not tracked`, fill-gate and eligibility reason, and P1-10's branch reasons.
   - **15:** every row inside the AX layer.
 - 2026-12-02: Volume: estimated below about 1k lines a day, mostly joins and closes, plus one deferred pair per drag. The display lines come only with a display change. Not measured.
