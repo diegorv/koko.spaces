@@ -170,6 +170,14 @@ It builds and signs the app, installs it in `/Applications`, relaunches it, link
 > [!NOTE]
 > **macOS only, built for one person.** koko.spaces is a personal project, made to replace AeroSpace on one Mac. Bug reports are welcome as issues.
 
+### Version numbers
+
+A build's version is `X.Y.Z`. `X.Y` is the major and minor in `CFBundleShortVersionString` of [`Bundle/Info.plist`](Bundle/Info.plist), and `Z` is the number of commits since the one that set that `X.Y`, counted by [`scripts/version.sh`](scripts/version.sh). Each Nightly is tagged `nightly-X.Y.Z`. The Settings window and `koko --version` add the commit the app was built from, as in `0.3.0-82cb8a5`.
+
+To start a new major or minor, edit `X.Y` in the plist and commit: that commit builds `X.Y.0`, the next one `X.Y.1`. A new major works the same way, but the minor is whatever you write, so going from `0.3` to `1.0` means writing `1.0.0`. The script ignores the patch written in the plist.
+
+The build number (`CFBundleVersion`) is the total commit count. Unlike the patch, it never restarts, because macOS wants the build number to grow across versions.
+
 ## 🚦 Quality gates
 
 | Workflow | Status | What it checks |
