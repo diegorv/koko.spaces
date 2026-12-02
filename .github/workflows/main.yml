@@ -21,7 +21,7 @@ on:
       - "!docs/**"
       - "!LICENSE"
       - "skills/koko/**"
-  # Runs the full CI and a nightly of the current main.
+  # Runs the full CI, and a nightly only when dispatched on main.
   workflow_dispatch:
 # One run per sha, never cancelled: ci.yml's paths filter looks only at the
 # pushed range, so a newer push that cancelled this run would leave this
@@ -71,7 +71,9 @@ jobs:
   nightly:
     name: Nightly
     needs: [changes, ci]
+    # A dispatch can pick any branch; only main may publish a nightly.
     if: >-
+      github.ref == 'refs/heads/main' &&
       needs.changes.outputs.app == 'true' &&
       !contains(github.event.head_commit.message, '[skip nightly]')
     permissions:
