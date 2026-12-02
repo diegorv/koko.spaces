@@ -144,10 +144,11 @@ extension Engine {
     /// through `commandReply`, against the settings' app rules. A real save
     /// takes the rules its `appRulesChanged` carries into the settings and
     /// writes them before the event is handled, as `ruleReply` does; a dry
-    /// run writes nothing.
-    func arrangementReply(app: String, action: ArrangementAction, isDryRun: Bool, ifRevision: String?) async
-        -> CommandReply
-    {
+    /// run writes nothing. With `profile`, refused unless it is still the
+    /// active profile when the request runs.
+    func arrangementReply(
+        app: String, action: ArrangementAction, isDryRun: Bool, ifRevision: String?, inProfile profile: String? = nil
+    ) async -> CommandReply {
         // The revision does not hold the saved arrangements.
         await commandReply(
             app: app, ifRevision: ifRevision, isDryRun: isDryRun,
@@ -157,6 +158,14 @@ extension Engine {
                 return resolution
             },
             resolver: { state in
+                if let profile, state.activeProfile != profile {
+                    return .failure(
+                        CommandReply.Failure(
+                            code: .refused,
+                            message: "the active profile is now \(state.activeProfile ?? "none"), not \(profile); "
+                                + "nothing changed",
+                            choices: []))
+                }
                 let result = CommandResolver.resolveArrangement(
                     action, in: state, rules: self.settings.appRules, at: self.wallClock())
                 // Once `resolve` succeeds nothing refuses the request. The save's first event is
@@ -175,9 +184,11 @@ extension Engine {
     /// The Settings window's saved arrangements buttons: `action` on the
     /// path `koko arrangement` takes (`arrangementReply`), so the state, and
     /// the windows for an apply, change exactly as with the CLI. Returns the
-    /// refusal's message, as `changeProfile` does.
-    package func changeArrangement(_ action: ArrangementAction) async -> String? {
-        let reply = await arrangementReply(app: "", action: action, isDryRun: false, ifRevision: nil)
+    /// refusal's message, as `changeProfile` does. `profile` is the one a
+    /// confirmation named: a switch while it was open refuses the change.
+    package func changeArrangement(_ action: ArrangementAction, inProfile profile: String? = nil) async -> String? {
+        let reply = await arrangementReply(
+            app: "", action: action, isDryRun: false, ifRevision: nil, inProfile: profile)
         guard case .failure(let failure, _, _) = reply.outcome else { return nil }
         return failure.message
     }

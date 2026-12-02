@@ -220,6 +220,27 @@ struct EngineArrangementTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func `the window's Remove for one profile is refused once another is active, and removes nothing`() async throws {
+        let casa = DisplayProfile(name: "casa", rules: trabalho.rules)
+        let engine = await launchedEngine(
+            settings: UserSettings(profiles: [trabalho, casa], activeProfile: "trabalho"))
+        defer { engine.finish() }
+        #expect(await engine.changeArrangement(.save) == nil)
+        #expect(await engine.changeProfile(.use(name: "casa")) == nil)
+        #expect(await engine.changeArrangement(.save) == nil)
+        let saved = engine.state.savedArrangements
+        #expect(saved["trabalho"]?[both] != nil && saved["casa"]?[both] != nil)
+
+        let refusal = await engine.changeArrangement(.remove(combination: both), inProfile: "trabalho")
+
+        #expect(refusal == "the active profile is now casa, not trabalho; nothing changed")
+        #expect(engine.state.savedArrangements == saved)
+        #expect(await engine.changeArrangement(.remove(combination: both), inProfile: "casa") == nil)
+        #expect(engine.state.savedArrangements["casa"]?[both] == nil)
+        #expect(engine.state.savedArrangements["trabalho"] == saved["trabalho"])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func `the window's Apply restores the saved desk as koko arrangement apply does`() async throws {
         let engine = await launchedEngine()
         defer { engine.finish() }

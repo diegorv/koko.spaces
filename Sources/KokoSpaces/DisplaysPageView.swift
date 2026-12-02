@@ -284,9 +284,9 @@ struct DisplaysPageView: View {
                     guard now.combination == combination, now.profile == profile else { return }
                     changeArrangement(.save, from: .arrangement)
                 }
-            case .remove(_, let combination, _, let control):
+            case .remove(let profile, let combination, _, let control):
                 Button(SettingsWindowModel.removeArrangementTitle, role: .destructive) {
-                    changeArrangement(.remove(combination: combination), from: control)
+                    changeArrangement(.remove(combination: combination), inProfile: profile, from: control)
                 }
             }
             Button("Cancel", role: .cancel) {}
@@ -399,11 +399,13 @@ struct DisplaysPageView: View {
         }
     }
 
-    /// Clears the last refusal and runs `action`; a refusal shows under `control`.
-    private func changeArrangement(_ action: ArrangementAction, from control: Control) {
+    /// Clears the last refusal and runs `action`, in `profile` when given
+    /// (`Engine.changeArrangement`); a refusal shows under `control`.
+    private func changeArrangement(_ action: ArrangementAction, inProfile profile: String? = nil, from control: Control)
+    {
         refusal = nil
         Task {
-            if let message = await engine.changeArrangement(action) {
+            if let message = await engine.changeArrangement(action, inProfile: profile) {
                 refusal = Refusal(control: control, message: message)
             }
         }
