@@ -79,6 +79,8 @@ private let displayRule = "an AppKit frame becomes a CG frame with the main disp
 private let activateRule = "kh app refuses to activate a protected bundle"
 private let dockRule = "a dock click refuses a point whose topmost window is not the Dock's"
 private let dockItemRule = "a dock click refuses a point whose Dock item is not the expected one or is a protected app's"
+private let enclosingBundleRule =
+    "an executable's bundle is the innermost .app, .appex or .xpc folder that encloses it, and a binary outside any has none"
 
 extension HitInfo {
     fileprivate func changed(_ change: (inout HitInfo) -> Void) -> HitInfo {
@@ -433,6 +435,22 @@ func runSelfTest() -> [String: Any] {
     for bundle in ["dev.herdr.app", "com.t3tools.t3code"] {
         t.expect("\(dockItemRule): \(bundle)'s item, even when expected", "protected_item", dockItemRefusal(expected: "GitHub Desktop", found: DockItem(title: "GitHub Desktop", bundle: bundle)))
     }
+
+    t.expect("\(enclosingBundleRule): an app's main executable", "/Applications/koko spaces.app", enclosingBundle(ofExecutable: "/Applications/koko spaces.app/Contents/MacOS/koko spaces"))
+    let chromeHelperApp =
+        "/Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/142.0.7444.60/Helpers/Google Chrome Helper (Renderer).app"
+    t.expect(
+        "\(enclosingBundleRule): a helper inside a nested .app", chromeHelperApp,
+        enclosingBundle(ofExecutable: chromeHelperApp + "/Contents/MacOS/Google Chrome Helper (Renderer)"))
+    let photosExtension = "/System/Applications/Photos.app/Contents/PlugIns/PhotosReliveWidget.appex"
+    t.expect(
+        "\(enclosingBundleRule): an app extension inside an .app", photosExtension,
+        enclosingBundle(ofExecutable: photosExtension + "/Contents/MacOS/PhotosReliveWidget"))
+    let dockHelper = "/System/Library/CoreServices/Dock.app/Contents/XPCServices/DockHelper.xpc"
+    t.expect(
+        "\(enclosingBundleRule): an XPC service inside an .app", dockHelper,
+        enclosingBundle(ofExecutable: dockHelper + "/Contents/MacOS/DockHelper"))
+    t.expect("\(enclosingBundleRule): a bare binary outside any .app", nil, enclosingBundle(ofExecutable: "/usr/libexec/universalaccessd"))
 
     return ["ok": t.failed.isEmpty, "cases": t.cases, "failed": t.failed]
 }

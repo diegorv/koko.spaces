@@ -65,11 +65,32 @@ func activeDisplayBounds() -> [CGRect] {
 
 private var bundles: [pid_t: String?] = [:]
 
+/// The bundle id of a pid's app. When `NSRunningApplication` gives none, the id of the innermost bundle around
+/// the process's executable: in one live run a whole `windows list` call got none for every pid, cause unknown
+/// (e2e-kh-bundle Issue 01), and koko's untracked border then lost the id the desk oracle skips it by.
 func bundleOf(_ pid: pid_t) -> String? {
     if let known = bundles[pid] { return known }
-    let bundle = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
+    let bundle =
+        NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
+        ?? executablePath(pid).flatMap(enclosingBundle(ofExecutable:)).flatMap { Bundle(path: $0)?.bundleIdentifier }
     bundles[pid] = bundle
     return bundle
+}
+
+/// Read from the kernel, not from `NSRunningApplication.executableURL`, which may fail with the bundle id.
+private func executablePath(_ pid: pid_t) -> String? {
+    var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
+    guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return nil }
+    return path.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
+}
+
+/// The innermost `.app`, `.appex` or `.xpc` folder around an executable, so a helper app, an app extension or an
+/// XPC service gives its own, as `NSRunningApplication` does; nil outside any.
+func enclosingBundle(ofExecutable path: String) -> String? {
+    let folders = path.split(separator: "/", omittingEmptySubsequences: false).dropLast()
+    let suffixes = [".app", ".appex", ".xpc"]
+    guard let bundle = folders.lastIndex(where: { folder in suffixes.contains { folder.hasSuffix($0) } }) else { return nil }
+    return folders[...bundle].joined(separator: "/")
 }
 
 // MARK: AX helpers
@@ -154,7 +175,7 @@ private func focusRead(_ focused: AXUIElement) -> (FocusedElement, AXUIElement)?
 /// `cgFocus` over the on-screen CG list and NSWorkspace's front app.
 func readCGFocus(expected: CGWindowID) -> FocusedElement? {
     let front = NSWorkspace.shared.frontmostApplication
-    return cgFocus(expected: expected, frontPid: front?.processIdentifier, frontBundle: front?.bundleIdentifier, windows: cgWindows(onScreenOnly: true))
+    return cgFocus(expected: expected, frontPid: front?.processIdentifier, frontBundle: front.flatMap { bundleOf($0.processIdentifier) }, windows: cgWindows(onScreenOnly: true))
 }
 
 /// The front app and its focused window, as `ax focused` read them.
@@ -168,7 +189,7 @@ private func frontApp() -> (app: NSRunningApplication?, window: CGWindowID?) {
 private func focusedJSON(pid: pid_t? = nil) -> [String: Any] {
     let (app, window) = frontApp()
     var out: [String: Any] = [
-        "app": orNull(app?.localizedName), "bundle": orNull(app?.bundleIdentifier), "pid": orNull(app.map { Int($0.processIdentifier) }),
+        "app": orNull(app?.localizedName), "bundle": orNull(app.flatMap { bundleOf($0.processIdentifier) }), "pid": orNull(app.map { Int($0.processIdentifier) }),
         "window": orNull(window.map { Int($0) }), "element": orNull(readFocused()?.0.json),
     ]
     if let pid { out["appElement"] = orNull(readFocused(inApp: pid)?.0.json) }

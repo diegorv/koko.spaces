@@ -1,0 +1,27 @@
+VERDICT: APPROVED
+
+Review of `git diff main...HEAD` (bd16d185, e8669096, d377c9a9) against Issue 01.
+
+## Acceptance criteria
+
+- [met] When `NSRunningApplication` gives no bundle id for a pid, kh takes it from the innermost `.app` enclosing the process's executable path (a helper app gives its own id, as `NSRunningApplication` does), and gives null only when there is none. — `e2e/native/kh/Windows.swift:71-92`: `bundleOf` falls back to `proc_pidpath` → `enclosingApp(ofExecutable:)` (last path folder ending in `.app`, the executable itself dropped) → `Bundle(path:)?.bundleIdentifier`, and caches the result per pid as before. Every pid-based `bundle` in kh replies now goes through it: `Apps.swift:36` (apps list), `:45` (frontmost), `:52-53` (activate refusal), `Windows.swift:176` (`readCGFocus`), `:190` (`focusedJSON`); `windows list` (`Windows.swift:23`), `focusRead` (`:168`), `:210`, `:374`, `Keys.swift:70,77` and the `Mouse.swift` refusals already did. `Mouse.swift:89` reads a Dock item's URL, not a pid, and is rightly unchanged. Live probe (the two functions copied verbatim from `Windows.swift` into a scratch binary, run over `NSWorkspace.shared.runningApplications` on this Mac): for 70 of 110 processes the fallback gives the same id as `NSRunningApplication`, including every Chrome `Helper (… Renderer).app` process (its own helper id); the 7 that differ and 33 that get null are `.appex`/`.xpc`/bare-daemon processes, see finding 1. `proc_pidpath` worked for other processes here.
+- [met] `kh selftest` has rows for the path-to-bundle part: an app's main executable, a helper inside a nested `.app`, a bare binary outside any `.app`. — `e2e/native/kh/SelfTest.swift:438-444`: `/Applications/koko spaces.app/Contents/MacOS/koko spaces` → the `.app`; Chrome's `Google Chrome Helper (Renderer).app` inside the framework → the helper `.app`, not Chrome's; `/usr/libexec/universalaccessd` → nil. `bun run e2e:build` reported `kh up to date` (stamp matches the branch sources) and `.build/kh selftest` exited 0 with `{"cases":298,"failed":[],"ok":true}`, run by me. The helper row can fail: with `firstIndex` it would give `/Applications/Google Chrome.app`.
+- [not met] `desk.owner-windows-still` does not FAIL on koko's border in live zones-01 runs (live, after the merge). — owner-only: it needs zones-01 run live on the owner's idle Mac after the merge, which no agent can run. It does not hold back APPROVED.
+
+## Checks
+
+- Typecheck `swift build --build-tests && scripts/lint.sh` (under `relay timeout 540`): exit 0. It covers neither `e2e/native` (no package target, not in `lint.sh`'s paths) nor the kh compile; `bun run e2e:build` covers that.
+- `e2e/.build/kh selftest` (under `relay timeout 300`): exit 0, 298 cases, 0 failed.
+- `e2e/src/drivers/kh.test.ts`: passed at this tree, relay record: `bun test src/drivers/kh.test.ts` (cwd `e2e`, exit 0). Its compiled-binary selftest test runs `.build/kh`, which `e2e:build` confirmed is current for these sources.
+- Test files: 1 cited from records (`e2e/src/drivers/kh.test.ts`), 0 run by me; I also ran the compiled `kh selftest` directly, which is where the new rows live. The test verdict rests on `e2e/src/drivers/kh.test.ts` and the `kh selftest` run.
+- Probe: `swiftc` build and run of a scratch copy of `executablePath` + `enclosingApp` over the running apps, both exit 0 (results above and in finding 1).
+- No TypeScript changed, so `bun run typecheck` is not needed. The full suite is the ship driver's. No command was stopped at its bound.
+- Scope: the diff touches only `e2e/native/kh/{Windows,Apps,SelfTest}.swift` and the workflow's `.scratch` records, all needed by criterion 1 ("every kh reply that carries a `bundle`") and criterion 2. No scope creep.
+
+## Findings
+
+1. minor — `e2e/native/kh/Windows.swift:90`: `enclosingApp` looks only for `.app` folders, so app extensions (`.appex`) and XPC services (`.xpc`) inside an app get the host app's id from the fallback, where `NSRunningApplication` gives their own. In the live probe these differed: `DockHelper.xpc` → `com.apple.dock` (NSRunningApplication: `com.apple.dock.helper`), Thaw's `MenuBarItemService.xpc` → `com.stonerl.Thaw`, Photos/Messages/Finder-sync `.appex` → the host app. Another 33 `.xpc` services and daemons that NSRunningApplication names would get null. This follows the Issue's rule as written ("innermost `.app`") and only matters when the pid lookup has failed. Even then, a DockHelper window at a click point would pass `dockClickRefusal`'s Dock check (`Mouse.swift:57`), and an extension window would be reported under its host app. Fix: also treat `.appex` and `.xpc` folders as the enclosing bundle (rename it to `enclosingBundle`, add a selftest row for an `.appex` inside an `.app`), or keep the rule and note the difference in the Issue.
+
+## Resolution
+
+- Finding 1 (minor), fixed: `enclosingApp` is now `enclosingBundle` (`e2e/native/kh/Windows.swift`) and takes the innermost `.app`, `.appex` or `.xpc` folder, so an app extension or XPC service gives its own id, as `NSRunningApplication` does (DockHelper.xpc's Info.plist gives `com.apple.dock.helper`). `kh selftest` has two more rows, a Photos `.appex` and Dock's `DockHelper.xpc`; both failed before the change (they gave the host `.app`) and pass after it. The Issue's "innermost `.app`" rule is widened to these two bundle kinds; bare daemons outside any bundle still get null.

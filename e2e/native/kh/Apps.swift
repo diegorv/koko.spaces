@@ -33,7 +33,7 @@ private func appList(_ argv: [String]) throws -> [String: Any] {
     _ = try Args(argv).exactly(0, "no arguments")
     let apps = NSWorkspace.shared.runningApplications.map { app -> [String: Any] in
         [
-            "pid": Int(app.processIdentifier), "bundle": orNull(app.bundleIdentifier), "name": orNull(app.localizedName),
+            "pid": Int(app.processIdentifier), "bundle": orNull(bundleOf(app.processIdentifier)), "name": orNull(app.localizedName),
             "activationPolicy": policyName(app.activationPolicy),
         ]
     }
@@ -42,15 +42,15 @@ private func appList(_ argv: [String]) throws -> [String: Any] {
 
 private func frontmostJSON() -> [String: Any] {
     let front = NSWorkspace.shared.frontmostApplication
-    return ["pid": orNull(front.map { Int($0.processIdentifier) }), "bundle": orNull(front?.bundleIdentifier)]
+    return ["pid": orNull(front.map { Int($0.processIdentifier) }), "bundle": orNull(front.flatMap { bundleOf($0.processIdentifier) })]
 }
 
 private func appActivate(_ argv: [String]) throws -> [String: Any] {
     let (pid, a) = try pidOption(argv, valued: ["cap-ms"])
     let capMs = try a.int("cap-ms") ?? 2000
     guard let app = NSRunningApplication(processIdentifier: pid) else { throw KhExit.failed("not found", detail: ["pid": Int(pid)]) }
-    if case .refuse(let code) = activateVerdict(bundle: app.bundleIdentifier) {
-        throw KhExit.refused(code, detail: ["pid": Int(pid), "bundle": orNull(app.bundleIdentifier)])
+    if case .refuse(let code) = activateVerdict(bundle: bundleOf(pid)) {
+        throw KhExit.refused(code, detail: ["pid": Int(pid), "bundle": orNull(bundleOf(pid))])
     }
     _ = app.activate()
     let deadline = Date().addingTimeInterval(Double(capMs) / 1000)
