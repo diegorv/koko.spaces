@@ -36,9 +36,10 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
 | 01 | [zones-01's divider drags are sometimes refused, so c1-c8 come back unsure](issues/01-zones-01-s-divider-drags-are-sometimes-refused.md) | none | todo | | |
-| 02 | [A drag kh gives up on still lands when the window resizes late](issues/02-a-drag-kh-gives-up-on-still-lands-when-the-window-resizes-late.md) | none | in-progress | | |
+| 02 | [A drag kh gives up on still lands when the window resizes late](issues/02-a-drag-kh-gives-up-on-still-lands-when-the-window-resizes-late.md) | none | blocked | | |
 
 ## Log
 
 - 2026-12-02 10:55 — ledger created (2 Issues)
 - 2026-12-02 10:55 — 02 — start — launched by /relay-lite:run — fd1529ae
+- 2026-12-02 11:14 — 02 — deliver — the re-review still requests changes after 1 fix round: VERDICT: CHANGES_REQUESTED 1. major, e2e/scenarios/zones/zones-01-fiddling-with-the-split.scenario.ts:455 (c9 outer-edge-floats, via floats at :176): c9 also needs the split to be exactly half. When step 5's drag back to half is refused and st… — fd1529ae
