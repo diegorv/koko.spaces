@@ -36,8 +36,9 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
 | 01 | [zones-01's divider drags are sometimes refused, so c1-c8 come back unsure](issues/01-zones-01-s-divider-drags-are-sometimes-refused.md) | none | todo | | |
-| 02 | [A drag kh gives up on still lands when the window resizes late](issues/02-a-drag-kh-gives-up-on-still-lands-when-the-window-resizes-late.md) | none | todo | | |
+| 02 | [A drag kh gives up on still lands when the window resizes late](issues/02-a-drag-kh-gives-up-on-still-lands-when-the-window-resizes-late.md) | none | in-progress | | |
 
 ## Log
 
 - 2026-12-02 10:55 — ledger created (2 Issues)
+- 2026-12-02 10:55 — 02 — start — launched by /relay-lite:run — fd1529ae
