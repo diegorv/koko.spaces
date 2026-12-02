@@ -829,4 +829,4 @@ After steps 1, 2 and 4, move the mouse a little and note whether the pointer fol
 
 **Record:** each step's result, with `koko --version`, in the Comments of preferred-display-switch Issue 01, and steps 8 and 9 in those of Issue 02.
 
-**Last done:** 2026-12-02, koko 0.2.709-0354a05, by Claude driving the owner's Mac: all nine steps as expected, except the pointer stall and the next click, which need a hand (see preferred-display-switch Issues 01 and 02's Comments).
+**Last done:** 2026-12-02, koko 0.2.709-0354a05: all nine steps as expected, by Claude driving the owner's Mac; the pointer stall and the next click after steps 1, 2 and 4 as expected, by the owner's hand (see preferred-display-switch Issues 01 and 02's Comments).
