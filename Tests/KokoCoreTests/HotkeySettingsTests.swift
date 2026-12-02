@@ -190,4 +190,11 @@ struct HotkeySettingsTests {
     ) {
         #expect(keys.keyEquivalent == keyEquivalent)
     }
+
+    @Test(arguments: [(Character("←"), Character("\u{F702}")), ("→", "\u{F703}")])
+    func `a menu takes an arrow as AppKit's arrow function key, not the printed arrow`(
+        key: Character, keyEquivalent: Character
+    ) {
+        #expect(KeyCombination(key, modifiers: [.control, .option, .command]).keyEquivalent == keyEquivalent)
+    }
 }

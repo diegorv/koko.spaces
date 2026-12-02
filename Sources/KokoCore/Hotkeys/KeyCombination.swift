@@ -47,8 +47,16 @@ package struct KeyCombination: Hashable, Sendable {
     ]
 
     /// The key as a menu's key equivalent takes it: a letter in lowercase,
-    /// since an uppercase one adds ⇧.
-    package var keyEquivalent: Character { key.lowercased().first ?? key }
+    /// since an uppercase one adds ⇧, and an arrow as AppKit's
+    /// `NSLeftArrowFunctionKey` / `NSRightArrowFunctionKey` (U+F702, U+F703,
+    /// NSEvent.h), which the arrow keys type; the printed ← → match no key.
+    package var keyEquivalent: Character {
+        switch key {
+        case "←": "\u{F702}"
+        case "→": "\u{F703}"
+        default: key.lowercased().first ?? key
+        }
+    }
 
     /// The modifier symbols in ⌃⌥⌘⇧ order, then the key, as "⌃⌥⌘⇧3" or "⌃⌥⌘F1".
     package var name: String {
