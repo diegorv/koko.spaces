@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately).
 
-Status: ready-for-agent
+Status: resolved
 Original audit number: 12
 Priority: High — impact and prerequisites described below.
 
@@ -25,3 +25,4 @@ The manual Main workflow forces the publication condition true without checking 
 
 - 2026-12-01: Audited at 8a893529923ce3ef7d343f73a1893a4cae272249. Reproduction uses synthetic inputs or temporary files. No product fix or live E2E was performed.
 - 2026-12-01: Owner approved the fourteen-ticket breakdown and publication in the conversation ("Publicar os 14 tickets").
+- 2026-12-01: Resolved in `3c4a00f2` (`.github/workflows/main.yml`): the nightly job also requires `github.ref == 'refs/heads/main'`. `actionlint` is clean, and `ruby tmp/audit-2026-12-01/ci-release-check.rb` now gives main dispatch eligible, fixture-branch dispatch not eligible (exit 0; it was exit 1). The fourth criterion (verify an existing tag's commit) is left out by choice: with only main publishing, a branch can no longer take a main version's tag. The first push of this commit is the live check that a normal main push still publishes.
