@@ -358,7 +358,10 @@ describe("drivers/apps", () => {
     const w = await h.apps.newWindow("vscode", name);
     const open = h.wins.find(win => win.id === w.cg)!;
     const folder = `vscode-${name}`;
-    for (const title of [folder, `${folder} — Visual Studio Code`, `file.ts — ${folder} — Visual Studio Code`]) {
+    for (const title of [
+      folder, `${folder} — Visual Studio Code`, `file.ts — ${folder} — Visual Studio Code`,
+      `Welcome — ${folder}`, `file.ts — ${folder}`,
+    ]) {
       open.title = title;
       expect((await h.apps.ensureVSCodeProject(name)).cg).toBe(w.cg);
     }
@@ -366,11 +369,24 @@ describe("drivers/apps", () => {
       `${folder} copy — Visual Studio Code`, `Copy ${folder} — Visual Studio Code`, `${folder}.bak — Visual Studio Code`,
       `${folder}2 — Visual Studio Code`, `${folder} — other-project — Visual Studio Code`, `file.ts — ${folder} — other editor`,
       `file.ts — other-project — ${folder} — Visual Studio Code`, `${folder} `,
+      `${folder} — other-project`, `file.ts — other-project — ${folder}`, ` — ${folder}`, `Welcome — ${folder}2`,
     ]) {
       open.title = title;
       expect(await thrown(h.apps.ensureVSCodeProject(name))).toBeInstanceOf(AppRefused);
     }
     expect(sent(h.order, "code -n ")).toHaveLength(1);
+  });
+
+  test("a new VS Code window titled without the app name, as VS Code 1.148 titles its Welcome tab, is the project window", async () => {
+    const h = desk({ codeOnPath: true });
+    await h.start();
+    h.state.onOpen = () => {
+      const code = h.spawnProc(catalog.vscode.bundleId);
+      h.addWin(code.pid, "Welcome — vscode-koko-e2e-dev");
+    };
+    const w = await h.apps.newWindow("vscode", "koko-e2e-dev");
+    expect(h.wins.find(win => win.id === w.cg)?.title).toBe("Welcome — vscode-koko-e2e-dev");
+    expect(h.closed).toEqual([]);
   });
 
   test("an initial VS Code acquisition refuses a new window whose editor filename only resembles the requested project", async () => {

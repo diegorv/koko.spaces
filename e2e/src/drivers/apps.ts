@@ -69,12 +69,17 @@ export function preflightInfo(snapshot: StartApp[], inputs: ReadonlyMap<number, 
   });
 }
 
-/** Supported VS Code titles are the folder alone, or [editor — ]folder — Visual Studio Code. */
+/**
+ * Supported VS Code titles are [editor — ]folder, with or without a trailing " — Visual Studio Code":
+ * VS Code 1.148 titles a new folder's window "Welcome — <folder>", with no app name.
+ */
 function showsProject(title: string | null | undefined, folder: string): boolean {
-  if (title === folder || title === `${folder} — Visual Studio Code`) return true;
-  const suffix = ` — ${folder} — Visual Studio Code`;
-  if (!title?.endsWith(suffix)) return false;
-  const editor = title.slice(0, -suffix.length);
+  const appName = " — Visual Studio Code";
+  const shown = title?.endsWith(appName) ? title.slice(0, -appName.length) : title;
+  if (shown === folder) return true;
+  const suffix = ` — ${folder}`;
+  if (!shown?.endsWith(suffix)) return false;
+  const editor = shown.slice(0, -suffix.length);
   return editor.trim().length > 0 && !editor.includes(" — ");
 }
 
