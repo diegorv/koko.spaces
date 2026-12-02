@@ -43,6 +43,23 @@ This summary is the triage session's. The reports are the source.
   - no automated test can go red on A, while B has a red test with the existing fakes;
   - B also covers stalls up to 30 s, and in 6 → 2 → 6 the newer restore replaces the pending park instead of the window flickering.
 
+## Is B the best in the long term? (triage session's view, not independent)
+
+Of the four options, yes. B is still not the general answer, and the owner has already turned that answer down once.
+
+**The general answer** would be a desired-state reconciler: koko keeps comparing where each window should be with where it is, and corrects any difference once the app answers. One mechanism would cover failed parks, failed restores and apps that ignore a move. The owner kept it out of scope in MVP 01 hardening: "A general desired-state or frame reconciler, and any automatic repair of a window left at its park point (E3: report only)" (`.scratch/archived/mvp-01-hardening/spec.md:37`, and `docs/spec/parking-and-rescue.md:160`). Reopening it is an architecture decision, for a fresh agent to evaluate, not this session.
+
+**Why B ages well:**
+- The spec left it as a deferred follow-up. "A failed move is retried" is not built, and MVP 02 Issue 03 left the follow-up "until the log shows which effect fails" (`docs/spec/parking-and-rescue.md:162`). The log now shows it: parks and restores with `-25204`.
+- It stays in `EffectDispatcher`, with no change to the core. A later reconciler could remove it (about 50–70 lines) without undoing anything else.
+- A test can go red on it with the existing fakes.
+
+**Where B ages badly:**
+- It replays a decision made earlier. That is safe today because a newer effect for the same window replaces the pending one. Each later feature that moves windows outside that rule is a new source of late, wrong moves.
+- It gives up after 30 s, and then the state and the screen diverge again, as today.
+- It covers timeouts only. An app that refuses or undoes a move (the spec cites failed restores of Calculator) still diverges.
+- Retrying a failed restore is, as the owner sees it, koko repairing a window left at its park point, which E3 chose to report only. B is far narrower (a timeout only, the effect in flight only, up to 30 s), but approving it relaxes E3 a little.
+
 ## Decision
 
 **Pending: the owner has not chosen yet.**
