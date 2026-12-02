@@ -1,6 +1,6 @@
 # Triage of Issue 01, 2026-12-02
 
-Issue: [`../issues/01-a-park-or-restore-the-app-does-not-answer.md`](../issues/01-a-park-or-restore-the-app-does-not-answer.md). Its status stays `needs-triage` until the decision below is made.
+Issue: [`../issues/01-a-park-or-restore-the-app-does-not-answer.md`](../issues/01-a-park-or-restore-the-app-does-not-answer.md). Status after this triage: `ready-for-agent` (see Decision).
 
 ## Files
 
@@ -62,9 +62,7 @@ Of the four options, yes. B is still not the general answer, and the owner has a
 
 ## Decision
 
-**Pending: the owner has not chosen yet.**
-
-On the table is B in the narrow form of its report:
+**Option B, chosen by the owner on 2026-12-02,** in the narrow form of its report. The Issue now carries the "What to build" and the acceptance criteria, and its status is `ready-for-agent`. The owner approved inverting the `tested` spec rule and changing the tests listed above, which came with the B on the table:
 - retry only failures with `-25204` (`cannotComplete`), with a 1 s pause between attempts;
 - give up 30 s after the first failure;
 - no focus retry of its own: the focus waits in the app's lane and runs once, after the restore;
