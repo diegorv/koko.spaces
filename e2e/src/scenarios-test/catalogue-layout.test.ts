@@ -58,6 +58,7 @@ for (const main of ["AW", "MB"] as const) {
     const labelCheck = day03.steps.flatMap(st => st.checks).find(c => c.name.startsWith("day03.c11 "))!;
     expect((await labelCheck.judge(morning.t(), {})).status).toBe("FAIL");
     await judge("zones-01", "zones01.c12", prepare("midday"));
+    await judge("zones-01", "zones01.c10", prepare("midday"));
     const call = prepare("after-call");
     call.events.emit(`#4 activated queued 1 shown [${MB}:6 ${AW}:3] -> [${MB}:1 ${AW}:3] effects 1`);
     call.clock.advance(5);

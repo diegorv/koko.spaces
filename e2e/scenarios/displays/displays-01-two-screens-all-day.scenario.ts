@@ -354,8 +354,8 @@ export default scenario<Ctx>({
     },
     {
       text: "Docs on the big screen",
-      driver: "hotkey",
-      why: "I look up an API on the big screen.",
+      driver: "cli",
+      why: "I look up an API on the big screen, by koko switch, since ⌃⌥⌘4 opens Web where it was last.",
       async run(t, ctx) {
         const { apps } = live(t);
         const desk = await readDesk(t);
@@ -363,7 +363,8 @@ export default scenario<Ctx>({
         if (!(await pollFocus(t, desk, "AW"))) await focusWindow(t, desk, (await bindRole(t, "vscode")).windowID, "AW");
         ctx.mbBefore = framesOn(desk, await windowFrames(t), "MB");
         ctx.ids = wsNumber(desk.state, 3).windows.map((w) => w.windowID);
-        await postKey(t, desk, "ctrl+alt+cmd+4", { side: "AW" });
+        const r = await live(t).koko.switchTo(WEB, desk.AW.key);
+        if (!r.reply.ok) throw new Error(`koko switch ${WEB} --display ${desk.AW.key} answered ${r.reply.error?.code}: ${r.reply.error?.message}`);
       },
       checks: [
         {

@@ -253,7 +253,7 @@ describe("day-02 and zones-01", () => {
     expect([day02.start.kind, day02.start.after, zones01.start.kind, zones01.start.after]).toEqual(["after", "day-01", "after", "day-02"]);
     expect(day02.leaves).toContain("midday");
     expect(zones01.leaves).toContain("midday");
-    expect(zones01.mayMove).toEqual([]);
+    expect(zones01.mayMove).toEqual(["com.anthropic.claudefordesktop"]);
     const last = zones01.steps.at(-1)?.checks.at(-1);
     expect(last?.name).toBe("zones01.c12 back-to-midday");
     // On a desk that is midday, the check passes; with Chrome-A free it fails as midday.holds does.
@@ -327,7 +327,7 @@ describe("day-03 and displays-01", () => {
     expect((await loaded("displays-01")).steps.map((st) => [st.driver, st.why])).toEqual([
       ["cli", "A message comes in; I look at it on the laptop, by koko switch, since ⌃⌥⌘5 opens Call where it was last."],
       ["hotkey", "Back to what I was reading."],
-      ["hotkey", api],
+      ["cli", "I look up an API on the big screen, by koko switch, since ⌃⌥⌘4 opens Web where it was last."],
       ["hotkey", api],
       ["hotkey", "I want to type on the laptop; Ai is already there."],
       ["ax", border],

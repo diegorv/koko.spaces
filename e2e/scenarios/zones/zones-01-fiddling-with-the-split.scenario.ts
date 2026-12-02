@@ -182,7 +182,8 @@ export default scenario<Ctx>({
     "A divider that does not land where the edge was dropped, Claude moving before mouse-up, a split lost after a switch, a magnet that misses half or a third, a clamp below a tenth, a HUD that loops when Claude does not fit, an outer-edge or ⇧ resize that moves the divider or drops the seat, and a zone key that does not snap back.",
   tags: ["full"],
   start: after("day-02", midday),
-  mayMove: [],
+  // Claude when it is the owner's: it sits in Ai's left half and moves with the divider.
+  mayMove: [catalog.claude.bundleId],
   context: () => ({}),
   steps: [
     {
@@ -526,7 +527,8 @@ async function snapBack(t: T): Promise<void> {
 
 /** zones01.c10: Chrome-A at Z(MB, Halves 2) ±2 in zone 2, which still seats Chrome. */
 async function halfAgain(t: T): Promise<Verdict> {
-  await live(t).koko.waitState((s) => inZone(s, roleWindow(s, "chromeA", new Map()), desk.ai, 2), "Chrome-A in Ai zone 2", 3_000);
+  const { ai } = await readDesk(t);
+  await live(t).koko.waitState((s) => inZone(s, roleWindow(s, "chromeA", new Map()), ai, 2), "Chrome-A in Ai zone 2", 3_000);
   const desk = await readDesk(t);
   const s = desk.state;
   const chromeA = roleWindow(s, "chromeA", await titlesOf(t));
