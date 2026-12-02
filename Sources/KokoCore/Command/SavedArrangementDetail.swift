@@ -143,8 +143,11 @@ extension CommandReply {
             package let zoneNumber: Int?
             /// The saved frame in points, for a free placement.
             package let frame: Frame?
-            /// The slot of the display the placement names; nil when the
-            /// save names no slot for that display.
+            /// For a zone placement, the slot that showed the workspace at the
+            /// save, nil when none did: a zone placement's display is where
+            /// the zone was set, not where the workspace was shown. For a
+            /// free one, the slot of the display the placement names, nil
+            /// when the save names no slot for that display.
             package let slot: String?
 
             package init(
@@ -204,6 +207,7 @@ extension CommandReply {
                 },
                 workspaces: saved.workspaces.map { entry in
                     let now = byID[entry.id]
+                    let shownBy = saved.shown.first { $0.value == entry.id }?.key
                     let arrangement = entry.arrangement
                     let layout = arrangement.zoneLayout?.zones ?? []
                     let zones = layout.enumerated().map { index, zone in
@@ -218,12 +222,12 @@ extension CommandReply {
                         let window = current?.window
                         let title = window.flatMap { state.windows[$0]?.fingerprint.title }
                         switch placement {
-                        case .zone(let zone, let display):
+                        case .zone(let zone, _):
                             return Window(
                                 app: current.flatMap { appName($0.app) }, bundleId: current?.app.rawValue,
                                 title: title, key: window?.rawValue, placement: .zone,
                                 zoneNumber: layout.firstIndex { $0.id == zone }.map { $0 + 1 }, frame: nil,
-                                slot: slotOf[display])
+                                slot: shownBy)
                         case .free(let frame, let display):
                             return Window(
                                 app: current.flatMap { appName($0.app) }, bundleId: current?.app.rawValue,

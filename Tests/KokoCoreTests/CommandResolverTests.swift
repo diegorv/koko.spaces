@@ -2499,6 +2499,42 @@ struct CommandResolverTests {
         #expect((gone.placement, gone.zoneNumber, gone.slot) == (.zone, 2, "Alienware"))
     }
 
+    @Test func `koko arrangement show gives a zone window the slot that showed its workspace, null when hidden`()
+        throws
+    {
+        var (state, panel, alienware) = savedHome()
+        // A snap on the Alienware, then workspace 2 shown on the panel: its zone placements still name the Alienware.
+        for event in [
+            Event.putWindowInZone(WindowKey(rawValue: 1), zone: 1), .createWorkspace(name: nil, display: alienware.id),
+            .switchTo(workspace2, display: panel.id), .saveArrangement(at: Fixtures.savedAt),
+        ] {
+            _ = state.handle(event)
+            expectInvariantsHold(state)
+        }
+        let saved = try #require(
+            state.savedArrangements["home"]?["Alienware,built-in"]?.workspaces.first { $0.id == workspace2 })
+        try #require(
+            saved.arrangement.placements[MemberID(rawValue: 1)]
+                == .zone(id: ZoneID(rawValue: 1), display: alienware.id))
+        func slots() throws -> [String?]? {
+            try CommandResolver.resolveArrangementShow(combination: nil, in: state, appName: { _ in nil }).get()
+                .workspaces.first { $0.id == workspace2.rawValue }?.windows.map(\.slot)
+        }
+
+        let onThePanel = try slots()
+        #expect(onThePanel == ["built-in", "built-in"])
+
+        for event in [
+            Event.switchTo(WorkspaceID(rawValue: 5), display: panel.id), .saveArrangement(at: Fixtures.savedAt),
+        ] {
+            _ = state.handle(event)
+            expectInvariantsHold(state)
+        }
+
+        let hidden = try slots()
+        #expect(hidden == [nil, nil])
+    }
+
     @Test func `koko arrangement show is refused with no active profile and fails on a combination not saved`() {
         var (state, _, _) = savedHome()
 
