@@ -36,10 +36,11 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
 | 01 | [A pill or ⌃⌥⌘N shows a hidden workspace on its own display, and the pointer follows](issues/01-a-hidden-workspace-opens-on-its-preferred-display.md) | none | done | issue/01-a-hidden-workspace-opens-on-its-preferred-display (2d1f8079) | 2026-12-01 |
-| 02 | [`koko switch` without `--display` shows the workspace on its own display, and never moves the pointer](issues/02-koko-switch-without-a-display-follows-the-rule.md) | 01 | todo | | |
+| 02 | [`koko switch` without `--display` shows the workspace on its own display, and never moves the pointer](issues/02-koko-switch-without-a-display-follows-the-rule.md) | 01 | in-progress | | |
 
 ## Log
 
 - 2026-12-01 22:41 — ledger created (2 Issues)
 - 2026-12-01 22:41 — 01 — start — launched by /relay-lite:run — b06c2ce9
 - 2026-12-01 23:15 — 01 — deliver — There were two review rounds. Round 1 requested changes (work/01/review.md) and a fix round ran. Round 2 approved with one minor finding (work/01/review-2.md), which this step fixed. Fixed: - Round 2, finding 1 (minor): in e2e/scenarios/zones/zones-01-fiddling-with-the-split.scenario.ts, two string… — 2d1f8079
+- 2026-12-01 23:15 — 02 — start — launched by /relay-lite:run — 2d1f8079
