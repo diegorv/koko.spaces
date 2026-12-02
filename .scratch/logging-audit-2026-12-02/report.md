@@ -68,7 +68,7 @@ They live only in the unified store.
 | L8: cap | EventLogFile.swift:102, 106, 123-131 | Prune runs only when a new UTC day file is created, so a noisy day is unbounded until midnight UTC. Then the size loop deletes that whole day, with every older one, so the incident day's log is gone the next day |
 | L9-L10: UTC days, second resolution | EventLogRecord.swift:38-43 | 63 % of records share their second with another |
 | L11: closed enums | EventLogRecord.swift:10-21 | An older `koko` skips lines from a newer build silently |
-| L12: mixed store | Engine.swift:208 default `EventLog(.events)`; predicates without a process filter | 216,987 of 243,476 subsystem lines in 72 h came from `swiftpm-testing-helper` |
+| L12: mixed store | Engine.swift:208 default `EventLog(.events)`; predicates without a process filter | 241,127 of 243,476 subsystem lines in 72 h came from `swiftpm-testing-helper` (216,987 in `events`, 69,470 matching the oracle's `processed` regex) |
 
 Source: [work/persistence.md](work/persistence.md), measured on this Mac on 2026-12-02. I re-read the cited code and confirmed that the `.iso8601` decoder accepts fractional seconds by running a three-line Swift check.
 
@@ -127,7 +127,7 @@ Gap counts are raw, before dedupe (from each slice). Section 5 has the deduped l
 
 Persistence:
 - 19 categories never reach a file (L1). The socket lifecycle uses category `socket` through a bare Logger, so it skips the file even though `socket` is persisted (LiveCommandSocketServer.swift:21, 105, 126).
-- There is no flush at quit (L4), no cap inside a day, and the newest file is not protected (L8).
+- There is no flush at quit (L4), and no cap inside a day, so a noisy day is deleted whole at the next UTC day (L8).
 - A failed write leaves no gap marker (L7). The closed enums hide lines from a newer build (L11).
 - One unreadable day file fails the whole `koko log` (EventLogFile.swift:70-75; KokoCommand.swift:212-214).
 - Retention keeps 31 files, one more than the 30 days intended (nit).
@@ -140,7 +140,7 @@ Line order and test pollution:
 - The `handled ... ok` socket line is written before the reply is encoded and sent (LiveCommandSocketServer.swift:296-317).
 - The HUD line is written after the `NSHostingView` sizing that has crashed koko before (LiveHUD.swift:40-53).
 - The per-event line is built after `state.handle` (L6).
-- Tests use the default `EventLog(.events)` under the real subsystem (Engine.swift:208). This produced 89 % of the subsystem's lines, and e2e c3/c5/c7/c8 failed on foreign lines (consumers G8).
+- Tests use the default `EventLog(.events)` under the real subsystem (Engine.swift:208). The test runner wrote 241,127 of 243,476 subsystem lines in 72 h. Live e2e runs on 2026-12-02 read 17,478 to 28,690 foreign lines, and in one run c3, c5, c7 and c8 failed (consumers G8, citing .scratch/e2e-events-source/issues/01).
 
 ### 4.4 Doc mismatches (from [work/consumers.md](work/consumers.md))
 
@@ -271,11 +271,11 @@ File column:
 |---|---|---|---|---|---|---|
 | P1-01 | EventLogFile.swift:63-66; KokoSpacesApp.swift:33; AppDelegate.swift:18-24 → Engine+Termination.swift:16-26 | Nothing awaits the day-file writer at quit; queued records die with the process | Await `eventLogFile.finish()` (bounded, 1 s) after `engine.quit()`; `quit flushed <k> records in <ms> ms` | Y | 1/run | [per] L4 |
 | P1-02 | EventLogFile.swift:96-110 | A failed append is unified-only (`event-log`); no count, no gap; the error text with the home path is public | `log gap: <k> records not written (<code>) since <time>` on the next good append; path private · `.error` | Y | rare | [per] L7 |
-| P1-03 | EventLogFile.swift:102, 106, 117-132 | Prune only when a new UTC day starts; no cap inside a day; the size loop may delete today's file | In-day cap with one `log capped: day file at <MB>, dropping until next day` · `.error`; never delete today's file | Y | rare | [per] L8 |
+| P1-03 | EventLogFile.swift:102, 106, 117-132 | Prune only when a new UTC day starts; no cap inside a day; at the next day a noisy day is deleted whole with every older day | In-day cap with one `log capped: day file at <MB>, dropping until next day` · `.error`, so one day can never push the others out | Y | rare | [per] L8 |
 | P1-04 | 19 bare `Logger` categories, about 45 calls (EffectDispatcher.swift:287; Engine+Trust.swift:20, 28; Engine+Termination.swift:19; LiveCommandSocketServer.swift:105, 126, 317, 320; LiveSettingsFile.swift:63-173; …) | None reaches the day file. Socket lifecycle uses `socket` through a bare Logger | Route every call through `EventLog` (process-wide sink or injection, D8), keeping the text | R | 50-200/day | [per] L1; [con] G6; [pcsc] 09 |
 | P1-05 | EventLogRecord.swift:38-43; KokoSpacesApp.swift:111 | No run identity, second resolution (63 % share a second) | `launch pid <p> version <v> build <b> commit <c> bundled <y/n> macOS <v> boot <id8> settings <ok/new/set-aside> state <ok/missing/set-aside>`; `seq` per record; ms time (decoder already accepts it) | Y | 1/run | [per]; [alms] 08; [cvm] 01; [con] G7; [cer] 22 |
 | P1-06 | EventLogRecord.swift:10-21, 47-51; KokoCommand.swift:212-216; EventLogFile.swift:70-75 | `koko log` skips unknown category/level silently, drops a record whose `--json` encode fails, and fails entirely on one unreadable file | Open enums (`unknown(String)`); stderr `koko: skipped <n> unreadable lines`; per-file read warnings | n/a | - | [per] L11; [cer] 09 |
-| P1-07 | Engine.swift:208; e2e/src/oracles/events.ts:119; docs predicates | Tests log under the real subsystem (216,987 of 243,476 lines); e2e c3/c5/c7/c8 failed on foreign lines | Test subsystem `dev.diegorv.koko-spaces.tests`; `process == "KokoSpaces"` in every predicate | n/a | - | [per] L12; [con] G8 |
+| P1-07 | Engine.swift:208; e2e/src/oracles/events.ts:119; docs predicates | Tests log under the real subsystem (241,127 of 243,476 lines in 72 h); one live e2e run failed c3, c5, c7, c8 on foreign lines | Test subsystem `dev.diegorv.koko-spaces.tests`; `process == "KokoSpaces"` in every predicate | n/a | - | [per] L12; [con] G8 |
 
 #### B. The Engine's per-event line
 
