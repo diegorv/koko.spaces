@@ -35,9 +35,10 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [A kh window list sometimes names no app, and koko's border then fails the desk check](issues/01-a-kh-window-list-sometimes-names-no-app-and-koko-s-border-fails-the-desk-check.md) | none | in-progress | | |
+| 01 | [A kh window list sometimes names no app, and koko's border then fails the desk check](issues/01-a-kh-window-list-sometimes-names-no-app-and-koko-s-border-fails-the-desk-check.md) | none | done | issue/01-a-kh-window-list-sometimes-names-no-app-and-koko-s-border-fails-the-desk-check (366186bb) | 2026-12-02 |
 
 ## Log
 
 - 2026-12-02 12:17 — ledger created (1 Issues)
 - 2026-12-02 12:17 — 01 — start — launched by /relay-lite:run — 6eff51d8
+- 2026-12-02 12:33 — 01 — deliver — Review round 1 (claude, .scratch/e2e-kh-bundle/work/01/review.md): APPROVED, with 1 minor finding, which this fix round fixed. Fixed, finding 1 (minor, e2e/native/kh/Windows.swift:90): the fallback matched only `.app` folders. An app extension or XPC service then got its host app's id, for example … — 366186bb
