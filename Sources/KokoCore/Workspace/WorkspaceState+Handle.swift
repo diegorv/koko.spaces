@@ -101,6 +101,9 @@ extension WorkspaceState {
             // A display that is gone gets no "No workspace N" either.
             guard let display = connected(display) else { return [] }
             return switchTo(number: number, on: display)
+        case .switchToOwnDisplay(let id):
+            guard let workspace = workspaces.first(where: { $0.id == id }) else { return [] }
+            return switchToOwnDisplay(workspace, movesPointer: false)
         case .switchToPrevious:
             return targetDisplay.map { switchToPrevious(on: $0) } ?? []
         case .cycleZone:

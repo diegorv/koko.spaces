@@ -122,6 +122,35 @@ struct EngineEveryDisplayTests {
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: arrangements)
+    func `koko switch with no display to the workspace the other display shows gives it the keyboard, not the pointer`(
+        arrangement: Arrangement
+    ) async throws {
+        let notes = LiveBinding(pid: 502, processStart: 5_020, windowID: 21)
+        let windowSystem = FakeWindowSystem(apps: [
+            Self.app(pid: 501, "com.apple.Terminal", windowID: 11, frame: arrangement.onMain),
+            Self.app(pid: 502, "com.apple.Notes", windowID: 21, frame: arrangement.onOther),
+        ])
+        let engine = await launchedEngine(arrangement, windowSystem)
+        let other = try #require(arrangement.displays.first { !$0.isMain })
+        let shownThere = try #require(engine.state.desk.shown[other.id])
+        windowSystem.pointer = arrangement.onMain.center
+        let shown = engine.state.desk.shown
+
+        // The events `koko switch` sends; this Engine runs no loop to answer a request.
+        let resolved = try CommandResolver.resolveSwitch(
+            workspace: "id:\(shownThere.rawValue)", display: nil, in: engine.state
+        ).get()
+        for event in resolved.events { await engine.process(event) }
+        await engine.waitForEffects()
+
+        #expect(resolved.resolution.display == other.id)
+        #expect(engine.state.desk.shown == shown)
+        #expect(engine.state.focusedDisplay == other.id)
+        #expect(windowSystem.calls.last == .focus(notes))
+        #expect(windowSystem.warps == [])
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: arrangements)
     func `a window another app moved onto the other display is put back on the main display, in its workspace`(
         arrangement: Arrangement
     ) async throws {

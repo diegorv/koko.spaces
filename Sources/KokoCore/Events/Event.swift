@@ -26,9 +26,16 @@ package enum Event: Equatable, Sendable {
     case switchTo(WorkspaceID, display: DisplayID? = nil)
     /// ⌃⌥⌘ and a digit, or `koko://switch`: switch `display` to the
     /// workspace with that number, or announce that there is none. Nil
-    /// means the target display; the hotkeys send nil. A display that is not
-    /// connected changes nothing and announces nothing.
+    /// means where the workspace is shown, else its own display, and the
+    /// pointer follows (ADR-0017); the hotkeys send nil. A display that is
+    /// not connected changes nothing and announces nothing.
     case switchToNumber(Int, display: DisplayID?)
+    /// `koko switch` with no `--display`: the workspace where a display
+    /// shows it, else on its own display, as `switchToNumber` with no
+    /// display places it (ADR-0017), for a workspace with no number too.
+    /// It never moves the pointer: agents run koko in the background, and
+    /// the owner keeps the mouse.
+    case switchToOwnDisplay(WorkspaceID)
     /// ⌃⌥⌘B: switch the target display to its `previous`, like `cd -`; with
     /// none, nothing changes.
     case switchToPrevious

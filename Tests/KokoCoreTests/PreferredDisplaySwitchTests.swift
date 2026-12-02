@@ -6,6 +6,8 @@ import Testing
 /// workspace on its own display (ADR-0017): its preferred display, else the
 /// display its most recently focused window parks on, else the main display.
 /// The pointer then goes to the display that shows the workspace.
+/// `koko switch` with no `--display` places the same way and never moves
+/// the pointer.
 struct PreferredDisplaySwitchTests {
     private let macBook = Fixtures.macBookID
     private let external = Fixtures.externalID
@@ -293,5 +295,84 @@ struct PreferredDisplaySwitchTests {
         for effects in [rowEffects, backEffects, activationEffects] {
             #expect(!effects.contains(where: Self.isPointerMove))
         }
+    }
+
+    // MARK: koko switch with no --display
+
+    @Test func `koko switch with no display opens a hidden workspace on the AW2724HF it prefers and moves no pointer`()
+    {
+        var state = desk()
+        state.prefer([3: external])
+
+        let effects = state.handle(.switchToOwnDisplay(id(3, state)))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: id(5, state), external: id(3, state)])
+        #expect(state.desk.previous[external] == id(2, state))
+        #expect(state.focusedDisplay == external)
+        #expect(effects.last == .focus(window: key(31, state), binding: state.windows[key(31, state)]!.binding))
+        #expect(!effects.contains(where: Self.isPointerMove))
+    }
+
+    @Test func `koko switch with no display to the workspace the other display shows moves nothing but the keyboard`() {
+        var state = desk()
+        let before = state
+
+        let effects = state.handle(.switchToOwnDisplay(id(2, state)))
+
+        expectInvariantsHold(state)
+        #expect(effects == [.focus(window: key(21, state), binding: state.windows[key(21, state)]!.binding)])
+        #expect(state.desk == before.desk)
+        #expect(state.windows == before.windows)
+        #expect(state.focusedDisplay == external)
+    }
+
+    @Test(arguments: Case.allCases)
+    func `koko switch with no display places as a pill does and never moves the pointer`(form: Case) {
+        var pill = desk()
+        var cli = desk()
+        let number: Int
+        switch form {
+        case .preferred:
+            pill.prefer([3: external])
+            cli.prefer([3: external])
+            number = 3
+        case .parked:
+            number = 3
+        case .main:
+            number = 4
+        case .focusedShows:
+            number = 5
+        case .otherShows:
+            number = 2
+        }
+
+        let pillEffects = pill.handle(.switchToNumber(number, display: nil))
+        let cliEffects = cli.handle(.switchToOwnDisplay(id(number, cli)))
+
+        expectInvariantsHold(cli)
+        #expect(cli.pointerFollowsDisplay)
+        #expect(pillEffects.contains(where: Self.isPointerMove))
+        #expect(!cliEffects.contains(where: Self.isPointerMove))
+        #expect(cliEffects == pillEffects.filter { !Self.isPointerMove($0) })
+        #expect(cli.desk == pill.desk)
+        #expect(cli.focusedDisplay == pill.focusedDisplay)
+    }
+
+    /// A workspace with no number has no preferred display: its own display
+    /// is where its most recently focused window is parked.
+    @Test func `koko switch with no display opens an unnumbered hidden workspace where its window is parked`() {
+        var state = workspace2HiddenOnTheExternal()
+        state.prefer([2: macBook])
+        let index = state.workspaces.firstIndex { $0.number == 2 }!
+        state.workspaces[index].number = nil
+        let workspace = state.workspaces[index].id
+
+        let effects = state.handle(.switchToOwnDisplay(workspace))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown == [macBook: id(5, state), external: workspace])
+        #expect(state.focusedDisplay == external)
+        #expect(!effects.contains(where: Self.isPointerMove))
     }
 }

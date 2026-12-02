@@ -3,12 +3,15 @@ import Foundation
 /// Classifies the `koko` arguments before any I/O, so help, usage errors
 /// and `--version` work with koko closed.
 ///
-/// Every display-scoped command (`switch`, `move-workspace`, `swap`,
-/// `delete`, `new`) requires `--display`, with a dry run too: the focused
-/// display is inferred and `--if-rev` does not guard it, so the CLI names
-/// it (`--display focused`). Only the parser requires it: `CommandRequest`'s
+/// Every display-scoped command (`move-workspace`, `swap`, `delete`, `new`)
+/// requires `--display`, with a dry run too: the focused display is
+/// inferred and `--if-rev` does not guard it, so the CLI names it
+/// (`--display focused`). Only the parser requires it: `CommandRequest`'s
 /// `display` stays optional, and the resolver still reads nil as `focused`,
-/// for requests the Engine and the tests build directly. Every
+/// for requests the Engine and the tests build directly. `switch` takes
+/// `--display` but needs none: without it the workspace goes where it is
+/// shown, or to its own display (ADR-0017), which the focused display does
+/// not decide either. Every
 /// workspace-scoped command (`template`, `variant`, `save`, `variant-add`,
 /// `variant-rename`, `variant-delete`, `seat`, `unseat`) requires
 /// `--workspace` instead, also with a dry run, and refuses `--display`:
@@ -92,7 +95,7 @@ package enum CommandParser {
         }
     }
 
-    /// `switch <workspace> --display <display> [--dry-run] [--if-rev <revision>] [--json]`,
+    /// `switch <workspace> [--display <display>] [--dry-run] [--if-rev <revision>] [--json]`,
     /// the flags in any order.
     private static func parseSwitch(_ arguments: [String]) -> Parsed {
         if arguments.contains("--help") || arguments.contains("-h") { return .help }
@@ -106,9 +109,8 @@ package enum CommandParser {
         case 1: break
         default: return .usage(problem: "switch takes one workspace: \(flags.operands.joined(separator: " "))")
         }
-        guard let display = flags.values["--display"] else { return .usage(problem: "switch needs --display") }
         let request = CommandRequest.switch(
-            workspace: flags.operands[0], display: display, isDryRun: flags.isDryRun,
+            workspace: flags.operands[0], display: flags.values["--display"], isDryRun: flags.isDryRun,
             ifRevision: flags.values["--if-rev"])
         return .socket(request, json: flags.json)
     }

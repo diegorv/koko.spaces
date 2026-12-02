@@ -38,6 +38,24 @@ struct CommandParserTests {
         #expect(CommandParser.parse(arguments) == expected)
     }
 
+    /// With no `--display` the app shows the workspace where it is, or a
+    /// hidden one on its own display (ADR-0017), so it is no usage error.
+    @Test(arguments: [
+        (["switch", "3"], switching("3")),
+        (["switch", "3", "--dry-run"], switching("3", isDryRun: true)),
+        (["switch", "--if-rev", "68444:13", "3"], switching("3", ifRevision: "68444:13")),
+        (["switch", "Mail", "--json"], switching("Mail", json: true)),
+        (
+            ["switch", "--json", "3", "--dry-run", "--if-rev", "1:2"],
+            switching("3", isDryRun: true, ifRevision: "1:2", json: true)
+        ),
+    ])
+    func `switch without --display takes the workspace and the mutation flags`(
+        arguments: [String], expected: CommandParser.Parsed
+    ) {
+        #expect(CommandParser.parse(arguments) == expected)
+    }
+
     @Test(arguments: [
         ["switch"], ["switch", "--json"], ["switch", "--dry-run"], ["switch", "2", "--force"], ["switch", "2", "-x"],
         ["switch", "2", "--if-rev"], ["switch", "2", "--display"], ["switch", "2", "--display", "--json"],
@@ -998,9 +1016,10 @@ struct CommandParserTests {
     // MARK: --display is required
 
     /// Each display-scoped command with every other argument it needs, and
-    /// no `--display`.
+    /// no `--display`. `switch` takes none: see "switch without --display
+    /// takes the workspace and the mutation flags".
     private static let displayScoped: [[String]] = [
-        ["switch", "2"], ["new", "--name", "Mail"], ["delete", "3", "--yes"],
+        ["new", "--name", "Mail"], ["delete", "3", "--yes"],
     ]
 
     @Test(arguments: displayScoped, [false, true])

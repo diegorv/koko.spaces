@@ -423,7 +423,8 @@ struct RandomSequenceTests {
                 }
                 let numbers = { (state: WorkspaceState) in Set(state.workspaces.map { [$0.id.rawValue, $0.number] }) }
                 if numbers(state) != numbers(before) { reorders += 1 }
-            case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToPrevious, .cycleZone,
+            case .pointer(.dragged), .pointer(.shiftChanged), .parkLanded, .switchToOwnDisplay, .switchToPrevious,
+                .cycleZone,
                 .setAccordion, .setAccordionPadding, .setWaitingPlaceSettings, .setPointerFollowsDisplay,
                 .appRulesChanged, .displayProfilesChanged,
                 .saveArrangement, .applyArrangement, .removeArrangement:
@@ -672,7 +673,8 @@ struct RandomSequenceTests {
                 }) {
                     outcomes[.comebackRestore, default: 0] += 1
                 }
-            case .launched, .switchTo, .switchToNumber, .switchToPrevious, .cycleZone, .putFrontWindowInZone,
+            case .launched, .switchTo, .switchToNumber, .switchToOwnDisplay, .switchToPrevious, .cycleZone,
+                .putFrontWindowInZone,
                 .sendFrontWindow, .sendWindow, .putWindowInZone, .focusWindow, .focusDisplay, .newWorkspace,
                 .createWorkspace,
                 .cancelNewWorkspace, .setBuildMode, .toggleBuildMode, .chooseTemplate, .applyTemplate, .cycleVariant,

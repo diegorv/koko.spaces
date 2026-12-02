@@ -53,6 +53,11 @@ struct EventLogLineTests {
                 .switchToPrevious, index: 4, queued: 0, shownBefore: shown, shownAfter: shown,
                 connected: both, displaysChanged: false, effects: 0)
                 == "#4 switchToPrevious queued 0 shown [37D8832A#0:1] -> [37D8832A#0:1] effects 0")
+        #expect(
+            EventLogLine.processed(
+                .switchToOwnDisplay(three), index: 5, queued: 0, shownBefore: shown, shownAfter: shown,
+                connected: both, displaysChanged: false, effects: 1)
+                == "#5 switchToOwnDisplay 3 queued 0 shown [37D8832A#0:1] -> [37D8832A#0:1] effects 1")
     }
 
     @Test func `a swap gives the display it moves from and the one it moves to`() {

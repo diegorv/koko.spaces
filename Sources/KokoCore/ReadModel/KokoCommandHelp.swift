@@ -147,21 +147,29 @@ package enum KokoCommandHelp {
                 """),
         "switch": Page(
             summary: "Show a workspace on a display",
-            usage: "switch <workspace> --display <display> [options]",
+            usage: "switch <workspace> [--display <display>] [options]",
             details: """
                 Workspace: a number 1-9, id:<n> from koko state, or a name (case-insensitive).
                 Quote names with spaces. Use id:<n> when a name is ambiguous.
 
+                Without --display, a workspace goes where it lives: a hidden one is shown on
+                its own display, whatever display has the focus (its preferred display, else
+                the display its last focused window is parked on, else the main display). A
+                workspace a display shows stays there, and when another display shows it, the
+                keyboard goes there; that switch acts on the focused display as the hotkey
+                does, so build mode and the name prompt there end (the reply's ended names
+                them). The mouse pointer never moves.
+
                 Display: focused, main, a number 1-n in the order of koko state's displays
                 (main first), or a key from koko state. Quote display keys because # starts
-                a shell comment. --display is required, including with --dry-run.
+                a shell comment. With --display, show the workspace there and focus its front
+                window. If another display already shows it, use koko move-workspace or koko
+                swap to bring it here, or koko focus-display to focus it there.
 
-                Show the workspace and focus its front window. If another display already
-                shows it, use koko move-workspace or koko swap to bring it here, or koko
-                focus-display to focus it there. Refused during show all; run koko show-all
-                --off first.
+                Refused during show all; run koko show-all --off first.
                 """,
             examples: """
+                  koko switch 3
                   koko switch 2 --display focused
                   koko switch "Mail" --display main --dry-run
                 """),
@@ -576,9 +584,9 @@ package enum KokoCommandHelp {
                 A monitor that arrives with no saved arrangement for the combination shows
                 the lowest-numbered hidden workspace that prefers its slot, else an empty
                 one, else a new one. --switch app rules and move-workspace replacement
-                selection also use it, and so do a bar pill and ⌃⌥⌘ with a digit, which show
-                a hidden workspace on its preferred display. koko switch never reads it. No
-                window moves.
+                selection also use it, and so do a bar pill, ⌃⌥⌘ with a digit and koko switch
+                without --display, which show a hidden workspace on its preferred display;
+                koko switch --display never reads it. No window moves.
                 Settings change without advancing the desk revision.
                 """,
             examples: """

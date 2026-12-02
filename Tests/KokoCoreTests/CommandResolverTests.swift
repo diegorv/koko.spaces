@@ -55,13 +55,13 @@ struct CommandResolverTests {
 
     private var connectedKeys: [String] { [macBook.key, external.key] }
 
-    @Test func `switch 2 resolves to switchToNumber on the focused display`() {
+    @Test func `switch 2 --display focused resolves to switchToNumber on the focused display`() {
         var state = desk()
         _ = state.handle(.switchToNumber(2, display: nil))
         expectInvariantsHold(state)
         #expect(state.focusedDisplay == external)
 
-        let result = CommandResolver.resolveSwitch(workspace: "2", display: nil, in: state)
+        let result = CommandResolver.resolveSwitch(workspace: "2", display: "focused", in: state)
 
         #expect(
             result
@@ -125,7 +125,7 @@ struct CommandResolverTests {
         for index in state.displays.indices { state.displays[index].isMain = false }
         state.focusedDisplay = nil
 
-        let result = CommandResolver.resolveSwitch(workspace: "1", display: nil, in: state)
+        let result = CommandResolver.resolveSwitch(workspace: "1", display: "focused", in: state)
 
         // With no main display, reading order is by frame alone, and the AW2724HF is on the left.
         #expect(
@@ -140,9 +140,9 @@ struct CommandResolverTests {
         _ = state.handle(.rename(workspace3, to: "Mail"))
         expectInvariantsHold(state)
 
-        let one = CommandResolver.resolveSwitch(workspace: "mAIL", display: nil, in: state)
+        let one = CommandResolver.resolveSwitch(workspace: "mAIL", display: "focused", in: state)
         _ = state.handle(.rename(workspace2, to: "MAIL"))
-        let two = CommandResolver.resolveSwitch(workspace: "mail", display: nil, in: state)
+        let two = CommandResolver.resolveSwitch(workspace: "mail", display: "focused", in: state)
 
         #expect(
             one == resolved([.switchToNumber(3, display: macBook)], display: macBook, acted: on(workspace3, in: state)))
@@ -170,7 +170,7 @@ struct CommandResolverTests {
     }
 
     @Test func `id selects a numbered workspace too, which resolves to its number`() {
-        let result = CommandResolver.resolveSwitch(workspace: "id:3", display: nil, in: desk())
+        let result = CommandResolver.resolveSwitch(workspace: "id:3", display: "focused", in: desk())
 
         #expect(
             result
@@ -179,9 +179,9 @@ struct CommandResolverTests {
     }
 
     /// A display with no name is named by its key, as a move's announce names it.
-    @Test(arguments: [false, true])
+    @Test(arguments: [false, true], ["main", "focused"])
     func `a workspace the other display shows is refused, naming move-workspace, swap and focus-display`(
-        isNamed: Bool
+        isNamed: Bool, selector: String
     ) {
         var state = desk()
         let (macBookName, externalName) =
@@ -192,7 +192,7 @@ struct CommandResolverTests {
             }
         }
 
-        let result = CommandResolver.resolveSwitch(workspace: "2", display: "main", in: state)
+        let result = CommandResolver.resolveSwitch(workspace: "2", display: selector, in: state)
 
         #expect(
             result
@@ -202,6 +202,45 @@ struct CommandResolverTests {
                         message:
                             "Workspace 2 is shown on \(externalName); use koko move-workspace or koko swap to bring it to \(macBookName), or koko focus-display '\(external.key)' to go there",
                         choices: [])))
+    }
+
+    // MARK: switch with no --display
+
+    @Test func `switch with no display sends a hidden workspace to its own display, the AW2724HF it prefers`() {
+        var state = desk()
+        state.prefer([3: external])
+        #expect(state.targetDisplay == macBook)
+
+        let result = CommandResolver.resolveSwitch(workspace: "3", display: nil, in: state)
+
+        #expect(
+            result
+                == resolved([.switchToOwnDisplay(workspace3)], display: external, acted: on(workspace3, in: state)))
+    }
+
+    @Test func `switch with no display to a workspace the other display shows is not refused and names that display`() {
+        let state = desk()
+
+        let result = CommandResolver.resolveSwitch(workspace: "2", display: nil, in: state)
+
+        #expect(
+            result
+                == resolved([.switchToOwnDisplay(workspace2)], display: external, acted: on(workspace2, in: state)))
+    }
+
+    @Test(arguments: ["id:3", "Spare"])
+    func `switch with no display sends an empty unnumbered workspace to the main display`(selector: String) throws {
+        var state = desk()
+        _ = state.handle(.rename(workspace3, to: "Spare"))
+        let index = try #require(state.workspaces.firstIndex { $0.id == workspace3 })
+        state.workspaces[index].number = nil
+        state.focusedDisplay = external
+        expectInvariantsHold(state)
+
+        let result = CommandResolver.resolveSwitch(workspace: selector, display: nil, in: state)
+
+        #expect(
+            result == resolved([.switchToOwnDisplay(workspace3)], display: macBook, acted: on(workspace3, in: state)))
     }
 
     // MARK: move-workspace

@@ -68,10 +68,26 @@ package enum CommandResolver {
     /// still makes it, so only the CLI refuses here. Show all refuses it
     /// first (`showAllIsOn`), as it refuses every command that would move
     /// windows.
+    ///
+    /// With no display (`koko switch` without `--display`) only the
+    /// workspace is resolved, and it becomes `switchToOwnDisplay`: a
+    /// workspace a display shows stays there, nothing is refused, and a
+    /// hidden one goes to its own display (ADR-0017). `display` is the
+    /// display that shows it, else its own display.
     package static func resolveSwitch(
         workspace workspaceSelector: String, display displaySelector: String?, in state: WorkspaceState
     ) -> Result<Resolved, CommandReply.Failure> {
         if let refusal = showAllRefusal(in: state) { return .failure(refusal) }
+        guard let displaySelector else {
+            return self.workspace(workspaceSelector, in: state).map { workspace in
+                let shownOn = state.desk.shown.first { $0.value == workspace.id }?.key
+                return Resolved(
+                    events: [.switchToOwnDisplay(workspace.id)],
+                    resolution: CommandResolution(
+                        display: shownOn ?? state.ownDisplay(of: workspace), isFocusOnly: false,
+                        acted: acted(workspace)))
+            }
+        }
         let display: DisplayID
         let workspace: Workspace
         switch self.display(displaySelector, in: state) {

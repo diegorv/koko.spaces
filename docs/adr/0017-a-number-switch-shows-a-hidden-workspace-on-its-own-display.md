@@ -1,6 +1,6 @@
 # 17. A number switch shows a hidden workspace on its own display
 
-Status: accepted, 2026-12-01. Amends [ADR-0010](0010-a-workspace-per-display.md) ("a workspace has no home display", "the focused display is the target of hotkeys") and [ADR-0011](0011-a-workspace-may-prefer-a-display.md) ("switches never read" the preferred display). From `.scratch/preferred-display-switch/issues/01-a-hidden-workspace-opens-on-its-preferred-display.md`, owner decisions by survey, 2026-12-01.
+Status: accepted, 2026-12-01. Amends [ADR-0010](0010-a-workspace-per-display.md) ("a workspace has no home display", "the focused display is the target of hotkeys") and [ADR-0011](0011-a-workspace-may-prefer-a-display.md) ("switches never read" the preferred display). From `.scratch/preferred-display-switch/issues/01-a-hidden-workspace-opens-on-its-preferred-display.md`, owner decisions by survey, 2026-12-01. Extended the same day by `.scratch/preferred-display-switch/issues/02-koko-switch-without-a-display-follows-the-rule.md`: `koko switch` without `--display` places a workspace by decisions 2 to 4 and never moves the pointer; `koko switch --display` keeps its behaviour.
 
 ## Context
 

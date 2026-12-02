@@ -57,8 +57,9 @@ package enum EventLogLine {
         switch event {
         case .observed: return displaysChanged ? .default : .debug
         case .launched, .parkLanded, .activated, .pointer: return .debug
-        case .switchTo, .switchToNumber, .switchToPrevious, .cycleZone, .putFrontWindowInZone, .sendFrontWindow,
-            .sendWindow, .putWindowInZone, .focusWindow, .focusDisplay, .newWorkspace, .createWorkspace,
+        case .switchTo, .switchToNumber, .switchToOwnDisplay, .switchToPrevious, .cycleZone, .putFrontWindowInZone,
+            .sendFrontWindow, .sendWindow, .putWindowInZone, .focusWindow, .focusDisplay, .newWorkspace,
+            .createWorkspace,
             .cancelNewWorkspace, .setBuildMode, .toggleBuildMode, .chooseTemplate, .applyTemplate, .setAccordion,
             .setAccordionPadding, .setWaitingPlaceSettings, .setPointerFollowsDisplay, .appRulesChanged,
             .displayProfilesChanged, .saveArrangement, .applyArrangement,
@@ -118,6 +119,7 @@ package enum EventLogLine {
             }
         case .switchToNumber(let number, let display):
             if let display { "switchToNumber \(number) display \(display.key)" } else { "switchToNumber \(number)" }
+        case .switchToOwnDisplay(let workspace): "switchToOwnDisplay \(workspace.rawValue)"
         case .switchToPrevious: "switchToPrevious"
         case .cycleZone: "cycleZone"
         case .putFrontWindowInZone(let zone, let seats): "putFrontWindowInZone \(zone)\(seats ? " seat" : "")"
@@ -189,7 +191,7 @@ package enum EventLogLine {
 
     private static func isSwitch(_ event: Event) -> Bool {
         switch event {
-        case .switchTo, .switchToNumber, .switchToPrevious: true
+        case .switchTo, .switchToNumber, .switchToOwnDisplay, .switchToPrevious: true
         case .launched, .observed, .parkLanded, .activated, .cycleZone, .putFrontWindowInZone, .sendFrontWindow,
             .sendWindow, .putWindowInZone, .focusWindow, .focusDisplay, .newWorkspace, .createWorkspace,
             .cancelNewWorkspace,

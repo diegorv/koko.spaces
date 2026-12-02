@@ -46,9 +46,15 @@ extension WorkspaceState {
     /// focused window. A hidden workspace is shown on its own display
     /// (`ownDisplay(of:)`) as `switchTo(_:on:)` shows it there, whatever
     /// display has the focus, and the pointer moves onto that display.
-    mutating func switchToOwnDisplay(_ workspace: Workspace) -> [Effect] {
+    /// `koko switch` with no `--display` places the same way with
+    /// `movesPointer` false, and then no pointer move is made.
+    mutating func switchToOwnDisplay(_ workspace: Workspace, movesPointer: Bool = true) -> [Effect] {
         if let shownOn = desk.shown.first(where: { $0.value == workspace.id })?.key {
             guard let target = targetDisplay else { return [] }
+            guard movesPointer else {
+                let (moves, focus) = switchDesk(to: workspace.id, on: target)
+                return moves + focus
+            }
             let effects = switchTo(workspace.id, on: target)
             guard shownOn == target else { return effects }
             let keyboard = focusedWindow.flatMap { key in windows[key]?.display == target ? key : nil }
@@ -56,10 +62,11 @@ extension WorkspaceState {
         }
         guard let own = ownDisplay(of: workspace), desk.shown[own] != nil else { return [] }
         let (moves, focus) = switchDesk(to: workspace.id, on: own)
-        return moves + focus + pointerMove(onto: own, after: focus)
+        return moves + focus + (movesPointer ? pointerMove(onto: own, after: focus) : [])
     }
 
-    /// Where a pill or ⌃⌥⌘N shows `workspace` while it is hidden (ADR-0017):
+    /// Where a pill, ⌃⌥⌘N or `koko switch` with no `--display` shows
+    /// `workspace` while it is hidden (ADR-0017):
     /// its preferred display when connected (`preferredDisplays`), else the
     /// display its most recently focused member's window parks on
     /// (`parkingDisplay(of:main:)`), else the main display, which is also

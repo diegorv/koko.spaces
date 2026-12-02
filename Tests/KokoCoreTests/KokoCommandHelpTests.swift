@@ -70,12 +70,27 @@ struct KokoCommandHelpTests {
         #expect(result.output.split(separator: "\n").count < 50)
     }
 
-    @Test(arguments: ["switch", "move-workspace", "swap", "delete", "new"])
+    @Test(arguments: ["move-workspace", "swap", "delete", "new"])
     func `display scoped help keeps the required selector explicit`(command: String) {
         let result = run([command, "--help"]).output.replacingOccurrences(of: "\n", with: " ")
         #expect(result.contains("--display <display>"))
         #expect(!result.contains("[--display"))
         #expect(result.contains("--display is required"))
+        #expect(result.contains("focused"))
+        #expect(result.contains("1-n in the order of koko state's displays (main first)"))
+        #expect(!result.contains("reading order"))
+    }
+
+    @Test func `switch help describes the switch without --display and its display selectors`() {
+        let result = run(["switch", "--help"]).output.replacingOccurrences(of: "\n", with: " ")
+        #expect(result.contains("Usage: koko switch <workspace> [--display <display>] [options]"))
+        #expect(!result.contains("--display is required"))
+        #expect(result.contains("a hidden one is shown on its own display"))
+        #expect(result.contains("when another display shows it, the keyboard goes there"))
+        #expect(result.contains("build mode and the name prompt there end (the reply's ended names them)"))
+        #expect(result.contains("The mouse pointer never moves."))
+        #expect(!result.contains("The focused display is never read"))
+        #expect(result.contains("koko switch 3 "))
         #expect(result.contains("focused"))
         #expect(result.contains("1-n in the order of koko state's displays (main first)"))
         #expect(!result.contains("reading order"))
@@ -130,7 +145,8 @@ struct KokoCommandHelpTests {
         ("state", "Otherwise, unless it is leftAlone, it is parked, and its display is the display it was last on"),
         ("move-workspace", "the dry run's messages say it too"),
         ("renumber", "the other workspace's default name follows its new number"),
-        ("prefer", "koko switch never reads it"),
+        ("prefer", "koko switch without --display"),
+        ("prefer", "koko switch --display never reads it"),
         ("prefer", "a hidden workspace on its preferred display"),
         ("focus-display", "1-n in the order of koko state's displays (main first)"),
         ("prefer", "The preference is kept in the active profile; another profile keeps its own."),

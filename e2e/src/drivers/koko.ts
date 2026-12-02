@@ -272,7 +272,7 @@ export function createKoko(d: { proc: Proc; clock?: Clock; onFatal?: (reason: st
     const [cmd] = args;
     if (cmd === undefined || !displayScoped.has(cmd)) return;
     const at = args.indexOf("--display");
-    if (at === -1) throw new HarnessBug(`koko ${args.join(" ")} has no --display: koko refuses it, and the suite never targets the focused display, which activations move mid-run`);
+    if (at === -1) throw new HarnessBug(`koko ${args.join(" ")} has no --display: the suite always names a display, and never targets the focused display, which activations move mid-run`);
     const value = args[at + 1] ?? "";
     if (value !== "main" && !displayKey.test(value)) throw new HarnessBug(`koko ${cmd} --display ${value}: the suite names a display only by main or its <uuid>#<index> key`);
   }

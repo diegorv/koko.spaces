@@ -794,9 +794,9 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 
 ## 24. The pointer follows a switch to another display
 
-**Why by hand:** the tests stop at a fake window system that records the warp; only a real Mac shows where `CGWarpMouseCursorPosition` puts the pointer with two displays, whether the next mouse move stalls, and where the next click goes, and only a real sketchybar click shows that a pill no longer opens a hidden workspace on the bar clicked ([pointer-follows-display Issue 01](../.scratch/pointer-follows-display/issues/01-the-pointer-follows-a-switch-to-another-display.md), [preferred-display-switch Issue 01](../.scratch/preferred-display-switch/issues/01-a-hidden-workspace-opens-on-its-preferred-display.md)).
+**Why by hand:** the tests stop at a fake window system that records the warp; only a real Mac shows where `CGWarpMouseCursorPosition` puts the pointer with two displays, whether the next mouse move stalls, and where the next click goes, and only a real sketchybar click shows that a pill no longer opens a hidden workspace on the bar clicked, and only a real terminal shows that `koko switch` leaves the pointer alone ([pointer-follows-display Issue 01](../.scratch/pointer-follows-display/issues/01-the-pointer-follows-a-switch-to-another-display.md), [preferred-display-switch Issue 01](../.scratch/preferred-display-switch/issues/01-a-hidden-workspace-opens-on-its-preferred-display.md), [Issue 02](../.scratch/preferred-display-switch/issues/02-koko-switch-without-a-display-follows-the-rule.md)).
 
-**Points here:** [Switching to the workspace another display shows](spec/switching-and-show-all.md#switching-to-the-workspace-another-display-shows); [A pill or ⌃⌥⌘N shows a hidden workspace on its own display](spec/switching-and-show-all.md#a-pill-or-n-shows-a-hidden-workspace-on-its-own-display); ADR-0017.
+**Points here:** [Switching to the workspace another display shows](spec/switching-and-show-all.md#switching-to-the-workspace-another-display-shows); [A pill or ⌃⌥⌘N shows a hidden workspace on its own display](spec/switching-and-show-all.md#a-pill-or-n-shows-a-hidden-workspace-on-its-own-display); [koko switch](spec/cli.md#koko-switch); ADR-0017.
 
 **Setup:** the AW2724HF as the main display (the one with the menu bar), not arrangement A; profile `home` active (workspaces 1–4 prefer the AW2724HF, 5 the built-in display; `koko state` lists `workspaces[].preferredDisplay`), with `pointerFollowsDisplay` missing or `true` in `settings.json` (`jq '.pointerFollowsDisplay' "$D/settings.json"` prints `null` or `true`). The AW2724HF shows workspace 2 and the built-in display shows workspace 5, with at least one window there; workspaces 1, 3 and 4 are hidden. The pointer is on the AW2724HF.
 
@@ -809,6 +809,8 @@ koko state | jq -S '[.workspaces[] | {number, name, windows: ([.windows[] | {bun
 5. With the pointer on the built-in display and the keyboard on the AW2724HF (⌘Tab to an app whose window is shown there), press ⌃⌥⌘2.
 6. Create an empty workspace with no preference from the built-in display (⌃⌥⌘N, then name it), switch the built-in display back with ⌃⌥⌘B, then click the new workspace's pill on the built-in display's bar.
 7. Set `pointerFollowsDisplay` to `false`, with workspace 3 hidden (it has been since step 3), put the pointer on the built-in display and click pill 3 on the built-in display's bar.
+8. Set `pointerFollowsDisplay` back to `true`. Show 2 on the AW2724HF and 5 on the built-in display, so 3 is hidden, and put the pointer on the built-in display. From a terminal, run `koko switch 3`.
+9. With the built-in display showing 5 and the keyboard on the AW2724HF (⌘Tab to an app whose window is shown there), run `koko switch 5` from a terminal on the AW2724HF.
 
 After steps 1, 2 and 4, move the mouse a little and note whether the pointer follows at once, then click once without moving further and note which window gets the click.
 
@@ -821,8 +823,10 @@ After steps 1, 2 and 4, move the mouse a little and note whether the pointer fol
 - Step 5: nothing moves, and the pointer goes to the AW2724HF.
 - Step 6: the new workspace opens on the main display, the AW2724HF, and the pointer goes there.
 - Step 7: the AW2724HF shows 3 and the pointer stays on the built-in display.
+- Step 8: the AW2724HF shows 3 and the pointer stays on the built-in display.
+- Step 9: nothing moves, the built-in display's front window gets the keyboard, and the pointer stays where it was.
 - Each time the pointer moves, it follows the next mouse move without a stall, and the next click goes to the window under it.
 
-**Record:** each step's result, with `koko --version`, in the Comments of preferred-display-switch Issue 01.
+**Record:** each step's result, with `koko --version`, in the Comments of preferred-display-switch Issue 01, and steps 8 and 9 in those of Issue 02.
 
 **Last done:** not recorded.
