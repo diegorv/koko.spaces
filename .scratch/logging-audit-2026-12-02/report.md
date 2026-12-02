@@ -1,10 +1,10 @@
 # Logging audit 2026-12-02: how logs persist, and what is silent
 
-Sources: the 25 slice notes and two cross-cutting notes in [work/](work/), each checked against the code in this checkout (HEAD 176a18c1). No file under Sources/, Tests/, docs/ or e2e/ was changed.
+Sources: the 25 slice notes and two cross-cutting notes in [work/](work/), each checked against the code in this checkout (HEAD 1af3eea8). No file under Sources/, Tests/, docs/ or e2e/ was changed.
 
 ## 1. Summary
 
-- koko writes two sinks: the unified log (`dev.diegorv.koko-spaces`; notice lines are kept about 10-16 h, `.info`/`.debug` are not kept at all) and its own day files (`events-YYYY-MM-DD.jsonl`, 0600, 30 days / 100 MB). `koko log` reads only the day files.
+- koko writes two sinks: the unified log (`dev.diegorv.koko-spaces`; koko's notice lines were kept about 10 h at the time of the check; `.info`/`.debug` are not persisted by default, from memory) and its own day files (`events-YYYY-MM-DD.jsonl`, 0600, 30 days / 100 MB). `koko log` reads only the day files.
 - Only the public part of lines in categories `events` and `socket` at notice or above reaches a day file. That is about 2-4 % of the 14k-55k events a day.
 - About 45 bare `Logger` calls in 19 categories never reach a file. These include every effect failure (44 in 10 h), trust, quit, settings, state.json, the AX layer and the socket lifecycle.
 - The per-event Engine line is a count. It has no effect list and no reasons. `activated`, `pointer`, `parkLanded` and quiet `observed` lines are `.debug` unless `shown` changed, so they are never kept.
@@ -12,10 +12,10 @@ Sources: the 25 slice notes and two cross-cutting notes in [work/](work/), each 
 - The Accessibility, window-list, display, settings-window, build-panel and name-prompt code has zero log calls. The `koko` CLI process logs nothing.
 - The pipeline has these defects:
   - nothing flushes the day file at quit;
-  - there is no cap inside a day;
+  - there is no cap inside a day, and the day after a noisy day deletes it whole;
   - a failed write leaves no mark in the file;
   - `koko log` silently skips lines whose category or level it does not know;
-  - tests write 89 % of the subsystem's lines into the real unified log.
+  - the test runner wrote 241,127 of the 243,476 subsystem lines in 72 h, under koko's own categories.
 - After deduplication there are 164 P1, 96 P2 and about 115 P3 gaps. 229 cited sites were opened, 1 claim was dropped and 8 were corrected (section 5.1).
 
 ## 2. How logging works today
@@ -58,14 +58,14 @@ They live only in the unified store.
 
 | Loss | Where | Effect |
 |---|---|---|
-| L1: other categories | 19 bare Logger categories | 44 `effects` errors, 41 `trust` and 24 `termination` lines in 10 h. None is in a file, and all are gone after about 10-16 h |
+| L1: other categories | 19 bare Logger categories | 44 `effects` errors, 41 `trust` and 24 `termination` lines in 10 h. None is in a file, and the store kept koko's notices only about 10 h |
 | L2: `.info`/`.debug` | EventLog.swift:39-46 | Activations, landed parks, pointer events and quiet observations are kept only while `log stream` runs |
 | L3: the private part | EventLog.swift:32 | HUD text, refusal messages and names, which carry most refusal reasons |
 | L4: no flush at quit | `finish()` (EventLogFile.swift:63-66) has no caller. The file is a local in KokoSpacesApp.swift:33 | Records still queued at exit can die. Measured: 94 of 94 relaunches follow a `quit` line, so this is a tail risk |
 | L5: crash | in-memory stream | Lost by design |
 | L6: reducer trap | Engine.swift:417-433 builds the line after `state.handle` | A trap leaves no line for its event |
 | L7: write failure | EventLogFile.swift:107-109 | No count, no gap marker. The public error text holds the home path |
-| L8: cap | EventLogFile.swift:102, 106, 123-131 | No limit inside a day. The size loop can delete the newest file |
+| L8: cap | EventLogFile.swift:102, 106, 123-131 | Prune runs only when a new UTC day file is created, so a noisy day is unbounded until midnight UTC. Then the size loop deletes that whole day, with every older one, so the incident day's log is gone the next day |
 | L9-L10: UTC days, second resolution | EventLogRecord.swift:38-43 | 63 % of records share their second with another |
 | L11: closed enums | EventLogRecord.swift:10-21 | An older `koko` skips lines from a newer build silently |
 | L12: mixed store | Engine.swift:208 default `EventLog(.events)`; predicates without a process filter | 216,987 of 243,476 subsystem lines in 72 h came from `swiftpm-testing-helper` |
@@ -488,3 +488,136 @@ File column:
 | P1-162 | BuildMode.swift:46-56 | Build mode entered, refused or left, and the build display | `build mode <entered display <d>/already/left/refused: <reason>>` | Y | rare | [cam] 18 |
 | P1-163 | BuildMode.swift:130-135; ShowAll.swift:11-27 | A blank rename ignored with the prompt closed; show all refused while building | `rename ws <id> <applied/refused: blank/gone>`; `show all refused: building` | Y | rare | [cam] 19 |
 | P1-164 | SlotRule.swift:45-102 | Display classification (UUID or name first match, a name arriving late, duplicates) | `display <d> classified <built-in/rule <i> by <uuid/name>/unclassified: <reason>>` on change | Y | rare | [cdzd] 09 |
+
+### 5.5 P2 (96)
+
+Conventions as in 5.2. Most P2 lines are success paths and lifecycle lines. Their value is the "last thing that happened" before a bug.
+
+| ID | Where | Silent today | Proposed line | File | Volume | Source |
+|---|---|---|---|---|---|---|
+| P2-01 | Engine.swift:529-564 | `answer` refusals (notTrusted, notReady, revisionConflict, shuttingDown) have only the socket line | `request refused by engine: <code>` | Y | rare | [pec] 16 |
+| P2-02 | Engine+Revision.swift:15-37; ReadModel.swift:449-489 | Why the revision moved | `revision <r> by <event/settings/titles>` | D | per change | [pec] 17; [cer] 17 |
+| P2-03 | Engine.swift (loop) | Loop start and end | `engine loop <started/ended>` | Y | 1/run | [pec] 19 |
+| P2-04 | Service.swift; Engine+Observing.swift:119-136; AccessibilityWorker; LiveObservationTriggers; LiveCommandSocketServer `stop`; LiveMouseTap.swift:61-78; HotkeyService.swift:73-79; PointerService.swift:95-111; FocusBorder.swift:58-60, 101-108; ZoneOverlay.swift:57-62 | Services start and stop unnamed | `service <name> <started/stopped>` | Y | per trust change | [pec] 20; [peos] 18; [pax] 21; [pwod] 16; [pcsc] 10; [phmp] 12, 14, 15; [pohmd] 12, 13 |
+| P2-05 | Engine.swift:256; LiveNativeTilingDetector.swift:31-50 | Native tiling read (`?? true`, keys from memory) | `native tiling <on/off/unknown>` | Y | rare | [pec] 21; [pftl] 16 |
+| P2-06 | Engine+Observing.swift:154-157; LiveObservationTriggers | Why a scan ran | `scan <n> by <timer +a -b/activation/screen/wake/lock>` | D | per scan | [peos] 14; [pwod] 17 |
+| P2-07 | Engine+Observing.swift:22-25, 68-72, 93-98 | Activation pid substituted; an earlier request overwritten | `scan activation pid <p> <substituted/superseded>` | D | per app switch | [peos] 15, 16 |
+| P2-08 | Engine+Observing.swift:79-92; LiveWindowSystem; WindowScan | Scan duration, per-app timing, apps that did not answer | `scan <n> took <ms> apps <a> notAnswering <k> slowest pid <p> <ms>`; notice over 1 s | D/Y | per scan | [peos] 17; [pwod] 13, 14, 15; [pax] 19 |
+| P2-09 | Engine+RuntimeState.swift:39-101; RuntimeStateChange.swift:19-49 | state.json write success and the change classification | `state.json written <bytes> by <n> <other/titles/quit>` | D | per write | [peos] 19; [csrh] 22 |
+| P2-10 | Engine+RuntimeState.swift:118-127; LiveDeskChangeNotifier.swift:16-19; BarSnapshot.swift:123-143 | Snapshot written and the bar notified | `bar snapshot written; notified` | D | per change | [peos] 20; [pohmd] 07, 08; [cer] 18 |
+| P2-11 | Engine+VariantRecovery.swift:114-135 | Mirror retry guards and attempts | `variant mirror retry <scheduled/skipped: <reason>/done/failed>` | Y | rare | [peos] 21; [pers] 09 |
+| P2-12 | Engine+VariantRecovery.swift:84-88 | Receipt withheld when settings variants differ | `variant receipt <stored/withheld>` | Y | rare | [peos] 22 |
+| P2-13 | Engine+VariantRecovery.swift:63 | The archive notice never reaches the file | events copy without the path | Y | rare | [peos] 23 |
+| P2-14 | Engine+Menu.swift:6-9; StatusMenu.swift; WorkspacesPageView.swift:82-84, 214-249, 366-370; BuildModePanelView.swift:55-172 | Events from the menu, Settings and build panel carry no origin | `origin <menu/settings/panel/prompt> <kind>` before the event | Y | per click | [peos] 24; [alms] 12, 13; [awbp] 16, 17; [cvm] 19; [con] G11 |
+| P2-15 | LiveSettingsFile.swift:94-114 | Settings save success: fields, bytes, base | `settings saved fields [..] bytes <b>` | Y | per save | [pers] 08; [pftl] 10 |
+| P2-16 | Engine+Settings.swift (setters); SettingsWindowView.swift:125-283; UserSettings.swift:113-129 | Accepted setting changes and restore-defaults | `setting <name> <old> -> <new>`; `settings restored defaults <hotkeys/appearance>` | Y | rare | [pers] 11; [asd] 11, 12; [csrh] 23 |
+| P2-17 | AppRule.swift:43-58; Engine+Settings.swift:56-80; CommandResolver.swift:871-892, 1071-1076 | Rule set/remove: added, updated, removed or no-op unknown | `app rule <added/updated/removed/unchanged> ws <num> switch <b> rules <a>-><b>` (app priv) | Y | rare | [pers] 12; [csrh] 16; [ccr] 16 |
+| P2-18 | Engine+Templates/Engine+Variants `open*` guards; BuildModePanelView.swift:72, 135 | A prompt refused to open | `prompt <kind> not opened: <reason>` | Y | rare | [pers] 14, 15, 16; [awbp] 13 |
+| P2-19 | Engine+ReadModel.swift:207-213 | Read-model encode failure | `read model not encoded: <path>` · `.error` | Y | rare | [pers] 17 |
+| P2-20 | EffectDispatcher.swift:236-258 | Done and failed both set `landings`; no per-effect duration | `effect <kind> window <k> done in <ms>`; notice over 1 s | D/Y | per effect | [ped] 12 |
+| P2-21 | EffectDispatcher lanes | Lane backlog | `lane pid <p> backlog <n>` over 5 | Y | rare | [ped] 13 |
+| P2-22 | EventLogLine.swift:184-190 | `not connected` tagged for 3 events only | Tag every display-scoped event | Y | - | [ped] 17 |
+| P2-23 | EventLogLine `kind` | Kinds lack payloads (observation counts, setting values, active variant, view) | separate `detail <n> …` line | Y | per event | [ped] 18; [cer] 12, 19; [cvssz] 05 |
+| P2-24 | AccessibilityElement (AXValueCreate) | A value not created skips the write | `ax value not created <attribute>` | R | rare | [pax] 15 |
+| P2-25 | AccessibilityWorker `watchWindows` | Window watch registration | `.debug` trace | D | per scan | [pax] 16 |
+| P2-26 | AccessibilityWatcher stop/remove | Remove-notification results ignored (SW-37 crash risk) | `ax observer remove failed AXError <c>` · `.error` | R | rare | [pax] 17 |
+| P2-27 | AccessibilityWatcher destroyed fallback | Fallback path unmarked | `.debug` trace | D | rare | [pax] 18 |
+| P2-28 | AccessibilityElement.swift:26; AccessibilityWatcher.swift:46 | `AXUIElementSetMessagingTimeout` result ignored | once per pid on error | R | rare | [pax] 20 |
+| P2-29 | LiveWindowSystem.swift:169-172 | `isSessionLocked` falls back to false | `session lock unreadable` | R | rare | [pwod] 18 |
+| P2-30 | LiveWindowSystem (activation without an app) | An activation with no running app | `activation without app pid <p>` | R | rare | [pwod] 19 |
+| P2-31 | PanelPlacement.swift:35-69 | `?? 0` places a panel on the first screen | `panel placed on first screen: <reason>` | R | rare | [pwod] 20 |
+| P2-32 | LiveCommandSocketServer.swift:240-282; CommandPeer.swift | Drop lines lack errno and peer pid | `? dropped <why> errno <e> peer pid <p>` | Y | rare | [pcsc] 08; [ccw] 09 |
+| P2-33 | CommandLogLine.swift:99-243 | Numeric selectors are private | Digits and grammar keywords public | Y | per command | [pcsc] 11; [ccw] 06 |
+| P2-34 | LiveCommandSocketServer (accept errors) | Not throttled | rate limit | R | rare | [pcsc] 12 |
+| P2-35 | CarbonHotkeyRegistry.swift:28-62 | Register success and unregister | `.debug` trace | D | per change | [phmp] 13 |
+| P2-36 | PointerService.swift:151-161, 176, 189 | Queued mouse events, stale sessions | `.debug` trace | D | per drag | [phmp] 16 |
+| P2-37 | PointerService.swift:185-210 | Drag/up frame unreadable | `drag frame unread window <wid>` | Y | rare | [phmp] 17 |
+| P2-38 | LiveHUD.swift:31-34, 57 | A replaced HUD message | `announce replaced` | D | per announce | [pohmd] 09 |
+| P2-39 | LiveHUD.swift:88-95 | No screen for the HUD | `announce with no screen` | Y | rare | [pohmd] 10 |
+| P2-40 | FocusBorder.swift:93-96, 120-127 | Border target not on screen; the draw | `.debug` trace | D | per focus | [pohmd] 14, 15 |
+| P2-41 | ZoneOverlay.swift:89-125 | Overlay show/hide | `.debug` trace | D | per drag | [pohmd] 16 |
+| P2-42 | OptionKeyAtMenuOpen.swift:29-36 | Menu tracking observers | `.debug` trace | D | per menu | [pohmd] 17 |
+| P2-43 | LiveBarSnapshotFile.swift:15 | Snapshot path and bundle fallback | `bar snapshot path <ok/fallback>` once | Y | 1/run | [pohmd] 21 |
+| P2-44 | LiveSettingsFile.swift:43-86; KokoSpacesApp.swift:41-57; UserSettings.swift:131-144 | Settings load success; the first-launch defaults import | `settings loaded schema <v> profiles <p> rules <r> templates <t> hotkeys <default/custom>` / `settings created from defaults` | Y | 1/run | [pftl] 09; [alms] 09; [csrh] 21 |
+| P2-45 | AccessibilityEntryResetter.swift:13-16 | The owner declined the reset | `tcc reset declined` | Y | rare | [pftl] 17 |
+| P2-46 | DeleteConfirmation; VariantDeleteConfirmation; TemplateOverwriteConfirmation; WorkspacesPageView.swift:50-61 | Alerts asked and answered | `confirm <kind> <asked/accepted/cancelled>` | Y | rare | [alms] 14; [cvm] 18; [awbp] 15 |
+| P2-47 | SetupWindowController.swift:27-50 | Setup window open/close | `setup window <shown/closed> sections [..]` | Y | rare | [alms] 15 |
+| P2-48 | SetupWindowView.swift:53-72 | `NSWorkspace.open` result ignored | `open system settings failed` | Y | rare | [alms] 16 |
+| P2-49 | SettingsWindowController.swift:28-52 | Settings window open, close, page | `settings window <opened page <p>/closed>` | Y | rare | [asd] 13, 14 |
+| P2-50 | DisplaysPageView.swift:187-190 | Copy UUID result ignored | `copy uuid failed` | Y | rare | [asd] 15 |
+| P2-51 | BuildModePanelController.swift:26-48; BuildModePanelModel.swift:83-96 | Panel shown/hidden, not moved on a display change, empty zones | `build panel <shown display <d> zones <z>/hidden/not moved>` | Y | rare | [awbp] 07, 08; [cvm] 17 |
+| P2-52 | NamePromptController.swift:36-87; NamePromptView.swift:64-133 | Prompt open, replaced, cancelled, text reset | `name prompt <shown kind <k>/cancelled/reset>` (text priv) | Y | rare | [awbp] 09, 10, 11; [cvm] 16 |
+| P2-53 | BuildModePanelView.swift:186-193 | Name commit ignored | `.debug` trace | D | rare | [awbp] 12 |
+| P2-54 | BuildModePanelController / NamePromptController loops | A controller's watch loop ends | `<controller> watch ended` · `.error` | Y | rare | [awbp] 18 |
+| P2-55 | Observed.swift:62-69, 670-676, 731-734 | Zone misfit is HUD-only | `window <k> does not fit zone <z>` (sizes priv) | Y | rare | [co] 17 |
+| P2-56 | Observed.swift:420-421, 509-531; Display.swift:43-45 | Moves below the bar | `window <k> moved below bar display <d>` | Y | rare | [co] 18; [cdzd] 16 |
+| P2-57 | Observed.swift:386-395; Fill.swift:286-297 | Fill results visible only in HUD text, with silent omissions | covered by P1-142 plus `fill line omitted <n>` | Y | rare | [co] 20; [cfar] 33 |
+| P2-58 | Observed.swift:163, 170-172, 781 | Duplicate bindings resolved by `uniquingKeysWith first` | `duplicate binding pid <p> cg <wid>` · `.error` | Y | never | [co] 21 |
+| P2-59 | Handle.swift:38; Switch.swift:136-142; ShowAll.swift:11-43 | Modes ended by a switch, send or display action | `mode <showAll/build> ended by <kind>` | Y | rare | [chs] 17; [cam] 28 |
+| P2-60 | Switch.swift:125-127, 170-193; Desk.swift | `previous`/`held`/`returning` per display | `desk memory display <d> previous <id> held <id>` | D | per switch | [chs] 18 |
+| P2-61 | Switch.swift:343-344 | A window's display changes during a restore | `.debug` trace | D | per restore | [chs] 19 |
+| P2-62 | Switch.swift:97-108 | Pointer move not made or clamped | `pointer not moved: <reason>` | D | per switch | [chs] 21 |
+| P2-63 | Switch.swift:225; CommandResolver.swift:526-540 | Ninth number taken → unnumbered; the new id and number unlogged | `workspace created id <i> number <n/none> display <d>` | Y | rare | [chs] 22; [ccr] 18 |
+| P2-64 | Activated.swift:93-101 | `lastFocused` untouched for a non-member | `.debug` trace | D | rare | [cfar] 26 |
+| P2-65 | Relaunch.swift:122-130 | Variants reset to 0 at relaunch | `relaunch variants reset ws [..]` | Y | 1/run | [cfar] 27 |
+| P2-66 | Relaunch.swift:131-156 | A display that changed size has its windows restored | `relaunch display <d> size changed: restored <n>` | Y | 1/run | [cfar] 28 |
+| P2-67 | Relaunch.swift:139-149 | A filled stray of a hidden workspace parked | `relaunch stray window <k> parked` | Y | 1/run | [cfar] 29 |
+| P2-68 | RestoreBursts.swift:86-147; Fill.swift:44-83 | Burst lifecycle (start, extend, close, prune) | `burst pid <p> <started/extended/closed> windows <n>` | Y | per relaunch | [cfar] 31, 32 |
+| P2-69 | VariantDefinitions.swift:13-14 | Write side of `settings.variants` | `variants mirrored ws [..]` | Y | rare | [cvssz] 09 |
+| P2-70 | Seats.swift:149-151; Observed.swift:408-410 | `seatNewcomerAway` drops a window a seat picked | `seat newcomer window <k> dropped: <reason>` | Y | rare | [cvssz] 20 |
+| P2-71 | Variants.swift:231-260 | Variant add, rename, delete outcomes | `variant <added/renamed/deleted> ws <id> index <i>` | Y | rare | [cvssz] 24 |
+| P2-72 | DisplayChange.swift:63-81 | Lost display's workspace kept as `returning`, `held` dropped | `display lost <d>: ws <id> returning` | Y | rare | [cwdi] 13 |
+| P2-73 | DisplayChange.swift:83-136, 185-191 | Frame mapping on a display change | per window `.debug`, summary notice | D/Y | rare | [cwdi] 14 |
+| P2-74 | DisplayChange.swift:168-178 | Placement repair | `placement repaired ws <id> member <m>` | Y | rare | [cwdi] 15 |
+| P2-75 | DisplayChange.swift:204-212 | Re-assert on new displays ends show all, adds focus | `reassert on new displays: <ended showAll/focus>` | Y | rare | [cwdi] 16 |
+| P2-76 | DisplayAssignment.swift:29-112 | Pick tiers, returning cleanup, preferred slots | fields on the P1-153 line | Y | rare | [cwdi] 17, 18 |
+| P2-77 | MoveWorkspace.swift:51-96 | Move/swap success | `move workspace <id> <a> -> <b> filler <id/minted>` | Y | rare | [cwdi] 19 |
+| P2-78 | Delete.swift:80-98 | Delete's re-assert branch | field on the P1-154 line | Y | rare | [cwdi] 20 |
+| P2-79 | WaitingPlaces.swift:167-169 | A place with no `validUntil` is kept forever | `place <m> has no end, kept` · `.error` | Y | never | [cwdi] 23 |
+| P2-80 | WaitingPlaces.swift:74-91 | Place removals and the placement forgets | `place <m> removed by <reason>` | Y | per close | [cwdi] 24 |
+| P2-81 | Membership.swift:44-58, 99, 153-163 | `forgetWindow` | `window <k> forgotten member <m> ws <id>` (Engine diff) | Y | per close | [cam] 21 |
+| P2-82 | Arrangement.swift:69-98 | `replaceZones` stale zone ids, dropped seats | `zones replaced ws <id> stale <s> seats dropped <d>` | Y | per template | [cam] 22 |
+| P2-83 | Workspace.swift:75-117 | `recall` drops placements whose zone is gone | `member <m> recalled ws <id> dropped <d>` | Y | rare | [cam] 23 |
+| P2-84 | Accordion.swift:25-141 | Accordion relayout skipped or restored | `accordion ws <id> zone <z> stack <k> restored <r>` when r > 0 | Y | per window open | [cam] 25 |
+| P2-85 | Frame.swift:29-44 | Inset clamps | `bar inset clamped display <d>` | Y | rare | [cam] 29 |
+| P2-86 | Engine `answer` / socket `handled` | No id joins a socket line and the events it caused | `req <id>` on both | Y | per command | [ccr] 10 |
+| P2-87 | CommandResolver.swift:848-853; UserSettings+Templates.swift | `--overwrite` with a new name saves a new template; success unlogged | `template saved zones <z> overwrote <b> requested <b>` | Y | rare | [ccr] 15; [csrh] 15 |
+| P2-88 | CommandResolver.swift:262-324 | `send --window`: parked or shown is not in the line | `window <k> <parked/shown>` field | Y | per send | [ccr] 19 |
+| P2-89 | DisplayID.swift:28-36; SlotRule.swift:60-62; LiveDisplayProvider.swift:45 | Two identical displays at one origin share an id | `displays share id <d>` · `.error` | Y | rare | [cdzd] 15 |
+| P2-90 | WorkspaceState+Pointer.swift:203-210 | No zones on a display (no layout for the configuration) | `zones <n> config <id>` on the drop line | Y | per drop | [cdzd] 18 |
+| P2-91 | WindowUnderCursor.swift:14-31 | Grab picked among layer-0 windows | `.debug` trace | D | per click | [cdzd] 19 |
+| P2-92 | Display.swift:22-24 | `name`/`isBuiltIn` not persisted; the built-in panel may be unclassified before the first observation (window not confirmed) | field on the P1-20 launch line | Y | 1/run | [cdzd] 20 |
+| P2-93 | WaitingPlaceSettings.swift:43-81 | `logText` prints 2 of 6 values | all six values | Y | 1/run | [csrh] 20 |
+| P2-94 | VariantMirror.swift:12-18 | `uniqueKeysWithValues` traps on a duplicate number | `uniquingKeysWith` + an invariant line | Y | never | [csrh] 24 |
+| P2-95 | SettingsWindowModel.swift:739-749 | Orphan rules (number with no workspace) | `app rules orphan <n> numbers [..]` | Y | rare | [cvm] 13 |
+| P2-96 | Effect `activateKoko` | A refused `activateKoko` is silent | `activateKoko refused` | Y | rare | [con] G9 |
+
+### 5.6 P3 (about 115, grouped)
+
+All are `.debug` traces, formatting nits or doc fixes. Details are in the work files.
+
+- **Pipeline and reader**:
+  - `koko log --since/--level/--grep` ([con] G14);
+  - malformed `--if-rev` not logged ([con] G15);
+  - 31 retained files ([per]);
+  - `clientError` `try?` ([cer] 21);
+  - help lookups ([cer] 23);
+  - read-model `null`s ([cer] 24);
+  - levels for `protocol_mismatch`/`not_trusted` and the `listening` line ([ccw] 10);
+  - wire decode fallbacks ([ccw] 11-15).
+- **Engine and dispatcher traces**: [pec] 24-28; [peos] 28-32; [pers] 18-23; [ped] 20-23.
+- **AX and window system**: per-frame notification trace and others ([pax] 22-25); [pwod] 22-28.
+- **Socket**: [pcsc] 14-18.
+- **Hotkeys, pointer and drag traces**:
+  - press and drag traces ([phmp] 18-21);
+  - overlay model, highlight, shift, accordion step and display names ([cdzd] 21-25);
+  - verbose pointer trace ([cer] 20, the same as [cdzd] 22-23).
+- **Overlay and HUD**: [pohmd] 22-28.
+- **Files, trust, setup**: [pftl] 19-23; [csrh] 25-27.
+- **App shell**: [alms] 19-22; [asd] 16-20; [awbp] 19-23; [cvm] 21-24.
+- **Core**: [co] 25-27; [chs] 25-28; [cfar] 34-38; [cvssz] 25-28; [cwdi] 25-29; [cam] 32-35; [ccr] 21-24.
+- **Merged or not a gap**:
+  - [cer] 22 merged into P1-05;
+  - [cfar] 39 merged into P1-29;
+  - [cam] 36 is not a gap.
+- **Docs**: M1-M7 (section 4.4).
