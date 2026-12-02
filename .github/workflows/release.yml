@@ -2,9 +2,9 @@ name: Release
 
 # A tag X.Y.Z on main builds the app with scripts/bundle.sh, signs it with the
 # Developer ID, notarizes and staples it, and publishes it in a .dmg as a GitHub
-# release. bundle.sh sets the version to the Info.plist major.minor plus the
-# commit count, so the tag must be exactly that version: the validate job
-# prints the right one when it is not.
+# release. bundle.sh sets the version scripts/version.sh gives (the Info.plist
+# major.minor plus the commits since it was set), so the tag must be exactly
+# that version: the validate job prints the right one when it is not.
 #
 # Secrets (the same names brain uses):
 #   APPLE_CERTIFICATE           base64 of the Developer ID Application .p12
@@ -45,9 +45,7 @@ jobs:
             echo "::error::Tag '$TAG' is not X.Y.Z."
             exit 1
           fi
-          # Same computation as scripts/bundle.sh.
-          base_version=$(python3 -c 'import plistlib; print(plistlib.load(open("Bundle/Info.plist", "rb"))["CFBundleShortVersionString"])')
-          expected="${base_version%.*}.$(git rev-list --count HEAD)"
+          expected=$(scripts/version.sh)
           if [ "$TAG" != "$expected" ]; then
             echo "::error::Tag '$TAG' does not match the version this commit builds: '$expected'. Delete the tag and push '$expected' instead."
             exit 1

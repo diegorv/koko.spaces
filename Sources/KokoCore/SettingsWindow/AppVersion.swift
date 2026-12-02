@@ -3,7 +3,7 @@
 package struct AppVersion: Equatable, Sendable {
     /// `CFBundleShortVersionString`, as "0.1.0".
     package let shortVersion: String?
-    /// `CFBundleVersion`, as "1".
+    /// `CFBundleVersion`, the total commit count in a bundle `scripts/bundle.sh` made.
     package let build: String?
     /// `KokoGitCommit`, the short HEAD hash captured when assembling the bundle.
     package let gitCommit: String?

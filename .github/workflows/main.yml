@@ -54,6 +54,7 @@ jobs:
               - "Bundle/**"
               - "skills/koko/**"
               - "scripts/bundle.sh"
+              - "scripts/version.sh"
               - ".github/workflows/main.yml"
               - ".github/workflows/nightly.yml"
               - ".github/actions/setup/**"
