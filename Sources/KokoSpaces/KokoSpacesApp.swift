@@ -15,6 +15,7 @@ struct KokoSpacesApp: App {
     private let probes: DebugProbes
     private let optionKey = OptionKeyAtMenuOpen()
     private let hotkeys: HotkeyService
+    private let statusMenu: StatusMenuStore
     private let setupWindow: SetupWindowController
     private let buildModePanel: BuildModePanelController
     private let namePrompt: NamePromptController
@@ -70,6 +71,12 @@ struct KokoSpacesApp: App {
         zoneOverlay.engine = engine
         focusBorder.engine = engine
         AppDelegate.engine = engine
+        statusMenu = StatusMenuStore { [engine, hotkeys, optionKey] in
+            StatusMenuModel(
+                state: engine.state, trust: engine.trust, isNativeTilingOn: engine.isNativeTilingOn,
+                hotkeys: engine.settings.hotkeys, unavailableHotkeys: hotkeys.unavailable,
+                showsDebug: optionKey.wasHeld)
+        }
         probes = DebugProbes(
             engine: engine, hotkeys: hotkeyRegistry, mouseTap: LiveMouseTap(),
             isShiftDown: LiveMouseTap.isShiftDown)
@@ -107,7 +114,7 @@ struct KokoSpacesApp: App {
     var body: some Scene {
         MenuBarExtra {
             StatusMenu(
-                engine: engine, hotkeys: hotkeys, probes: probes, optionKey: optionKey,
+                engine: engine, menu: statusMenu, probes: probes,
                 openSetup: { [setupWindow] in setupWindow.show() },
                 openSettings: { [settingsWindow] page in settingsWindow.show(page: page) },
                 rename: { [engine] in engine.openRename() }
