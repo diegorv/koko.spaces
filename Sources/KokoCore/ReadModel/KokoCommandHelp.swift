@@ -576,7 +576,9 @@ package enum KokoCommandHelp {
                 A monitor that arrives with no saved arrangement for the combination shows
                 the lowest-numbered hidden workspace that prefers its slot, else an empty
                 one, else a new one. --switch app rules and move-workspace replacement
-                selection also use it. A plain switch never reads it. No window moves.
+                selection also use it, and so do a bar pill and ⌃⌥⌘ with a digit, which show
+                a hidden workspace on its preferred display. koko switch never reads it. No
+                window moves.
                 Settings change without advancing the desk revision.
                 """,
             examples: """

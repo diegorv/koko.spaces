@@ -992,7 +992,7 @@ struct DisplayChangeKeepsWorkspacesTests {
         expectInvariantsHold(state)
         #expect(state.focusedDisplay == macBook)
 
-        let effects = state.handle(.switchToNumber(1, display: nil))
+        let effects = state.handle(.switchTo(workspace1))
 
         expectInvariantsHold(state)
         #expect(state.desk.shown[macBook] == workspace1)

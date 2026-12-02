@@ -261,19 +261,21 @@ export default scenario<Ctx>({
     },
     {
       text: "A glance at the docs on the laptop, and back",
-      driver: "hotkey",
-      why: "I check the docs page on the laptop for a moment; my 60/40 must still be there.",
+      driver: "cli",
+      why: "I check the docs page on the laptop for a moment, by koko switch, since ⌃⌥⌘4 opens Web where it was last; my 60/40 must still be there.",
       async run(t, ctx) {
         const { koko, events } = live(t);
         const desk = await readDesk(t);
         await focusWindow(t, desk, (await bindRole(t, "chromeA")).windowID, "MB");
         const awBefore = framesOn(desk, await windowFrames(t), "AW");
         const aiIds = wsNumber(desk.state, desk.ai).windows.map((w) => w.windowID);
-        await postKey(t, desk, "ctrl+alt+cmd+4", { side: "MB" });
+        // ⌃⌥⌘4 would show hidden Web on its own display, where Chrome-B was last parked (ADR-0017); naming the display puts it on the MacBook.
+        const sw = await koko.switchTo(4, desk.MB.key);
+        if (!sw.reply.ok) throw new Error(`koko switch 4 --display ${desk.MB.key} answered ${sw.reply.error?.code}: ${sw.reply.error?.message}`);
         const web = wsNumber(desk.state, 4).id;
         const shown = await koko.waitState((s) => s.displays.find((d) => d.id === desk.MB.key)?.activeWorkspace === web, "Web shown on the MacBook", 3_000);
         const problems: string[] = [];
-        if (!shown.ok) problems.push("the MacBook does not show Web 3 s after ⌃⌥⌘4");
+        if (!shown.ok) problems.push("the MacBook does not show Web 3 s after koko switch 4 --display MB");
         const s = await stateNow(t);
         const chromeB = roleWindow(s, "chromeB", await titlesOf(t));
         if (chromeB === undefined) problems.push("no Chrome-B window");
@@ -299,7 +301,7 @@ export default scenario<Ctx>({
       checks: [
         {
           name: "zones01.c4 docs-on-laptop",
-          expect: "after ⌃⌥⌘4 the laptop shows Web with Chrome-B full, Ai's windows are parked, and the big screen still shows Dev",
+          expect: "after koko switch 4 --display MB the laptop shows Web with Chrome-B full, Ai's windows are parked, and the big screen still shows Dev",
           async judge(_t, ctx) {
             return verdictOf(ctx.c4?.problems ?? ["not run"], { expected: "MB shows Web, Chrome-B at Z(MB, Full) ±2; Ai's windows parked; AW frames ±1", ok: "Web on the laptop", seenBy, tolerance: "±2 pt" });
           },
@@ -509,7 +511,7 @@ export default scenario<Ctx>({
   never: [
     { name: "no-claude-clicks", text: "no mouse-down inside Claude" },
     { name: "shift-released", text: "⇧ is never left down after a step: kh releases it on exit" },
-    { name: "only-ai", text: "nothing outside Ai moves, but for step 2's glance at Web on the laptop" },
+    { name: "only-ai", text: "nothing outside Ai moves, but for step 2's glance at Web on the laptop, shown there by koko switch" },
   ],
   leaves: `the ${midday.name} desk again: Ai on the MacBook at exactly 50/50 with its seats, Dev on the AW, Web hidden`,
 });

@@ -261,11 +261,21 @@ struct EngineEveryDisplayTests {
         return engine
     }
 
-    /// After `focusing` puts the focus on the other display, ⌃⌥⌘3, as its
-    /// binding sends it, switches that display alone: Notes' window 21 parks
-    /// and Terminal's window 11 gets no call.
-    private func expectTheOtherDisplaySwitches(
-        _ arrangement: Arrangement, focusing: (Engine, Display) async -> Void, switching: Event
+    /// A point on `display`'s bare desktop, inside its visible frame.
+    private static func bareDesktop(of display: Display) -> CGPoint {
+        let area = display.visibleFrame
+        return CGPoint(x: area.x + area.width - 20, y: area.y + area.height - 20)
+    }
+
+    /// After `focusing` puts the focus and the pointer on `focused`,
+    /// `switching`, ⌃⌥⌘3 or `koko://switch?number=3` as each sends it, shows
+    /// the empty hidden Workspace 3 on `target` alone, whatever display has
+    /// the focus (ADR-0017): the window shown there parks, the other
+    /// display's window gets no call, and the pointer moves onto `target`.
+    /// With `preferring`, Workspace 3 prefers that display's slot first.
+    private func expectWorkspace3Shown(
+        on target: DisplayID, _ arrangement: Arrangement, focused: DisplayID, preferring: DisplayID? = nil,
+        focusing: (Engine, Display) async -> Void, switching: Event
     ) async throws {
         let terminal = LiveBinding(pid: 501, processStart: 5_010, windowID: 11)
         let notes = LiveBinding(pid: 502, processStart: 5_020, windowID: 21)
@@ -276,52 +286,93 @@ struct EngineEveryDisplayTests {
         let engine = try await withAHiddenWorkspace(arrangement, windowSystem)
         let main = try #require(arrangement.displays.first { $0.isMain })
         let other = try #require(arrangement.displays.first { !$0.isMain })
-        await focusing(engine, other)
-        #expect(engine.state.focusedDisplay == other.id)
+        let focusedDisplay = try #require(arrangement.displays.first { $0.id == focused })
+        let targetDisplay = try #require(arrangement.displays.first { $0.id == target })
+        if let preferring {
+            let profile = DisplayProfile(
+                name: "home", rules: [SlotRule(slot: "preferred", uuids: [preferring.uuid])],
+                preferredDisplays: [3: "preferred"])
+            await engine.process(.displayProfilesChanged(profiles: [profile], active: nil))
+            await engine.process(.displayProfilesChanged(profiles: [profile], active: "home"))
+        }
+        await focusing(engine, focusedDisplay)
+        windowSystem.pointer = Self.bareDesktop(of: focusedDisplay)
+        #expect(engine.state.focusedDisplay == focused)
         let callsBefore = windowSystem.calls.count
 
         await engine.process(switching)
         await engine.waitForEffects()
 
         let calls = windowSystem.calls.dropFirst(callsBefore)
+        let (parked, untouched) = target == main.id ? (terminal, notes) : (notes, terminal)
         #expect(engine.state.invariantViolations() == [])
-        #expect(engine.state.desk.shown == [main.id: WorkspaceID(rawValue: 1), other.id: WorkspaceID(rawValue: 3)])
-        #expect(calls.contains { if case .park(notes, _) = $0 { true } else { false } })
+        #expect(
+            engine.state.desk.shown
+                == (target == main.id
+                    ? [main.id: WorkspaceID(rawValue: 3), other.id: WorkspaceID(rawValue: 2)]
+                    : [main.id: WorkspaceID(rawValue: 1), other.id: WorkspaceID(rawValue: 3)]))
+        #expect(engine.state.focusedDisplay == target)
+        #expect(calls.contains { if case .park(parked, _) = $0 { true } else { false } })
         #expect(
             !calls.contains { call in
                 switch call {
-                case .restore(let binding, _), .park(let binding, _), .focus(let binding): binding == terminal
+                case .restore(let binding, _), .park(let binding, _), .focus(let binding): binding == untouched
                 case .activateKoko: false
                 }
             })
-        #expect(windowSystem.frame(of: 11) == arrangement.onMain)
+        #expect(
+            windowSystem.frame(of: untouched.windowID) == (target == main.id ? arrangement.onOther : arrangement.onMain)
+        )
+        #expect(windowSystem.warps == (focused == target ? [] : [targetDisplay.visibleFrame.center]))
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: arrangements)
-    func `a hotkey press after an activation on the other display switches that display alone`(
+    func `a hotkey press after an activation on the other display shows an empty hidden workspace on the main display`(
         arrangement: Arrangement
     ) async throws {
         let hotkey = try #require(
             HotkeySettings().bindings.first {
                 $0.keys == KeyCombination("3", modifiers: [.control, .option, .command])
             })
-        try await expectTheOtherDisplaySwitches(
-            arrangement,
+        let main = try #require(arrangement.displays.first { $0.isMain })
+        let other = try #require(arrangement.displays.first { !$0.isMain })
+        try await expectWorkspace3Shown(
+            on: main.id, arrangement, focused: other.id,
             focusing: { engine, _ in await engine.process(.activated(pid: 502, focusedWindow: 21)) },
             switching: hotkey.event)
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: arrangements)
-    func `a mouse-down on the other display then a switch URL without a display switches that display alone`(
-        arrangement: Arrangement
-    ) async throws {
+    func
+        `a mouse-down on the other display then a switch URL without a display shows an empty hidden workspace on the main display`(
+            arrangement: Arrangement
+        ) async throws
+    {
         let url = try #require(URL(string: "koko://switch?number=3"))
         let number = try #require(SwitchURL.number(in: url))
-        try await expectTheOtherDisplaySwitches(
-            arrangement,
-            focusing: { engine, other in
-                let bareDesktop = CGPoint(x: other.frame.x + other.frame.width - 20, y: other.frame.y + 20)
-                await engine.process(.pointer(.down(location: bareDesktop, window: nil)))
+        let main = try #require(arrangement.displays.first { $0.isMain })
+        let other = try #require(arrangement.displays.first { !$0.isMain })
+        try await expectWorkspace3Shown(
+            on: main.id, arrangement, focused: other.id,
+            focusing: { engine, display in
+                await engine.process(.pointer(.down(location: Self.bareDesktop(of: display), window: nil)))
+            },
+            switching: .switchToNumber(number, display: SwitchURL.display(in: url)))
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: arrangements)
+    func
+        `a mouse-down on the built-in display then a switch URL without a display shows a hidden workspace on the AW2724HF it prefers`(
+            arrangement: Arrangement
+        ) async throws
+    {
+        let url = try #require(URL(string: "koko://switch?number=3"))
+        let number = try #require(SwitchURL.number(in: url))
+        try await expectWorkspace3Shown(
+            on: OwnerDisplays.externalID, arrangement, focused: OwnerDisplays.macBookID,
+            preferring: OwnerDisplays.externalID,
+            focusing: { engine, display in
+                await engine.process(.pointer(.down(location: Self.bareDesktop(of: display), window: nil)))
             },
             switching: .switchToNumber(number, display: SwitchURL.display(in: url)))
     }
@@ -659,10 +710,11 @@ struct EngineEveryDisplayTests {
     /// click on the AW2724HF's bare desktop (the pointer service sends the
     /// mouse-down with no window and, with nothing grabbed, no mouse-up,
     /// then asks for a scan), Finder's activation with no window and `late`,
-    /// in the order the platform sends them. ⌃⌥⌘3 then switches the
-    /// AW2724HF alone.
+    /// in the order the platform sends them. The menu row of Workspace 3
+    /// then switches the AW2724HF alone (⌃⌥⌘3 would show it on its own
+    /// display, ADR-0017).
     @Test(.timeLimit(.minutes(1)), arguments: LateReading.allCases)
-    func `a click on the other display's bare desktop then a hotkey switches that display alone`(
+    func `a click on the other display's bare desktop then a menu row switches that display alone`(
         late: LateReading
     ) async throws {
         let arrangement = Self.arrangements[0]
@@ -711,11 +763,7 @@ struct EngineEveryDisplayTests {
         #expect(engine.state.focusedDisplay == external)
         let callsBefore = windowSystem.calls.count
 
-        let hotkey = try #require(
-            HotkeySettings().bindings.first {
-                $0.keys == KeyCombination("3", modifiers: [.control, .option, .command])
-            })
-        engine.send(hotkey.event)
+        engine.send(.switchTo(WorkspaceID(rawValue: 3)))
         await settle(engine)
 
         let calls = windowSystem.calls.dropFirst(callsBefore)

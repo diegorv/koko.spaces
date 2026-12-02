@@ -209,7 +209,7 @@ describe("day-02 and zones-01", () => {
     const back = "The keyboard puts it back in its half.";
     expect((await loaded("zones-01")).steps.map((st) => [st.driver, st.why])).toEqual([
       ["drag", "The docs page is cramped at half width."],
-      ["hotkey", "I check the docs page on the laptop for a moment; my 60/40 must still be there."],
+      ["cli", "I check the docs page on the laptop for a moment, by koko switch, since ⌃⌥⌘4 opens Web where it was last; my 60/40 must still be there."],
       ["drag", "Back to about half; the magnet makes it exact."],
       ["drag", "I try a narrow Claude, then undo it."],
       ["drag", "I overshoot the divider almost to the edge."],
@@ -325,16 +325,16 @@ describe("day-03 and displays-01", () => {
     const docs = "I read the docs on the laptop for a while; koko swap trades the two screens, because a move there and back is no undo.";
     const peek = "An app showing a hidden window on its own must not leave it peeking out.";
     expect((await loaded("displays-01")).steps.map((st) => [st.driver, st.why])).toEqual([
-      ["hotkey", "A message comes in; I look at it on the laptop."],
+      ["cli", "A message comes in; I look at it on the laptop, by koko switch, since ⌃⌥⌘5 opens Call where it was last."],
       ["hotkey", "Back to what I was reading."],
       ["hotkey", api],
       ["hotkey", api],
       ["hotkey", "I want to type on the laptop; Ai is already there."],
       ["ax", border],
       ["ax", border],
-      ["hotkey", "I put the call workspace on the big screen to read the notes."],
+      ["cli", "I put the call workspace on the big screen to read the notes, by koko switch, since ⌃⌥⌘5 opens Call where it was last."],
       ["click", "I click the big screen's empty desktop, meaning 'here'."],
-      ["hotkey", "Code on the screen I clicked."],
+      ["hotkey", "Back to the code on the screen I clicked."],
       ["hotkey", "For a review I put my code on the laptop and the notes up top."],
       ["drag", "GitHub Desktop runs off the screen, so I widen its side."],
       ["drag", "Up on the big screen half is enough."],

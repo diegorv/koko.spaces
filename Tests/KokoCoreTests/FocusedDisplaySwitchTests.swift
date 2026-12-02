@@ -2,10 +2,12 @@ import CoreGraphics
 import KokoCore
 import Testing
 
-/// Switching, back, ⌘Tab and comebacks act on the target display, the
-/// focused display or else the main one (ADR-0010), and change that
-/// display alone. A switch to the workspace another display shows moves the
-/// focus there and moves no window.
+/// Switching from a menu row, back, ⌘Tab and comebacks act on the target
+/// display, the focused display or else the main one (ADR-0010), and change
+/// that display alone. A switch to the workspace another display shows
+/// moves the focus there and moves no window. A pill or ⌃⌥⌘N for a hidden
+/// workspace acts on its own display instead (ADR-0017,
+/// `PreferredDisplaySwitchTests`).
 struct FocusedDisplaySwitchTests {
     private let macBook = Fixtures.macBookID
     private let external = Fixtures.externalID
@@ -160,13 +162,15 @@ struct FocusedDisplaySwitchTests {
     // MARK: Switching
 
     @Test
-    func `after activating a window on the AW2724HF, ⌃⌥⌘3 shows workspace 3 there and parks only its old windows`() {
+    func
+        `after activating a window on the AW2724HF, a menu row shows workspace 3 there and parks only its old windows`()
+    {
         var desk = desk()
         desk.handle(.activated(pid: 502, focusedWindow: 21))
         let macBookWindow = desk.state.windows[key(11)]
         let macBookPrevious = desk.state.desk.previous[macBook]
 
-        let effects = desk.handle(.switchToNumber(3, display: nil))
+        let effects = desk.handle(.switchTo(workspace3))
 
         expectInvariantsHold(desk.state)
         #expect(
@@ -273,11 +277,11 @@ struct FocusedDisplaySwitchTests {
     }
 
     @Test(arguments: [2, 3])
-    func `a switch that keeps the focused display moves no pointer`(number: Int) {
+    func `a menu row switch that keeps the focused display moves no pointer`(number: Int) {
         var desk = desk()
         focus(&desk, external)
 
-        let effects = desk.handle(.switchToNumber(number, display: nil))
+        let effects = desk.handle(.switchTo(WorkspaceID(rawValue: number)))
 
         expectInvariantsHold(desk.state)
         #expect(desk.state.focusedDisplay == external)
@@ -369,7 +373,7 @@ struct FocusedDisplaySwitchTests {
     @Test func `⌃⌥⌘B on the AW2724HF toggles its previous workspace and leaves the MacBook alone`() {
         var desk = desk()
         focus(&desk, external)
-        desk.handle(.switchToNumber(3, display: nil))
+        desk.handle(.switchTo(workspace3))
         let macBookWindow = desk.state.windows[key(11)]
         let macBookPrevious = desk.state.desk.previous[macBook]
 
@@ -405,7 +409,7 @@ struct FocusedDisplaySwitchTests {
 
     @Test(arguments: SwitchForm.allCases)
     func
-        `a switch naming a display shows the workspace there, one naming none the focused display, and one naming a display that is gone changes nothing`(
+        `a switch naming a display shows the workspace there, a row naming none the focused display, a number naming none its own display, and one naming a display that is gone changes nothing`(
             form: SwitchForm
         )
     {
@@ -422,7 +426,11 @@ struct FocusedDisplaySwitchTests {
         expectInvariantsHold(named.state)
         expectInvariantsHold(none.state)
         #expect(named.state.desk.shown == [macBook: workspace3, external: workspace2])
-        #expect(none.state.desk.shown == [macBook: workspace1, external: workspace3])
+        // Workspace 3's windows are parked on the MacBook, its own display.
+        #expect(
+            none.state.desk.shown
+                == (form == .number
+                    ? [macBook: workspace3, external: workspace2] : [macBook: workspace1, external: workspace3]))
         #expect(goneEffects == [])
         #expect(gone.state == desk.state)
     }
@@ -458,7 +466,7 @@ struct FocusedDisplaySwitchTests {
             id: ZoneID(rawValue: 999), display: macBook)
         focus(&desk, external)
 
-        let effects = desk.handle(.switchToNumber(3, display: nil))
+        let effects = desk.handle(.switchTo(workspace3))
 
         expectInvariantsHold(desk.state)
         let zoneFrame = Frame(ZoneGeometry.frame(for: zone.rect.fraction, in: externalDisplay.visibleFrame.rect))
@@ -482,7 +490,7 @@ struct FocusedDisplaySwitchTests {
         expectInvariantsHold(desk.state)
         focus(&desk, external)
 
-        desk.handle(.switchToNumber(3, display: nil))
+        desk.handle(.switchTo(workspace3))
 
         expectInvariantsHold(desk.state)
         let restored = try #require(desk.frames[12])
@@ -525,7 +533,7 @@ struct FocusedDisplaySwitchTests {
             desk.observe()
             #expect(desk.state.windows[key(21)]?.isLeftAlone == true)
         }
-        desk.handle(.switchToNumber(3, display: nil))
+        desk.handle(.switchTo(workspace3))
         focus(&desk, focused)
         expectInvariantsHold(desk.state)
         #expect(desk.state.desk.shown == [macBook: workspace1, external: workspace3])

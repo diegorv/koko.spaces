@@ -147,7 +147,7 @@ The workspace a display shows. After launch each connected display shows one, an
 _Avoid_: current space, focused workspace, visible workspace, "the active workspace" with no display
 
 **Focused display**:
-The display hotkeys and menu actions act on: the display of the last activated tracked window, the last click or the last switch. It defaults to the main display and is never saved.
+The display hotkeys and menu actions act on: the display of the last activated tracked window, the last click or the last switch. It defaults to the main display and is never saved. A pill or ⌃⌥⌘N for a hidden workspace does not read it: that workspace opens on its own display (ADR-0017).
 _Avoid_: active display, current monitor
 
 **Returning workspace**:
@@ -155,8 +155,11 @@ The workspace a display that is gone gets back when it is plugged in again: when
 _Avoid_: saved workspace, lost workspace
 
 **Preferred display**:
-The slot a numbered workspace prefers in the active profile (`koko prefer <workspace> <slot>`), kept in that profile; another profile keeps its own. The display that has the slot is the workspace's preferred display while it is connected. A monitor that arrives with no returning workspace shows the lowest-numbered hidden workspace that prefers its slot, read only when the active profile has no saved arrangement for the new combination. A switch rule's new window shows its hidden workspace there; a rule without `switch` does not read it. A workspace move reads it too, to pick what the display a workspace left shows (ADR-0014), and so does a replug, for a display whose returning workspace stays on another display (ADR-0010). Nothing else reads it: switches, ⌘Tab and other display changes ignore it, and it never moves a shown workspace. `koko state` prints the slot as `workspaces[].preferredDisplay`; it is part of the revision, so `--if-rev` guards it, while app rules are not.
-_Avoid_: home display, force assignment, assigned monitor
+The slot a numbered workspace prefers in the active profile (`koko prefer <workspace> <slot>`), kept in that profile; another profile keeps its own. The display that has the slot is the workspace's preferred display while it is connected. A monitor that arrives with no returning workspace shows the lowest-numbered hidden workspace that prefers its slot, read only when the active profile has no saved arrangement for the new combination. A switch rule's new window shows its hidden workspace there; a rule without `switch` does not read it. A workspace move reads it too, to pick what the display a workspace left shows (ADR-0014), and so does a replug, for a display whose returning workspace stays on another display (ADR-0010). A pill or ⌃⌥⌘N reads it as the first choice of a hidden workspace's own display (ADR-0017). Nothing else reads it: other switches, ⌘Tab and other display changes ignore it, and it never moves a shown workspace. `koko state` prints the slot as `workspaces[].preferredDisplay`; it is part of the revision, so `--if-rev` guards it, while app rules are not.
+_Avoid_: force assignment, assigned monitor
+
+**Own display**:
+A workspace's own display is where a pill or ⌃⌥⌘N, which name a workspace and no display, shows it while it is hidden: its preferred display, else the display its most recently used window is parked on, else the main display. The display that was clicked or has the keyboard is not read. A workspace a display already shows stays there. Every other switch ignores it (ADR-0017).
 
 **Crossing**:
 A shown window that ends up centred on a display other than its own. Your own drag across moves it to the workspace shown there, keeping its member and taking a free placement where it was dropped; the workspace it left keeps its places in the other variants and display configurations for its return. A send moves it to the workspace it names, on whatever display shows it. A crossing another app or macOS makes (Rectangle, Raycast, the app itself, a script) is put back: the window keeps its workspace and placements, is restored where its placement says on its own display, and the HUD says "<app> moved back to <display>". If it answers that restore still on the other display (its app refused the move or moved it back at once), it joins the workspace shown there instead, with no second restore. Two other crossings are kept: during show all a hidden workspace's window takes the other display and keeps its workspace, and a window left alone (minimized, its app hidden, native fullscreen), which koko never moves, joins the other display's workspace. A display change (unplug, replug, lid) is not a crossing.
@@ -165,7 +168,7 @@ _Avoid_: migration, display move (for another app's move)
 ## Switching
 
 **Switch**:
-Showing a workspace on one display: its members come back to their placements there, that display's previous workspace is parked, and its zone layout takes effect there. The other displays are untouched. Switching to a workspace another display already shows only moves focus there; no window moves (ADR-0010).
+Showing a workspace on one display: its members come back to their placements there, that display's previous workspace is parked, and its zone layout takes effect there. The other displays are untouched. Switching to a workspace another display already shows only moves focus there; no window moves (ADR-0010). A pill or ⌃⌥⌘N shows a hidden workspace on its own display (ADR-0017).
 _Avoid_: launch, load, restore (for the whole operation), apply
 
 **Workspace move**:

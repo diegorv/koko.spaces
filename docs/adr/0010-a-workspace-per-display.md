@@ -1,6 +1,6 @@
 # 10. A workspace per display
 
-Status: accepted, 2026-11-21. Supersedes [ADR-0007](0007-one-desk-across-displays.md). Amended by [ADR-0011](0011-a-workspace-may-prefer-a-display.md), [ADR-0014](0014-move-hides-swap-is-explicit.md) and the 2026-11-25 owner decisions on crossings ([below](#amendment-2026-11-25-only-a-drag-moves-a-window-to-another-displays-workspace)) and on replugs ([below](#amendment-2026-11-25-a-replug-takes-back-only-a-hidden-or-held-workspace)). Amended by [ADR-0015](0015-waiting-places-live-beside-members.md) (an empty workspace has no members and no waiting or provisional place).
+Status: accepted, 2026-11-21. Supersedes [ADR-0007](0007-one-desk-across-displays.md). Amended by [ADR-0011](0011-a-workspace-may-prefer-a-display.md), [ADR-0014](0014-move-hides-swap-is-explicit.md) and the 2026-11-25 owner decisions on crossings ([below](#amendment-2026-11-25-only-a-drag-moves-a-window-to-another-displays-workspace)) and on replugs ([below](#amendment-2026-11-25-a-replug-takes-back-only-a-hidden-or-held-workspace)). Amended by [ADR-0015](0015-waiting-places-live-beside-members.md) (an empty workspace has no members and no waiting or provisional place). Amended by [ADR-0017](0017-a-number-switch-shows-a-hidden-workspace-on-its-own-display.md) (a pill or ⌃⌥⌘N shows a hidden workspace on its own display, not on the focused one).
 
 ## Context
 
@@ -70,3 +70,7 @@ Owner decision 6 of `.scratch/crossings-and-rules/spec.md`, narrowed the same da
 - A display with no returning workspace (none, or deleted), or one left without a workspace by a takeback, still gets the lowest-numbered empty hidden workspace, else a new empty one.
 
 Bullet 7 and the owner's 2026-11-21 answer ("until the lost display comes back") are unchanged: the flap and the lid close and open still end with each display on its own workspace. No `state.json` migration: a file without the mark reads as having none (owner: koko's files reset freely).
+
+## Note, 2026-12-01: a number switch reads the workspace's own display
+
+[ADR-0017](0017-a-number-switch-shows-a-hidden-workspace-on-its-own-display.md) amends "a workspace has no home display" and "the focused display is the target of hotkeys" for one case: a pill (`koko://switch?number=N` with no display) or ⌃⌥⌘N for a hidden workspace shows it on its own display (its preferred display, else where its most recently used window is parked, else the main display), and the pointer follows. Every other switch keeps the rules above.

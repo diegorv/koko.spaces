@@ -130,7 +130,8 @@ struct KokoCommandHelpTests {
         ("state", "Otherwise, unless it is leftAlone, it is parked, and its display is the display it was last on"),
         ("move-workspace", "the dry run's messages say it too"),
         ("renumber", "the other workspace's default name follows its new number"),
-        ("prefer", "A plain switch never reads it"),
+        ("prefer", "koko switch never reads it"),
+        ("prefer", "a hidden workspace on its preferred display"),
         ("focus-display", "1-n in the order of koko state's displays (main first)"),
         ("prefer", "The preference is kept in the active profile; another profile keeps its own."),
     ])

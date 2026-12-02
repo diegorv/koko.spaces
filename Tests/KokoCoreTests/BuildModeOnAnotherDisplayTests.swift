@@ -56,6 +56,8 @@ struct BuildModeOnAnotherDisplayTests {
         case .switchHotkey, .switchPrevious:
             TwoDisplayDesk.focus(external, in: &state)
             if action == .switchPrevious { state.desk.previous[external] = workspace3 }
+            // ⌃⌥⌘3 shows hidden Workspace 3 on its own display (ADR-0017).
+            if action == .switchHotkey { state.prefer([3: external]) }
         default: break
         }
         let before = state

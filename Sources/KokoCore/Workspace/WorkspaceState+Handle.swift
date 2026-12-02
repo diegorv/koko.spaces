@@ -97,9 +97,10 @@ extension WorkspaceState {
         case .switchTo(let workspace, let display):
             return displayActedOn(naming: display).map { switchTo(workspace, on: $0) } ?? []
         case .switchToNumber(let number, let display):
+            guard let display else { return switchToOwnDisplay(number: number) }
             // A display that is gone gets no "No workspace N" either.
-            if display != nil, connected(display) == nil { return [] }
-            return switchTo(number: number, on: display ?? targetDisplay)
+            guard let display = connected(display) else { return [] }
+            return switchTo(number: number, on: display)
         case .switchToPrevious:
             return targetDisplay.map { switchToPrevious(on: $0) } ?? []
         case .cycleZone:
@@ -259,10 +260,12 @@ extension WorkspaceState {
         display.flatMap { id in displays.contains { $0.id == id } ? id : nil }
     }
 
-    /// The display a switch or `koko new` acts on: the one it names, or the
-    /// target display when it names none (a hotkey, a menu row, a URL
-    /// without `display=`). Nil for a named display that is not connected:
-    /// the event then changes nothing, never the focused display instead.
+    /// The display a switch by workspace or `koko new` acts on: the one it
+    /// names, or the target display when it names none (a menu row). A
+    /// switch by number that names none goes to the workspace's own display
+    /// instead (`switchToOwnDisplay(number:)`). Nil for a named display that
+    /// is not connected: the event then changes nothing, never the focused
+    /// display instead.
     private func displayActedOn(naming display: DisplayID?) -> DisplayID? {
         guard let display else { return targetDisplay }
         return connected(display)

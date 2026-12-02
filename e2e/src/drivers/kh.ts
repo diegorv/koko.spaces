@@ -243,7 +243,7 @@ export function createKh(o: { proc: Proc; clock?: Clock; bin?: string; arming: H
 
   /**
    * The canary: focus the suite's sink window, post the ⌃⌥⌘ digit of the workspace its display already
-   * shows (a re-assert that moves no window, R3 S1-1), and wait for koko's `hotkey switchToNumber` line.
+   * shows (a re-assert that moves no window, R3 S1-1; it does move the pointer onto that display, ADR-0017, so no step may depend on where the pointer was before an arm), and wait for koko's `hotkey switchToNumber` line.
    * A re-assert moves nothing, so a lost one is posted once more (probe run 1e lost a press in each mode, P01).
    */
   async function arm(arming: HotkeyArming, pid: number): Promise<void> {

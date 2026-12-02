@@ -1,13 +1,23 @@
 extension WorkspaceState {
-    /// The `switchToNumber` rule: a switch of `display` to the workspace
-    /// numbered `number`; with no such workspace, the announcement alone
-    /// (story 53), even with no display to switch (nil).
-    mutating func switchTo(number: Int, on display: DisplayID?) -> [Effect] {
+    /// The `switchToNumber` rule for a switch that names `display`: a switch
+    /// of `display` to the workspace numbered `number`; with no such
+    /// workspace, the announcement alone (story 53).
+    mutating func switchTo(number: Int, on display: DisplayID) -> [Effect] {
         guard let workspace = workspaces.first(where: { $0.number == number }) else {
             return [Self.noWorkspace(number)]
         }
-        guard let display else { return [] }
         return switchTo(workspace.id, on: display)
+    }
+
+    /// The `switchToNumber` rule for a switch that names no display, a
+    /// pill's or ⌃⌥⌘N's: the workspace numbered `number` on its own display
+    /// (`switchToOwnDisplay(_:)`); with no such workspace, the announcement
+    /// alone, even with no display to switch.
+    mutating func switchToOwnDisplay(number: Int) -> [Effect] {
+        guard let workspace = workspaces.first(where: { $0.number == number }) else {
+            return [Self.noWorkspace(number)]
+        }
+        return switchToOwnDisplay(workspace)
     }
 
     /// The `sendFrontWindow` rule (the spec's "Core rules"). The front window

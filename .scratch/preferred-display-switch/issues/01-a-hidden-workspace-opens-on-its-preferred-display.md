@@ -32,23 +32,23 @@ Proven on the owner's Mac on 2026-12-01 (events log lines after 1677): pill 3 cl
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 Multi-display status: the whole behaviour exists only with two or more displays. The bug was reproduced by hand on the AW2724HF and the built-in display on 2026-12-01; the fix has not been hand-checked.
 
-- [ ] The new ADR exists, states decisions 1 to 6 and why, and ADR-0010 and ADR-0011 point to it; GLOSSARY.md agrees with it. Written before the code.
-- [ ] Core test, written first and seen failing: the AW2724HF shows workspace 2, the built-in display shows workspace 5 and has the focus, and hidden workspace 3 prefers the AW2724HF's slot. `.switchToNumber(3, display: nil)` shows 3 on the AW2724HF, the built-in display keeps 5, the AW2724HF's previous workspace is 2, the AW2724HF becomes the focused display, and the effects end with a pointer move onto the AW2724HF.
-- [ ] Core test: a hidden workspace with no connected preferred display is shown on the display its most recently used window is parked on, even when the other display has the focus.
-- [ ] Core test: a hidden workspace with no connected preferred display and no known most recently used window (empty, or never focused) is shown on the main display, even when the other display has the focus.
-- [ ] Core test: a switch to the workspace the focused display already shows issues a pointer move onto that display and changes nothing else; a switch to the workspace another display shows keeps today's focus and pointer move.
-- [ ] Core test: with `pointerFollowsDisplay` false, none of the switches above issues a pointer move, and placement is the same.
-- [ ] Core test: a named display is never steered: `.switchToNumber(3, display: builtIn)` shows 3 on the built-in display.
-- [ ] Core test: menu rows (`.switchTo` with no display), ⌃⌥⌘B and a branch-4 activation keep today's placement and issue no new pointer move.
-- [ ] Core test: when the display a hidden workspace is shown on is in build mode, the switch ends build mode there.
-- [ ] Engine test: a mouse-down on the built-in display, then `koko://switch?number=3` with no display, for a hidden workspace 3 that prefers the AW2724HF, shows 3 on the AW2724HF; `EngineEveryDisplayTests.swift:315` expects the main display.
-- [ ] Discovery checks whether e2e scenario displays-01 expects a no-display switch to open a hidden workspace on the focused display; if it does, the scenario follows the new rule.
-- [ ] The specs, the koko skill and manual check 24 describe the new rule; the bar-bridge `display=` follow-up is removed.
-- [ ] The typecheck (`swift build --build-tests && scripts/lint.sh`) and the full suite pass.
+- [x] The new ADR exists, states decisions 1 to 6 and why, and ADR-0010 and ADR-0011 point to it; GLOSSARY.md agrees with it. Written before the code.
+- [x] Core test, written first and seen failing: the AW2724HF shows workspace 2, the built-in display shows workspace 5 and has the focus, and hidden workspace 3 prefers the AW2724HF's slot. `.switchToNumber(3, display: nil)` shows 3 on the AW2724HF, the built-in display keeps 5, the AW2724HF's previous workspace is 2, the AW2724HF becomes the focused display, and the effects end with a pointer move onto the AW2724HF.
+- [x] Core test: a hidden workspace with no connected preferred display is shown on the display its most recently used window is parked on, even when the other display has the focus.
+- [x] Core test: a hidden workspace with no connected preferred display and no known most recently used window (empty, or never focused) is shown on the main display, even when the other display has the focus.
+- [x] Core test: a switch to the workspace the focused display already shows issues a pointer move onto that display and changes nothing else; a switch to the workspace another display shows keeps today's focus and pointer move.
+- [x] Core test: with `pointerFollowsDisplay` false, none of the switches above issues a pointer move, and placement is the same.
+- [x] Core test: a named display is never steered: `.switchToNumber(3, display: builtIn)` shows 3 on the built-in display.
+- [x] Core test: menu rows (`.switchTo` with no display), ⌃⌥⌘B and a branch-4 activation keep today's placement and issue no new pointer move.
+- [x] Core test: when the display a hidden workspace is shown on is in build mode, the switch ends build mode there.
+- [x] Engine test: a mouse-down on the built-in display, then `koko://switch?number=3` with no display, for a hidden workspace 3 that prefers the AW2724HF, shows 3 on the AW2724HF; `EngineEveryDisplayTests.swift:315` expects the main display.
+- [x] Discovery checks whether e2e scenario displays-01 expects a no-display switch to open a hidden workspace on the focused display; if it does, the scenario follows the new rule.
+- [x] The specs, the koko skill and manual check 24 describe the new rule; the bar-bridge `display=` follow-up is removed.
+- [x] The typecheck (`swift build --build-tests && scripts/lint.sh`) and the full suite pass.
 
 E2E: full, displays-01; hand check 24 in `docs/manual-checks.md`, which this Issue updates to the steps below.
 
@@ -66,3 +66,5 @@ E2E: full, displays-01; hand check 24 in `docs/manual-checks.md`, which this Iss
 ## Comments
 
 - 2026-12-01: opened from the investigation of pills bringing workspaces to the clicked monitor: a hand test on the owner's Mac and a read-only workflow (16 agents; ddef7ff2's diff, the events log, the code path and the sketchybar source). The owner answered the behaviour questions in surveys, cut the scope to pills and digit hotkeys, then set the order preferred, parked, main display.
+
+- 2026-12-01, branch `issue/01-a-hidden-workspace-opens-on-its-preferred-display`: docs(preferred-display-switch): Issue 01 discovery; docs(adr): a number switch shows a hidden workspace on its own display; feat(core): a pill or ⌃⌥⌘N shows a hidden workspace on its own display; test(core): pin the menu row and named-display switches the number rule no longer covers; test(engine): a number switch with no display shows a hidden workspace on its own display; test(e2e): displays-01 names the display for Call and goes back to Dev by ⌃⌥⌘B; docs: specs, koko skill and manual check 24 describe the number switch rule; style: swift format the number switch tests; docs(preferred-display-switch): Issue 01 discovery matches the build; docs(preferred-display-switch): Issue 01 review; test(e2e): zones-01 shows Web on the laptop by koko switch with the display named; docs(e2e): the hotkey-arming canary now also moves the pointer; docs(core): koko prefer help names the pill and digit hotkey readers; docs: digit hotkeys show a hidden workspace on its own display; wording fixes in ADR-0017, glossary and check 24; docs(preferred-display-switch): Issue 01 review resolution; docs(preferred-display-switch): Issue 01 re-review; test(e2e): name the koko switch in zones-01 c4 messages; docs(preferred-display-switch): Issue 01 re-review round 3. Deliver: There were two review rounds. Round 1 requested changes (work/01/review.md) and a fix round ran. Round 2 approved with one minor finding (work/01/review-2.md), which this step fixed. Fixed: - Round 2, finding 1 (minor): in e2e/scenarios/zones/zones-01-fiddling-with-the-split.scenario.ts, two strings named the wrong action. The step now switches with the CLI command, but the c4 problem message (line 278) and check c4's `expect` text (line 304) still said "⌃⌥⌘4". Both now say "koko switch 4 --display MB". Check names did not change, so scenario-list.test.ts still matches. - The fix is in commit efe70ed2. The Resolution section is in review-2.md. There were no nits and no rejected findings. Checks run: - e2e `bun run typecheck`: exit 0. - `bun test src/scenarios-test/scenario-list.test.ts`: 23 pass, 0 fail. - `scripts/lint.sh`: exit 0. Not run: the live zones-01 scenario. It is owner-run. Tests: exit=0 at bf5b01e1 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/preferred-display-switch/01-deliver.log). Reviews: round 1: CHANGES_REQUESTED (.scratch/preferred-display-switch/work/01/review.md, by claude); round 2: APPROVED (.scratch/preferred-display-switch/work/01/review-2.md, by claude); round 3: APPROVED (.scratch/preferred-display-switch/work/01/review-3.md, by claude).

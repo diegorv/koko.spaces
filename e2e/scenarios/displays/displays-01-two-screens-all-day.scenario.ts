@@ -263,13 +263,22 @@ async function swapped(t: T, desk: Desk, side: Side): Promise<void> {
   if (!(await live(t).koko.waitState((s) => s.displays.find((d) => d.id === desk[side].key)?.activeWorkspace === wsNumber(s, WEB).id, `Web shown on the ${side}`, 3_000)).ok) throw new Error(`Web is not on the ${side} after koko swap`);
 }
 
+/**
+ * `koko switch` of Call onto `side`. A pill or ⌃⌥⌘5 would show hidden Call on its own display, where WhatsApp was
+ * last parked (ADR-0017); naming the display puts it on `side` whatever the run did before.
+ */
+async function callOn(t: T, desk: Desk, side: Side): Promise<void> {
+  const r = await live(t).koko.switchTo(CALL, desk[side].key);
+  if (!r.reply.ok) throw new Error(`koko switch ${CALL} --display ${desk[side].key} answered ${r.reply.error?.code}: ${r.reply.error?.message}`);
+}
+
 const docsWhy = "I read the docs on the laptop for a while; koko swap trades the two screens, because a move there and back is no undo.";
 
 export default scenario<Ctx>({
   id: "displays-01",
   title: "Two screens all day: each switches on its own, a click on the big screen's desktop, Dev and the docs go down to the laptop and back",
   story:
-    "With the call desk: each screen switches on its own and back; the Ai workspace hotkey only moves the keyboard; the border follows the keyboard; a click on the big screen's empty desktop makes it the screen a number switches; Dev moves down to the laptop by ⌃⌥⌘⇧→ for a review, where GitHub Desktop does not fit until the divider moves, and goes back up; a second docs window is floated, resized by a tool, swapped down to the laptop and back by koko swap, and re-parked when it shows itself while hidden.",
+    "With the call desk: each screen switches on its own and back; the Ai workspace hotkey only moves the keyboard; the border follows the keyboard; a click on the big screen's empty desktop makes it the screen ⌃⌥⌘B switches; Dev moves down to the laptop by ⌃⌥⌘⇧→ for a review, where GitHub Desktop does not fit until the divider moves, and goes back up; a second docs window is floated, resized by a tool, swapped down to the laptop and back by koko swap, and re-parked when it shows itself while hidden.",
   catches:
     "A switch on one screen that moves the other, the Ai workspace hotkey that switches when it should only focus, a border on the wrong screen or around a free window, a desktop click that does not set the focused display, a workspace move that changes members or loses the keyboard, a window that does not fit and loops, a divider that misses its magnet, a tool's frame lost on a switch, a swap that cuts a wide window at the MacBook's edge, and a hidden window left peeking out.",
   tags: ["full"],
@@ -280,8 +289,8 @@ export default scenario<Ctx>({
   steps: [
     {
       text: "A WhatsApp message while I read on the laptop",
-      driver: "hotkey",
-      why: "A message comes in; I look at it on the laptop.",
+      driver: "cli",
+      why: "A message comes in; I look at it on the laptop, by koko switch, since ⌃⌥⌘5 opens Call where it was last.",
       async run(t, ctx) {
         const desk = await readDesk(t);
         ctx.start = await startFrames(t);
@@ -290,7 +299,7 @@ export default scenario<Ctx>({
         ctx.awBefore = framesOn(desk, await windowFrames(t), "AW");
         ctx.ids = wsNumber(desk.state, desk.ai).windows.map((w) => w.windowID);
         ctx.mark = live(t).events.mark();
-        await postKey(t, desk, "ctrl+alt+cmd+5", { side: "MB" });
+        await callOn(t, desk, "MB");
       },
       checks: [
         {
@@ -486,8 +495,8 @@ export default scenario<Ctx>({
     },
     {
       text: "The call notes on the big screen for a minute",
-      driver: "hotkey",
-      why: "I put the call workspace on the big screen to read the notes.",
+      driver: "cli",
+      why: "I put the call workspace on the big screen to read the notes, by koko switch, since ⌃⌥⌘5 opens Call where it was last.",
       async run(t, ctx) {
         const { apps } = live(t);
         const desk = await readDesk(t);
@@ -495,7 +504,7 @@ export default scenario<Ctx>({
         if (!(await pollFocus(t, desk, "AW"))) await focusWindow(t, desk, (await bindRole(t, "vscode")).windowID, "AW");
         ctx.mbBefore = framesOn(desk, await windowFrames(t), "MB");
         ctx.ids = wsNumber(desk.state, 3).windows.map((w) => w.windowID);
-        await postKey(t, desk, "ctrl+alt+cmd+5", { side: "AW" });
+        await callOn(t, desk, "AW");
       },
       checks: [
         {
@@ -561,18 +570,19 @@ export default scenario<Ctx>({
       ],
     },
     {
-      text: "And ask for my code there",
+      text: "And go back to my code there",
       driver: "hotkey",
-      why: "Code on the screen I clicked.",
+      why: "Back to the code on the screen I clicked.",
       async run(t, ctx) {
         const desk = await readDesk(t);
         ctx.mbBefore = framesOn(desk, await windowFrames(t), "MB");
-        await postKey(t, desk, "ctrl+alt+cmd+3", { side: "AW" });
+        // ⌃⌥⌘B reads the focused display; ⌃⌥⌘3 would show Dev on its own display whatever was clicked (ADR-0017).
+        await postKey(t, desk, "ctrl+alt+cmd+b", { side: "AW" });
       },
       checks: [
         {
           name: "displays01.c10 code-where-i-clicked",
-          expect: "the big screen shows Dev where it started, and the laptop still shows Ai unmoved (bug #9)",
+          expect: "⌃⌥⌘B on the clicked big screen brings Dev back where it started, and the laptop still shows Ai unmoved (bug #9)",
           async judge(t, ctx) {
             await live(t).koko.waitState((s) => s.displays.some((d) => d.activeWorkspace === wsNumber(s, 3).id), "Dev shown", 3_000);
             const s = await stateNow(t);

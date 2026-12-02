@@ -39,18 +39,60 @@ extension WorkspaceState {
         return moves + focus + (other.map { pointerMove(onto: $0, after: focus) } ?? [])
     }
 
+    /// The switch of a pill or ⌃⌥⌘N, which name `workspace` and no display
+    /// (ADR-0017). A workspace a display shows stays there: the switch is
+    /// `switchTo(_:on:)` on the target display, and when the target display
+    /// is the one showing it, the pointer also moves onto it, aimed at its
+    /// focused window. A hidden workspace is shown on its own display
+    /// (`ownDisplay(of:)`) as `switchTo(_:on:)` shows it there, whatever
+    /// display has the focus, and the pointer moves onto that display.
+    mutating func switchToOwnDisplay(_ workspace: Workspace) -> [Effect] {
+        if let shownOn = desk.shown.first(where: { $0.value == workspace.id })?.key {
+            guard let target = targetDisplay else { return [] }
+            let effects = switchTo(workspace.id, on: target)
+            guard shownOn == target else { return effects }
+            let keyboard = focusedWindow.flatMap { key in windows[key]?.display == target ? key : nil }
+            return effects + pointerMove(onto: target, aimingAt: keyboard)
+        }
+        guard let own = ownDisplay(of: workspace), desk.shown[own] != nil else { return [] }
+        let (moves, focus) = switchDesk(to: workspace.id, on: own)
+        return moves + focus + pointerMove(onto: own, after: focus)
+    }
+
+    /// Where a pill or ⌃⌥⌘N shows `workspace` while it is hidden (ADR-0017):
+    /// its preferred display when connected (`preferredDisplays`), else the
+    /// display its most recently focused member's window parks on
+    /// (`parkingDisplay(of:main:)`), else the main display, which is also
+    /// the answer for a workspace with no such member or one whose window
+    /// koko does not know. Nil while no main display is known.
+    func ownDisplay(of workspace: Workspace) -> DisplayID? {
+        if let preferred = workspace.number.flatMap({ preferredDisplays[$0] }) { return preferred }
+        guard let main = mainDisplay else { return nil }
+        let window = workspace.lastFocused.flatMap { workspace.members[$0] }.flatMap { windows[$0.window] }
+        return window.map { parkingDisplay(of: $0, main: main).id } ?? main.id
+    }
+
     /// The pointer move of a switch whose `focus` went to `display`, the
-    /// one that shows the workspace: to the centre of the window focused
-    /// there, else of the display's visible frame, kept inside that visible
-    /// frame so it lands on that display. None with the
-    /// `pointerFollowsDisplay` setting off, or while a drag holds a window,
-    /// which would follow the pointer to the other display.
+    /// one that shows the workspace: aimed at the window focused there
+    /// (`pointerMove(onto:aimingAt:)`).
     private func pointerMove(onto display: DisplayID, after focus: [Effect]) -> [Effect] {
-        guard pointerFollowsDisplay, drag == .idle, let screen = displays.first(where: { $0.id == display })
+        guard case .focus(let window, _)? = focus.last else { return pointerMove(onto: display, aimingAt: nil) }
+        return pointerMove(onto: display, aimingAt: window)
+    }
+
+    /// The pointer move onto `display`: to the centre of `window` when it
+    /// is shown, else of the display's visible frame, kept inside that
+    /// visible frame so it lands on that display. None with the
+    /// `pointerFollowsDisplay` setting off, while a drag holds a window,
+    /// which would follow the pointer to the other display, or with one
+    /// display, which the pointer is on already.
+    private func pointerMove(onto display: DisplayID, aimingAt window: WindowKey?) -> [Effect] {
+        guard pointerFollowsDisplay, drag == .idle, displays.count > 1,
+            let screen = displays.first(where: { $0.id == display })
         else { return [] }
         let area = screen.visibleFrame
         var centre = area.center
-        if case .focus(let window, _)? = focus.last, case .shown(let frame)? = windows[window]?.visibility {
+        if let window, case .shown(let frame)? = windows[window]?.visibility {
             centre = frame.center
         }
         // The max edges belong to the next display (`CGRect.contains`).
