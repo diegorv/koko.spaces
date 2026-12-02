@@ -41,11 +41,13 @@ The owner decided on 2026-12-02 to file the Issues below as `needs-triage`.
 | [21](issues/21-the-day-files-keep-the-private-part.md) | `wontfix`, replaced by 22 | 01 |
 | [22](issues/22-the-day-file-keeps-error-lines-private-parts-and-the-build.md) | MVP cut, Change 2: the Engine and root loggers reach the day file, the private part is kept, and each run starts with a launch record | none |
 | [23](issues/23-the-day-file-names-the-effects-of-each-event-and-each-activation.md) | MVP cut, Change 1: each event with effects names them, and each activation names its pid and window | none |
-| [24](issues/24-the-engine-writes-what-each-event-changed.md) | MVP cut, Change 3: the Engine writes what each event changed in windows, places, focus display, display changes, restore bursts and app answers | none |
+| [24](issues/24-the-engine-writes-what-each-event-changed.md) | MVP cut, Change 3: the Engine writes what each event changed: windows, zone placements, workspace numbers, places, focus display, display changes, restore bursts and app answers | none |
+| [25](issues/25-the-engine-writes-what-each-drag-did.md) | Added to the MVP by the owner: each drag says move or resize and where the drop ended | none |
+| [26](issues/26-the-engine-writes-the-window-stacking-order.md) | Added to the MVP by the owner: the front-to-back order of the windows on each display, when it changes | none |
 
 ## MVP cut
 
-On 2026-12-02 nine reviewers checked the 21 Issues against the code and against 15 real past bugs. A tenth agent then ranked a minimal first cut without the earlier session's view. Its verdict and the reviewers' notes are in [work/mvp-ranking/](work/mvp-ranking/ranking.md). It proposes three changes, filed as 22, 23 and 24, to land in that order. Section 8 of the ranking lists what to cut or correct in each of the other Issues.
+On 2026-12-02 nine reviewers checked the 21 Issues against the code and against 15 real past bugs. A tenth agent then ranked a minimal first cut without the earlier session's view. Its verdict and the reviewers' notes are in [work/mvp-ranking/](work/mvp-ranking/ranking.md). It proposes three changes, filed as 22, 23 and 24. The owner then added display changes, zone placements and workspace numbers to 24, and filed 25 (drags) and 26 (stacking order). They land in number order. Section 8 of the ranking lists what to cut or correct in each of the other Issues.
 
 ## Other Issues
 

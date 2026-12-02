@@ -65,3 +65,4 @@ E2E: quick, zones-01, zones-02
 - 2026-12-02: The report does not say whether a key combination in `<combo>` is public or private. This Issue treats it as public, because a key combination is not a name, and triage may move it to the private part.
 - 2026-12-02: `LiveMouseTap.handle` is private, so the disable path needs a test seam. Multi-display behavior of the drop lines is not hand-tested.
 - 2026-12-02: Whether the drop lines are `drop <n> ...` or `note <n> <slug> ...` follows the line format Issue 10 settles for decision notes. The content of the table is the same either way.
+- 2026-12-02: P1-99, P1-100 and P1-103 moved to Issue 25, on the Engine side, read from the drag state before and after. The blocks on 05 and 10 are soft for them, because the Engine already holds both states. Still here: the hotkey, mouse-tap and pointer-grab rows, P1-101's divider reasons and P1-102. Review notes: [validate-17-18-19](../work/mvp-ranking/validate-17-18-19.md).
