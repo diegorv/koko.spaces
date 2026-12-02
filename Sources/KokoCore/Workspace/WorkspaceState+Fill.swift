@@ -180,9 +180,10 @@ extension WorkspaceState {
     /// Where a stray filling `place` in the workspace at `index` joins: on
     /// the display the place was left on, the one its window was last shown
     /// or parked on (ADR-0010), else on `main` when that one is not
-    /// connected. A placement's display is not read: it is where the
-    /// placement was set, and showing the workspace on another display does
-    /// not change it. The frame comes from the placement the workspace's
+    /// connected. A placement's display is not read: showing the workspace
+    /// on another display puts the placement there without changing it
+    /// (`frame(of:window:in:on:)`), so the display it names can differ from
+    /// the place's. The frame comes from the placement the workspace's
     /// active variant remembers for the place's member in the current
     /// configuration, read before `recall` empties it: a free placement's
     /// frame mapped onto that display (`frame(_:mappedOnto:)`); a zone's
