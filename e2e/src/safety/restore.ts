@@ -10,7 +10,7 @@ import { catalog } from "../drivers/app-catalog";
 import type { Entry, OwnedApp, OwnedWindow } from "../drivers/registry";
 import type { RecoveryResult, RunReport } from "../report/model";
 import { newProgress, optional, RecoveryProgress, RecoveryWriteError, stageId, type Progress } from "./recovery-progress";
-import { captureDefaults, type Manifest } from "./backup";
+import { captureDefaults, domainDigest, type Manifest } from "./backup";
 import { type copyFile, moveAside, trashRunTemp, writeAtomic } from "./fs";
 import { installDestination, prepareRecovery, RecoveryMismatch, verifiedBytes, verifyAbsentFiles } from "./restore-payloads";
 import type { KokoLife } from "./koko-life";
@@ -42,6 +42,7 @@ export type RestoreDoc = {
   kokoStoppedBySuite?: boolean;
   inputMayBeHeld?: boolean;
   preQuitDeskSha?: string;
+  /** The domain's contents before the import, as `domainDigest` gives them. */
   beforeImportSha?: string;
   runFiles?: Record<string, string>;
   runId: string;
@@ -465,28 +466,32 @@ export function makeExecutor(d: ExecDeps): Execute {
     return true;
   }
 
-  let preparedDefaults: { root: string; path: string; sha256: string; currentSha: string; stage: string } | undefined;
+  let preparedDefaults: { root: string; path: string; sha256: string; currentDigest: string; stage: string } | undefined;
 
   async function kokoDefaults(m: Manifest): Promise<{ ok: boolean; line: string }> {
     let prepared = preparedDefaults;
     if (!prepared) {
       // A fresh executor must check the original backup again. Completed live files stay untouched.
       const p = prepareRecovery(paths, m, d.copy);
-      const saved = newDisplaced();
-      const current = await captureDefaults(proc, join(saved, "defaults.plist"));
-      prepared = { root: p.root, ...p.defaults, stage: p.stage, currentSha: current.sha256 };
+      const saved = join(newDisplaced(), "defaults.plist");
+      await captureDefaults(proc, saved);
+      prepared = { root: p.root, ...p.defaults, stage: p.stage, currentDigest: await domainDigest(proc, saved) };
     }
     if (await d.koko.isRunning()) throw new Error("Koko is running after file recovery; inspect the pending defaults before importing");
     verifiedBytes(prepared.root, prepared, "verify prepared");
     // Preserve any change since the pre-install export: never overwrite unrecorded defaults.
-    const before = await captureDefaults(proc, join(prepared.stage, "before-import.plist"));
-    if (before.sha256 !== prepared.currentSha || (d.progress?.doc.beforeImportSha && before.sha256 !== d.progress.doc.beforeImportSha)) throw new Error("defaults changed during recovery; inspect the preserved domain before importing");
+    const beforePath = join(prepared.stage, "before-import.plist");
+    await captureDefaults(proc, beforePath);
+    const before = await domainDigest(proc, beforePath);
+    if (before !== prepared.currentDigest || (d.progress?.doc.beforeImportSha && before !== d.progress.doc.beforeImportSha)) throw new Error("defaults changed during recovery; inspect the preserved domain before importing");
+    const backupDigest = await domainDigest(proc, join(prepared.root, prepared.path));
     verifiedBytes(prepared.root, prepared, "verify prepared");
     d.progress?.note("koko-defaults", "started", "defaults import may have effects");
     const r = await proc.run(["defaults", "import", kokoBundleId, join(prepared.root, prepared.path)], { timeoutMs: 10_000 });
     if (!clean(r)) throw new Error(`defaults import: exit=${r.exit}, signal=${r.signal ?? "none"}, timedOut=${r.timedOut}: ${r.stderr.trim()}`);
-    const after = await captureDefaults(proc, join(prepared.stage, "installed-defaults.plist"));
-    if (after.sha256 !== prepared.sha256) throw new Error("defaults import read-back differs from the verified backup");
+    const afterPath = join(prepared.stage, "installed-defaults.plist");
+    await captureDefaults(proc, afterPath);
+    if ((await domainDigest(proc, afterPath)) !== backupDigest) throw new Error("defaults import read-back differs from the verified backup");
     return { ok: true, line: "the defaults domain imported and verified" };
   }
 
@@ -527,10 +532,11 @@ export function makeExecutor(d: ExecDeps): Execute {
         displaced = newDisplaced();
         const captured = join(prepared.stage, "current-defaults.plist");
         const current = await captureDefaults(proc, captured);
+        const currentDigest = await domainDigest(proc, captured);
         if (await d.koko.isRunning()) continue;
         prepared.verifyAll();
         // A later defaults-only attempt must compare against the domain actually preserved here.
-        d.restoreFile?.record?.({ beforeImportSha: current.sha256 });
+        d.restoreFile?.record?.({ beforeImportSha: currentDigest });
         phase = "displace current files";
         if (d.restoreFile === undefined) markFilesRestored(paths);
         else d.restoreFile.markFilesRestored();
@@ -543,7 +549,7 @@ export function makeExecutor(d: ExecDeps): Execute {
         prepared.verify(prepared.defaults);
         verifyAbsentFiles(paths.kokoFolder, prepared.absentFiles, "verify installed");
         verifiedRecord = record;
-        preparedDefaults = { root: prepared.root, ...prepared.defaults, stage: prepared.stage, currentSha: current.sha256 };
+        preparedDefaults = { root: prepared.root, ...prepared.defaults, stage: prepared.stage, currentDigest };
         if (!filesOnly) {
           phase = "defaults import";
           await kokoDefaults(m);

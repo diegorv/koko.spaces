@@ -10,13 +10,15 @@ The fix compares the domain by its contents wherever one export of the domain is
 
 **Blocked by:** none
 
-**Status:** ready-for-agent
+**Status:** resolved
 
-- [ ] A harness self-test, written first and seen failing: an import whose read-back holds the backup's values in another key order passes the `koko-defaults` stage, and the restore goes on to relaunch koko and re-home.
-- [ ] A self-test: a read-back with a value that differs from the backup still fails `koko-defaults` with the read-back error.
-- [ ] A self-test: a retry of the stage after the import (the domain already holds the backup's values, in the import's key order) is not refused as `defaults changed during recovery`.
-- [ ] `cd e2e && bun test` and `bun run typecheck` pass.
+- [x] A harness self-test, written first and seen failing: an import whose read-back holds the backup's values in another key order passes the `koko-defaults` stage, and the restore goes on to relaunch koko and re-home.
+- [x] A self-test: a read-back with a value that differs from the backup still fails `koko-defaults` with the read-back error.
+- [x] A self-test: a retry of the stage after the import (the domain already holds the backup's values, in the import's key order) is not refused as `defaults changed during recovery`.
+- [x] `cd e2e && bun test` and `bun run typecheck` pass.
 
 ## Comments
 
 - 2026-12-02: split from `.scratch/e2e-vscode-title/issues/01-the-harness-misses-the-vs-code-project-window.md`, where the failure was first recorded. The owner asked for the fix and its relay run.
+
+- 2026-12-02, branch `issue/01-the-restore-compares-koko-s-defaults-by-their-bytes`: docs(scratch): discovery for e2e-defaults-restore Issue 01; test(e2e): self-tests for a defaults read-back in another key order; fix(e2e): compare koko's defaults domain by its contents in the restore; docs(scratch): review for e2e-defaults-restore Issue 01; fix(e2e): verify the backup defaults export before the drift check digests it; docs(scratch): re-review for e2e-defaults-restore Issue 01. Deliver: Review round 1 (claude): APPROVED with 3 minor findings. This fix round handled all three. 1. Fixed (e2e/src/restore-cli.ts:163). On a first attempt, the drift check now runs verifiedBytes on backup/defaults.plist against manifest.defaults.sha256 before it takes the digest. A missing or changed export now ends with the usual "prevalidation .../defaults.plist: ..." mismatch. The new test in e2e/src/restore-cli.test.ts, "the drift check refuses a backup defaults export whose bytes differ from the manifest", failed before the fix and passes after it. 2. No code change, as the finding suggested. Delivery note: before the owner's first restore after the merge, resolve or retire any pending/ left over from the 2026-12-02 runs. Its beforeImportSha holds a byte sha256, so a retry is refused with "defaults domain changed" or "defaults changed during recovery". This fails safe. 3. Fixed (e2e/src/restore-cli.test.ts:483). The reorder test now checks for "the owner's windows re-homed". There were no nits. Checks run: bun test src/restore-cli.test.ts src/safety/restore.test.ts gave 86 pass, 0 fail. src/static/no-spawn.test.ts gave 1 pass and src/drivers/apps.test.ts gave 36 pass. swift build --build-tests, scripts/lint.sh and bun run typecheck exited 0. Not verified: a live restore on the real Mac. Tests: exit=0 at aae4af30 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/e2e-defaults-restore/01-deliver.log). Reviews: round 1: APPROVED (.scratch/e2e-defaults-restore/work/01/review.md, by claude); round 2: APPROVED (.scratch/e2e-defaults-restore/work/01/review-2.md, by claude).

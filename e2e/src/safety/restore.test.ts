@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import type { GuardContext } from "../core/guard";
 import { backup, sha256, type Manifest } from "./backup";
-import { defaultsExportFailures, FakeMac, ownerDefaults, ownerSettings, ownerSnapshot, ownerState } from "./fake-mac";
+import { defaultsExportFailures, FakeMac, ownerDefaults, ownerSettings, ownerSnapshot, ownerState, reversedKeys } from "./fake-mac";
 import { copyFile, moveAside } from "./fs";
 import { main as restoreCli } from "../restore-cli";
 import { makeKokoLife } from "./koko-life";
@@ -13,13 +13,15 @@ import { crashAt } from "./session-harness";
 import { makeExecutor, parseDisplayplacerLine, RestoreFile, restorePlan, runPlan, type PlanStep, type RestoreEntry, type Sink } from "./restore";
 import { FakeDesk, mainKey } from "./fake-desk";
 import { recordOwnerDesk, type RehomeRecord } from "./rehome";
+import { RecoveryProgress } from "./recovery-progress";
 
 const sink = (): Sink => ({ leftovers: { ownerWindowsNotRehomed: [], appsNotRelaunched: [], settingsNotRestored: [], restoreMismatch: [], other: [] }, banners: [] });
 const isRunningScript = 'application id "dev.diegorv.koko-spaces" is running';
 
 /** A Mac whose owner files are backed up, then changed the way a run changes them. */
-async function afterARun(o: { kokoWasRunning?: boolean; ownerHasSnapshot?: boolean; extra?: { name: string; data: string }[] } = {}) {
+async function afterARun(o: { kokoWasRunning?: boolean; ownerHasSnapshot?: boolean; extra?: { name: string; data: string }[]; ownerDomain?: string } = {}) {
   const mac = new FakeMac();
+  if (o.ownerDomain !== undefined) mac.kokoDefaults = o.ownerDomain;
   if (o.ownerHasSnapshot === false) moveAside(join(mac.paths.kokoFolder, "snapshot.json"), join(mac.home, "aside"));
   const guard: GuardContext = { backupHeld: true, pendingDir: mac.paths.pending, arrangementArgs: null };
   const proc = mac.proc(() => guard);
@@ -33,7 +35,8 @@ async function afterARun(o: { kokoWasRunning?: boolean; ownerHasSnapshot?: boole
   writeFileSync(join(f, "settings.json"), '{"seed":true}\n');
   writeFileSync(join(f, "snapshot.json"), '{"run snapshot":true}\n');
   writeFileSync(join(f, "settings.json.bad"), "run bad\n");
-  mac.kokoDefaults = "<plist>run defaults</plist>\n";
+  // An owner domain the test gives stays as it is through the run.
+  mac.kokoDefaults = o.ownerDomain ?? "<plist>run defaults</plist>\n";
   await koko.launch();
   const s = sink();
   const execute = makeExecutor({ paths: mac.paths, proc, koko, guard, sink: s });
@@ -837,6 +840,47 @@ describe("verified recovery inputs", () => {
     expect(mutations(mac.calls.slice(at)).map((c) => c[1])).toEqual(["import"]);
     expect(mac.koko.launches).toBe(1);
     expect(existsSync(mac.paths.pending)).toBe(true);
+  });
+});
+
+describe("koko's defaults domain, compared by its contents", () => {
+  // A fake plist holds one key per line; the real export can list the same keys in another order.
+  const domain = "NSOSPLastRootDirectory = root\nNSStatusItem Preferred Position Item-0 = 120\nNSNavPanelExpandedSizeForOpenMode = 800x448\n";
+  const defaultsStep: PlanStep = { kind: "koko-defaults", manifest: null, text: "restore the backed-up defaults domain" };
+
+  test("a read-back with a value that differs from the backup fails the defaults stage", async () => {
+    const r = await afterARun({ ownerDomain: domain });
+    r.mac.defaultsImportReversesKeys = true;
+    let imported = false;
+    r.mac.onArgv = (a) => {
+      if (a[0] !== "defaults") return;
+      if (a[1] === "import") imported = true;
+      else if (a[1] === "export" && imported) r.mac.kokoDefaults = reversedKeys(domain).replace("= 120", "= 121");
+    };
+    const lines = await runPlan(restorePlan(null, { manifest: r.manifest }, "restore-cli"), r.execute);
+    expect(imported).toBe(true);
+    const line = lines.find((l) => l.step.kind === "koko-defaults");
+    expect(line?.ok).toBe(false);
+    expect(line?.line).toContain("defaults import read-back differs from the verified backup");
+    expect(existsSync(r.mac.paths.pending)).toBe(true);
+  });
+
+  test("a retry after the import, the domain holding the backup's values in the import's key order, is not refused", async () => {
+    const r = await afterARun({ ownerDomain: domain });
+    r.mac.defaultsImportReversesKeys = true;
+    const file = RestoreFile.open(r.mac.paths, "run-1", r.mac.clock);
+    const plan = restorePlan(null, { manifest: r.manifest }, "restore-cli");
+    const deps = { paths: r.mac.paths, proc: r.proc, koko: r.koko, guard: r.guard, sink: r.sink, restoreFile: file };
+    const first = makeExecutor({ ...deps, progress: RecoveryProgress.for(file, plan) });
+    expect((await first({ kind: "koko-files", manifest: r.manifest, filesOnly: true, text: "koko's files" })).ok).toBe(true);
+    expect(file.doc.beforeImportSha).toBeDefined();
+    const imported = await first({ ...defaultsStep, manifest: r.manifest });
+    expect(imported.line).toBe("the defaults domain imported and verified");
+    expect(r.mac.kokoDefaults).toBe(reversedKeys(domain));
+    // A fresh executor, as after a crash, checks the domain against the recorded pre-import one.
+    const retry = await makeExecutor({ ...deps, progress: RecoveryProgress.for(file, plan) })({ ...defaultsStep, manifest: r.manifest });
+    expect(retry.line).toBe("the defaults domain imported and verified");
+    expect(retry.ok).toBe(true);
   });
 });
 

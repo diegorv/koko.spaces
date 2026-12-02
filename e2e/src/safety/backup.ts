@@ -50,6 +50,19 @@ export async function captureDefaults(proc: Proc, plist: string): Promise<{ sha2
   }
 }
 
+/**
+ * The sha256 of an exported domain's contents, for comparing one export with another or with the backup.
+ * `defaults export` writes a binary plist whose dictionary key order is not stable, so equal domains can
+ * differ in bytes; plutil's XML form sorts the keys. A file's own integrity is still the sha256 of its bytes.
+ */
+export async function domainDigest(proc: Proc, plist: string): Promise<string> {
+  const r = await proc.run(["plutil", "-convert", "xml1", "-o", "-", plist], { timeoutMs: 5_000 });
+  if (r.exit !== 0 || r.signal !== null || r.timedOut) {
+    throw new Error(`cannot read the defaults export ${plist}: plutil exit=${r.exit}, signal=${r.signal ?? "none"}, timedOut=${r.timedOut}: ${r.stderr.trim()}`);
+  }
+  return sha256(r.stdout);
+}
+
 export const knownKokoFiles = ["state.json", "settings.json", "snapshot.json"] as const;
 
 /** The installed app's version, build and binary sha256 (R3 S1-2: a newer build can set a restored state.json aside). */

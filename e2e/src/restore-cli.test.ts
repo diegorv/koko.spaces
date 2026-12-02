@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { main, type RestoreCliDeps } from "./restore-cli";
 import { FakeDesk, mainKey } from "./safety/fake-desk";
 import { writeAtomic } from "./safety/fs";
-import { FakeMac, harnessPid, ownerSettings, ownerState } from "./safety/fake-mac";
+import { FakeMac, harnessPid, ownerSettings, ownerState, reversedKeys } from "./safety/fake-mac";
 import type { LockInfo } from "./safety/lock";
 import { liveRun } from "./run";
 import { setup, runDir } from "./safety/run-harness";
@@ -474,6 +474,64 @@ test("snapshot additions and defaults changes require first-attempt drift approv
   expect(r.err.join("\n")).toContain("defaults domain changed");
   expect(mac.calls.slice(at).some(a => a[1] === "import" || a[2]?.endsWith(" to quit"))).toBe(false);
   expect(mac.kokoDefaults).toBe("owner defaults after crash");
+});
+
+describe("koko's defaults domain, compared by its contents", () => {
+  // A fake plist holds one key per line; the real export can list the same keys in another order.
+  const domain = "NSOSPLastRootDirectory = root\nNSStatusItem Preferred Position Item-0 = 120\nNSNavPanelExpandedSizeForOpenMode = 800x448\n";
+
+  test("an import whose read-back lists the backup's keys in another order passes, and koko relaunches and re-homes", async () => {
+    const mac = new FakeMac();
+    mac.kokoDefaults = domain;
+    await crashAt(mac, "fresh-start");
+    writtenAfterHeartbeat(mac, 0);
+    const m: Manifest = JSON.parse(readFileSync(mac.paths.manifest, "utf8"));
+    const record = JSON.stringify({ schema: 1, revision: null, takenAt: "", windows: [], displays: [] });
+    writeFileSync(join(mac.paths.backup, "rehome.json"), record);
+    m.extra = [{ name: "rehome.json", sha256: sha256(record) }];
+    writeFileSync(mac.paths.manifest, JSON.stringify(m));
+    mac.defaultsImportReversesKeys = true;
+    const launches = mac.koko.launches;
+    const r = await cli(mac, []);
+    const out = r.out.join("\n");
+    expect(out).not.toContain("read-back differs");
+    expect(out).toContain("the defaults domain imported and verified");
+    expect(out).toContain("koko relaunched, ready and trusted");
+    expect(out).toContain("the owner's windows re-homed");
+    expect(out).not.toContain("skipped");
+    expect(r.code).toBe(0);
+    expect(mac.kokoDefaults).toBe(reversedKeys(domain));
+    expect(mac.koko.launches).toBe(launches + 1);
+    expect(mac.calls.some((a) => a[0] === "plutil" && a[1] === "-convert" && a[2] === "xml1")).toBe(true);
+    expect(existsSync(mac.paths.pending)).toBe(false);
+  });
+
+  test("the drift check refuses a backup defaults export whose bytes differ from the manifest", async () => {
+    const mac = new FakeMac();
+    mac.kokoDefaults = domain;
+    await crashAt(mac, "fresh-start");
+    writtenAfterHeartbeat(mac, 0);
+    writeFileSync(join(mac.paths.backup, "defaults.plist"), "corrupted");
+    mac.kokoDefaults = "corrupted";
+    const at = mac.calls.length;
+    const r = await cli(mac, []);
+    const err = r.err.join("\n");
+    expect(err).toContain("prevalidation");
+    expect(err).toContain("defaults.plist: sha256");
+    expect(err).not.toContain("defaults domain changed");
+    expect(mac.calls.slice(at).some((a) => a[1] === "import")).toBe(false);
+  });
+
+  test("a domain holding the backup's values in another key order is not a defaults change", async () => {
+    const mac = new FakeMac();
+    mac.kokoDefaults = domain;
+    await crashAt(mac, "fresh-start");
+    writtenAfterHeartbeat(mac, 0);
+    mac.kokoDefaults = reversedKeys(domain);
+    const r = await cli(mac, []);
+    expect(r.err.join("\n")).not.toContain("defaults domain changed");
+    expect(r.code).toBe(0);
+  });
 });
 
 test("standalone optional cleanup failure exits one and archives the warning", async () => {

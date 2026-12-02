@@ -11,13 +11,14 @@ import { createApps } from "./drivers/apps";
 import { createKh } from "./drivers/kh";
 import { createKoko } from "./drivers/koko";
 import { createRegistry, type Entry, type Registry } from "./drivers/registry";
-import { captureDefaults, currentFiles, installedBuild, type KokoBuild } from "./safety/backup";
+import { captureDefaults, currentFiles, domainDigest, installedBuild, type KokoBuild } from "./safety/backup";
 import { RecoveryProgress, stageId, type Resolution } from "./safety/recovery-progress";
 import { makeKokoLife } from "./safety/koko-life";
 import { inspectLock } from "./safety/lock";
 import { pathsOf } from "./safety/paths";
 import { previewRehome, runRehome } from "./safety/rehome";
 import { arrangementOf, makeExecutor, ownerStateLive, inspectBackup, readRehomeRecord, RestoreFile, restorePlan, runPlan, stepLines, type Sink } from "./safety/restore";
+import { verifiedBytes } from "./safety/restore-payloads";
 import type { GuardState } from "./safety/session";
 
 export type RestoreCliDeps = {
@@ -158,8 +159,11 @@ export async function main(argv: string[], deps: RestoreCliDeps = {}): Promise<n
       });
       if (readyDefaults && "sha256" in manifest.defaults && !flags.has("--yes")) {
         const dir = mkdtempSync(join(paths.pending, "drift-"));
-        const current = await captureDefaults(proc, join(dir, "current-defaults.plist"));
-        if (current.sha256 !== (doc.beforeImportSha ?? manifest.defaults.sha256)) changed.push("defaults domain changed");
+        const current = join(dir, "current-defaults.plist");
+        await captureDefaults(proc, current);
+        if (doc.beforeImportSha === undefined) verifiedBytes(paths.backup, { path: "defaults.plist", sha256: manifest.defaults.sha256 }, "prevalidation");
+        const expected = doc.beforeImportSha ?? (await domainDigest(proc, join(paths.backup, "defaults.plist")));
+        if ((await domainDigest(proc, current)) !== expected) changed.push("defaults domain changed");
       }
       if (changed.length > 0 && !flags.has("--yes")) {
         err(`koko e2e: koko's ${changed.join(" and ")}, after the run stopped at ${new Date(stoppedAt).toLocaleString()}; the restore moves them aside into ${paths.displaced}. Pass --yes to restore`);

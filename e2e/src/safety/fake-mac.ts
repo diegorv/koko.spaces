@@ -63,6 +63,8 @@ export const ownerSettings = '{"schemaVersion":1,"barTopInset":54,"focusBorderCo
 export const ownerSnapshot = '{"bar":"owner"}\n';
 export const ownerDefaults = "<plist>owner defaults</plist>\n";
 export const harnessPid = 4242;
+/** A fake plist with one key per line, its keys in the reverse order. */
+export const reversedKeys = (plist: string): string => `${plist.split("\n").filter(Boolean).reverse().join("\n")}\n`;
 
 export const defaultsExportFailures = ["exit", "timeout", "timeout-zero", "signal", "spawn", "missing", "non-regular", "unreadable"] as const;
 export type DefaultsExportFailure = (typeof defaultsExportFailures)[number];
@@ -104,6 +106,8 @@ export class FakeMac {
   /** Injected children/filesystem output, still handled by production makeProc and capture code. */
   defaultsExportFailure: DefaultsExportFailure | null = null;
   defaultsImportFailure = false;
+  /** The real export after an import can list the domain's keys in another order: here, reversed. */
+  defaultsImportReversesKeys = false;
   readonly wm = new Map<string, string>();
   displayplacer = { current: ['id:A res:1470x956 origin:(0,0) degree:0', 'id:B res:1920x1080 origin:(-242,-1080) degree:0'], applies: true };
   /** pid → `ps -o lstart=`. */
@@ -214,6 +218,12 @@ export class FakeMac {
     this.calls.push(argv);
     this.onArgv?.(argv);
     if (argv.join(" ") === "plutil -convert json -o - -") return answered(req.stdin ?? "");
+    // The real XML form sorts a dictionary's keys; a fake plist holds one key per line.
+    if (argv.length === 6 && argv.slice(0, 5).join(" ") === "plutil -convert xml1 -o -") {
+      const path = argv[5] as string;
+      if (!existsSync(path)) return answered("", 1, `${path}: file does not exist or is not readable\n`);
+      return answered(readFileSync(path, "utf8").split("\n").filter(Boolean).sort().join("\n"));
+    }
     return this.answer(argv);
   };
 
@@ -357,7 +367,8 @@ export class FakeMac {
       }
       if (verb === "import") {
         if (this.defaultsImportFailure) return answered("", 1, "import refused by preferences service");
-        this.kokoDefaults = readFileSync(key as string, "utf8");
+        const imported = readFileSync(key as string, "utf8");
+        this.kokoDefaults = this.defaultsImportReversesKeys ? reversedKeys(imported) : imported;
         return answered("");
       }
       if (verb === "delete") {

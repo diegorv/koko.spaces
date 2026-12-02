@@ -1,0 +1,34 @@
+VERDICT: APPROVED
+
+Review of `git diff main...HEAD` (b0b07f5c, cdc4e7a9, cd9f6dff) against Issue 01. There is no `spec.md` in the feature folder, so the Issue is the spec.
+
+## Acceptance criteria
+
+- [met] A harness self-test, written first and seen failing: an import whose read-back holds the backup's values in another key order passes the `koko-defaults` stage, and the restore goes on to relaunch koko and re-home. — `e2e/src/restore-cli.test.ts:483` ("an import whose read-back lists the backup's keys in another order passes, and koko relaunches and re-homes"). It is committed in cdc4e7a9, before the fix in cd9f6dff. I confirmed it fails before the fix: in a throwaway worktree at HEAD with main's `restore.ts` and `restore-cli.ts`, it failed on `not.toContain("read-back differs")`. At HEAD I printed the CLI output in a throwaway copy. Every step is ✔: "the defaults domain imported and verified", "koko relaunched, ready and trusted", "the owner's windows re-homed", and "pending/ retired". The test asserts exit 0, no "skipped", one more koko launch and that pending/ is gone.
+- [met] A self-test: a read-back with a value that differs from the backup still fails `koko-defaults` with the read-back error. — `e2e/src/safety/restore.test.ts:851`. The read-back holds the keys reversed and `= 120` changed to `= 121`. The stage fails with "defaults import read-back differs from the verified backup", and pending/ is kept. It passes both before and after the fix, which is what a regression guard should do.
+- [met] A self-test: a retry of the stage after the import (the domain already holds the backup's values, in the import's key order) is not refused as `defaults changed during recovery`. — `e2e/src/safety/restore.test.ts:867`. A fresh executor retries after a reordering import and checks against the recorded `beforeImportSha`. I mutated it myself: with only the recovery guard at HEAD switched back to byte sha256s (the read-back still by content), the test fails with "defaults changed during recovery; inspect the preserved domain before importing".
+- [met] `cd e2e && bun test` and `bun run typecheck` pass. — I ran `bun run typecheck` here: exit 0. The targeted tests pass (see "Checks"). The full suite is the ship driver's to run before delivery, not this step's.
+
+## Checks
+
+- Typecheck: `cd e2e && bun run typecheck` (exit 0). I also ran the project typecheck, `swift build --build-tests && scripts/lint.sh` (exit 0). The diff touches no Swift.
+- Test files cited from relay records (exit 0 at this HEAD, cwd `e2e`), 17 files: "passed at this tree, relay record: `bun test src/core/guard.test.ts`", "`bun test src/restore-cli.test.ts src/safety/restore.test.ts`", and "`bun test src/abort-admission.test.ts src/drivers/koko.test.ts src/probe/p10-ownership.test.ts src/probe/p14-run.test.ts src/probe/probe.test.ts src/report/report.test.ts src/run.test.ts src/safety/backup.test.ts src/safety/harness-01.test.ts src/safety/koko-life.test.ts src/safety/lock.test.ts src/safety/preflight.test.ts src/safety/rehome.test.ts src/safety/session.test.ts`".
+- Test files I ran at HEAD, 5 files. These are the other test files that import the changed `core/guard`, `safety/backup` or `safety/fake-mac` and that no record covers: `bun test src/drivers/apps.test.ts src/drivers/desktop.test.ts src/drivers/kh.test.ts src/drivers/wire.test.ts src/static/no-spawn.test.ts`. Exit 0: 71 pass, 1 skip, 0 fail. The skip is the existing `kh selftest through the binary`, which needs `.build/kh`.
+- Mutation and probe runs, in a throwaway detached worktree that has since been removed. Main's `restore.ts` and `restore-cli.ts` give 3 fail, 82 pass: the three new reorder tests fail. Guard-only bytes give 1 fail, 52 pass: the criterion 3 test fails.
+- Real plutil probe, on this Mac: two binary plists with the same top-level and nested keys in reversed order. Their bytes differ, `plutil -convert xml1 -o -` gives the same sha256 for both, and the files are unchanged afterwards.
+- No command hit the runner's bound (no exit 124).
+- My test verdict rests on these 22 files: the 17 from records and the 5 I ran.
+
+## Findings
+
+1. minor — `e2e/src/restore-cli.ts:163`: the CLI's drift check now reads `backup/defaults.plist` through `domainDigest` without checking its bytes first. It used to compare with the manifest's recorded `defaults.sha256`. If that file is missing or unreadable, plutil fails and the CLI ends in "Recovery refused: cannot read the defaults export …" instead of the usual verified-backup mismatch message. If the file is corrupted, the comparison runs against an unverified file, though `prepareRecovery` still refuses before anything is installed. No data is at risk. Fix (optional): call `verifiedBytes(paths.backup, { path: "defaults.plist", sha256: manifest.defaults.sha256 }, "verify backup")` before taking the digest, or take the digest of the prepared, verified copy.
+2. minor — `e2e/src/safety/restore.ts:539` and `:486`: `beforeImportSha` now holds a content digest. A `pending/restore.json` written before this change holds a byte sha256 there. On a retry, the CLI then reports "defaults domain changed" (without `--yes`), and `kokoDefaults` refuses with "defaults changed during recovery". This affects a pending/ kept from the 2026-12-02 runs. It fails safe and can be resolved by hand, and the build report and discovery both state it. Fix: no code change needed. Before the owner's first post-merge restore, resolve or retire any pending/ left from the earlier runs, and say so in the delivery note.
+3. minor — `e2e/src/restore-cli.test.ts:483`: the test's name says "re-homes", but it shows re-home only through `not.toContain("skipped")` and exit 0. An explicit `expect(out).toContain("the owner's windows re-homed")` would make that criterion clear in the test.
+
+Owner-only, not a finding: a live e2e run on the real Mac, ending with koko relaunched and pending/ retired, is not something an agent can run here.
+
+## Resolution
+
+1. Fixed. Before the drift check takes the digest of `backup/defaults.plist` (first attempt, no `beforeImportSha` yet), `e2e/src/restore-cli.ts` now runs `verifiedBytes` on it against `manifest.defaults.sha256`, so a missing or altered export ends in the usual `prevalidation …/defaults.plist: …` mismatch. New test in `e2e/src/restore-cli.test.ts`: "the drift check refuses a backup defaults export whose bytes differ from the manifest", seen failing before the fix.
+2. No code change, as the finding says. Delivery note: before the owner's first restore after the merge, resolve or retire any `pending/` left from the earlier runs; its `beforeImportSha` holds a byte sha256 and a retry refuses it ("defaults domain changed" / "defaults changed during recovery"). It fails safe.
+3. Fixed. The reorder test now asserts `expect(out).toContain("the owner's windows re-homed")`.
