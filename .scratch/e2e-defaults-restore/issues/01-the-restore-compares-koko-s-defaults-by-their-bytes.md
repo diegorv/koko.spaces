@@ -8,7 +8,7 @@ Cause, from the files the run `20261202-053759-3441c7a` kept (`done/<run>/prepar
 
 The fix compares the domain by its contents wherever one export of the domain is compared with another or with the backup (the read-back after the import, and the guards that refuse to import when the domain changed during recovery, which a retry after the import would also trip). The backup file's own integrity checks stay byte-for-byte: they guard a file, not the domain. A domain whose values differ from the backup still fails the read-back.
 
-**Blocked by:** None (can start immediately)
+**Blocked by:** none
 
 **Status:** ready-for-agent
 
