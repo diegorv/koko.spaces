@@ -16,7 +16,7 @@ Sources: the 25 slice notes and two cross-cutting notes in [work/](work/), each 
   - a failed write leaves no mark in the file;
   - `koko log` silently skips lines whose category or level it does not know;
   - the test runner wrote 241,127 of the 243,476 subsystem lines in 72 h, under koko's own categories.
-- After deduplication there are 164 P1, 96 P2 and about 115 P3 gaps. 229 cited sites were opened, 1 claim was dropped and 8 were corrected (section 5.1).
+- After deduplication there are 164 P1, 96 P2 and about 115 P3 gaps. 229 cited sites were opened, 1 claim was dropped and 9 were corrected (section 5.1).
 
 ## 2. How logging works today
 
@@ -182,7 +182,7 @@ Not opened in the spot-check (they rest on the slice note alone):
 Dropped (1):
 - platform-accessibility-02 ("add `CustomNSError` to `AccessibilityError`"). It already exists (AccessibilityError.swift:15-23, commit b78e571e).
 
-Corrected (8):
+Corrected (9 claims):
 
 | Claim | Correction |
 |---|---|
@@ -193,6 +193,7 @@ Corrected (8):
 | platform-command-socket-cli-02 ("accept thread dies silent") | Same as above |
 | platform-hotkeys-mouse-pointer-02 ("tap creation silent") | A fixed-text error is logged, unified-only |
 | consumers G7 ("the decoder rejects fractional seconds") | The `.iso8601` decoder accepts them, checked on this Mac |
+| core-fill-activated-relaunch-02 ("an unreadable boot id is silent") | BootSessionReader logs the failure in the unified log. The silent part is the same-boot decision that follows from id 0 |
 
 Dedupe rules:
 - One silent decision seen from the core and from its caller is one gap.
@@ -621,3 +622,342 @@ All are `.debug` traces, formatting nits or doc fixes. Details are in the work f
   - [cfar] 39 merged into P1-29;
   - [cam] 36 is not a gap.
 - **Docs**: M1-M7 (section 4.4).
+
+## 6. Core silent decisions
+
+### 6.1 What the core decides without a trace
+
+KokoCore is a pure reducer: `handle(_:acceptedFreePlacement:) -> [Effect]`, with no os import (ADR-0002, ADR-0006 lint). Every decision below ends either in a set of effects that the Engine counts, or in `return []`. The work files list about 300 such sites. They fall into five kinds:
+
+| Kind | Examples (P1 rows) | What a bug report loses |
+|---|---|---|
+| Refusals that return `[]` | P1-17, P1-145, P1-146, P1-148, P1-149, P1-150, P1-154, P1-155, P1-158, P1-159, P1-160, P1-162, P1-163 | "I pressed it and nothing happened" cannot be told apart from a dropped event |
+| Choices among alternatives | P1-120, P1-133, P1-134, P1-139, P1-140, P1-142, P1-153, P1-157, P1-164 | Why this display, this window or this profile |
+| Data the core drops or rewrites | P1-51, P1-52, P1-53, P1-121, P1-138, P1-152, P1-154 | Lost arrangements, rules, members and places |
+| Window fate on observation | P1-10, P1-118, P1-119, P1-122 to P1-130, P1-141 to P1-144 | Why a window was adopted, moved, put back or forgotten |
+| Lenient decoding | P1-29, P1-37 to P1-40, P1-43 | A setting or a place silently replaced by a default |
+| Invariant breaks swallowed by guards | P1-131 | Corruption shows up later as an unrelated symptom |
+
+### 6.2 A mechanism that keeps ADR-0002
+
+Four layers. Each one is pure on the core side, and only the Engine (platform) writes lines. Take them in this order. Each layer covers what the earlier ones cannot.
+
+1. **Engine-side diffs (no core change).**
+   - `Engine.process` already holds `before` and `state` (Engine.swift:416-433).
+   - Diff the parts a bug report needs and log each change on its own line:
+     - membership;
+     - `desk.shown` per display;
+     - `focusedDisplay`;
+     - waiting places;
+     - left-alone flags;
+     - the active profile;
+     - saved arrangement and app rule counts.
+   - Gives *what changed* for P1-51, P1-52, P1-53, P1-119, P1-121, P1-127, P1-130, P1-137, P1-139, P1-152 and P1-153 (Issue 08).
+   - Cost: one comparison of a few dictionaries per event. Skip it for `pointer` events that are not a mouse-up.
+   - It cannot say *why*.
+2. **Reasons on outputs that already exist.**
+   - `CommandReply.Failure` gains a closed `RefusalReason`, and successful no-ops a `NoopReason`.
+   - The socket line prints the slug. The wire format stays as it is: the slug is not encoded.
+   - `ProfileChoice` returns an outcome enum (`kept`, `changed`, `noneMatched`, `ambiguous(count)`) instead of nil.
+   - Pure value changes, testable in place. Covers P1-48, P1-49, P1-50 and P1-139.
+3. **`DecisionNotes`, a transient side channel on `WorkspaceState`.**
+   - It is a struct holding `[DecisionNote]`. Its `==` is always true, so state equality, `runtimeStateChange` (RuntimeStateChange.swift:19-41) and existing tests are unaffected.
+   - It is not in `WorkspaceState.CodingKeys` (WorkspaceState.swift:216-219), so it is never written to state.json. It is not read by `ReadModel.revisionKey`, so it never bumps the revision.
+   - `handle` empties it first. A rule appends a note where it refuses or chooses, for example:
+     - `notes.add(.refused(.switchToNumber, .noWorkspace(4)))`;
+     - `notes.add(.chose(.display(ws, d, via: .preferred)))`.
+   - The Engine drains it after `handle` and writes one line per note: `note <n> <slug> <public ids>`, with names in the private part.
+   - `DecisionNote` is a closed enum, so every slug is a compile-checked value, and tests can assert why a rule refused. That is a testing gain as well.
+   - Alternative: an `inout DecisionNotes` parameter, as `acceptedFreePlacement` does today. It is more explicit, but it touches about 100 private signatures in the `apply` tree. A second alternative is to return `(effects, notes)`, which breaks every `handle` call in Tests. I recommend the field.
+4. **Decode notes for settings and state.json.**
+   - A collector is passed in `JSONDecoder.userInfo` under a `CodingUserInfoKey`. Lenient decoders append `.rejected(path, reason)` where they fall back today: `try?`, `?? default`, `compactMap`.
+   - The platform loaders (LiveSettingsFile, LiveRuntimeStateFile, the variant mirror) log the notes after decoding. Keys and reasons go public, values private.
+   - The collector must be `Sendable`. A final class guarded by `Mutex` from the Synchronization module keeps the core free of os.
+   - From memory and not checked: the exact `userInfo` value type in the current Foundation (`any Sendable`).
+   - Covers P1-29, P1-37 to P1-40 and P1-43.
+
+### 6.3 Line-shape rules from the e2e oracle
+
+The oracle streams `subsystem == "dev.diegorv.koko-spaces" AND category == "events"` at debug (e2e/src/oracles/events.ts:119). It parses four shapes (:38-41). Any other line becomes `other` and is ignored. New lines must therefore:
+- not start with `#<digits> `, `hotkey `, `url `, `announce on` or `dropped park of window`;
+- not append fields to the `processed` line, or reorder it; its regex is anchored and ends at `effects (\d+)$`;
+- keep every kind name and the substring `effect not carried out`, which scenarios grep.
+
+New lines in `events` also add to the test-runner pollution (consumers G8), so Issue 03 must land before the per-event detail.
+
+### 6.4 Running the invariant check in production
+
+`WorkspaceState.invariantViolations()` (WorkspaceState+Invariants.swift:5) has callers only in Tests. I propose:
+- The Engine runs the check after every event that changed the persisted part, and after a load.
+- It skips `pointer` moves and observations with `RuntimeStateChange.none`, which are the hot path.
+- It logs `.fault` once per distinct violation (`invariant broken <name> [ids]`), and logs again only after that violation has cleared and come back.
+- Cost: one walk over the state per changing event. The check has never been timed on a large desk, so Issue 09 must time it first. If it costs more than 1 ms, run it only after display changes, a launch and the commands that delete or move workspaces.
+
+## 7. Decisions for the owner
+
+| # | Question | Options and cost | Recommendation |
+|---|---|---|---|
+| D1 | Should the private part reach the file? | (a) Keep dropping it (today). Cost: names, titles and bundle ids are gone after the fact. (b) Add a `private` field shown only with `koko log --private`. Cost: the 0600 file then holds titles, and SW-28 needs an amendment | (b), after the routing Issue. state.json (0644) already holds titles, so the file adds no new exposure category |
+| D2 | One verbose switch, or always-on tiers? | (a) A `--verbose` setting. Cost: it is off when the bug happens. (b) Two always-on tiers: `events-*.jsonl` (notice and above) and `debug-*.jsonl` (`.info`/`.debug` of every category). Cost: 5-12 MB/day of disk (estimate) | (b) |
+| D3 | Retention and volume | events tier: 30 d / 100 MB plus an in-day cap. debug tier: 7 d / 250 MB / 50 MB per day | As stated. The 50 MB per-day cap must write one `log capped` marker line |
+| D4 | How to add detail without breaking e2e | (a) New, prefix-free lines in `events` (`note`, `effects of`, `activation`, …). (b) Extend the `processed` line. Cost: oracle and fixture changes in the same Issue | (a). Change the `announce` and `dropped park` texts only together with the oracle |
+| D5 | Bundle ids in failure lines | (a) Private, as SW-28 lists. (b) Public in failure lines only, as the parking spec allows | (b), recorded in SW-28 as a named exception. A bundle id is the most useful field when an app misbehaves |
+| D6 | How the core reports reasons | (a) Engine diffs only. (b) Plus reason enums on replies. (c) Plus the transient `DecisionNotes` field. (d) An inout parameter instead of (c) | (a)+(b)+(c), in that order (section 6.2) |
+| D7 | Invariant check in production | (a) Tests only (today). (b) After every changing event and at load, `.fault` once per violation | (b), after timing it (section 6.4) |
+| D8 | How non-Engine code reaches the file | (a) A process-wide sink (`EventLog.shared`, a `Mutex<EventLogFile?>` set once at start). (b) Inject an `EventLog` into every service | (a) for the app layer and the Live* services, where injection would touch about 40 initialisers. (b) stays for the Engine and the dispatcher, which already take one |
+| D9 | Should the `koko` CLI log? | (a) No (today): stderr only. (b) The CLI appends `cli …` records to the same day file, category `socket`. Cost: two writers; O_APPEND keeps whole lines below PIPE_BUF, from memory | (b), for failures always, and for successful reads at debug tier only |
+| D10 | Test pollution | (a) Tests log under `dev.diegorv.koko-spaces.tests`. (b) Every predicate adds `process == "KokoSpaces"`. Cost: doc and oracle edits | Both |
+| D11 | Names in public text | (a) Keep slot and profile names public in the quit line. (b) Indexes public, names private | (b). The `announce on <screen>` display name stays public because the oracle parses it, and SW-28 records that exception |
+| D12 | Where `.info` goes | (a) Nowhere (today). (b) The debug tier | (b) |
+
+## 8. Proposed Issue breakdown
+
+These would go in `.scratch/max-logging/issues/NN-<slug>.md`, numbered from 01, each starting at `**Status:** needs-triage` with a `**Blocked by:**` line (docs/agents/issue-tracker.md). I have not created them.
+
+`E2E:` lines name only written scenarios. presets-03, apps-01, day-05, koko-01, settings-01 and displays-02 are not written yet. An Issue that adds or changes lines in the `events` category gets an `E2E:` line, because the oracle reads that stream. Issues with no live desk effect have none.
+
+Each Issue's tests use a recording `EventLog` sink: an `EventLogFile` in a temporary folder that the test reads back. Issue 03 adds the sink.
+
+Most Issues are open until D1-D12 are answered. Issues 01, 02 and 03 depend on none of them.
+
+**01 Record identity and an honest reader**
+- Blocked by: none.
+- Scope: P1-05 and P1-06.
+- Acceptance:
+  - every record carries `seq` (per run, monotonic) and a millisecond time;
+  - the first record of a run is `launch pid … version … build … boot … settings … state …`;
+  - `Category` and `Level` decode unknown values;
+  - `koko log` prints `skipped <n> unreadable lines` to stderr;
+  - one unreadable file no longer fails the whole command.
+- Tests:
+  - EventLogRecord round-trip with fractional seconds;
+  - decoding an unknown category;
+  - `koko log` over a folder with a bad line and an unreadable file.
+- No E2E line.
+
+**02 Day-file durability**
+- Blocked by: none.
+- Scope: P1-01, P1-02, P1-03.
+- Acceptance:
+  - quit awaits a bounded `finish()` before replying to AppKit;
+  - a failed append is followed, on the next good append, by `log gap: <k> records not written (<code>)`;
+  - a day over its cap gets one `log capped` line and nothing more.
+- Tests:
+  - EventLogFile with an injected failing writer;
+  - the cap;
+  - a termination test that the last line before the reply is in the file.
+- No E2E line.
+
+**03 Keep tests out of koko's unified log**
+- Blocked by: none.
+- Scope: P1-07; docs M3.
+- Acceptance:
+  - Engine tests use the test subsystem or the recording sink;
+  - after `swift test`, `log show --last 10m --predicate 'subsystem == "dev.diegorv.koko-spaces"'` shows no `swiftpm-testing-helper` line;
+  - the oracle and the docs add `process == "KokoSpaces"`.
+- Tests:
+  - the oracle unit test for the predicate string;
+  - the sink itself.
+- No E2E line (harness and docs).
+
+**04 Privacy fixes and one failure helper**
+- Blocked by: none (needs D5 and D11).
+- Scope: section 4.2 table; P1-41; the text half of P1-36.
+- Acceptance:
+  - no path, slot name, profile name or error text in a `.public` interpolation at the listed sites;
+  - one helper formats `<Type> <domain> <code>` for any `Error`;
+  - `SettingsError` and `RuntimeStateError` get stable codes (`CustomNSError`), as `AccessibilityError` has.
+- Tests: the helper for each error type.
+- No E2E line.
+
+**05 Route every Logger through EventLog**
+- Blocked by: 01, 04 (needs D8).
+- Scope: P1-04, P1-63, P1-67, P1-70; P2-13.
+- Acceptance:
+  - no bare `Logger(subsystem:` remains outside EventLog;
+  - the effect failure line reaches the file with `after <ms> ms`, and `cancelled` when it was;
+  - the repeating lines are logged once per window until they change.
+- Tests: the dispatcher with a failing fake window system writes one `.error` record.
+- E2E: quick.
+
+**06 Debug tier**
+- Blocked by: 01, 02 (needs D2, D3, D12).
+- Scope: every row marked D.
+- Acceptance:
+  - `.info` and `.debug` of every category go to `debug-YYYY-MM-DD.jsonl`, with their own retention and cap;
+  - `koko log --debug` merges both tiers by `seq`.
+- Tests: tier routing, retention and merge order.
+- No E2E line.
+
+**07 Effects line, dispatcher outcomes and the level rule**
+- Blocked by: 03.
+- Scope: P1-08, P1-09, P1-11 to P1-16, P1-64 to P1-66, P1-68, P1-69, P1-71; P2-20 to P2-23, P2-96.
+- Acceptance:
+  - the `processed` line is byte-identical;
+  - a separate `effects of <n>:` line lists kinds and window keys;
+  - effectful `activated`, `parkLanded` and `pointer` events log at notice;
+  - every dispatcher drop or replacement is counted per event.
+- Tests:
+  - EventLogLine for each kind;
+  - Engine with a fake dispatcher;
+  - the oracle fixture test, which shows the new line parses as `other`.
+- E2E: quick.
+
+**08 Engine-side state diffs**
+- Blocked by: 03.
+- Scope: P1-51 to P1-53 (counts), P1-119 (joins), P1-121, P1-127, P1-130, P1-137, P1-139, P1-152, P1-153; P2-59, P2-60, P2-72, P2-81.
+- Acceptance: each listed change writes its line once, with ids public and names private.
+- Tests: Engine tests that drive each change and read the sink.
+- E2E: quick, displays-01.
+
+**09 Invariant check in production**
+- Blocked by: 03 (needs D7).
+- Scope: P1-131; P2-58, P2-79, P2-94.
+- Acceptance:
+  - after a changing event, a broken invariant writes one `.fault` until it clears;
+  - the check costs under 1 ms on the largest fixture desk, measured in a test.
+- Tests:
+  - a state built to break each invariant;
+  - no repeat on the next event;
+  - the timing test.
+- E2E: quick, day-02.
+
+**10 Decision notes and refusal reasons for commands**
+- Blocked by: 03 (needs D6).
+- Scope: P1-17, P1-48, P1-49, P1-50; P2-01, P2-86.
+- Acceptance:
+  - `DecisionNotes` exists, as in section 6.2;
+  - every `CommandResolver` refusal and no-op carries a closed reason, printed in the socket line;
+  - Settings-window and menu commands write `settings command <kind> from <origin> -> <outcome>`;
+  - the wire format and the `processed` line are unchanged.
+- Tests:
+  - one test per refusal reason, which replaces message-text asserts where they exist;
+  - a Codable test that notes never reach state.json.
+- E2E: quick, presets-02.
+
+**11 Core refusal notes for user actions**
+- Blocked by: 10.
+- Scope: P1-132 to P1-136, P1-138, P1-145 to P1-151, P1-154, P1-155, P1-158 to P1-163; P2-55 to P2-57, P2-61 to P2-63, P2-70, P2-71, P2-87, P2-88.
+- Acceptance: each refusal or choice in scope writes a `note <n>` line with a closed slug.
+- Tests: one reducer test per slug that asserts `state.notes`.
+- E2E: quick, day-02, zones-01, presets-01, presets-04.
+
+**12 Launch, relaunch, quit and trust decisions**
+- Blocked by: 05, 10.
+- Scope: P1-18 to P1-28; P2-92.
+- Acceptance:
+  - one launch summary line and one relaunch summary line;
+  - per-window relaunch fates;
+  - a quit line naming unfinished restores;
+  - trust transitions, the TCC exit status and single-instance pids in the file.
+- Tests:
+  - relaunch reducer notes;
+  - an Engine launch with a blocked mirror;
+  - the termination timeout.
+- E2E: quick.
+
+**13 Observation, fill and display-change decisions**
+- Blocked by: 06, 10.
+- Scope: P1-10, P1-118, P1-120, P1-122 to P1-126, P1-128, P1-129, P1-140 to P1-144, P1-156, P1-157, P1-164; P2-64 to P2-68, P2-73 to P2-78, P2-80, P2-82 to P2-85, P2-89.
+- Acceptance: each row's line, at the level the row gives.
+- Tests: reducer notes per branch.
+- E2E: quick, day-03, displays-01.
+
+**14 Settings, state.json and the variant mirror**
+- Blocked by: 04, 05.
+- Scope: P1-29 to P1-47; P2-09 to P2-12, P2-15 to P2-19, P2-44, P2-69, P2-93, P2-95.
+- Acceptance:
+  - decode notes for settings and state.json;
+  - a load summary line;
+  - the save path logs what it overwrote or dropped;
+  - every refused or accepted setting writes a line.
+- Tests: decoding fixtures with one bad key each, asserting the notes and the kept defaults.
+- E2E: quick, day-04.
+
+**15 Accessibility and window-system failure lines**
+- Blocked by: 05, 06.
+- Scope: P1-72 to P1-89; P2-06 to P2-08, P2-24 to P2-31.
+- Acceptance:
+  - each failure names its step, attribute, pid and AX or CG code;
+  - `notAnswering` and window-list failures log on transition only.
+- Tests: fakes for the AX element and the window list that fail each way.
+- E2E: quick.
+
+**16 Socket server and CLI lines**
+- Blocked by: 01, 05 (needs D9).
+- Scope: P1-54 to P1-62; P2-32 to P2-34; P3 `koko log --since/--level/--grep` (consumers G14).
+- Acceptance:
+  - the `handled` line is written after the send, or a `reply not sent` line follows it;
+  - the CLI writes `cli <command> -> <outcome>` records;
+  - server start and accept failures are `.fault` in the file.
+- Tests:
+  - a socket server test with a failing write;
+  - CLI transport results;
+  - the filter parsing.
+- E2E: quick.
+
+**17 App shell lines**
+- Blocked by: 05.
+- Scope: P1-109 to P1-117; P2-14, P2-45 to P2-54.
+- Acceptance: every listed alert, prompt and panel path writes its line, and events carry their origin.
+- Tests: view-model tests (DeleteConfirmationModel, NamePromptModel, BuildModePanelModel) that assert the outcome enums the lines print.
+- E2E: quick, presets-02.
+
+**18 Hotkeys, mouse tap, pointer and drag outcomes**
+- Blocked by: 05, 10.
+- Scope: P1-90 to P1-103; P2-35 to P2-37, P2-90, P2-91.
+- Acceptance:
+  - the registration result lists refused combinations;
+  - the tap's disable and re-enable are in the file;
+  - every drop writes one outcome line.
+- Tests:
+  - HotkeyService with a refusing registry;
+  - pointer reducer notes for each drop outcome.
+- E2E: quick, zones-01, zones-02.
+
+**19 Overlay, HUD, snapshot, probes and service lifecycle**
+- Blocked by: 05, 06.
+- Scope: P1-104 to P1-108; P2-02 to P2-05, P2-38 to P2-43.
+- Acceptance:
+  - the announce breadcrumb comes before sizing;
+  - the reason code is on a separate line;
+  - every service writes its start and stop.
+- Tests: model tests for the hidden reasons.
+- E2E: quick, zones-02.
+
+**20 Docs and specs**
+- Blocked by: 01, 02, 06 (needs the answers to D1-D12).
+- Scope:
+  - M1-M7;
+  - persistence-and-recovery "Event log" (tiers, fields, retention);
+  - the SW-28 exceptions (D5, D11);
+  - cli.md for `koko log`;
+  - the manual-checks predicates;
+  - GLOSSARY entries for "decision note" and "debug tier".
+- Acceptance: docs match the code, and the spec has no `launched` debug claim.
+- No E2E line.
+
+## 9. What was not verified
+
+- About 90 of the roughly 299 raw P1 sites were not opened. They rest on the slice notes. They include:
+  - pax-13 and pax-14;
+  - most of the cam-03 to cam-19 internals;
+  - the NaN path of ccw-02;
+  - cdzd-05, -06, -07, -11 and -12;
+  - csrh-04 to -06, -09 and -14;
+  - cer-03 to -05, -07 and -11;
+  - cvm-04, -06 and -08 to -11;
+  - awbp-04 (NamePromptView);
+  - several cfar, co and chs sub-items.
+- Only 20 of the 234 raw P2 sites were opened.
+- No runtime reproduction of any gap. The figures from the unified store and the day files come from [work/persistence.md](work/persistence.md) and were not re-run.
+- These claims are from memory and were not checked:
+  - logd keeps already-emitted lines through a crash;
+  - `.info`/`.debug` are not persisted by default;
+  - O_APPEND atomicity for two writers;
+  - the `JSONDecoder.userInfo` value type.
+- Volume estimates (5-12 MB/day for the debug tier, the per-row volumes) are estimates, not measurements.
+- cdzd-20 (the built-in panel unclassified before the first observation) is unconfirmed.
+- Multi-display: the owner has not hand-tested multiple monitors. Every display-related line (P1-86, P1-130, P1-153, P1-157, P1-164) is proposed without a real two-screen trace.
+- The e2e use of the `processed` line's `args` group was checked only by grep in e2e/src, not by running the oracle tests.
+- The cost of `invariantViolations()` on a real desk is unknown (section 6.4).
