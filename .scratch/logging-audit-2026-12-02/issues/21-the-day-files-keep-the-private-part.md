@@ -1,6 +1,6 @@
 # 21: The day files keep a line's private part in its own field, and only `koko log --private` prints it
 
-**Status:** needs-triage
+**Status:** wontfix
 **Blocked by:** 01
 
 **What to build:** When an `EventLog` line has a private part, its day-file record keeps it in a `private` field next to `text`, which stays the public part. `koko log` prints the private part only with `--private`, plain and `--json` alike. The unified log is unchanged: the private part stays `privacy: .private` there.
@@ -39,3 +39,4 @@ The report recommended landing this after Issue 05. Nothing here needs 05. Landi
 ## Comments
 
 - 2026-12-02: Filed from the logging audit at 62443f28, for the owner's decision D1. Line numbers are at that commit. Issue 20 carries the rest of the SW-28 amendment (the named exceptions D5 and D11).
+- 2026-12-02: Replaced by Issue 22, the MVP cut ([ranking](../work/mvp-ranking/ranking.md)), which carries this Issue's criteria whole. The owner's decision D1 stands.

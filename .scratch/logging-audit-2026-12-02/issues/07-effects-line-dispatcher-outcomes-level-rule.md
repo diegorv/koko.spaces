@@ -65,3 +65,11 @@ E2E: quick
 - 2026-12-02: The report's P1-66 row says "count per event at notice"; the line text above is this Issue's choice. P2-22 is a separate line instead of a wider `not connected` tag so that the `processed` line stays byte-identical, as the Issue 07 acceptance in the report asks. The slice note for P1-14 asks for `.debug` on machine events; the report row says `.error` for all, and this Issue follows the slice note for `observed`, `activated` and `pointer` because they keep arriving during shutdown. The P1-15 threshold of 50 ms is the report's; the slice note proposed 500 ms.
 - 2026-12-02: The effect failure line (`effect not carried out`, P1-63) is Issue 05. The blocked-by here is 03 only, so the failure line and the `effects of <n>:` line can land in either order.
 - 2026-12-02: `slow-app-moves` Issue 01 is now `ready-for-agent`: a park or restore that times out is retried for up to 30 s, each failed attempt writes a debug line, and only then the `effect not carried out:` line is written, unchanged. It edits the same dispatcher failure path as this Issue. Whichever lands second keeps the other's retry lines and builds on its failure line.
+- 2026-12-02: Moved to Issue 23, the MVP cut ([ranking](../work/mvp-ranking/ranking.md)):
+  - P1-08;
+  - P1-09, cut to effects only;
+  - P2-23's `activated` payload, at notice.
+
+  The rest stays here, with two corrections:
+  - **P1-16, verified in the code:** before launch the core also accepts `launched`, `setAccordionPadding`, `setWaitingPlaceSettings` and `setPointerFollowsDisplay` (`WorkspaceState+Handle.swift:27-31`). The rule "every event except the four machine events" would write false `dropped: not launched` lines at every start.
+  - **Tests:** the dispatcher is built inside the Engine, so the tests drive it through `FakeWindowSystem`. There is no fake dispatcher.

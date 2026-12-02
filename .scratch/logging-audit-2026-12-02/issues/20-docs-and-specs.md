@@ -1,7 +1,7 @@
 # 20: The spec, SW-28, the CLI docs, the skill and the glossary describe the log the code writes
 
 **Status:** needs-triage
-**Blocked by:** 01, 02, 06, 21
+**Blocked by:** 01, 02, 06, 22
 
 **What to build:** Rewrite the event-log documentation to match the code once the day-file Issues have landed: the two tiers, the record fields (including the separate `private` field), retention and caps, what reaches the file, and `koko log` with its new flags. Amend SW-28 for the private field and its two named exceptions, fix the doc claims that no longer match the code (M1 to M6), and add the glossary entries for "debug tier" and "decision note". Documentation and comments only, no behavior change.
 
@@ -53,3 +53,4 @@ The code that writes the `private` field and prints it with `koko log --private`
 - 2026-12-02: The first half of M7 (the schema row of "Fixed values") is dropped because bug-audit-2026-12-02 Issue 10 covers it. At this commit the row already reads `6` and "The decoder rejects versions 1 through 5", so that Issue may be partly done. The second half is dropped because it is no longer wrong.
 - 2026-12-02: Section 8 lists M3 in Issue 03 as well. Whichever lands second takes the rest.
 - 2026-12-02: `docs/manual-checks.md:430` (check 12 step 6) asks the reader to find a refused activation in the log. Until Issue 07 writes `activateKoko refused` (P2-96), no such line exists. That is outside M1 to M7 and is not changed here.
+- 2026-12-02: Issue 21 was replaced by Issue 22, so the block moved from 21 to 22. Issue 22 changes these docs itself: SW-28's logging rule, the `koko log` docs and help text, `persistence-and-recovery.md:252` and `SKILL.md`'s log step. The rest stays here.

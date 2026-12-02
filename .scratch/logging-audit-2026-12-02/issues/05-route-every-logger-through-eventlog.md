@@ -72,3 +72,15 @@ E2E: quick
 - 2026-12-02: Filed from the logging audit at 62443f28. Line numbers are at that commit. Not reproduced live.
 - 2026-12-02: Issue 21 adds the `private` field and `koko log --private`. Until it lands, a routed line reaches the file with its public part only, as every line does today. SW-28's text "Log with `Logger(subsystem:category:)`" changes with this Issue; the amendment is in Issue 20. Nothing here depends on a display, and nothing was checked on several.
 - 2026-12-02: `slow-app-moves` Issue 01 is now `ready-for-agent`: a park or restore that times out is retried for up to 30 s, each failed attempt writes a debug line, and only then the `effect not carried out:` line is written, unchanged. It edits the same dispatcher failure path as this Issue. Whichever lands second keeps the other's retry lines and builds on its failure line.
+- 2026-12-02: Moved to Issue 22, the MVP cut ([ranking](../work/mvp-ranking/ranking.md)), and routed there by injection without the D8 sink:
+  - the Engine and composition-root sites;
+  - P1-63 as it is today;
+  - P1-67, P1-70 and P2-13.
+
+  Still here:
+  - the `boot-session`, `login-item`, `setup` and `launch` sites;
+  - the lint fence;
+  - the test subsystem;
+  - P1-63's `after <ms> ms`.
+
+  P1-63's `cancelled` rests on a wrong premise: a cancellation already prints `CancellationError` (`EffectDispatcher.swift:285`). The blocks on 01 and 04 are soft, because the file exists before any service starts (`KokoSpacesApp.swift:33-34`).

@@ -41,3 +41,7 @@ Notes on the line and the fields:
 
 - 2026-12-02: Filed from the logging audit at 62443f28. Line numbers are at that commit. Not reproduced live.
 - 2026-12-02: Section 8 gives this Issue no `E2E:` line, but the launch record is a new line in category `events`, which the oracle streams. The line matches none of the oracle's shapes, so no scenario should change; triage can add `E2E: quick` if it wants a live check. The `koko log` and record changes have no display dependence, and nothing was checked on several displays.
+- 2026-12-02: P1-05's launch record, without the `settings` field, moved to Issue 22, the MVP cut ([ranking](../work/mvp-ranking/ranking.md)). `seq`, milliseconds, the open enums and the per-file reader stay here. Notes from the review ([validate-01-02-21](../work/mvp-ranking/validate-01-02-21.md)); the reviewer measured these and I did not re-check them:
+  - the drag lines cited as evidence are `.debug` and never reached the file;
+  - formatting milliseconds by truncation printed 496 of 1,000 values 1 ms early, so round half-up;
+  - the `--json` encode-failure count guards a path that does not fail in practice.

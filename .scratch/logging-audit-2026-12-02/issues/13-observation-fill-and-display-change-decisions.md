@@ -73,3 +73,8 @@ E2E: quick, day-03, displays-01
 
 - 2026-12-02: Filed from the logging audit at 62443f28. Line numbers are at that commit. Not reproduced live.
 - 2026-12-02: Re-checked at 62443f28: `Sources/` is unchanged since the audit's 1af3eea8 and every cited range exists. The reason lists per row come from the audit's work files (`core-observed.md`, `core-fill-activated-relaunch.md`, `core-waiting-displays-invariants.md`, `core-arrangements-membership-misc.md`) and were not compared guard by guard with the code. The audit did not open several `co` and `cfar` sub-items (report section 9).
+- 2026-12-02: Moved to the MVP cut ([ranking](../work/mvp-ranking/ranking.md)):
+  - to Issue 24: the Engine-side rows P2-68, P1-118 and P1-124;
+  - to Issue 23: the first half of P1-10, the pid and the window.
+
+  Still here: P1-10's branch reasons and every row that needs a core note.

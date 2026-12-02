@@ -63,3 +63,12 @@ E2E: quick, displays-01
 - 2026-12-02: Filed from the logging audit at 62443f28. Line numbers are at that commit. Not reproduced live. `Observed.swift`, `Membership.swift` and the other bare names in the report are the `WorkspaceState+...` files under `Sources/KokoCore/Workspace/`.
 - 2026-12-02: Dropped from P1-127: the `rescue <n> windows [..]` line. A rescue moves windows through ordinary restore effects, which a before and after comparison cannot tell from other restores. It needs a core note, so it moved to Issue 13.
 - 2026-12-02: The `via` and `not tracked` parts of P1-119, and the reason of P1-121, are left to Issue 13 for the same reason: a diff cannot say why.
+- 2026-12-02: P1-119, P1-121, P1-127, P1-137 and P1-152 moved to Issue 24, the MVP cut ([ranking](../work/mvp-ranking/ranking.md)), with corrections verified in the code:
+  - a mouse-down sets `focusedDisplay` (`WorkspaceState+Pointer.swift:13-16`), so P1-137 compares on pointer down too;
+  - the diff runs after the renumber re-handle (`Engine.swift:466-476`) and before the quit branch;
+  - every line carries the event index;
+  - a window that changes workspace gets a line.
+
+  P1-130, P1-153, P2-72 and the profile-change part of P1-139 moved to Issue 24 too.
+
+  Still here: P1-51, P1-52, P1-53, P1-139's outcome enum, P2-59, P2-60 and P2-81.

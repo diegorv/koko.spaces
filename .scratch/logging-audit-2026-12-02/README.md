@@ -37,12 +37,20 @@ The owner decided on 2026-12-02 to file the Issues below as `needs-triage`.
 | [17](issues/17-app-shell-lines.md) | Every alert, prompt and panel path in the app shell writes a line saying what it did, and events say where they came from | 05 |
 | [18](issues/18-hotkeys-mouse-tap-pointer-and-drag-outcomes.md) | Hotkey registration, mouse-tap failures, pointer grabs and every drag drop are written with their outcome | 05, 10 |
 | [19](issues/19-overlay-hud-snapshot-probes-and-service-lifecycle.md) | The overlay, focus border, HUD, bar snapshot, debug probes and every service write why they hid, failed, started or stopped | 05, 06 |
-| [20](issues/20-docs-and-specs.md) | The spec, SW-28, the CLI docs, the skill and the glossary describe the log the code writes | 01, 02, 06, 21 |
-| [21](issues/21-the-day-files-keep-the-private-part.md) | The day files keep a line's private part in its own field, and only `koko log --private` prints it | 01 |
+| [20](issues/20-docs-and-specs.md) | The spec, SW-28, the CLI docs, the skill and the glossary describe the log the code writes | 01, 02, 06, 22 |
+| [21](issues/21-the-day-files-keep-the-private-part.md) | `wontfix`, replaced by 22 | 01 |
+| [22](issues/22-the-day-file-keeps-error-lines-private-parts-and-the-build.md) | MVP cut, Change 2: the Engine and root loggers reach the day file, the private part is kept, and each run starts with a launch record | none |
+| [23](issues/23-the-day-file-names-the-effects-of-each-event-and-each-activation.md) | MVP cut, Change 1: each event with effects names them, and each activation names its pid and window | none |
+| [24](issues/24-the-engine-writes-what-each-event-changed.md) | MVP cut, Change 3: the Engine writes what each event changed in windows, places, focus display, display changes, restore bursts and app answers | none |
+
+## MVP cut
+
+On 2026-12-02 nine reviewers checked the 21 Issues against the code and against 15 real past bugs. A tenth agent then ranked a minimal first cut without the earlier session's view. Its verdict and the reviewers' notes are in [work/mvp-ranking/](work/mvp-ranking/ranking.md). It proposes three changes, filed as 22, 23 and 24, to land in that order. Section 8 of the ranking lists what to cut or correct in each of the other Issues.
 
 ## Other Issues
 
 - Replaced: `e2e-events-source/issues/01` is `wontfix`. Its evidence, criteria and `E2E: zones-01` line moved to Issue 03.
+- Replaced: Issue 21 is `wontfix`. Its criteria moved whole to Issue 22.
 - Kept open, linked from the Issue that only logs around them:
   - `late-first-window/issues/01` (the AX registration retry), from 15;
   - `slow-app-moves/issues/01`, from 05 and 07;
