@@ -32,7 +32,7 @@ Proven on the owner's Mac on 2026-12-01 (events log lines after 1677): pill 3 cl
 
 **Blocked by:** none
 
-**Status:** ready-for-human
+**Status:** resolved
 
 Multi-display status: the whole behaviour exists only with two or more displays. The bug was reproduced by hand on the AW2724HF and the built-in display on 2026-12-01; the fix has not been hand-checked.
 
@@ -85,3 +85,11 @@ Hand check: 24 in `docs/manual-checks.md`, which this Issue updates to the steps
 
 - 2026-12-02, e2e run 20261202-050105-828d12e: ~/Library/Application Support/koko-spaces-e2e/runs/20261202-050105-828d12e/report.md, FAIL; none PASS. Both scenarios failed at their start, 0 checks run: the harness did not find the VS Code window it opened (see `.scratch/e2e-vscode-title/issues/01-the-harness-misses-the-vs-code-project-window.md`). Not a koko result.
 - 2026-12-02, e2e run 20261202-051124-828d12e: ~/Library/Application Support/koko-spaces-e2e/runs/20261202-051124-828d12e/report.md, FAIL; none PASS. The same failure. The Issue stays ready-for-human until a run of displays-01 and zones-01 passes.
+
+- 2026-12-02, e2e run 20261202-052041-828d12e: ~/Library/Application Support/koko-spaces-e2e/runs/20261202-052041-828d12e/report.md, FAIL; none PASS. Past VS Code (fixed in ad8931ba), the start stopped at `no Claude window in koko state`: Claude ran with no window, and the window it opened later was not tracked until koko relaunched (`.scratch/late-first-window/issues/01-a-running-apps-first-window-is-not-tracked.md`).
+- 2026-12-02, e2e run 20261202-052313-828d12e: ~/Library/Application Support/koko-spaces-e2e/runs/20261202-052313-828d12e/report.md, FAIL; none PASS. displays01.c3 failed on this Issue's rule: ⌃⌥⌘4 showed Web on the MacBook, where it was parked, not on the focused AW. Step 3 now uses `koko switch 4 --display AW` (d2a2567b). The other fails were harness drift, fixed in 342ceaf5 and d2a2567b.
+- 2026-12-02, e2e run 20261202-053024-828d12e: ~/Library/Application Support/koko-spaces-e2e/runs/20261202-053024-828d12e/report.md, FAIL; none PASS. zones-01 CHECK, 47/0/1: c9 not exercised, kh refused the outer-edge drag (Chrome's right edge is on the MacBook's border with the AW). displays-01 FAIL, 15/0/0: steps 1-3 PASS, c3 included; step 4 stopped with `focus moved to the MacBook, not the AW` before ⌃⌥⌘B.
+- 2026-12-02, e2e run 20261202-053334-828d12e (`--only displays-01`): ~/Library/Application Support/koko-spaces-e2e/runs/20261202-053334-828d12e/report.md, FAIL; none PASS. The same stop at step 4.
+- 2026-12-02, e2e run 20261202-053759-3441c7a, in arrangement B (the MacBook below at (242,1080), set with displayplacer and put back after): ~/Library/Application Support/koko-spaces-e2e/runs/20261202-053759-3441c7a/report.md, FAIL; none PASS. zones-01 CHECK, 45/0/3: kh refused the drags of steps 4-6 (the owner's WhatsApp and Spotify frames near the start). displays-01: the same stop at step 4.
+- Step 4's stop is after `koko switch 4 --display AW`, a named-display switch, which this Issue and Issue 02 leave as it was; displays-01 never ran past its start before 2026-12-02. Every restore failed at `koko-defaults` (read-back) and was finished by hand, the desk checked against the re-home record each time.
+- 2026-12-02: the owner closed this Issue on the live checks that cover its change: zones-01 CHECK 47/0/1 in run 20261202-053024-828d12e (only c9, an outer-edge drag kh cannot do in this arrangement), and displays-01 steps 1-3 PASS, c3 included. displays-01 from step 4 on goes to `.scratch/displays-01-step-4-focus/issues/01-the-keyboard-ends-on-the-macbook-after-web-shows-on-the-aw.md`.
