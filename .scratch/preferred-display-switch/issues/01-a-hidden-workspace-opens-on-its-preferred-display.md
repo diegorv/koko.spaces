@@ -32,7 +32,7 @@ Proven on the owner's Mac on 2026-12-01 (events log lines after 1677): pill 3 cl
 
 **Blocked by:** none
 
-**Status:** resolved
+**Status:** ready-for-human
 
 Multi-display status: the whole behaviour exists only with two or more displays. The bug was reproduced by hand on the AW2724HF and the built-in display on 2026-12-01; the fix has not been hand-checked.
 
@@ -50,7 +50,9 @@ Multi-display status: the whole behaviour exists only with two or more displays.
 - [x] The specs, the koko skill and manual check 24 describe the new rule; the bar-bridge `display=` follow-up is removed.
 - [x] The typecheck (`swift build --build-tests && scripts/lint.sh`) and the full suite pass.
 
-E2E: full, displays-01; hand check 24 in `docs/manual-checks.md`, which this Issue updates to the steps below.
+E2E: displays-01, zones-01
+
+Hand check: 24 in `docs/manual-checks.md`, which this Issue updates to the steps below.
 
 ## Manual checks
 
@@ -78,3 +80,8 @@ E2E: full, displays-01; hand check 24 in `docs/manual-checks.md`, which this Iss
   - Step 6, ⌃⌥⌘N from the built-in display (the typed name did not reach a prompt; the workspace stayed "Workspace 6", no preferred display), ⌃⌥⌘B, then pill 6 on the built-in display's bar: workspace 6 opened on the AW2724HF (the main display), `movePointer` to the AW2724HF. The first click on that 20-point-wide pill logged a mouse-down but no `url` line, so sketchybar ran no click_script; the second click worked.
   - Step 7, `pointerFollowsDisplay` false (koko quit, settings.json edited, relaunched), workspace 3 hidden, pill 3 on the built-in display's bar: the AW2724HF showed 3, no `movePointer` line, the pointer stayed on the built-in display. The setting was set back to true and koko relaunched.
   - Not checked: whether the pointer stalls on the next move (felt by hand only) and which window gets the next click; step 5's keyboard came from a click on the AW2724HF's bar, not ⌘Tab.
+
+- 2026-12-02: the `E2E:` line read `full, displays-01; hand check 24 ...`, which the runner refuses (`unknown token`). The owner chose displays-01 and zones-01 as this Issue's live sign-off in place of `full`: displays-01 covers two displays, and zones-01 had a step changed here. The hand check moved to its own line.
+
+- 2026-12-02, e2e run 20261202-050105-828d12e: ~/Library/Application Support/koko-spaces-e2e/runs/20261202-050105-828d12e/report.md, FAIL; none PASS. Both scenarios failed at their start, 0 checks run: the harness did not find the VS Code window it opened (see `.scratch/e2e-vscode-title/issues/01-the-harness-misses-the-vs-code-project-window.md`). Not a koko result.
+- 2026-12-02, e2e run 20261202-051124-828d12e: ~/Library/Application Support/koko-spaces-e2e/runs/20261202-051124-828d12e/report.md, FAIL; none PASS. The same failure. The Issue stays ready-for-human until a run of displays-01 and zones-01 passes.

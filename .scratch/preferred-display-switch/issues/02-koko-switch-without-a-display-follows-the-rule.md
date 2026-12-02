@@ -28,7 +28,7 @@ Multi-display status: placement differs from today only with two or more display
 - [x] `docs/spec/cli.md`, `koko switch --help` and the koko skill describe the switch without `--display`.
 - [x] The typecheck (`swift build --build-tests && scripts/lint.sh`) and the full suite pass.
 
-E2E: hand check 24 in `docs/manual-checks.md`, with the CLI steps below added.
+Hand check: 24 in `docs/manual-checks.md`, with the CLI steps below added. No live e2e scenario covers `koko switch` without `--display`.
 
 ## Manual checks
 
