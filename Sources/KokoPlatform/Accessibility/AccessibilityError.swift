@@ -11,3 +11,14 @@ package enum AccessibilityError: Error, Equatable {
         self = error == .cannotComplete ? .cannotComplete : .failed(code: error.rawValue)
     }
 }
+
+// Without this the bridged NSError code is the Swift case index, so the
+// "effect not carried out" line would log 0 or 1 instead of the AXError code.
+extension AccessibilityError: CustomNSError {
+    package var errorCode: Int {
+        switch self {
+        case .cannotComplete: Int(AXError.cannotComplete.rawValue)
+        case .failed(let code): Int(code)
+        }
+    }
+}
