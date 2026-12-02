@@ -58,6 +58,8 @@ export type KhDragPlan = {
 export type KhDrag = {
   ok: true;
   followed: boolean;
+  /** Set when an edge drag read no resize at its check and the window resized within the wait, ms after the check. */
+  lateResizeMs?: number | null;
   /** `near`, on an edge drag only: the other windows within 6 pt of the press, which may take it as their resize. */
   timeline: {
     t: number;

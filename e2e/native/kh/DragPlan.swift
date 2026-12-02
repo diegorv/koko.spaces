@@ -122,6 +122,25 @@ func edgeCheckStep(followAfter: Int, stepMs: Int, stepCount: Int) -> Int {
     (0..<stepCount).first { $0 >= followAfter - 1 && ($0 + 1) * stepMs >= followAfter * defaultStepMs } ?? stepCount - 1
 }
 
+/// How long an edge drag that read no resize waits, with the mouse still down and no event posted, for the window
+/// to resize late before it gives up. A window may follow a drag step after kh's check (zones-01 run
+/// 20261202-102301: Chrome-A followed the last step about 50 ms after the press; in 104752, about 115 ms after
+/// it). koko latches a late resize it sees during a drag, so a refused drag the window then follows would land
+/// as a drop: kh lets such a drag go on instead, and no event goes out while it waits.
+let lateResizeWaitMs = 300.0
+
+enum LateResize: Equatable {
+    case wait, followed, gaveUp
+}
+
+/// What an edge drag that read no resize does next: `followed` once a read shows the window resized, `gaveUp` once
+/// a read at `waitMs` or later has not. `reads` are ms after the check, in order; nil is a window gone.
+func lateResize(reads: [(ms: Double, size: CGSize?)], startSize: CGSize, waitMs: Double) -> LateResize {
+    guard let last = reads.last else { return .wait }
+    if let size = last.size, edgeResized(startSize: startSize, size: size) { return .followed }
+    return last.ms >= waitMs ? .gaveUp : .wait
+}
+
 /// How far past its bounds a window may take a press as a resize: koko's `DragTuning.resizeMargin`.
 let resizeMargin: CGFloat = 6
 

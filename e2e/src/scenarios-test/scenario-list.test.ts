@@ -265,6 +265,18 @@ describe("day-02 and zones-01", () => {
     expect(await last?.judge(run.t(), {})).toMatchObject({ status: "FAIL", actual: expect.stringContaining("chromeA is free, not in zone 2") });
   });
 
+  test("zones-01 steps 6-9 are unsure, not FAIL, when step 5's drag back to half was refused", async () => {
+    const zones01 = await loaded("zones-01");
+    const run = new FakeRun(stateFile("midday"));
+    // Steps 6 and 8 dragged, so only step 5's refusal can make their checks unsure.
+    const dragged = { mark: 0, drag: { ok: true as const, followed: true, timeline: [], droppedFrame: { x: -735, y: 202, w: 600, h: 878 }, shiftPhases: [] } };
+    for (const name of ["zones01.c9", "zones01.c10", "zones01.c11", "zones01.c12"]) {
+      const check = zones01.steps.flatMap((st) => st.checks).find((c) => c.name.startsWith(`${name} `));
+      const v = await check?.judge(run.t(), { d5: { skip: "kh refused the drag: no_resize", mark: 0 }, d6: dragged, d8: dragged });
+      expect({ name, status: v?.status, actual: v?.actual }).toEqual({ name, status: "CHECK", actual: expect.stringContaining("step 5's drag back to half was refused (kh refused the drag: no_resize)") });
+    }
+  });
+
   test("⌘` goes only to Chrome's pid", () => {
     // One place posts ⌘`, with Chrome's pid and the window it expects in front.
     const day02 = readFileSync(join(e2eRoot, files["day-02"]), "utf8");

@@ -66,6 +66,8 @@ private let followRule =
     "the window follows when its origin moved by the cursor's delta, give or take the last step and 2 pt, after 3 steps, and an edge drag needs a size change over 2 pt"
 private let edgeCheckRule =
     "an edge drag checks its resize at the first step from step 3 that ends 48 ms (3 default steps) after the first dragged step, else at the last step"
+private let lateResizeRule =
+    "an edge drag that read no resize waits up to 300 ms with no event posted, and goes on as soon as a read shows the window resized over 2 pt, else gives up"
 private let neighbourRule =
     "an edge drag's neighbours are the other layer-0 windows within 6 pt of the press, and one listed before the target is in front of it"
 private let ownerRule =
@@ -332,6 +334,25 @@ func runSelfTest() -> [String: Any] {
     t.expect("\(edgeCheckRule): follow-after 5 at step-ms 8 waits 80 ms", 9, edgeCheckStep(followAfter: 5, stepMs: 8, stepCount: 24))
     t.expect("\(edgeCheckRule): a drag too short for 48 ms checks its last step", 3, edgeCheckStep(followAfter: 3, stepMs: 8, stepCount: 4))
     t.expect("\(edgeCheckRule): step-ms 0 checks the last step", 23, edgeCheckStep(followAfter: 3, stepMs: 0, stepCount: 24))
+
+    // zones-01 runs 20261202-102301 and 104752: Chrome-A, 1323 pt wide, followed the last drag step 22 pt late, after
+    // kh's check. `reads` are ms after the check, one every 16 ms; the window reads `size` from `from` ms on.
+    let startSize = CGSize(width: 1323, height: 878)
+    let lateSize = CGSize(width: 1301, height: 878)
+    let reads = { (until: Double, from: Double, size: CGSize?) in
+        stride(from: 16.0, through: until, by: 16).map { (ms: $0, size: $0 >= from ? size : startSize) }
+    }
+    let wait = { (r: [(ms: Double, size: CGSize?)]) in lateResize(reads: r, startSize: startSize, waitMs: lateResizeWaitMs) }
+    t.expect("\(lateResizeRule): no read yet waits", LateResize.wait, wait([]))
+    t.expect("\(lateResizeRule): a window that never moved waits at 288 ms", LateResize.wait, wait(reads(288, .infinity, nil)))
+    t.expect("\(lateResizeRule): a window that never moved gives up at 304 ms", LateResize.gaveUp, wait(reads(304, .infinity, nil)))
+    t.expect("\(lateResizeRule): 102301, read late at 16 ms, goes on", LateResize.followed, wait(reads(16, 16, lateSize)))
+    t.expect("\(lateResizeRule): 104752, late at 112 ms, waits at 96 ms", LateResize.wait, wait(reads(96, 112, lateSize)))
+    t.expect("\(lateResizeRule): 104752, late at 112 ms, goes on at 112 ms", LateResize.followed, wait(reads(112, 112, lateSize)))
+    t.expect("\(lateResizeRule): a resize read at 304 ms goes on", LateResize.followed, wait(reads(304, 304, lateSize)))
+    t.expect("\(lateResizeRule): a resize of 2 pt is no resize", LateResize.gaveUp, wait(reads(304, 16, CGSize(width: 1321, height: 878))))
+    t.expect("\(lateResizeRule): a resize of 3 pt is a resize", LateResize.followed, wait(reads(16, 16, CGSize(width: 1320, height: 878))))
+    t.expect("\(lateResizeRule): a window gone gives up at 304 ms", LateResize.gaveUp, wait(reads(304, 16, nil)))
 
     // Probe run 1c (2026-11-25), P14: window 1 ends at x 718, window 2 sits flush from there and was zoned last,
     // koko's border (layer 3) outlines window 2, and the press is 2 pt inside window 1's right edge.

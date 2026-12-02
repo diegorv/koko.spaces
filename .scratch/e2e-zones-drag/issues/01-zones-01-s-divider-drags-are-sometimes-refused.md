@@ -52,3 +52,4 @@ E2E: zones-01
 
 - 2026-12-02: found after e2e-defaults-restore Issue 01's live check. A first version of this Issue blamed Claude's hidden workspace; run 070626 refuted it.
 - 2026-12-02: 083423 ran with the press tap and the activation watcher, 102005 and 102301 also with an input tap. The input tap saw no hardware event during 102005 or 102301; the Mac's idle time still resets with kh's synthetic events, so a run started less than 60 s after the previous one is refused by preflight.
+- 2026-12-02: Issue 02 lets a drag whose window resizes within 300 ms of kh's check go through, which covers the late kind seen in 102301 and 104752. What is left here is the kind where Chrome-A never resizes, and a resize later than 300 ms.

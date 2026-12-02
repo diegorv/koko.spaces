@@ -151,6 +151,12 @@ async function dropAt(t: T, frac: number): Promise<EdgeDrag> {
   return d;
 }
 
+/** Why steps 6-9 cannot judge: step 5's drag back to half was refused, so Ai's split is still where its first drop left it. */
+function splitNotRestored(ctx: Ctx, expected: string): Verdict | undefined {
+  if (ctx.d5 === undefined || ctx.d5.drag !== undefined) return undefined;
+  return unsure({ expected, actual: `step 5's drag back to half was refused (${ctx.d5.skip ?? "no drag"}), so the split was not put back to half`, seenBy: "kh mouse drag" });
+}
+
 /** zones01.c9 and c11: Chrome-A free at its dropped frame ±1 and still there 1 s later, the split exactly 0.5, Claude ±1, the seat kept. */
 async function floats(t: T, ctx: Ctx, d: EdgeDrag | undefined, what: string): Promise<Verdict> {
   const expected = `Chrome-A free at the dropped frame ±1 and 1 s later; Ai's zones exactly 0.5; Claude ±1; Ai zone 2 still seats [${chromeBundle}]`;
@@ -446,7 +452,7 @@ export default scenario<Ctx>({
           asBuilt: "docs/spec/zone-resize.md#Resizing by an outer edge makes the window free",
           async judge(t, ctx) {
             // Outside build mode a placement only places (build-mode spec, "Seats"): a new Chrome window still lands in zone 2.
-            return floats(t, ctx, ctx.d6, "an outer-edge resize");
+            return splitNotRestored(ctx, "Chrome-A free at the dropped frame ±1 and 1 s later; Ai's zones exactly 0.5; Claude ±1; Ai zone 2 still seats Chrome") ?? (await floats(t, ctx, ctx.d6, "an outer-edge resize"));
           },
         },
       ],
@@ -462,8 +468,8 @@ export default scenario<Ctx>({
         {
           name: "zones01.c10 snapped-back",
           expect: "Chrome is back in Ai's right half, which still seats it",
-          async judge(t) {
-            return halfAgain(t);
+          async judge(t, ctx) {
+            return splitNotRestored(ctx, "Chrome-A in Ai zone 2 at Z(MB, Halves 2) ±2; zone 2 seats Chrome") ?? (await halfAgain(t));
           },
         },
       ],
@@ -486,7 +492,7 @@ export default scenario<Ctx>({
           kind: "unchanged",
           handledBy: /^#\d+ pointer\b/,
           async judge(t, ctx) {
-            return floats(t, ctx, ctx.d8, "a ⇧ resize");
+            return splitNotRestored(ctx, "Chrome-A free at the dropped frame ±1 and 1 s later; Ai's zones exactly 0.5; Claude ±1; Ai zone 2 still seats Chrome") ?? (await floats(t, ctx, ctx.d8, "a ⇧ resize"));
           },
         },
       ],
@@ -502,8 +508,8 @@ export default scenario<Ctx>({
         {
           name: "zones01.c12 back-to-midday",
           expect: "the desk is midday again: Chrome in Ai's right half with its seat, the split exactly half",
-          async judge(t) {
-            return midday.holds(t);
+          async judge(t, ctx) {
+            return splitNotRestored(ctx, "the desk is midday again: Chrome in Ai's right half with its seat, the split exactly half") ?? (await midday.holds(t));
           },
         },
       ],

@@ -185,10 +185,11 @@ private func mouseDrag(_ o: DragOptions) throws -> [String: Any] {
         o.kind == .edge
         ? edgeCheckStep(followAfter: o.followAfter, stepMs: o.stepMs, stepCount: o.steps.count)
         : min(o.followAfter, o.steps.count) - 1
-    let pacedFrom = monotonicMs()
+    var pacedFrom = monotonicMs()
     // The reads run at the end of each step, so the window has had the step to follow; they start what the
     // last ones cost before the step ends, and the step still takes step-ms.
     var readCostMs = 0.0
+    var lateResizeMs: Int?
     for (i, p) in o.steps.enumerated() {
         let stepEnd = stepEndMs(pacedFromMs: pacedFrom, step: i, stepMs: o.stepMs)
         if let down = toggles[i] { try setShift(down) }
@@ -220,7 +221,19 @@ private func mouseDrag(_ o: DragOptions) throws -> [String: Any] {
             case .move where frame.isNull || !windowFollows(startOrigin: target.frame.origin, origin: frame.origin, cursorDelta: delta, lastStep: lastStep):
                 try giveUp("window_not_following", ["start": rectJSON(target.frame), "cursorDelta": ["dx": Double(delta.dx), "dy": Double(delta.dy)]])
             case .edge where frame.isNull || !edgeResized(startSize: target.frame.size, size: frame.size):
-                try giveUp("no_resize", ["start": rectJSON(target.frame), "nearStart": nearJSON(neighbours)])
+                // No event goes out while it waits: koko latches a late resize it sees during a drag, and a drag
+                // back would then drop as a free placement. A window that follows in time takes the rest of the drag.
+                let waitStart = monotonicMs()
+                var reads: [(ms: Double, size: CGSize?)] = []
+                var late = LateResize.wait
+                while late == .wait {
+                    sleepMs(defaultStepMs)
+                    reads.append((ms: monotonicMs() - waitStart, size: cgWindow(o.window)?.frame.size))
+                    late = lateResize(reads: reads, startSize: target.frame.size, waitMs: lateResizeWaitMs)
+                }
+                if late == .gaveUp { try giveUp("no_resize", ["start": rectJSON(target.frame), "nearStart": nearJSON(neighbours)]) }
+                lateResizeMs = Int(reads.last?.ms ?? 0)
+                pacedFrom += monotonicMs() - waitStart
             default: break
             }
         }
@@ -234,5 +247,5 @@ private func mouseDrag(_ o: DragOptions) throws -> [String: Any] {
         sleepMs(o.shiftUpMs)
         try setShift(false)
     }
-    return ["ok": true, "followed": true, "timeline": timeline, "droppedFrame": orNull(dropped), "shiftPhases": shiftPhases]
+    return ["ok": true, "followed": true, "timeline": timeline, "droppedFrame": orNull(dropped), "shiftPhases": shiftPhases, "lateResizeMs": orNull(lateResizeMs)]
 }
