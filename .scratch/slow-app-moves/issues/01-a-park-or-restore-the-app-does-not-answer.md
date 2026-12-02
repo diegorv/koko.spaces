@@ -51,3 +51,4 @@ So with Unity busy, the documented result is a Unity window over another workspa
 ## Comments
 
 - 2026-12-02: written from the session that read the logs. Multi-display status: one display only (the AW2724HF). Nothing was seen or checked with two displays. No `E2E:` line yet: triage picks the scenarios.
+- 2026-12-02, triage: reproduced, failed parks and the failed restore alike, by keeping Unity busy through its Pipeline CLI. Answers to the questions above, the four option evaluations and the decision: `../work/triage.md`. Still one display only.
