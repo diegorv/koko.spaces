@@ -1,0 +1,53 @@
+# Logging audit 2026-12-02
+
+A read-only audit of how koko persists its logs and which code paths log nothing, run because the owner wants enough logs to debug any bug after the fact. Each file under `Sources/` was read in full by one agent, in 25 slices. Separate reviews covered the log pipeline (`work/persistence.md`) and the consumers of the logs: the e2e oracle, the docs and past Issues (`work/consumers.md`). A synthesis opened 229 of the cited sites again, dropped 1 claim and corrected 9.
+
+Nothing was built, run or reproduced live, apart from the unified-store and day-file counts in `work/persistence.md`. The findings and their file:line evidence are in [report.md](report.md). The slice notes are in [work/](work/).
+
+The owner decided on 2026-12-02 to file the Issues below as `needs-triage`.
+
+## Decisions
+
+| # | Question | Answer |
+|---|---|---|
+| D1 | Does the private part reach the day file? | Yes, in a separate `private` field, printed only by `koko log --private` (Issue 21). Decided by the owner |
+| D2 | A verbose switch or always-on tiers? | Two always-on tiers: `events-*.jsonl` and `debug-*.jsonl` (Issue 06). Decided by the owner |
+| D3-D12 | Retention, e2e line shapes, bundle ids, core reasons, invariant check, the sink, CLI logging, test pollution, names in public text, `.info` | The report's recommendation (section 7), open at triage |
+
+## Filed
+
+| Issue | Outcome | Blocked by |
+|---|---|---|
+| [01](issues/01-record-identity-and-an-honest-reader.md) | Every day-file record has a sequence number and a millisecond time, each run starts with a launch record, and `koko log` reports what it could not read | none |
+| [02](issues/02-day-file-durability.md) | A quit waits for the day-file writer, a failed write leaves a gap line, and one day cannot outgrow its cap | none |
+| [03](issues/03-keep-tests-out-of-kokos-unified-log.md) | A live run judges koko's own events only, and `swift test` no longer logs into them | none |
+| [04](issues/04-privacy-fixes-and-one-failure-helper.md) | No path, slot name, profile name or error text is logged public, and every error line shows type, domain and code | none |
+| [05](issues/05-route-every-logger-through-eventlog.md) | Every log call goes through EventLog, so effect failures and the lifecycle, trust, settings and socket lines reach the day file | 01, 04 |
+| [06](issues/06-debug-tier.md) | The `.info` and `.debug` lines of every category reach an always-on debug tier that `koko log --debug` merges with the events tier | 01, 02 |
+| [07](issues/07-effects-line-dispatcher-outcomes-level-rule.md) | The day file names the effects of each event, what the dispatcher dropped, and keeps effectful activations and drops | 03 |
+| [08](issues/08-engine-state-diffs.md) | The Engine writes what an event changed in membership, profiles, rules, displays and focus, by comparing the state before and after | 03 |
+| [09](issues/09-invariant-check-in-production.md) | A broken state invariant is written once as a fault while it lasts | 03 |
+| [10](issues/10-decision-notes-and-command-refusal-reasons.md) | A refused or no-op command, and a refused switch or focus inside the core, says why in the log | 03 |
+| [11](issues/11-core-refusal-notes-for-user-actions.md) | A refused or chosen user action in the core writes a note line with a closed reason | 10 |
+| [12](issues/12-launch-relaunch-quit-and-trust-decisions.md) | A launch, a relaunch, a quit and every trust change leave a line in the day file | 05, 10 |
+| [13](issues/13-observation-fill-and-display-change-decisions.md) | What the core decides about a window or a display change writes a note line | 06, 10 |
+| [14](issues/14-settings-state-json-and-the-variant-mirror.md) | Loading, saving and dropping settings, state.json and variant-mirror data leaves a line in the day file | 04, 05, 10 |
+| [15](issues/15-accessibility-and-window-system-failure-lines.md) | Accessibility, window-list and display failures name their step, attribute, pid and error code in the day file | 05, 06 |
+| [16](issues/16-socket-server-and-cli-lines.md) | Every failure of the command socket and every `koko` CLI outcome is written to the day file | 01, 05 |
+| [17](issues/17-app-shell-lines.md) | Every alert, prompt and panel path in the app shell writes a line saying what it did, and events say where they came from | 05 |
+| [18](issues/18-hotkeys-mouse-tap-pointer-and-drag-outcomes.md) | Hotkey registration, mouse-tap failures, pointer grabs and every drag drop are written with their outcome | 05, 10 |
+| [19](issues/19-overlay-hud-snapshot-probes-and-service-lifecycle.md) | The overlay, focus border, HUD, bar snapshot, debug probes and every service write why they hid, failed, started or stopped | 05, 06 |
+| [20](issues/20-docs-and-specs.md) | The spec, SW-28, the CLI docs, the skill and the glossary describe the log the code writes | 01, 02, 06, 21 |
+| [21](issues/21-the-day-files-keep-the-private-part.md) | The day files keep a line's private part in its own field, and only `koko log --private` prints it | 01 |
+
+## Other Issues
+
+- Replaced: `e2e-events-source/issues/01` is `wontfix`. Its evidence, criteria and `E2E: zones-01` line moved to Issue 03.
+- Kept open, linked from the Issue that only logs around them:
+  - `late-first-window/issues/01` (the AX registration retry), from 15;
+  - `slow-app-moves/issues/01`, from 05 and 07;
+  - `bug-audit-2026-12-01/issues/05` (the settings write that drops data), from 14;
+  - `bug-audit-2026-12-02/issues/08` (CLI connect errors), from 16;
+  - `bug-audit-2026-12-02/issues/09` (the switch-URL trust gate), from 17.
+- `bug-audit-2026-12-02/issues/10` keeps the schema-version line of the spec. Issue 20 leaves it out.
+- None of the `bug-audit-2026-12-02` tickets is covered by this work, so none of them changed status.

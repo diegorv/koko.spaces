@@ -20,7 +20,7 @@ Displays: seen with two displays; nothing suggests it depends on them.
 
 **Blocked by:** none
 
-**Status:** needs-triage
+**Status:** wontfix
 
 - [ ] A live run's events hold only lines koko's own process logged, whatever else logs under koko's subsystem during the run.
 - [ ] A test shows a line from another process is left out.
@@ -31,3 +31,4 @@ E2E: zones-01
 ## Comments
 
 - 2026-12-02: found while checking e2e-kh-bundle Issue 01 live.
+- 2026-12-02: wontfix here. This work moves to logging-audit-2026-12-02 Issue 03 (`.scratch/logging-audit-2026-12-02/issues/03-keep-tests-out-of-kokos-unified-log.md`), which carries over this Issue's evidence, criteria and `E2E: zones-01` line. It also gives koko's tests their own subsystem, so a `swift test` stops logging under koko's.
