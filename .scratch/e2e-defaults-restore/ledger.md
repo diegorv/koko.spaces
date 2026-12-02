@@ -35,9 +35,10 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [The restore compares koko's defaults by their bytes, so every live run ends with koko quit](issues/01-the-restore-compares-koko-s-defaults-by-their-bytes.md) | none | in-progress | | |
+| 01 | [The restore compares koko's defaults by their bytes, so every live run ends with koko quit](issues/01-the-restore-compares-koko-s-defaults-by-their-bytes.md) | none | done | issue/01-the-restore-compares-koko-s-defaults-by-their-bytes (70e47d4a) | 2026-12-02 |
 
 ## Log
 
 - 2026-12-02 06:07 — ledger created (1 Issues)
 - 2026-12-02 06:07 — 01 — start — launched by /relay-lite:run — 7eff1cec
+- 2026-12-02 06:22 — 01 — deliver — Review round 1 (claude): APPROVED with 3 minor findings. This fix round handled all three. 1. Fixed (e2e/src/restore-cli.ts:163). On a first attempt, the drift check now runs verifiedBytes on backup/defaults.plist against manifest.defaults.sha256 before it takes the digest. A missing or changed exp… — 70e47d4a
