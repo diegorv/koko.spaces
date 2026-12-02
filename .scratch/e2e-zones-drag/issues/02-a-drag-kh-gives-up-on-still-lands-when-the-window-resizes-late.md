@@ -12,6 +12,8 @@ Run 20261202-102301-4d8ce83 (koko 0.2.709-0354a05, the MacBook left of the AW272
 
 kh's give-up assumes the window "never moved the 4 pt koko needs, so koko ignores it". A window that resizes after kh's check breaks that, and a `?` turns into FAILs that are not koko's.
 
+Run 20261202-104752-2627913 shows a second outcome. Step 4's first drag was refused the same way, and Chrome-A followed the last drag step only after the mouse-up. koko observed the change 70 ms after the up with no effect: the split stayed half, and Chrome-A stayed at x -757, 757 wide, 22 pt past its zone. kh then planned step 4's second drag from that edge and refused it too. The run ended at midday because step 5's drags worked, so no check FAILed this time. Whether koko should put a seated window back in its zone after the app resizes it on its own is not settled here. That is a koko behavior for the owner to decide, not part of this Issue.
+
 Why Chrome-A resizes late, or not at all, is Issue 01. This Issue is only about what a refused drag leaves behind.
 
 **Blocked by:** none
