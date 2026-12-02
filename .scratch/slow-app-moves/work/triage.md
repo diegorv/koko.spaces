@@ -67,3 +67,11 @@ Of the four options, yes. B is still not the general answer, and the owner has a
 - give up 30 s after the first failure;
 - no focus retry of its own: the focus waits in the app's lane and runs once, after the restore;
 - invert the spec rule and change the tests listed above.
+
+## Open for the implementer
+
+Nobody checked these during triage:
+
+1. **Which AXError a pid that has quit returns.** If it is `-25204`, a move of a window whose app quit would be retried for 30 s for nothing. That is why the Issue asks for a retry to stop once no running app has that pid.
+2. **Whether AX stays blocked through a 13–18 s asset refresh.** The 4.39 s and 5.39 s stalls were measured on real domain reloads (run4, run5). The 13.7 s and 18.2 s refreshes come from the Editor.log of the incident, and two switches during them succeeded (16:54:09 and 16:54:10). So AX may answer between parts of a refresh.
+3. **The 1 s pause and the 30 s limit.** Both come from the option B report (`evidence/option-b.md`) and were not measured. 30 s covers every stall seen so far, but no repro ran against a long refresh. The manual check is where to see whether 30 s holds.
