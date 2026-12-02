@@ -23,6 +23,8 @@ export type DeskInputs = {
 export const deskCheckNames = ["desk.parked-not-visible", "desk.on-some-display", "desk.protected-apps-running", "desk.owner-windows-still"] as const;
 
 const protectedNames: Record<string, string> = {"dev.herdr.app": "Herdr", "com.t3tools.t3code": "T3 Code" };
+/** koko's own windows (its focus border sits at the normal level and follows the focused window) are never the owner's. */
+const kokoBundle = "dev.diegorv.koko-spaces";
 const seenBy = "kh windows and koko state";
 const stillTolerance = 2;
 
@@ -79,7 +81,7 @@ export function createDesk(): { check(inputs: DeskInputs): Promise<{ name: strin
       for (const w of i.windows) {
         const k = kokoById.get(w.id);
         const bundle = k?.bundleId ?? w.bundle;
-        if (w.layer !== 0 || i.owned.has(w.id) || (bundle !== null && i.mayMove.includes(bundle)) || hiddenIds.has(w.id)) continue;
+        if (w.layer !== 0 || i.owned.has(w.id) || bundle === kokoBundle || (bundle !== null && i.mayMove.includes(bundle)) || hiddenIds.has(w.id)) continue;
         const before = last.get(w.id);
         last.set(w.id, w.frame);
         if (before === undefined) continue;

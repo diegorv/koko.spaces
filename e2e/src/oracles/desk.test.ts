@@ -104,6 +104,11 @@ describe("oracles/desk", () => {
     const suites = createDesk();
     await suites.check(inputs());
     expect((await verdictOf(name, inputs({ windows: moved(13, r(400, 60, 800, 500)), owned: new Set([13]) }), suites)).status).toBe("PASS");
+    // koko's own windows are never the owner's: its focus border sits at the normal level and follows the focused window.
+    const border = win(90, 800, "dev.diegorv.koko-spaces", r(37, 57, 806, 506));
+    const own = createDesk();
+    await own.check(inputs({ windows: [...desk0(), border] }));
+    expect((await verdictOf(name, inputs({ windows: [...desk0(), { ...border, frame: r(397, 57, 806, 506) }] }), own)).status).toBe("PASS");
     // A hidden workspace's window parks on purpose; parked-not-visible judges it instead.
     const parking = createDesk();
     await parking.check(inputs({ windows: moved(12, r(1600, 100, 800, 500)) }));
