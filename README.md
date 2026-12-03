@@ -194,6 +194,40 @@ The build number (`CFBundleVersion`) is the total commit count. Unlike the patch
 
 The checks only a person can run on the real Mac (unplugging a display, the lid, a reboot, the Accessibility grant) are listed in [Manual checks](docs/manual-checks.md).
 
+## 🩺 Code health
+
+[`scripts/health.sh`](scripts/health.sh) prints numbers about the code base, to compare from one MVP to the next and to plan refactoring. It reads the code and its git history, changes nothing in the sources, and fails on nothing. CI does not run it.
+
+```sh
+scripts/health.sh                                  # the default sections, in seconds
+scripts/health.sh --coupling                       # also the folder dependencies and their graphs
+scripts/health.sh --coverage --unused --coupling   # everything
+```
+
+| Section | When | What it shows | Needs |
+|---|---|---|---|
+| Size | always | Code, test and comment lines; the Engine's files and its coordination and observed vars; the reducer files; the cases of the event and effect enums | |
+| Largest and most changed files | always | The biggest files, the files over 200 lines, and the files the most commits touched (each Issue lands as one commit) | |
+| Function complexity | always | Functions over a cyclomatic complexity (CCN) of 10 | Lizard |
+| Hotspots | always | Files ranked by commits × the total CCN of their functions: complex code that keeps changing | Lizard |
+| Duplicated code | always | Per file, the lines in a copied block and the files that hold the other copies. A copy with renamed variables still counts | Lizard |
+| Change together | always | Folders, and files in different folders, that change in the same commits, with the share of commits they have in common. Commits of more than 30 files are left out | |
+| State writers and relay-lite runs | always | Which reducer files write each state field; time, tokens and review findings of each delivered Issue | |
+| Line coverage | `--coverage` | Line coverage per module. Runs the tests, so it takes minutes | |
+| Unused code | `--unused` | The code Periphery finds unused | Periphery |
+| Folder dependencies | `--coupling` | From the compiler's index: the strongest references between folders, each folder's instability, the cycles between folders with their weakest edges, and the graphs | Graphviz, for the SVGs |
+
+Install the optional tools with `brew install lizard-analyzer periphery graphviz`. A section whose tool is missing says so, and the others still run.
+
+`--unused` and `--coupling` build an index store in `.build/periphery`: about two and a half minutes the first time, seconds after. `--coupling` also builds [`scripts/coupling`](scripts/coupling), a small tool on Apple's [indexstore-db](https://github.com/swiftlang/indexstore-db) that counts the references between files. It is a package of its own, so the app keeps no dependencies, and its first build downloads indexstore-db.
+
+Reading the coupling report:
+
+- **Instability** is out / (in + out), where in counts the folders that use this one and out the folders it uses. Near 0, many folders lean on it and a change ripples out; near 1, it only leans on others and is cheap to change.
+- **A cycle** is a set of folders that reach each other, so none of them can become a module of its own until the cycle is cut. Each cycle is listed with its weakest edges, the cheapest to cut. Between two folders that use each other, the weaker direction is usually the one to remove.
+- **The graphs** land in `.build/coupling/`: `folders.svg` with every folder, and one `cycle-N.svg` per cycle, the easier one to read. The number on an arrow is the references from one folder to the other, a thicker arrow has more, and a red arrow is in a cycle. `open .build/coupling/*.svg` opens them in the browser.
+- **Change together** catches what the references miss: two places coupled through a feature, with neither naming the other.
+
 ## 🛠 Built with
 
 <p>

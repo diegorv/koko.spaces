@@ -6,13 +6,13 @@
 # complexity, hotspots and duplicated code (Lizard, when installed), the
 # folders and files that change in the same commits, and the relay-lite runs
 # (time, tokens, review findings, discovery defaults, other Issues named in
-# reviews). With
-# --coverage it also builds, runs the tests with code coverage and prints line
-# coverage per module, which takes minutes. With --unused it builds an index
-# store and lists the code Periphery finds unused. With --coupling it builds
-# the index store and scripts/coupling, prints which folders use which, and
-# writes the folder graph to .build/coupling/folders.dot. It changes nothing in
-# the sources and fails on nothing.
+# reviews). With --coverage it also builds, runs the tests with code coverage
+# and prints line coverage per module, which takes minutes. With --unused it
+# builds an index store and lists the code Periphery finds unused. With
+# --coupling it builds the index store and scripts/coupling, prints which
+# folders use which and the cycles between them, and writes Graphviz graphs to
+# .build/coupling: all folders, and one per cycle (SVGs when dot is
+# installed). It changes nothing in the sources and fails on nothing.
 #
 # Usage: scripts/health.sh [--coverage] [--unused] [--coupling]
 set -eu
