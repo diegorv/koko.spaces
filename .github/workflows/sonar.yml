@@ -1,0 +1,91 @@
+name: Sonar
+
+# SonarQube Cloud analysis of the repository (sonar-project.properties), with
+# the coverage of the Swift tests. It replaces the project's Automatic
+# Analysis, which cannot import coverage; the two cannot run side by side, so
+# Automatic Analysis stays off in the project's Administration > Analysis
+# Method.
+#
+# Secretless: sonarqube-auth-action trades the job's GitHub OIDC token for a
+# 30-minute token scoped to this project, so no SONAR_TOKEN secret exists. It
+# needs "secretless analysis for GitHub Actions" turned on in the SonarQube
+# Cloud organization. A pull request from a fork gets no OIDC token, so its
+# run fails at that step.
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - ".scratch/**"
+      - "docs/**"
+      - "LICENSE"
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - ".scratch/**"
+      - "docs/**"
+      - "LICENSE"
+  workflow_dispatch:
+
+# Only the newest commit of a branch or PR is worth analyzing.
+concurrency:
+  group: sonar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: SonarQube Cloud (analysis + coverage)
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      # Full history: Sonar blames each line to tell new code from old.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup environment
+        uses: ./.github/actions/setup
+
+      - name: Run tests with coverage
+        run: swift test --enable-code-coverage
+
+      # Sonar's Swift coverage property reads `llvm-cov show`, whose counts are
+      # abbreviated (28.4k); the lcov export has exact counts, converted here
+      # to Sonar's generic coverage format. SwiftPM builds one test bundle per
+      # test target, and each covers part of Sources/.
+      - name: Export coverage for Sonar
+        run: |
+          set -euo pipefail
+          bin=$(swift build --show-bin-path)
+          profdata="$(dirname "$(swift test --show-codecov-path)")/default.profdata"
+          objects=()
+          for bundle in "$bin"/*.xctest; do
+            objects+=(-object "$bundle/Contents/MacOS/$(basename "$bundle" .xctest)")
+          done
+          xcrun llvm-cov export -format=lcov -instr-profile="$profdata" "${objects[@]}" \
+            -ignore-filename-regex='/(Tests|\.build)/' \
+            | awk '
+                BEGIN { print "<coverage version=\"1\">" }
+                /^SF:/ { printf "  <file path=\"%s\">\n", substr($0, 4) }
+                /^DA:/ {
+                  split(substr($0, 4), d, ",")
+                  printf "    <lineToCover lineNumber=\"%s\" covered=\"%s\"/>\n", d[1], (d[2] > 0 ? "true" : "false")
+                }
+                /^end_of_record/ { print "  </file>" }
+                END { print "</coverage>" }
+              ' > .build/sonar-coverage.xml
+          echo "$(grep -c '<file ' .build/sonar-coverage.xml) files in the coverage report"
+
+      - name: Get a SonarQube Cloud token
+        uses: SonarSource/sonarqube-auth-action@b372e2c2930aadfcc4f4399446da1e12772709ad # v1.2
+
+      - name: SonarQube Cloud scan
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
