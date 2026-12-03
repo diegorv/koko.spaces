@@ -1,0 +1,67 @@
+# Ledger: logging-audit-2026-12-02
+
+This file is the source of truth for the progress of the logging-audit-2026-12-02 Issues. Read it before working on any of them. It is written only by `/relay-lite:run`, through `relay ledger`: never edit it by hand.
+
+## Continue
+
+```text
+/relay-lite:run logging-audit-2026-12-02
+```
+
+Add Issue numbers to force them; `--all` runs every available Issue in sequence; `--all --parallel` runs the ones that touch different files at the same time.
+
+## Process
+
+The `relay-lite:workflow` workflow, one worktree per Issue at `<repo>.worktrees/issue-NN-slug`: build (discovery + implement), review (Claude or Codex), fix and re-review while changes are requested, deliver. Only deliver runs the full suite. Formats: relay-lite's `docs/format.md`.
+
+## Statuses
+
+| Status | Meaning |
+|---|---|
+| `todo` | Not started. |
+| `in-progress` | Set by `/relay-lite:run` on `base` before it launches the Issue; still there after a run means it was interrupted (the worktree and branch may exist). `/relay-lite:run` asks what to do about it only when run with no Issue numbers (`--all` too), or when it is one of the named Issues or in the "Blocked by" of one; skip records nothing (no status change, no Log line, no commit), so the question comes back on the next such run. |
+| `blocked` | Nothing was delivered: the build refused the Issue or returned nothing, the suite failing, a review or re-review that returned nothing, a re-review that still requests changes, a rebase conflict in source files, a failed push. The reason is in the Log; the worktree is kept. `/relay-lite:run` asks what to do about it only when run with no Issue numbers (`--all` too), or when it is one of the named Issues or in the "Blocked by" of one; skip records nothing (no status change, no Log line, no commit), so the question comes back on the next such run. |
+| `in-review` | `pr` delivery: the PR is open, not merged yet; its URL is in Branch / PR. The next run checks it and sets `done` or `todo`. relay-lite does not delete the remote branch `issue/NN-slug` when the PR is merged or closed (GitHub does on merge if the repository auto-deletes head branches); after a close, delete it or renumber the Issue before the Issue runs again, or its push is rejected. |
+| `done` | Delivered, and the Issue file says `Status: resolved`. |
+| `wontfix` | Closed without work. |
+
+## Next up
+
+An Issue can start when its status is `todo` and every Issue in its "Blocked by" is `done`. Among those, take the lowest number.
+
+## Issues
+
+**Branch / PR**: in `merge` delivery `issue/NN-slug (<short sha>)`, the short sha of the Issue's squash commit on `base` (the `sha` deliver returns), written by `/relay-lite:run` in its `done` commit; in `pr` delivery the PR URL while `in-review`, then `<PR URL> (<short merge sha>)` once `/relay-lite:run` finds it merged; cleared when it finds the PR closed and sets the row back to `todo` (the URL stays in the `pr closed` Log line). **Merged**: always a date (YYYY-MM-DD); in `merge` delivery the date `/relay-lite:run` wrote the row, after the squash commit; in `pr` delivery the date `/relay-lite:run` recorded the merge. Both cells stay empty on a row `/relay-lite:ledger` created as `done` from an Issue file already `Status: resolved`.
+
+| # | Issue | Blocked by | Status | Branch / PR | Merged |
+|---|---|---|---|---|---|
+| 01 | [Every day-file record has a sequence number and a millisecond time, each run starts with a launch record, and `koko log` reports what it could not read](issues/01-record-identity-and-an-honest-reader.md) | none | todo | | |
+| 02 | [A quit waits for the day-file writer, a failed write leaves a gap line, and one day cannot outgrow its cap](issues/02-day-file-durability.md) | none | todo | | |
+| 03 | [A live run judges koko's own events only, and `swift test` no longer logs into them](issues/03-keep-tests-out-of-kokos-unified-log.md) | none | todo | | |
+| 04 | [No path, slot name, profile name or error text is logged public, and every error line shows type, domain and code](issues/04-privacy-fixes-and-one-failure-helper.md) | none | todo | | |
+| 05 | [Every log call goes through EventLog, so effect failures and the lifecycle, trust, settings and socket lines reach the day file](issues/05-route-every-logger-through-eventlog.md) | 01, 04 | todo | | |
+| 06 | [The `.info` and `.debug` lines of every category reach an always-on debug tier that `koko log --debug` merges with the events tier](issues/06-debug-tier.md) | 01, 02 | todo | | |
+| 07 | [The day file names the effects of each event, what the dispatcher dropped, and keeps effectful activations and drops](issues/07-effects-line-dispatcher-outcomes-level-rule.md) | 03 | todo | | |
+| 08 | [The Engine writes what an event changed in membership, profiles, rules, displays and focus, by comparing the state before and after](issues/08-engine-state-diffs.md) | 03 | todo | | |
+| 09 | [A broken state invariant is written once as a fault while it lasts](issues/09-invariant-check-in-production.md) | 03 | todo | | |
+| 10 | [A refused or no-op command, and a refused switch or focus inside the core, says why in the log](issues/10-decision-notes-and-command-refusal-reasons.md) | 03 | todo | | |
+| 11 | [A refused or chosen user action in the core writes a note line with a closed reason](issues/11-core-refusal-notes-for-user-actions.md) | 10 | todo | | |
+| 12 | [A launch, a relaunch, a quit and every trust change leave a line in the day file](issues/12-launch-relaunch-quit-and-trust-decisions.md) | 05, 10 | todo | | |
+| 13 | [What the core decides about a window or a display change writes a note line](issues/13-observation-fill-and-display-change-decisions.md) | 06, 10 | todo | | |
+| 14 | [Loading, saving and dropping settings, state.json and variant-mirror data leaves a line in the day file](issues/14-settings-state-json-and-the-variant-mirror.md) | 04, 05, 10 | todo | | |
+| 15 | [Accessibility, window-list and display failures name their step, attribute, pid and error code in the day file](issues/15-accessibility-and-window-system-failure-lines.md) | 05, 06 | todo | | |
+| 16 | [Every failure of the command socket and every `koko` CLI outcome is written to the day file](issues/16-socket-server-and-cli-lines.md) | 01, 05 | todo | | |
+| 17 | [Every alert, prompt and panel path in the app shell writes a line saying what it did, and events say where they came from](issues/17-app-shell-lines.md) | 05 | todo | | |
+| 18 | [Hotkey registration, mouse-tap failures, pointer grabs and every drag drop are written with their outcome](issues/18-hotkeys-mouse-tap-pointer-and-drag-outcomes.md) | 05, 10 | todo | | |
+| 19 | [The overlay, focus border, HUD, bar snapshot, debug probes and every service write why they hid, failed, started or stopped](issues/19-overlay-hud-snapshot-probes-and-service-lifecycle.md) | 05, 06 | todo | | |
+| 20 | [The spec, SW-28, the CLI docs, the skill and the glossary describe the log the code writes](issues/20-docs-and-specs.md) | 01, 02, 06, 22 | todo | | |
+| 21 | [The day files keep a line's private part in its own field, and only `koko log --private` prints it](issues/21-the-day-files-keep-the-private-part.md) | 01 | wontfix | | |
+| 22 | [The day file keeps koko's error and lifecycle lines, the private part of every line, and which build ran](issues/22-the-day-file-keeps-error-lines-private-parts-and-the-build.md) | none | todo | | |
+| 23 | [The day file names what koko asked for on each event, and which window each activation named](issues/23-the-day-file-names-the-effects-of-each-event-and-each-activation.md) | none | todo | | |
+| 24 | [The Engine writes what each event changed: windows joining, going and moving, zone placements, workspace numbers, places, the focused display, display changes, restore bursts and apps that stop answering](issues/24-the-engine-writes-what-each-event-changed.md) | none | todo | | |
+| 25 | [The Engine writes what each drag did: move or resize, and where the drop ended](issues/25-the-engine-writes-what-each-drag-did.md) | none | todo | | |
+| 26 | [The Engine writes the front-to-back order of the windows on each display when it changes](issues/26-the-engine-writes-the-window-stacking-order.md) | none | todo | | |
+
+## Log
+
+- 2026-12-02 21:55 — ledger created (26 Issues)
