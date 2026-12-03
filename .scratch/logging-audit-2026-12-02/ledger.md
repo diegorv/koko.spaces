@@ -61,7 +61,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 24 | [The Engine writes what each event changed: windows joining, going and moving, zone placements, workspace numbers, places, the focused display, display changes, restore bursts and apps that stop answering](issues/24-the-engine-writes-what-each-event-changed.md) | none | done | issue/24-the-engine-writes-what-each-event-changed (80bcd501) | 2026-12-02 |
 | 25 | [The Engine writes what each drag did: move or resize, and where the drop ended](issues/25-the-engine-writes-what-each-drag-did.md) | none | done | issue/25-the-engine-writes-what-each-drag-did (e8817eb8) | 2026-12-02 |
 | 26 | [The Engine writes the front-to-back order of the windows on each display when it changes](issues/26-the-engine-writes-the-window-stacking-order.md) | none | done | issue/26-the-engine-writes-the-window-stacking-order (d619a392) | 2026-12-02 |
-| 27 | [The day file records changes to variants, saved arrangements, profiles and the desk view, and what state.json and settings.json load and write](issues/27-the-day-file-keeps-variants-arrangements-profiles-and-what-the-json-files-hold.md) | none | in-progress | | |
+| 27 | [The day file records changes to variants, saved arrangements, profiles and the desk view, and what state.json and settings.json load and write](issues/27-the-day-file-keeps-variants-arrangements-profiles-and-what-the-json-files-hold.md) | none | done | issue/27-the-day-file-keeps-variants-arrangements-profiles-and-what-the-json-files-hold (4d1f67b2) | 2026-12-03 |
 
 ## Log
 
@@ -90,3 +90,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-03 09:13 — ledger updated (added 27)
 - 2026-12-03 09:23 — 09 — deliver — Review round 1 (claude): APPROVED with 3 minor findings. This fix round fixed two of them and rejected one (commit a31f87c4). - Finding 1 (fixed): the invariant details showed ids in Swift's default form, like `WindowKey(rawValue: 306) is in 0 workspaces`. Every id in Sources/KokoCore/Workspace/Wor… — b5214e59
 - 2026-12-03 09:33 — 27 — start — launched by /relay-lite:run — b5214e59
+- 2026-12-03 09:56 — 27 — deliver — Review round 1 (claude): APPROVED, with 1 minor finding and 1 nit. I fixed both. - Minor 1, fixed: added the test `an unsettled mirror writes its skip once, and again after a write of the file succeeded` in Tests/KokoPlatformTests/VariantMirrorRecoveryTests.swift. A failed variants save leaves the … — 4d1f67b2
