@@ -56,7 +56,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 19 | [The overlay, focus border, HUD, bar snapshot, debug probes and every service write why they hid, failed, started or stopped](issues/19-overlay-hud-snapshot-probes-and-service-lifecycle.md) | 05, 06 | todo | | |
 | 20 | [The spec, SW-28, the CLI docs, the skill and the glossary describe the log the code writes](issues/20-docs-and-specs.md) | 01, 02, 06, 22 | todo | | |
 | 21 | [The day files keep a line's private part in its own field, and only `koko log --private` prints it](issues/21-the-day-files-keep-the-private-part.md) | 01 | wontfix | | |
-| 22 | [The day file keeps koko's error and lifecycle lines, the private part of every line, and which build ran](issues/22-the-day-file-keeps-error-lines-private-parts-and-the-build.md) | none | in-progress | | |
+| 22 | [The day file keeps koko's error and lifecycle lines, the private part of every line, and which build ran](issues/22-the-day-file-keeps-error-lines-private-parts-and-the-build.md) | none | done | issue/22-the-day-file-keeps-error-lines-private-parts-and-the-build (79f713de) | 2026-12-02 |
 | 23 | [The day file names what koko asked for on each event, and which window each activation named](issues/23-the-day-file-names-the-effects-of-each-event-and-each-activation.md) | none | todo | | |
 | 24 | [The Engine writes what each event changed: windows joining, going and moving, zone placements, workspace numbers, places, the focused display, display changes, restore bursts and apps that stop answering](issues/24-the-engine-writes-what-each-event-changed.md) | none | todo | | |
 | 25 | [The Engine writes what each drag did: move or resize, and where the drop ended](issues/25-the-engine-writes-what-each-drag-did.md) | none | todo | | |
@@ -67,3 +67,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-02 21:55 — ledger created (26 Issues)
 - 2026-12-02 21:55 — 22 — start — launched by /relay-lite:run — 9dddfbae
 - 2026-12-02 22:19 — ledger updated (title of 01, 02; blocked by of 01, 02)
+- 2026-12-02 22:24 — 22 — deliver — Review round 1 (claude): APPROVED with 3 minor findings and 1 nit. A fix round ran (commit 62a9ecb0). - Fixed, finding 1 (Engine.swift:513-514): the park-point mark is no longer reset by a scan that does not see the window. The new `WorkspaceState.windowsSeen(in:)` lists the windows an answered app… — 79f713de
