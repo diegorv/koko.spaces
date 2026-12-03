@@ -500,6 +500,10 @@ struct EventLogLineTests {
         #expect(EventLogLine.effects(of: 3, (1...23).map(Self.park)) == "effects of 3: park \(twenty),+3")
     }
 
+    @Test func `the dropped-effects line names the event and how many effects the stopped dispatcher dropped`() {
+        #expect(EventLogLine.effectsDropped(of: 412, count: 4) == "effects of 412 dropped: dispatcher stopped (4)")
+    }
+
     /// The events whose `processed` line is debug when it changed nothing.
     private static let quietEvents: [Event] = [
         .activated(pid: 412, focusedWindow: 31),

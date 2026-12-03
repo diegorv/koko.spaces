@@ -78,6 +78,11 @@ export const tested = {
   ),
   // `the effects line leaves out the kinds the event did not ask for`
   effectsOfKoko: literal("the effects line leaves out the kinds the event did not ask for", "effects of 8: activateKoko"),
+  // `the dropped-effects line names the event and how many effects the stopped dispatcher dropped`
+  effectsDropped: literal(
+    "the dropped-effects line names the event and how many effects the stopped dispatcher dropped",
+    "effects of 412 dropped: dispatcher stopped (4)",
+  ),
   // `an activation names its pid and the tracked window's key`
   activationTracked: literal("an activation names its pid and the tracked window's key", "activation 20 pid 501 window 7"),
   // `an activation of a window koko does not track names its CoreGraphics id`

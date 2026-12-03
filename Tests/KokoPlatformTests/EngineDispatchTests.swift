@@ -68,13 +68,16 @@ struct EngineDispatchTests {
 
     /// A launched Engine, as `launchedEngine()`, whose lines go to `logFile`,
     /// with the default re-park-cap and park-point lines, and koko's own pid `pid`.
+    /// Not `trusted`, Accessibility is never granted, so its effect dispatcher never runs.
     private func launchedEngine(
-        loggingTo logFile: EventLogFile, settings: UserSettings = UserSettings(), pid: Int32 = 0
+        loggingTo logFile: EventLogFile, settings: UserSettings = UserSettings(), pid: Int32 = 0,
+        trusted: Bool = true
     ) async -> Engine {
         let engine = Engine(
             displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: windowSystem,
             runtimeStateFile: file, bootSession: BootSessionID(rawValue: 1),
-            trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
+            trustSource: FakeTrustSource(initial: trusted),
+            nativeTilingDetector: FakeNativeTilingDetector(initial: false),
             services: [], hud: FakeHUD(), scheduler: scheduler, pid: pid, settings: settings,
             eventLog: EventLog(.events, file: logFile))
         engine.watchTrustAndTiling()
@@ -784,6 +787,44 @@ struct EngineDispatchTests {
         #expect(around.count == 3)
         #expect(around.dropFirst().first?.hasPrefix("effects of \(last): ") == true, "\(around)")
         #expect(around.last == "activation \(last) pid 501 window \(key11)", "\(around)")
+    }
+
+    @Test func `a stopped dispatcher's drop is named after the effects line of a command, an observation and a quit`()
+        async
+    {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile, trusted: false)
+        await engine.process(.newWorkspace)
+        // The parks never ran, so the observation sees Terminal's windows where they were and re-parks them.
+        scheduler.advance(by: .seconds(1))
+        await engine.process(.observed(await observation()))
+        await engine.process(.quit(at: .distantPast))
+
+        let events = await records(in: logFile).filter { $0.category == .events }
+        let texts = events.map(\.text)
+        let effectful = texts.compactMap(processed).filter { $0.effects > 0 }
+        #expect(Set(effectful.map(\.kind)).isSuperset(of: ["newWorkspace", "observed", "quit"]), "\(texts)")
+        for event in effectful {
+            let effectsLine = texts.firstIndex { $0.hasPrefix("effects of \(event.index): ") }
+            let droppedLine = texts.firstIndex(
+                of: "effects of \(event.index) dropped: dispatcher stopped (\(event.effects))")
+            #expect(effectsLine != nil && droppedLine != nil && effectsLine! < droppedLine!, "\(texts)")
+            #expect(droppedLine.map { events[$0].level } == .notice)
+        }
+        // One line per event with effects; an event with none writes none.
+        #expect(texts.filter { $0.contains(" dropped: dispatcher stopped ") }.count == effectful.count, "\(texts)")
+        #expect(windowSystem.calls.isEmpty)
+    }
+
+    @Test func `a running dispatcher drops nothing, so no dropped-effects line is written`() async {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        await engine.process(.newWorkspace)
+        await engine.waitForEffects()
+
+        let texts = await records(in: logFile).map(\.text)
+        #expect(texts.contains { processed($0)?.kind == "newWorkspace" && (processed($0)?.effects ?? 0) > 0 })
+        #expect(!texts.contains { $0.contains(" dropped: dispatcher stopped ") }, "\(texts)")
     }
 
     // MARK: What each event changed

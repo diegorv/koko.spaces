@@ -121,6 +121,13 @@ package enum EventLogLine {
     /// How many window keys of one kind the effects line lists.
     private static let maxKeys = 20
 
+    /// The `count` effects of the `index`th event that the effect dispatcher
+    /// dropped because it was not running (Accessibility not granted, or
+    /// revoked), written after the event's `effects of` line.
+    package static func effectsDropped(of index: Int, count: Int) -> String {
+        "effects of \(index) dropped: dispatcher stopped (\(count))"
+    }
+
     /// The `index`th event, an activation of `pid` whose focused window is
     /// `focusedWindow`: the key of the tracked window with that pid and
     /// window id, `untracked cg <id>` when no tracked window has them, and

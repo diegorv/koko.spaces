@@ -42,7 +42,7 @@ final class EffectDispatcher: Service {
     private let effectsLog: EventLog
     /// The clock move landings are timed with, the one observations are timed with.
     private let scheduler: any Scheduler
-    private var isRunning = false
+    private(set) var isRunning = false
     /// By pid; a lane is dropped once it is idle.
     private var lanes: [Int32: Lane] = [:]
     private enum FocusFeedback {

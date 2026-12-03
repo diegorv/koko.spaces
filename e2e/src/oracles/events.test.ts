@@ -100,6 +100,10 @@ describe("oracles/events", () => {
     }
   });
 
+  test("a dropped-effects line parses as other, never as a processed event or a dropped park", () => {
+    expect(parseMessage(tested.effectsDropped.text)).toEqual({ type: "other" });
+  });
+
   test("a line of what an event changed parses as other, never as a processed event", () => {
     for (const f of Object.values(changed)) expect(parseMessage(f.text)).toEqual({ type: "other" });
   });

@@ -1,6 +1,6 @@
 # 07: An event whose effects the stopped dispatcher dropped says so in the day file
 
-**Status:** ready-for-agent
+**Status:** resolved
 **Blocked by:** none
 
 **What to build:**
@@ -29,10 +29,10 @@ Multiple displays: the line does not depend on displays.
 
 ## Acceptance criteria
 
-- [ ] **Dropped:** an event that produced effects while the dispatcher is not running writes one `effects of <n> dropped: dispatcher stopped (<k>)` line at notice, after its `effects of <n>:` line, with the same `<n>` and `<k>` equal to its number of effects. This holds for a command, an observation and a quit.
-- [ ] **Not dropped:** while the dispatcher runs, no such line is written. An event with no effects writes none, running or not.
-- [ ] **No oracle prefix:** the line starts with none of the oracle's prefixes.
-- [ ] **Tests, written first and seen failing:**
+- [x] **Dropped:** an event that produced effects while the dispatcher is not running writes one `effects of <n> dropped: dispatcher stopped (<k>)` line at notice, after its `effects of <n>:` line, with the same `<n>` and `<k>` equal to its number of effects. This holds for a command, an observation and a quit.
+- [x] **Not dropped:** while the dispatcher runs, no such line is written. An event with no effects writes none, running or not.
+- [x] **No oracle prefix:** the line starts with none of the oracle's prefixes.
+- [x] **Tests, written first and seen failing:**
   - the line's text, as a pure function in `EventLogLine`;
   - an Engine wiring test through a temp-folder `EventLogFile` (`Tests/KokoPlatformTests/EventLogTests.swift:8-20`) with `FakeWindowSystem`: an Engine with Accessibility never granted handles a command with effects and writes the line after its `effects of <n>:` line; the same command on a trusted Engine writes none;
   - `e2e/src/oracles/events.test.ts`: a fixture for the line, parsed as `other`.
@@ -45,3 +45,5 @@ Multiple displays: the line does not depend on displays.
 - 2026-12-03: Triaged to `ready-for-agent` on the owner's choice, cut to P1-64 as the MVP review proposed. The ranking puts the rest under "not now": rare, or needing per-effect lines that cost more than they return. Cut, and kept in the report (section 8, Issue 07) if a bug asks for one: P1-11 to P1-16, P1-65, P1-66, P1-68, P1-69, P1-71, P2-20 to P2-22 and P2-96. Two corrections from the review stay recorded for whoever picks them up: P1-16's "every event except the four machine events" is wrong (`launched`, `setAccordionPadding`, `setWaitingPlaceSettings` and `setPointerFollowsDisplay` are accepted before launch), and P1-12's reason cannot be read reliably from the state before and after.
 - 2026-12-03: The block on 03 is soft (the line parses as `other`, and the oracle reads no level) and was dropped. Land after 03 and before 09, in number order: 09 also adds a line in `Engine.process`.
 - 2026-12-03: No `E2E:` line: the e2e runs are trusted, so no scenario reaches the line.
+
+- 2026-12-03, branch `issue/07-effects-line-dispatcher-outcomes-level-rule`: docs(scratch): discovery for the dropped-effects line; feat: the text of the dropped-effects line; feat: the Engine writes the effects a stopped dispatcher drops; test(e2e): the dropped-effects line parses as other; docs(spec): the dropped-effects line; style: wrap the dropped-effects tests to the line limit; docs(scratch): review of the dropped-effects line; docs: an observation's dropped count covers all its effects. Deliver: shipped without a re-review: docs/spec/persistence-and-recovery.md. Review round 1 (claude): APPROVED, with 1 nit. Fixed the nit: at docs/spec/persistence-and-recovery.md:248 the bullet said "an observation's re-parks". It now says "an observation's effects (its re-parks among them)", because an observation's dropped count covers all its effects. The fix is recorded under "## Resolution" in .scratch/logging-audit-2026-12-02/work/07/review.md. Checks: no Swift or e2e test needed to run for a docs-only change. A grep found no test that asserts the old wording. relay after-review listed only this docs file. Tests: exit=0 at d47c94d9 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/logging-audit-2026-12-02/07-deliver.log). Reviews: round 1: APPROVED (.scratch/logging-audit-2026-12-02/work/07/review.md, by claude).

@@ -527,6 +527,7 @@ package final class Engine {
         if case .quit = event {
             logArrangementSavedAtQuit(from: before)
             cancelTitleWrite()
+            logIfDropped(effects, index: index)
             effectDispatcher.dispatch(effects)
             await waitForEffects()
             await persist(after: event, from: unwritten)
@@ -553,6 +554,7 @@ package final class Engine {
             let wereParked = before.windows.values.filter {
                 if case .parked = $0.visibility { isSettled } else { false }
             }
+            logIfDropped(effects, index: index)
             effectDispatcher.dispatchReparks(
                 effects, observedAt: observation.time, wereParked: Set(wereParked.map(\.key)))
             let atParkPoint = before.windowsLeftAtParkPoint(in: observation)
@@ -566,10 +568,19 @@ package final class Engine {
             if !effects.isEmpty { stacking.eventHadEffects() }
             if readsStacking { await logStacking(index: index) }
         } else {
+            logIfDropped(effects, index: index)
             effectDispatcher.dispatch(effects)
             if !effects.isEmpty { stacking.eventHadEffects() }
         }
         return effects
+    }
+
+    /// Writes, at notice, that the `index`th event's `effects` are about to be
+    /// dropped: the dispatcher drops every batch handed to it while it is
+    /// stopped, before the first grant and after a revocation.
+    private func logIfDropped(_ effects: [Effect], index: Int) {
+        guard !effects.isEmpty, !effectDispatcher.isRunning else { return }
+        eventLog.log(EventLogLine.effectsDropped(of: index, count: effects.count))
     }
 
     /// Reads the window server's on-screen list and writes, at notice, the
