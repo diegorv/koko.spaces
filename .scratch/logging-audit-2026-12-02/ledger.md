@@ -61,6 +61,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 24 | [The Engine writes what each event changed: windows joining, going and moving, zone placements, workspace numbers, places, the focused display, display changes, restore bursts and apps that stop answering](issues/24-the-engine-writes-what-each-event-changed.md) | none | done | issue/24-the-engine-writes-what-each-event-changed (80bcd501) | 2026-12-02 |
 | 25 | [The Engine writes what each drag did: move or resize, and where the drop ended](issues/25-the-engine-writes-what-each-drag-did.md) | none | done | issue/25-the-engine-writes-what-each-drag-did (e8817eb8) | 2026-12-02 |
 | 26 | [The Engine writes the front-to-back order of the windows on each display when it changes](issues/26-the-engine-writes-the-window-stacking-order.md) | none | done | issue/26-the-engine-writes-the-window-stacking-order (d619a392) | 2026-12-02 |
+| 27 | [The day file records changes to variants, saved arrangements, profiles and the desk view, and what state.json and settings.json load and write](issues/27-the-day-file-keeps-variants-arrangements-profiles-and-what-the-json-files-hold.md) | none | todo | | |
 
 ## Log
 
@@ -86,3 +87,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-03 08:55 — 07 — start — launched by /relay-lite:run — 9349edf0
 - 2026-12-03 09:05 — 07 — deliver — shipped without a re-review: docs/spec/persistence-and-recovery.md. Review round 1 (claude): APPROVED, with 1 nit. Fixed the nit: at docs/spec/persistence-and-recovery.md:248 the bullet said "an observation's re-parks". It now says "an observation's effects (its re-parks among them)", because an ob… — 6824f0fd
 - 2026-12-03 09:05 — 09 — start — launched by /relay-lite:run — 6824f0fd
+- 2026-12-03 09:13 — ledger updated (added 27)
