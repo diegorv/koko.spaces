@@ -83,6 +83,15 @@ export const tested = {
     "the dropped-effects line names the event and how many effects the stopped dispatcher dropped",
     "effects of 412 dropped: dispatcher stopped (4)",
   ),
+  // `a broken invariant names the invariant, the event's number and kind, and the detail`
+  invariantObserved: literal(
+    "a broken invariant names the invariant, the event's number and kind, and the detail",
+    "invariant broken everyWindowInExactlyOneWorkspace at #812 observed: 306 is in 0 workspaces",
+  ),
+  invariantSwitch: literal(
+    "a broken invariant names the invariant, the event's number and kind, and the detail",
+    "invariant broken numbersUniqueAndInRange at #9 switchToNumber 3: numbers [1, 1] repeat",
+  ),
   // `an activation names its pid and the tracked window's key`
   activationTracked: literal("an activation names its pid and the tracked window's key", "activation 20 pid 501 window 7"),
   // `an activation of a window koko does not track names its CoreGraphics id`

@@ -1,6 +1,6 @@
 # 09: A broken state invariant is written once as a fault, naming the event that broke it
 
-**Status:** ready-for-agent
+**Status:** resolved
 **Blocked by:** none
 
 **What to build:**
@@ -32,12 +32,12 @@ Multiple displays: rules 1 (`deskRefersToExistingWorkspaces`), 9 (`noWorkspaceSh
 
 ## Acceptance criteria
 
-- [ ] **Written once:** after an event, a state that breaks an invariant writes one `invariant broken <invariant> at #<n> <kind>: <detail>` line at `.fault`, with that event's index and kind. The next event with the same violation writes nothing. A violation that clears and later comes back is written again.
-- [ ] **When:** the check runs after every event but `pointer`, `launched` included, before the state is written, so the line is queued before anything in the write path runs.
-- [ ] **Public:** no detail of `invariantViolations()` holds a variant name or a bundle id. A variant is named by its index in its workspace.
-- [ ] **No trap:** `VariantMirror(state)` on a state where two workspaces share a number does not trap and keeps the last of them as the number's owner, matching `variantDefinitions`. The check reports the state as `numbersUniqueAndInRange`.
-- [ ] **No oracle prefix:** the line starts with none of the oracle's prefixes.
-- [ ] **Tests, written first and seen failing:**
+- [x] **Written once:** after an event, a state that breaks an invariant writes one `invariant broken <invariant> at #<n> <kind>: <detail>` line at `.fault`, with that event's index and kind. The next event with the same violation writes nothing. A violation that clears and later comes back is written again.
+- [x] **When:** the check runs after every event but `pointer`, `launched` included, before the state is written, so the line is queued before anything in the write path runs.
+- [x] **Public:** no detail of `invariantViolations()` holds a variant name or a bundle id. A variant is named by its index in its workspace.
+- [x] **No trap:** `VariantMirror(state)` on a state where two workspaces share a number does not trap and keeps the last of them as the number's owner, matching `variantDefinitions`. The check reports the state as `numbersUniqueAndInRange`.
+- [x] **No oracle prefix:** the line starts with none of the oracle's prefixes.
+- [x] **Tests, written first and seen failing:**
   - the line's text, as a pure function in `EventLogLine`;
   - the once-until-cleared rule, as a pure step: a new violation is written, an open one is not, one that cleared and returned is written again;
   - `VariantMirror` on two workspaces with one number: no trap, the last one is the owner;
@@ -57,3 +57,5 @@ Multiple displays: rules 1 (`deskRefersToExistingWorkspaces`), 9 (`noWorkspaceSh
   - **the separate hook after `launched`:** `launched` goes through `process` like any event.
 - 2026-12-03: The block on 03 was soft (the line parses as `other`, and the oracle reads no level) and was dropped. Making e2e FAIL on `invariant broken`, so every live run checks the invariants, would make it hard; that is a follow-up, not this Issue. Land after 07, in number order: both add a line in `Engine.process`.
 - 2026-12-03: No `E2E:` line: no scenario breaks an invariant, so a run proves only that the oracle still parses. The section 8 line was `E2E: quick, day-02`.
+
+- 2026-12-03, branch `issue/09-invariant-check-in-production`: docs(scratch): discovery for the production invariant check; fix: a repeated workspace number no longer traps the variant mirror; fix: invariant details name a variant by its index, never a name or bundle id; feat: the invariant-broken line and its once-until-cleared step; feat: the Engine writes a newly broken invariant at fault after each event; test(e2e): the broken-invariant line parses as other; docs(spec): the broken-invariant line in the event log; docs(scratch): review of the production invariant check; fix: invariant details print ids as numbers; the wiring test requires the launch line; docs(scratch): re-review of the invariant check fixes. Deliver: Review round 1 (claude): APPROVED with 3 minor findings. This fix round fixed two of them and rejected one (commit a31f87c4). - Finding 1 (fixed): the invariant details showed ids in Swift's default form, like `WindowKey(rawValue: 306) is in 0 workspaces`. Every id in Sources/KokoCore/Workspace/WorkspaceState+Invariants.swift is now written as its number (`.rawValue`), so the line reads `306 is in 0 workspaces`, `1 variant 2 name is blank`. A new InvariantTests case, `the details print an id as its number`, failed before the fix. `a bad variant name says why without the name` now expects the literal `1 variant 2 name ...`. - Finding 2 (rejected): no test can show that a pointer event skips the check. No sequence of events lets a pointer event alone change which invariants are broken: the drop rules keep every invariant, a mouse-down only sets the focused display, and tests cannot set the Engine's state. So a checked pointer event and a skipped one write the same lines. The guard only saves work during a drag. The reason is written under "## Resolution" in review.md. - Finding 3 (fixed): the launch's `processed` line is kept in this test, so the EngineDispatchTests wiring test now requires it with `#require` and asserts the order without the `if let`. Checks: the typecheck (build plus lint) passed. InvariantTests failed first as expected, then passed (41 tests). EngineDispatchTests passed (50 tests). Not checked: whether any other test or e2e fixture asserts a detail with the old `TypeName(rawValue:)` form. A grep of the tests found none. Tests: exit=0 at 06274ab0 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/logging-audit-2026-12-02/09-deliver.log). Reviews: round 1: APPROVED (.scratch/logging-audit-2026-12-02/work/09/review.md, by claude); round 2: APPROVED (.scratch/logging-audit-2026-12-02/work/09/review-2.md, by claude).

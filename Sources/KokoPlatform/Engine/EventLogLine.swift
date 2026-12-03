@@ -128,6 +128,26 @@ package enum EventLogLine {
         "effects of \(index) dropped: dispatcher stopped (\(count))"
     }
 
+    /// The state broke `violation` after the `index`th event, `event`, named
+    /// as on its `processed` line: that line is `.debug` for a quiet event,
+    /// so this one says which event it follows. The detail is public: it
+    /// holds ids, keys and a variant's index only.
+    package static func invariantBroken(_ violation: InvariantViolation, index: Int, event: Event) -> String {
+        "invariant broken \(violation.invariant) at #\(index) \(kind(event)): \(violation.detail)"
+    }
+
+    /// Which of `violations`, the state's now, to write: those not `open`
+    /// after the last check, each once, in order; and the violations open now.
+    /// A violation is not written again while it stays open, and one that
+    /// clears and comes back is written again.
+    package static func newlyBroken(_ violations: [InvariantViolation], open: Set<InvariantViolation>) -> (
+        written: [InvariantViolation], open: Set<InvariantViolation>
+    ) {
+        var seen = open
+        let written = violations.filter { seen.insert($0).inserted }
+        return (written, Set(violations))
+    }
+
     /// The `index`th event, an activation of `pid` whose focused window is
     /// `focusedWindow`: the key of the tracked window with that pid and
     /// window id, `untracked cg <id>` when no tracked window has them, and

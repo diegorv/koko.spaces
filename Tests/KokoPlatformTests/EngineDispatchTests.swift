@@ -67,11 +67,12 @@ struct EngineDispatchTests {
         .appending(path: "koko-dispatch-flush-log-\(UUID().uuidString)", directoryHint: .isDirectory)
 
     /// A launched Engine, as `launchedEngine()`, whose lines go to `logFile`,
-    /// with the default re-park-cap and park-point lines, and koko's own pid `pid`.
+    /// with the default re-park-cap and park-point lines, and koko's own pid `pid`,
+    /// relaunched from `persisted` when there is one.
     /// Not `trusted`, Accessibility is never granted, so its effect dispatcher never runs.
     private func launchedEngine(
         loggingTo logFile: EventLogFile, settings: UserSettings = UserSettings(), pid: Int32 = 0,
-        trusted: Bool = true
+        trusted: Bool = true, persisted: WorkspaceState? = nil
     ) async -> Engine {
         let engine = Engine(
             displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: windowSystem,
@@ -83,7 +84,7 @@ struct EngineDispatchTests {
         engine.watchTrustAndTiling()
         await engine.launching?.value
         await engine.process(
-            .launched(persisted: nil, observation: await observation(), bootSession: BootSessionID(rawValue: 1)))
+            .launched(persisted: persisted, observation: await observation(), bootSession: BootSessionID(rawValue: 1)))
         return engine
     }
 
@@ -825,6 +826,43 @@ struct EngineDispatchTests {
         let texts = await records(in: logFile).map(\.text)
         #expect(texts.contains { processed($0)?.kind == "newWorkspace" && (processed($0)?.effects ?? 0) > 0 })
         #expect(!texts.contains { $0.contains(" dropped: dispatcher stopped ") }, "\(texts)")
+    }
+
+    // MARK: Broken invariants
+
+    @Test
+    func `a relaunch into a repeated workspace number writes the broken invariant once, at fault, naming the launch`()
+        async throws
+    {
+        var persisted = await launchedEngine().state
+        let number = try #require(persisted.workspaces.first?.number)
+        persisted.workspaces.append(
+            Workspace(
+                id: WorkspaceID(rawValue: 99), number: number, name: "Workspace 99",
+                arrangements: [persisted.currentConfiguration: Arrangement(zoneLayout: nil, placements: [:])]))
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile, persisted: persisted)
+        #expect(engine.state.workspaces.compactMap(\.number) == [number, number])
+        // Both still break the same invariant: neither writes a second line.
+        await engine.process(.switchToPrevious)
+        await engine.process(.observed(await observation()))
+        await engine.waitForEffects()
+
+        let events = await records(in: logFile).filter { $0.category == .events }
+        let texts = events.map(\.text)
+        // A switch's `processed` line is always kept, and the launch is the event before it.
+        let launch = try #require(texts.compactMap(processed).first { $0.kind == "switchToPrevious" }).index - 1
+        let broken = events.enumerated().filter { $0.element.text.hasPrefix("invariant broken ") }
+        #expect(
+            broken.map(\.element.text) == [
+                "invariant broken numbersUniqueAndInRange at #\(launch) launched: numbers [\(number), \(number)] repeat"
+            ], "\(texts)")
+        #expect(broken.map(\.element.level) == [.fault])
+        // After the launch's own lines and before the next event's.
+        let position = try #require(broken.first?.offset)
+        let launched = try #require(texts.firstIndex { processed($0)?.index == launch }, "\(texts)")
+        #expect(launched < position, "\(texts)")
+        #expect(texts[position...].contains { processed($0)?.kind == "switchToPrevious" }, "\(texts)")
     }
 
     // MARK: What each event changed

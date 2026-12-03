@@ -11,8 +11,11 @@ package struct VariantMirror: Codable, Equatable, Sendable {
         self.definitions = definitions
     }
 
+    /// A number two workspaces share (a broken invariant) is owned by the
+    /// last of them, whose definitions `variantDefinitions` keeps.
     package init(_ state: WorkspaceState) {
-        owners = Dictionary(uniqueKeysWithValues: state.workspaces.compactMap { w in w.number.map { ($0, w.id) } })
+        owners = Dictionary(
+            state.workspaces.compactMap { w in w.number.map { ($0, w.id) } }, uniquingKeysWith: { _, last in last })
         definitions = state.variantDefinitions
     }
 

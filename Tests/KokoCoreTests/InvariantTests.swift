@@ -471,6 +471,50 @@ struct InvariantTests {
         #expect(state.invariantViolations().map(\.invariant) == [.seatsInTheLayout])
     }
 
+    /// The Engine writes the details public (SW-28), so a variant is named by
+    /// its index and an app not at all.
+    @Test func `the details name a variant by its index and hold no variant name or bundle id`() throws {
+        var state = stateWithOneWindow
+        let secretApp = BundleID(rawValue: "com.example.SecretApp")
+        let zones = try #require(state.workspaces[0].arrangements[state.currentConfiguration]?.zoneLayout?.zones)
+        var elsewhere = Arrangement(
+            zoneLayout: ZoneLayout(zones: zones),
+            placements: [MemberID(rawValue: 7): .free(frame: frame, display: Fixtures.mainDisplay.id)],
+            remembered: [MemberID(rawValue: 8): .free(frame: frame, display: Fixtures.mainDisplay.id)])
+        elsewhere.seats = [zones[0].id: [secretApp], zones[1].id: [secretApp]]
+        var secret = Variant(name: " Secret Plan", arrangements: state.workspaces[0].arrangements)
+        secret.arrangements[DisplayConfigurationID(rawValue: "elsewhere")] = elsewhere
+        state.workspaces[0].variants.append(secret)
+
+        let violations = state.invariantViolations()
+
+        #expect(
+            Set(violations.map(\.invariant)) == [.variantsWellFormed, .seatsInTheLayout, .waitingPlacesWellFormed])
+        #expect(violations.allSatisfy { $0.detail.contains("variant 1") })
+        #expect(!violations.contains { $0.detail.contains("Secret") })
+    }
+
+    @Test(arguments: [("", "is blank"), (" stacked", "is not trimmed"), ("STACKED", "repeats")])
+    func `a bad variant name says why without the name`(name: String, why: String) {
+        var state = stateWithOneWindow
+        state.workspaces[0].variants.append(Variant(name: "stacked", arrangements: state.workspaces[0].arrangements))
+        state.workspaces[0].variants.append(Variant(name: name, arrangements: state.workspaces[0].arrangements))
+
+        #expect(state.invariantViolations().map(\.detail) == ["1 variant 2 name \(why)"])
+    }
+
+    @Test func `the details print an id as its number`() {
+        var state = stateWithOneWindow
+        state.workspaces[0].members[member] = nil
+        state.desk.previous[Fixtures.mainDisplay.id] = WorkspaceID(rawValue: 99)
+
+        #expect(
+            Set(state.invariantViolations().map(\.detail)) == [
+                "previous 99 on \(Fixtures.mainDisplay.id.key) is missing", "1 is in 0 workspaces",
+                "1 variant 0 places 1", "1 is shown",
+            ])
+    }
+
     @Test func `the checker reports a tracked window on a display that is not connected`() {
         var state = stateWithOneWindow
         state.windows[key]?.display = Fixtures.sideDisplay.id

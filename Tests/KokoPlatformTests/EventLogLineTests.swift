@@ -504,6 +504,38 @@ struct EventLogLineTests {
         #expect(EventLogLine.effectsDropped(of: 412, count: 4) == "effects of 412 dropped: dispatcher stopped (4)")
     }
 
+    @Test func `a broken invariant names the invariant, the event's number and kind, and the detail`() {
+        let orphan = InvariantViolation(.everyWindowInExactlyOneWorkspace, "306 is in 0 workspaces")
+        let repeated = InvariantViolation(.numbersUniqueAndInRange, "numbers [1, 1] repeat")
+
+        #expect(
+            EventLogLine.invariantBroken(orphan, index: 812, event: .observed(Observation(displays: [])))
+                == "invariant broken everyWindowInExactlyOneWorkspace at #812 observed: 306 is in 0 workspaces")
+        #expect(
+            EventLogLine.invariantBroken(repeated, index: 9, event: .switchToNumber(3, display: nil))
+                == "invariant broken numbersUniqueAndInRange at #9 switchToNumber 3: numbers [1, 1] repeat")
+    }
+
+    @Test func `a violation is written when it breaks, not while it stays open, and again once it clears and returns`()
+    {
+        let repeated = InvariantViolation(.numbersUniqueAndInRange, "numbers [1, 1] repeat")
+        let twice = InvariantViolation(.noWorkspaceShownTwice, "shown [1, 1] repeat")
+        let other = InvariantViolation(.numbersUniqueAndInRange, "number 10 is out of range")
+        var open: Set<InvariantViolation> = []
+        var written: [InvariantViolation]
+
+        (written, open) = EventLogLine.newlyBroken([repeated, repeated], open: open)
+        #expect(written == [repeated])
+        (written, open) = EventLogLine.newlyBroken([repeated, twice, other], open: open)
+        #expect(written == [twice, other])
+        (written, open) = EventLogLine.newlyBroken([twice], open: open)
+        #expect(written == [])
+        (written, open) = EventLogLine.newlyBroken([repeated, twice], open: open)
+        #expect(written == [repeated])
+        (written, open) = EventLogLine.newlyBroken([], open: open)
+        #expect(written == [] && open == [])
+    }
+
     /// The events whose `processed` line is debug when it changed nothing.
     private static let quietEvents: [Event] = [
         .activated(pid: 412, focusedWindow: 31),

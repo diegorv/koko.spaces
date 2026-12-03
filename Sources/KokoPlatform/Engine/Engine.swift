@@ -12,6 +12,7 @@ import struct KokoCore.BundleID
 import struct KokoCore.DisplayID
 import enum KokoCore.Effect
 import enum KokoCore.Event
+import struct KokoCore.InvariantViolation
 import struct KokoCore.ReadModel
 import struct KokoCore.UserSettings
 import struct KokoCore.WindowKey
@@ -186,6 +187,9 @@ package final class Engine {
     @ObservationIgnored private var observationTransitions = EventChangeLines.Transitions()
     /// When the window stacking is read, and the order last written for each display.
     @ObservationIgnored private var stacking = StackingLines.Tracker()
+    /// The invariants the state broke at the last check, each written once
+    /// when it broke (`EventLogLine.newlyBroken`).
+    @ObservationIgnored private var openViolations: Set<InvariantViolation> = []
     /// SW-7, SW-12: one ordered stream, consumed by one loop, so no event or request is dropped or reordered.
     @ObservationIgnored private let events: AsyncStream<Queued>
     @ObservationIgnored private let continuation: AsyncStream<Queued>.Continuation
@@ -523,6 +527,7 @@ package final class Engine {
         default: break
         }
         logChanges(of: event, index: index, from: before)
+        logBrokenInvariants(after: event, index: index)
         didHandle?(event, effects)
         if case .quit = event {
             logArrangementSavedAtQuit(from: before)
@@ -581,6 +586,20 @@ package final class Engine {
     private func logIfDropped(_ effects: [Effect], index: Int) {
         guard !effects.isEmpty, !effectDispatcher.isRunning else { return }
         eventLog.log(EventLogLine.effectsDropped(of: index, count: effects.count))
+    }
+
+    /// Checks the state's invariants after the `index`th event and writes,
+    /// at fault, each one it broke that was not broken at the last check.
+    /// Called before the state is written, so the line is queued before
+    /// anything in the write path runs. A pointer event, many a second
+    /// during a drag, is not checked.
+    private func logBrokenInvariants(after event: Event, index: Int) {
+        if case .pointer = event { return }
+        let check = EventLogLine.newlyBroken(state.invariantViolations(), open: openViolations)
+        openViolations = check.open
+        for violation in check.written {
+            eventLog.log(level: .fault, EventLogLine.invariantBroken(violation, index: index, event: event))
+        }
     }
 
     /// Reads the window server's on-screen list and writes, at notice, the

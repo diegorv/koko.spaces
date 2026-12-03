@@ -13,7 +13,7 @@ extension WorkspaceState {
         // 1
         for (name, entries) in [("shown", desk.shown), ("previous", desk.previous), ("returning", desk.returning)] {
             for (display, workspace) in entries where !workspaceIDs.contains(workspace) {
-                report(.deskRefersToExistingWorkspaces, "\(name) \(workspace) on \(display.key) is missing")
+                report(.deskRefersToExistingWorkspaces, "\(name) \(workspace.rawValue) on \(display.key) is missing")
             }
         }
         let shownKeys = Set(desk.shown.keys)
@@ -29,7 +29,9 @@ extension WorkspaceState {
         let returning = Set(desk.returning.values)
         for (display, workspace) in desk.held
         where !connected.contains(display) || desk.shown[display] != workspace || !returning.contains(workspace) {
-            report(.deskRefersToExistingWorkspaces, "held \(workspace) on \(display.key) is no shown returning one")
+            report(
+                .deskRefersToExistingWorkspaces,
+                "held \(workspace.rawValue) on \(display.key) is no shown returning one")
         }
 
         // 2
@@ -39,12 +41,14 @@ extension WorkspaceState {
                 memberships[member.window, default: 0] += 1
                 if windows[member.window] == nil {
                     report(
-                        .everyWindowInExactlyOneWorkspace, "member \(member.id) points at untracked \(member.window)")
+                        .everyWindowInExactlyOneWorkspace,
+                        "member \(member.id.rawValue) points at untracked \(member.window.rawValue)")
                 }
             }
         }
         for key in windows.keys where memberships[key, default: 0] != 1 {
-            report(.everyWindowInExactlyOneWorkspace, "\(key) is in \(memberships[key, default: 0]) workspaces")
+            report(
+                .everyWindowInExactlyOneWorkspace, "\(key.rawValue) is in \(memberships[key, default: 0]) workspaces")
         }
 
         // 3, through the active variant; a workspace whose active variant is
@@ -55,7 +59,7 @@ extension WorkspaceState {
         for workspace in workspaces where workspace.variants.indices.contains(workspace.activeVariant) {
             let placements = workspace.arrangements[configuration]?.placements ?? [:]
             for member in workspace.members.keys where placements[member] == nil {
-                report(.everyMemberPlaced, "member \(member) of \(workspace.id) has no placement")
+                report(.everyMemberPlaced, "member \(member.rawValue) of \(workspace.id.rawValue) has no placement")
             }
         }
 
@@ -72,14 +76,14 @@ extension WorkspaceState {
             case .normal, .building:
                 guard !window.isLeftAlone, !cleanShutdown, !isDeskReassertPending else { continue }
                 if (shownOn[window.key] != nil) == isParked {
-                    report(.deskShowsTheActiveWorkspace, "\(window.key) is \(isParked ? "parked" : "shown")")
+                    report(.deskShowsTheActiveWorkspace, "\(window.key.rawValue) is \(isParked ? "parked" : "shown")")
                 } else if let display = shownOn[window.key], display != window.display {
                     report(
                         .deskShowsTheActiveWorkspace,
-                        "\(window.key) is on \(window.display.key), its workspace on \(display.key)")
+                        "\(window.key.rawValue) is on \(window.display.key), its workspace on \(display.key)")
                 }
             case .showingAll:
-                if isParked { report(.showAllParksNothing, "\(window.key) is parked") }
+                if isParked { report(.showAllParksNothing, "\(window.key.rawValue) is parked") }
             }
         }
 
@@ -89,13 +93,13 @@ extension WorkspaceState {
         }
         for window in windows.values {
             if case .parked(let lastShown) = window.visibility, !isOnAKnownDisplay(lastShown) {
-                report(.framesOnAKnownDisplay, "\(window.key) was last shown on no display")
+                report(.framesOnAKnownDisplay, "\(window.key.rawValue) was last shown on no display")
             }
         }
         for workspace in workspaces {
             for (member, placement) in activeArrangements(of: workspace)[configuration]?.placements ?? [:] {
                 if case .free(let frame, _) = placement, !isOnAKnownDisplay(frame) {
-                    report(.framesOnAKnownDisplay, "member \(member) is placed on no display")
+                    report(.framesOnAKnownDisplay, "member \(member.rawValue) is placed on no display")
                 }
             }
         }
@@ -111,7 +115,7 @@ extension WorkspaceState {
 
         // 8
         for window in windows.values where !connected.contains(window.display) {
-            report(.windowsOnAConnectedDisplay, "\(window.key) is on \(window.display.key)")
+            report(.windowsOnAConnectedDisplay, "\(window.key.rawValue) is on \(window.display.key)")
         }
 
         // 9
@@ -133,20 +137,28 @@ extension WorkspaceState {
         for workspace in workspaces {
             let variants = workspace.variants
             if !(1...Workspace.maximumVariants).contains(variants.count) {
-                report(.variantsWellFormed, "\(workspace.id) has \(variants.count) variants")
+                report(.variantsWellFormed, "\(workspace.id.rawValue) has \(variants.count) variants")
             }
             if !variants.indices.contains(workspace.activeVariant) {
-                report(.variantsWellFormed, "\(workspace.id) has active variant \(workspace.activeVariant)")
+                report(.variantsWellFormed, "\(workspace.id.rawValue) has active variant \(workspace.activeVariant)")
             }
             var names: Set<String> = []
-            for variant in variants {
+            // The Engine writes the details public (SW-28): a variant is
+            // named by its index, never by its name.
+            for (index, variant) in variants.enumerated() {
                 let trimmed = variant.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                if trimmed.isEmpty || trimmed != variant.name || !names.insert(trimmed.lowercased()).inserted {
-                    report(.variantsWellFormed, "\(workspace.id) has variant name \"\(variant.name)\"")
+                let label = "\(workspace.id.rawValue) variant \(index) name"
+                if trimmed.isEmpty {
+                    report(.variantsWellFormed, "\(label) is blank")
+                } else if trimmed != variant.name {
+                    report(.variantsWellFormed, "\(label) is not trimmed")
+                } else if !names.insert(trimmed.lowercased()).inserted {
+                    report(.variantsWellFormed, "\(label) repeats")
                 }
                 for arrangement in variant.arrangements.values {
                     for member in arrangement.placements.keys where workspace.members[member] == nil {
-                        report(.variantsWellFormed, "\(workspace.id) variant \"\(variant.name)\" places \(member)")
+                        report(
+                            .variantsWellFormed, "\(workspace.id.rawValue) variant \(index) places \(member.rawValue)")
                     }
                 }
             }
@@ -154,16 +166,16 @@ extension WorkspaceState {
 
         // 12
         for workspace in workspaces {
-            for variant in workspace.variants {
+            for (index, variant) in workspace.variants.enumerated() {
                 for (key, arrangement) in variant.arrangements {
-                    let label = "\(workspace.id) variant \"\(variant.name)\" in \(key.rawValue)"
+                    let label = "\(workspace.id.rawValue) variant \(index) in \(key.rawValue)"
                     let zones = Set(arrangement.zoneLayout?.zones.map(\.id) ?? [])
                     var seated: Set<BundleID> = []
                     for (zone, apps) in arrangement.seats.sorted(by: { $0.key.rawValue < $1.key.rawValue }) {
                         if !zones.contains(zone) { report(.seatsInTheLayout, "\(label) seats zone \(zone.rawValue)") }
                         if apps.isEmpty { report(.seatsInTheLayout, "\(label) seats no app in \(zone.rawValue)") }
                         for app in apps where !seated.insert(app).inserted {
-                            report(.seatsInTheLayout, "\(label) seats \(app.rawValue) twice")
+                            report(.seatsInTheLayout, "\(label) seats an app twice, again in \(zone.rawValue)")
                         }
                     }
                 }
@@ -175,20 +187,22 @@ extension WorkspaceState {
         var places: Set<MemberID> = []
         for place in waitingPlaces {
             if !workspaceIDs.contains(place.workspace) {
-                report(.waitingPlacesWellFormed, "place \(place.member) names missing \(place.workspace)")
+                report(
+                    .waitingPlacesWellFormed, "place \(place.member.rawValue) names missing \(place.workspace.rawValue)"
+                )
             }
             if members.contains(place.member) || !places.insert(place.member).inserted {
-                report(.waitingPlacesWellFormed, "place \(place.member) is also a member or another place")
+                report(.waitingPlacesWellFormed, "place \(place.member.rawValue) is also a member or another place")
             }
         }
         for workspace in workspaces {
-            for variant in workspace.variants {
+            for (index, variant) in workspace.variants.enumerated() {
                 for (key, arrangement) in variant.arrangements {
                     for member in arrangement.remembered.keys.sorted(by: { $0.rawValue < $1.rawValue })
                     where !members.contains(member) && !places.contains(member) {
                         report(
                             .waitingPlacesWellFormed,
-                            "\(workspace.id) variant \"\(variant.name)\" in \(key.rawValue) remembers \(member)")
+                            "\(workspace.id.rawValue) variant \(index) in \(key.rawValue) remembers \(member.rawValue)")
                     }
                 }
             }
