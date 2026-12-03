@@ -29,7 +29,7 @@ enum KokoCLI {
             },
             appName: AppDisplayName.of, version: appVersion(),
             ask: { client.send($0) }, eventLogPath: eventLog.path,
-            readEventLog: { try EventLogFile.read(folder: eventLog) },
+            readEventLog: { try EventLogFile.readDayFiles(folder: eventLog) },
             readSettingsFile: { try Data(contentsOf: settingsURL) })
         FileHandle.standardOutput.write(Data(outcome.output.utf8))
         FileHandle.standardError.write(Data(outcome.error.utf8))

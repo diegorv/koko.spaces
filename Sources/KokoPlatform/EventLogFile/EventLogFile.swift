@@ -1,5 +1,6 @@
 import Foundation
 import KokoCore
+import Synchronization
 import os
 
 /// koko's own event log: one `events-AAAA-MM-DD.jsonl` file per UTC day in the
@@ -8,8 +9,10 @@ import os
 /// keeps `.notice` lines only as long as macOS's shared store allows, about
 /// 16 hours on a busy Mac.
 ///
-/// `write` never waits on the disk: it hands the record to one stream, and a
-/// writer task appends the records in order off the caller (SW-7, SW-45).
+/// `write` never waits on the disk: it numbers the record, `seq` from 1 per
+/// file object and so per run, and hands it to one stream in the same lock, so
+/// the numbers follow the queue order whichever thread writes; a writer task
+/// appends the records in order off the caller (SW-7, SW-45).
 /// Files are created with mode 0600. Each record goes to the file of its own
 /// day. When a day's file is first created, the files of days older than
 /// `retentionDays` are removed, and then the oldest are removed while the
@@ -24,6 +27,8 @@ package final class EventLogFile: Sendable {
     private static let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "event-log")
 
     private let continuation: AsyncStream<EventLogRecord>.Continuation
+    /// The `seq` of the last record queued, 0 before the first.
+    private let lastSeq = Mutex(0)
     /// Drains the stream; it ends when `continuation` finishes.
     private let writer: Task<Void, Never>
 
@@ -54,9 +59,16 @@ package final class EventLogFile: Sendable {
         URL.applicationSupportDirectory.appending(path: bundleID, directoryHint: .isDirectory)
     }
 
-    /// Queues `record` to be appended; returns at once.
+    /// Queues `record`, with the next `seq` in place of its own, to be
+    /// appended; returns at once.
     package func write(_ record: EventLogRecord) {
-        continuation.yield(record)
+        lastSeq.withLock { last in
+            last += 1
+            continuation.yield(
+                EventLogRecord(
+                    time: record.time, category: record.category, level: record.level, text: record.text,
+                    privatePart: record.privatePart, seq: last))
+        }
     }
 
     /// Stops taking records and returns once every queued one is on disk.
@@ -66,12 +78,25 @@ package final class EventLogFile: Sendable {
     }
 
     /// The bytes of every day file in `folder`, oldest day first; nil when the
-    /// folder holds none.
+    /// folder holds none. Throws on the first file it cannot read. The tests'
+    /// reader: `koko log` uses `readDayFiles(folder:)`, which keeps the
+    /// readable files when one fails.
     package static func read(folder: URL) throws -> Data? {
         let files = FileManager.default
         guard files.fileExists(atPath: folder.path) else { return nil }
         let parts = try dayFileNames(in: folder).map { try Data(contentsOf: folder.appending(path: $0)) }
         return parts.isEmpty ? nil : parts.reduce(Data(), +)
+    }
+
+    /// Every day file in `folder`, oldest day first, each with its bytes or
+    /// why it could not be read; nil when the folder is missing or holds none.
+    /// Throws only when the folder cannot be listed.
+    package static func readDayFiles(folder: URL) throws -> [EventLogDayFile]? {
+        guard FileManager.default.fileExists(atPath: folder.path) else { return nil }
+        let days = try dayFileNames(in: folder).map { name in
+            EventLogDayFile(name: name, contents: Result { try Data(contentsOf: folder.appending(path: name)) })
+        }
+        return days.isEmpty ? nil : days
     }
 
     /// The names of the day files in `folder`, which sort oldest first.

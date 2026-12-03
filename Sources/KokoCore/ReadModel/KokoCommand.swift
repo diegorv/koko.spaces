@@ -19,9 +19,9 @@ package enum KokoCommand {
     /// file in messages. `ask` sends a request to the running app; it is
     /// called only for a command the app answers. `version` is this client's
     /// own build, for `--version` and the warning when koko runs another build.
-    /// `readEventLog` gives the bytes of the event log, the day files
-    /// oldest first, nil when there are none; it is called only for `koko log`, and
-    /// `eventLogPath` names the file in messages. `readSettingsFile` gives the
+    /// `readEventLog` gives the event log's day files oldest first, each with
+    /// its bytes or why it could not be read, nil when there are none; it is
+    /// called only for `koko log`, and `eventLogPath` names the folder in messages. `readSettingsFile` gives the
     /// bytes of `settings.json`, nil when there is none (a reader may throw for a
     /// missing file instead); it is called only for
     /// the file's `koko state`, for the preferred displays the state file does
@@ -29,7 +29,7 @@ package enum KokoCommand {
     package static func run(
         arguments: [String], stateFilePath: String, readStateFile: () throws -> Data?,
         appName: (BundleID) -> String?, version: AppVersion, ask: (CommandRequest) -> CommandTransportResult,
-        eventLogPath: String = "", readEventLog: () throws -> Data? = { nil },
+        eventLogPath: String = "", readEventLog: () throws -> [EventLogDayFile]? = { nil },
         readSettingsFile: () throws -> Data? = { nil }
     ) -> Outcome {
         switch CommandParser.parse(arguments) {
@@ -195,42 +195,71 @@ package enum KokoCommand {
     /// category when nil), oldest first: one `<time> <category> <level>
     /// <text>` line each, or with `json` the record's own line. Only with
     /// `showsPrivate` does a record's private part show: after ` | `, or as
-    /// the `private` key. A failure with `json` also prints its client error
-    /// object on standard output.
+    /// the `private` key. Each day file is decoded on its own, so a torn last
+    /// line costs only itself. A day file that cannot be read is named on
+    /// standard error and the others still print; the lines that do not
+    /// decode are counted there. A failure with `json` also prints its client
+    /// error object on standard output.
     private static func log(
         last: Int?, category: EventLogRecord.Category?, json: Bool, showsPrivate: Bool, path: String,
-        read: () throws -> Data?
+        read: () throws -> [EventLogDayFile]?
     ) -> Outcome {
-        func failed(code: String, message: String) -> Outcome {
+        func failed(code: String, message: String, warnings: String = "") -> Outcome {
             Outcome(
-                output: json ? clientError(code: code, message: message) : "", error: "koko: \(message)\n", status: 1)
+                output: json ? clientError(code: code, message: message) : "",
+                error: warnings + "koko: \(message)\n", status: 1)
         }
-        let data: Data?
+        let days: [EventLogDayFile]?
         do {
-            data = try read()
+            days = try read()
         } catch {
             return failed(code: "cannot_read_event_log", message: "cannot read \(path): \(error.localizedDescription)")
         }
-        guard let data else {
+        guard let days, !days.isEmpty else {
             return failed(code: "no_event_log", message: "no event log at \(path); koko has not written one yet")
         }
-        let kept = EventLogRecord.records(in: data).filter { category == nil || $0.category == category }
+        var records: [EventLogRecord] = []
+        var unreadable = 0
+        var warnings = ""
+        var readsAny = false
+        var firstFailure: (any Error)?
+        for day in days {
+            switch day.contents {
+            case .success(let data):
+                let decoded = EventLogRecord.decoded(from: data)
+                records += decoded.records
+                unreadable += decoded.unreadable
+                readsAny = true
+            case .failure(let error):
+                warnings += "koko: warning: cannot read \(day.name): \(error.localizedDescription)\n"
+                firstFailure = firstFailure ?? error
+            }
+        }
+        if !readsAny, let firstFailure {
+            return failed(
+                code: "cannot_read_event_log", message: "cannot read \(path): \(firstFailure.localizedDescription)",
+                warnings: warnings)
+        }
+        let kept = records.filter { category == nil || $0.category == category }
         var output = ""
         for record in kept.suffix(last ?? kept.count) {
             let printed =
                 showsPrivate
                 ? record
-                : EventLogRecord(time: record.time, category: record.category, level: record.level, text: record.text)
+                : EventLogRecord(
+                    time: record.time, category: record.category, level: record.level, text: record.text,
+                    seq: record.seq)
             if json {
                 output += (try? printed.line()).map { String(decoding: $0, as: UTF8.self) } ?? ""
             } else {
-                let time = printed.time.formatted(.iso8601)
+                let time = EventLogRecord.timeText(printed.time)
                 let privatePart = printed.privatePart.map { " | \($0)" } ?? ""
                 output += "\(time) \(printed.category.rawValue) \(printed.level.rawValue) \(printed.text)"
                 output += privatePart + "\n"
             }
         }
-        return Outcome(output: output, error: "", status: 0)
+        let skipped = unreadable > 0 ? "koko: skipped \(unreadable) unreadable lines\n" : ""
+        return Outcome(output: output, error: warnings + skipped, status: 0)
     }
 
     private static func failure(_ message: String) -> Outcome {

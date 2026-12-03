@@ -1,6 +1,6 @@
 # 01: Every day-file record has a sequence number and a millisecond time, and `koko log` reports what it could not read
 
-**Status:** ready-for-agent
+**Status:** resolved
 **Blocked by:** 22
 
 **What to build:**
@@ -25,23 +25,23 @@ Notes:
 
 ## Acceptance criteria
 
-- [ ] **`seq`:**
+- [x] **`seq`:**
   - every record written has `seq`: 1 for the first record of a run, which is Issue 22's launch record, then one more per record, in the order the records are queued;
   - no number repeats when the main actor and the socket accept thread write at once;
   - `koko log --json` shows it; the text lines do not.
-- [ ] **Milliseconds:**
+- [x] **Milliseconds:**
   - the record's time is ISO 8601 in UTC with milliseconds, for example `2026-11-27T10:15:31.482Z`, rounded half-up, so a decode and re-encode gives the same text;
   - a record from an older file (whole seconds, no `seq`) still decodes;
   - `koko log` prints the time with milliseconds.
-- [ ] **Unknown values:** `Category` and `Level` decode a value they do not know and keep its text. `koko log` prints such a record, and `koko log --json` prints it with the same category and level text. `--category` still accepts only names koko writes.
-- [ ] **Skipped lines:** `koko log` prints `koko: skipped <n> unreadable lines` to stderr when n is above 0, and nothing about it when n is 0. The exit status is unchanged.
-- [ ] **One unreadable file:** `koko log` prints the records of the other day files, warns on stderr naming the file, and exits 0. When no day file can be read, it still exits 1 with `cannot_read_event_log`.
-- [ ] **Docs:**
+- [x] **Unknown values:** `Category` and `Level` decode a value they do not know and keep its text. `koko log` prints such a record, and `koko log --json` prints it with the same category and level text. `--category` still accepts only names koko writes.
+- [x] **Skipped lines:** `koko log` prints `koko: skipped <n> unreadable lines` to stderr when n is above 0, and nothing about it when n is 0. The exit status is unchanged.
+- [x] **One unreadable file:** `koko log` prints the records of the other day files, warns on stderr naming the file, and exits 0. When no day file can be read, it still exits 1 with `cannot_read_event_log`.
+- [x] **Docs:**
   - `docs/spec/cli.md` "koko log" (:13, :76-80): the millisecond time, `seq` in `--json`, the skipped-lines count and the per-file warning;
   - `docs/spec/persistence-and-recovery.md:252`: the record's `seq` and millisecond time;
   - `docs/spec/cli.md:716`: `savedAt` is "to the second as `koko log` prints it", which no longer holds; keep "to the second" and drop the comparison;
   - `Sources/KokoCore/ReadModel/KokoCommandHelp.swift`: the `koko log` exit text.
-- [ ] **Tests, written first and seen failing:**
+- [x] **Tests, written first and seen failing:**
   - `EventLogRecord` round-trip with `.482`, in `EventLogRecordTests`, and an older line with whole seconds and no `seq`;
   - decoding an unknown category and an unknown level keeps their text and re-encodes them unchanged;
   - `seq` over several writes, including writes from two tasks;
@@ -65,3 +65,5 @@ Notes:
   - **No `E2E:` line:** with the launch record gone, nothing here changes the desk or a line the oracle reads. e2e never reads the day files.
   - **Blocked by 22:** it adds the `private` field and the new categories to the same `EventLogRecord`, and the launch record that takes `seq` 1.
   - **Discovery:** `work/01/discovery.md` was written before this cut and before Issue 22. Its launch line, `LiveSettingsFile` outcome and encode-failure count are out of scope, and its `.125` fixture hides the rounding error.
+
+- 2026-12-02, branch `issue/01-record-identity-and-an-honest-reader`: docs: update discovery for record seq, millisecond time and the log reader; feat: event log records carry seq, a millisecond time and unknown names; feat: the event log file numbers each record and reads day files one by one; feat: koko log reads each day file apart and reports what it skipped; docs: describe seq, millisecond times and the koko log warnings; docs: review record seq, millisecond time and the log reader; docs: name the test-only event log readers in their doc comments; docs: re-review the test-only reader comments. Deliver: Review round 1 (claude): APPROVED, with one minor finding. Fixed, minor: after this change, `EventLogFile.read(folder:)` (Sources/KokoPlatform/EventLogFile/EventLogFile.swift) and `EventLogRecord.records(in:)` (Sources/KokoCore/EventLog/EventLogRecord.swift) are called only by tests. I used the review's second option: both doc comments now say they are the tests' readers and name what `koko log` uses instead (`readDayFiles(folder:)` and `decoded(from:)`). I did not move the tests to the newer functions because six test files in two targets call these two, and moving them would only rewrite test plumbing. The resolution is recorded in .scratch/logging-audit-2026-12-02/work/01/review.md. Checks: the typecheck (`swift build --build-tests && scripts/lint.sh`) exited 0. EventLogRecordTests.swift and EventLogFileTests.swift each exited 0. Not checked: the change touches comments only, so no other tests were run. Tests: exit=0 at 2b875345 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/logging-audit-2026-12-02/01-deliver.log). Reviews: round 1: APPROVED (.scratch/logging-audit-2026-12-02/work/01/review.md, by claude); round 2: APPROVED (.scratch/logging-audit-2026-12-02/work/01/review-2.md, by claude).

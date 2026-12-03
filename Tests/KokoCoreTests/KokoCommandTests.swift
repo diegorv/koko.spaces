@@ -798,16 +798,88 @@ struct KokoCommandTests {
         }
     }
 
-    /// Runs `arguments` with the event log `file`, and records whether koko was asked.
+    /// Runs `arguments` with the event log `file` as one day file, and records whether koko was asked.
     private func runLog(_ arguments: [String], file: Data?) -> (outcome: KokoCommand.Outcome, didAsk: Bool) {
+        runLog(arguments, days: file.map { [EventLogDayFile(name: "events-2026-11-27.jsonl", contents: .success($0))] })
+    }
+
+    /// Runs `arguments` with the day files `days`, and records whether koko was asked.
+    private func runLog(_ arguments: [String], days: [EventLogDayFile]?) -> (
+        outcome: KokoCommand.Outcome, didAsk: Bool
+    ) {
         var didAsk = false
         let outcome = KokoCommand.run(
             arguments: arguments, stateFilePath: path, readStateFile: { nil }, appName: appName, version: version,
             ask: { _ in
                 didAsk = true
                 return .notRunning
-            }, eventLogPath: eventLogPath, readEventLog: { file })
+            }, eventLogPath: eventLogPath, readEventLog: { days })
         return (outcome, didAsk)
+    }
+
+    /// 2026-11-27 10:15:31.482 UTC as a day file writes it: `.482` has no
+    /// exact binary form, so a truncating printer would show `.481`.
+    private let numberedLine =
+        #"{"category":"events","level":"notice","seq":7,"text":"hotkey switchToNumber 3","time":"2026-11-27T10:15:31.482Z"}"#
+        + "\n"
+
+    @Test func `log prints the time to the millisecond, and only --json shows seq`() {
+        let text = runLog(["log"], file: Data(numberedLine.utf8)).outcome
+        let json = runLog(["log", "--json"], file: Data(numberedLine.utf8)).outcome
+
+        #expect(text.output == "2026-11-27T10:15:31.482Z events notice hotkey switchToNumber 3\n")
+        #expect(json.output == numberedLine)
+        #expect(text.status == 0 && json.status == 0)
+    }
+
+    @Test func `log prints a record of a category and level it does not know, and --json keeps their text`() {
+        let line =
+            #"{"category":"future","level":"trace","seq":3,"text":"something new","time":"2026-11-27T10:15:31.000Z"}"#
+            + "\n"
+
+        let text = runLog(["log"], file: Data(line.utf8)).outcome
+        let json = runLog(["log", "--json"], file: Data(line.utf8)).outcome
+
+        #expect(text.output == "2026-11-27T10:15:31.000Z future trace something new\n")
+        #expect(text.error == "")
+        #expect(json.output == line)
+    }
+
+    @Test func `log prints the readable day files, counts a torn line and names the file it cannot read`() throws {
+        let first = try eventLog().prefix(while: { $0 != UInt8(ascii: "\n") })
+        let torn = first + Data("\n".utf8) + Data(#"{"category":"ev"#.utf8)
+        let days = [
+            EventLogDayFile(name: "events-2026-11-25.jsonl", contents: .failure(ReadFailure())),
+            EventLogDayFile(name: "events-2026-11-26.jsonl", contents: .success(Data(torn))),
+            EventLogDayFile(name: "events-2026-11-27.jsonl", contents: .success(Data(numberedLine.utf8))),
+        ]
+
+        let (outcome, _) = runLog(["log"], days: days)
+
+        #expect(
+            outcome.output == """
+                2026-11-27T10:15:31.000Z events notice hotkey switchToNumber 3
+                2026-11-27T10:15:31.482Z events notice hotkey switchToNumber 3
+
+                """)
+        #expect(outcome.error.hasPrefix("koko: warning: cannot read events-2026-11-25.jsonl: "))
+        #expect(outcome.error.hasSuffix("\nkoko: skipped 1 unreadable lines\n"))
+        #expect(outcome.status == 0)
+    }
+
+    @Test func `log with no readable day file exits 1 with cannot_read_event_log`() {
+        let days = [
+            EventLogDayFile(name: "events-2026-11-26.jsonl", contents: .failure(ReadFailure())),
+            EventLogDayFile(name: "events-2026-11-27.jsonl", contents: .failure(ReadFailure())),
+        ]
+
+        let (outcome, _) = runLog(["log", "--json"], days: days)
+
+        #expect(outcome.output.hasPrefix(#"{"error":{"choices":[],"code":"cannot_read_event_log","message":"#))
+        #expect(outcome.error.contains("cannot read events-2026-11-26.jsonl: "))
+        #expect(outcome.error.contains("cannot read events-2026-11-27.jsonl: "))
+        #expect(outcome.error.contains("koko: cannot read \(eventLogPath): "))
+        #expect(outcome.status == 1)
     }
 
     @Test func `log --last 3 prints the last three records, oldest first, without asking koko`() throws {
@@ -815,9 +887,9 @@ struct KokoCommandTests {
 
         #expect(
             outcome.output == """
-                2026-11-27T10:15:33Z events notice announce on AW2724HF
-                2026-11-27T10:15:34Z socket notice ping -> ok rev 1:2 wait 0 ms took 1 ms
-                2026-11-27T10:15:35Z events notice #13 sendWindow 41 to 2 queued 1 effects 1
+                2026-11-27T10:15:33.000Z events notice announce on AW2724HF
+                2026-11-27T10:15:34.000Z socket notice ping -> ok rev 1:2 wait 0 ms took 1 ms
+                2026-11-27T10:15:35.000Z events notice #13 sendWindow 41 to 2 queued 1 effects 1
 
                 """)
         #expect(outcome.error == "")
@@ -829,7 +901,7 @@ struct KokoCommandTests {
         let (outcome, _) = runLog(["log"], file: try eventLog())
 
         #expect(outcome.output.split(separator: "\n").count == 5)
-        #expect(outcome.output.hasPrefix("2026-11-27T10:15:31Z events notice hotkey switchToNumber 3\n"))
+        #expect(outcome.output.hasPrefix("2026-11-27T10:15:31.000Z events notice hotkey switchToNumber 3\n"))
         #expect(outcome.status == 0)
     }
 
@@ -838,8 +910,8 @@ struct KokoCommandTests {
 
         #expect(
             outcome.output == """
-                2026-11-27T10:15:33Z events notice announce on AW2724HF
-                2026-11-27T10:15:35Z events notice #13 sendWindow 41 to 2 queued 1 effects 1
+                2026-11-27T10:15:33.000Z events notice announce on AW2724HF
+                2026-11-27T10:15:35.000Z events notice #13 sendWindow 41 to 2 queued 1 effects 1
 
                 """)
     }
@@ -849,7 +921,7 @@ struct KokoCommandTests {
 
         #expect(
             outcome.output
-                == #"{"category":"socket","level":"notice","text":"ping -> ok rev 1:2 wait 0 ms took 1 ms","time":"2026-11-27T10:15:34Z"}"#
+                == #"{"category":"socket","level":"notice","text":"ping -> ok rev 1:2 wait 0 ms took 1 ms","time":"2026-11-27T10:15:34.000Z"}"#
                 + "\n")
         #expect(outcome.status == 0)
     }
@@ -859,9 +931,9 @@ struct KokoCommandTests {
 
         #expect(
             outcome.output == """
-                2026-11-27T10:15:33Z events notice announce on AW2724HF | No workspace 4
-                2026-11-27T10:15:34Z socket notice ping -> ok rev 1:2 wait 0 ms took 1 ms | Secret Mail
-                2026-11-27T10:15:35Z events notice #13 sendWindow 41 to 2 queued 1 effects 1
+                2026-11-27T10:15:33.000Z events notice announce on AW2724HF | No workspace 4
+                2026-11-27T10:15:34.000Z socket notice ping -> ok rev 1:2 wait 0 ms took 1 ms | Secret Mail
+                2026-11-27T10:15:35.000Z events notice #13 sendWindow 41 to 2 queued 1 effects 1
 
                 """)
         #expect(outcome.status == 0)
@@ -872,7 +944,7 @@ struct KokoCommandTests {
 
         #expect(
             outcome.output
-                == "2026-11-27T10:15:34Z socket notice ping -> ok rev 1:2 wait 0 ms took 1 ms | Secret Mail\n")
+                == "2026-11-27T10:15:34.000Z socket notice ping -> ok rev 1:2 wait 0 ms took 1 ms | Secret Mail\n")
     }
 
     @Test func `log --json without --private leaves the private key out`() throws {
@@ -888,7 +960,7 @@ struct KokoCommandTests {
 
         #expect(
             outcome.output
-                == #"{"category":"socket","level":"notice","private":"Secret Mail","text":"ping -> ok rev 1:2 wait 0 ms took 1 ms","time":"2026-11-27T10:15:34Z"}"#
+                == #"{"category":"socket","level":"notice","private":"Secret Mail","text":"ping -> ok rev 1:2 wait 0 ms took 1 ms","time":"2026-11-27T10:15:34.000Z"}"#
                 + "\n")
     }
 

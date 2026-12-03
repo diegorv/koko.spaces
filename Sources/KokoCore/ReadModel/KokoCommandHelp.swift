@@ -129,12 +129,16 @@ package enum KokoCommandHelp {
                 naming the build), url, settings, hotkeys, mouse-tap and pointer. Files older
                 than 30 days are removed, and the oldest go first past 100 MB.
 
-                Each line prints as: <time, UTC> <category> <level> <text>, oldest first.
+                Each line prints as: <time, UTC, to the millisecond> <category> <level> <text>,
+                oldest first.
                 --last <n> prints the last n lines, after --category picks one category.
                 --private adds each line's private part (names, paths, URLs, error text) as
                 " | <private>", and keeps the "private" key with --json. --json prints each
-                record as one line of JSON instead. It prints and exits; it does not follow.
-                Exit 1 when the file is missing or unreadable.
+                record as one line of JSON instead, with its run's sequence number as "seq".
+                It prints and exits; it does not follow. A day file it cannot read is named on
+                stderr and the others still print; lines that do not decode are counted on
+                stderr as "skipped <n> unreadable lines". Exit 1 when there is no day file or
+                none can be read.
                 """,
             examples: """
                   koko log --last 20
