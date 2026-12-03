@@ -70,8 +70,7 @@ describe("build-native", () => {
     expect(h.calls).toHaveLength(1);
 
     const failing = setup(1);
-    expect(failing.build()).rejects.toThrow("swiftc failed building kh (exit 1)");
-    await failing.build().catch(() => undefined);
+    await expect(failing.build()).rejects.toThrow("swiftc failed building kh (exit 1)");
     expect(existsSync(join(failing.root, ".build", "kh.sha"))).toBe(false);
   });
 });
