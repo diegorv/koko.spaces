@@ -46,7 +46,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 09 | [A broken state invariant is written once as a fault, naming the event that broke it](issues/09-invariant-check-in-production.md) | none | done | issue/09-invariant-check-in-production (b5214e59) | 2026-12-03 |
 | 10 | [A refused or no-op command, and a refused switch or focus inside the core, says why in the log](issues/10-decision-notes-and-command-refusal-reasons.md) | 03 | wontfix | | |
 | 11 | [A switch says what it did, and a send or zone hotkey that did nothing says why](issues/11-core-refusal-notes-for-user-actions.md) | none | todo | | |
-| 12 | [A launch says whether it resumed the saved state, and what became of each saved window](issues/12-launch-relaunch-quit-and-trust-decisions.md) | 28 | todo | | |
+| 12 | [A launch says whether it resumed the saved state, and what became of each saved window](issues/12-launch-relaunch-quit-and-trust-decisions.md) | 28 | in-progress | | |
 | 13 | [A window koko does not manage says why, and a window whose CoreGraphics id changed says so](issues/13-observation-fill-and-display-change-decisions.md) | none | todo | | |
 | 14 | [Loading, saving and dropping settings, state.json and variant-mirror data leaves a line in the day file](issues/14-settings-state-json-and-the-variant-mirror.md) | 04, 05, 10 | wontfix | | |
 | 15 | [A failed window move or focus names where it broke, and a failed Accessibility registration is written](issues/15-accessibility-and-window-system-failure-lines.md) | none | todo | | |
@@ -97,3 +97,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-03 10:12 — ledger updated (added 28, 29, 30; title of 11, 12, 13, 15, 18, 20; blocked by of 11, 12, 13, 15, 18, 20; wontfix 04, 05, 06, 08, 10, 14, 16, 17, 19)
 - 2026-12-03 15:14 — 28 — start — launched by /relay-lite:run — 4b6669d1
 - 2026-12-03 15:24 — 28 — deliver — Review round 1 (claude): APPROVED, with 1 minor finding and 1 nit, and both are fixed. Finding 1 (minor, EventChangeLinesTests.swift:152): the "same workspace" part of the filled-by rule is now pinned. A new case has member 4 held by window 8 in ws 2 after the event and expects `window 7 gone -> fo… — 7406ae25
+- 2026-12-03 15:24 — 12 — start — launched by /relay-lite:run — 7406ae25
