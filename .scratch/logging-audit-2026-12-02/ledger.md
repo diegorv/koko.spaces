@@ -63,7 +63,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 26 | [The Engine writes the front-to-back order of the windows on each display when it changes](issues/26-the-engine-writes-the-window-stacking-order.md) | none | done | issue/26-the-engine-writes-the-window-stacking-order (d619a392) | 2026-12-02 |
 | 27 | [The day file records changes to variants, saved arrangements, profiles and the desk view, and what state.json and settings.json load and write](issues/27-the-day-file-keeps-variants-arrangements-profiles-and-what-the-json-files-hold.md) | none | done | issue/27-the-day-file-keeps-variants-arrangements-profiles-and-what-the-json-files-hold (4d1f67b2) | 2026-12-03 |
 | 28 | [A gone window whose place was filled in the same event says so, and a place that ended says why](issues/28-a-gone-window-whose-place-was-filled-and-why-a-place-ended.md) | none | done | issue/28-a-gone-window-whose-place-was-filled-and-why-a-place-ended (7406ae25) | 2026-12-03 |
-| 29 | [Small log fixes: the variant mirror's problem line, the day file's own error, the burst settings and native tiling](issues/29-small-log-fixes-mirror-problem-log-file-error-burst-settings-native-tiling.md) | none | in-progress | | |
+| 29 | [Small log fixes: the variant mirror's problem line, the day file's own error, the burst settings and native tiling](issues/29-small-log-fixes-mirror-problem-log-file-error-burst-settings-native-tiling.md) | none | done | issue/29-small-log-fixes-mirror-problem-log-file-error-burst-settings-native-tiling (80cca3ff) | 2026-12-03 |
 | 30 | [A window that joined elsewhere instead of filling its waiting place, and a returned place that took none, say why](issues/30-a-window-that-did-not-fill-its-waiting-place-says-why.md) | none | todo | | |
 
 ## Log
@@ -104,3 +104,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-03 15:57 — 15 — start — launched by /relay-lite:run — 41c9dbec
 - 2026-12-03 16:17 — 15 — deliver — Review round 1 (claude): APPROVED, with 1 minor finding and 1 nit. Fixed, finding 1 (minor): the once-per-app report state was kept per worker. An app whose activation policy changed from regular to accessory and back kept its pid but got a new worker, so it could write a second registration-failur… — e02d61f0
 - 2026-12-03 16:17 — 29 — start — launched by /relay-lite:run — e02d61f0
+- 2026-12-03 16:32 — 29 — deliver — Review round 1 (claude): APPROVED, with 1 minor finding and 2 nits; a fix round ran. - Finding 1 (minor), fixed: Engine+VariantRecovery.swift `reportMirrorProblem` now drops the final period of the HUD sentence before `logError`, so a mirror line reads `...and retry: NSError 513` like the other log… — 80cca3ff
