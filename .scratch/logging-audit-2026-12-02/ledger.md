@@ -38,23 +38,23 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 01 | [Every day-file record has a sequence number and a millisecond time, and `koko log` reports what it could not read](issues/01-record-identity-and-an-honest-reader.md) | 22 | done | issue/01-record-identity-and-an-honest-reader (fedc8d98) | 2026-12-02 |
 | 02 | [A quit waits, for at most 1 s, until the day-file writer has written what it holds](issues/02-day-file-durability.md) | 01, 22 | done | issue/02-day-file-durability (a33949ee) | 2026-12-03 |
 | 03 | [A live run judges the events of koko's own process only](issues/03-keep-tests-out-of-kokos-unified-log.md) | none | done | issue/03-keep-tests-out-of-kokos-unified-log (9349edf0) | 2026-12-03 |
-| 04 | [No path, slot name, profile name or error text is logged public, and every error line shows type, domain and code](issues/04-privacy-fixes-and-one-failure-helper.md) | none | todo | | |
-| 05 | [Every log call goes through EventLog, so effect failures and the lifecycle, trust, settings and socket lines reach the day file](issues/05-route-every-logger-through-eventlog.md) | 01, 04 | todo | | |
-| 06 | [The `.info` and `.debug` lines of every category reach an always-on debug tier that `koko log --debug` merges with the events tier](issues/06-debug-tier.md) | 01, 02 | todo | | |
+| 04 | [No path, slot name, profile name or error text is logged public, and every error line shows type, domain and code](issues/04-privacy-fixes-and-one-failure-helper.md) | none | wontfix | | |
+| 05 | [Every log call goes through EventLog, so effect failures and the lifecycle, trust, settings and socket lines reach the day file](issues/05-route-every-logger-through-eventlog.md) | 01, 04 | wontfix | | |
+| 06 | [The `.info` and `.debug` lines of every category reach an always-on debug tier that `koko log --debug` merges with the events tier](issues/06-debug-tier.md) | 01, 02 | wontfix | | |
 | 07 | [An event whose effects the stopped dispatcher dropped says so in the day file](issues/07-effects-line-dispatcher-outcomes-level-rule.md) | none | done | issue/07-effects-line-dispatcher-outcomes-level-rule (6824f0fd) | 2026-12-03 |
-| 08 | [The Engine writes what an event changed in membership, profiles, rules, displays and focus, by comparing the state before and after](issues/08-engine-state-diffs.md) | 03 | todo | | |
+| 08 | [The Engine writes what an event changed in membership, profiles, rules, displays and focus, by comparing the state before and after](issues/08-engine-state-diffs.md) | 03 | wontfix | | |
 | 09 | [A broken state invariant is written once as a fault, naming the event that broke it](issues/09-invariant-check-in-production.md) | none | done | issue/09-invariant-check-in-production (b5214e59) | 2026-12-03 |
-| 10 | [A refused or no-op command, and a refused switch or focus inside the core, says why in the log](issues/10-decision-notes-and-command-refusal-reasons.md) | 03 | todo | | |
-| 11 | [A refused or chosen user action in the core writes a note line with a closed reason](issues/11-core-refusal-notes-for-user-actions.md) | 10 | todo | | |
-| 12 | [A launch, a relaunch, a quit and every trust change leave a line in the day file](issues/12-launch-relaunch-quit-and-trust-decisions.md) | 05, 10 | todo | | |
-| 13 | [What the core decides about a window or a display change writes a note line](issues/13-observation-fill-and-display-change-decisions.md) | 06, 10 | todo | | |
-| 14 | [Loading, saving and dropping settings, state.json and variant-mirror data leaves a line in the day file](issues/14-settings-state-json-and-the-variant-mirror.md) | 04, 05, 10 | todo | | |
-| 15 | [Accessibility, window-list and display failures name their step, attribute, pid and error code in the day file](issues/15-accessibility-and-window-system-failure-lines.md) | 05, 06 | todo | | |
-| 16 | [Every failure of the command socket and every `koko` CLI outcome is written to the day file](issues/16-socket-server-and-cli-lines.md) | 01, 05 | todo | | |
-| 17 | [Every alert, prompt and panel path in the app shell writes a line saying what it did, and events say where they came from](issues/17-app-shell-lines.md) | 05 | todo | | |
-| 18 | [Hotkey registration, mouse-tap failures, pointer grabs and every drag drop are written with their outcome](issues/18-hotkeys-mouse-tap-pointer-and-drag-outcomes.md) | 05, 10 | todo | | |
-| 19 | [The overlay, focus border, HUD, bar snapshot, debug probes and every service write why they hid, failed, started or stopped](issues/19-overlay-hud-snapshot-probes-and-service-lifecycle.md) | 05, 06 | todo | | |
-| 20 | [The spec, SW-28, the CLI docs, the skill and the glossary describe the log the code writes](issues/20-docs-and-specs.md) | 01, 02, 06, 22 | todo | | |
+| 10 | [A refused or no-op command, and a refused switch or focus inside the core, says why in the log](issues/10-decision-notes-and-command-refusal-reasons.md) | 03 | wontfix | | |
+| 11 | [A switch says what it did, and a send or zone hotkey that did nothing says why](issues/11-core-refusal-notes-for-user-actions.md) | none | todo | | |
+| 12 | [A launch says whether it resumed the saved state, and what became of each saved window](issues/12-launch-relaunch-quit-and-trust-decisions.md) | 28 | todo | | |
+| 13 | [A window koko does not manage says why, and a window whose CoreGraphics id changed says so](issues/13-observation-fill-and-display-change-decisions.md) | none | todo | | |
+| 14 | [Loading, saving and dropping settings, state.json and variant-mirror data leaves a line in the day file](issues/14-settings-state-json-and-the-variant-mirror.md) | 04, 05, 10 | wontfix | | |
+| 15 | [A failed window move or focus names where it broke, and a failed Accessibility registration is written](issues/15-accessibility-and-window-system-failure-lines.md) | none | todo | | |
+| 16 | [Every failure of the command socket and every `koko` CLI outcome is written to the day file](issues/16-socket-server-and-cli-lines.md) | 01, 05 | wontfix | | |
+| 17 | [Every alert, prompt and panel path in the app shell writes a line saying what it did, and events say where they came from](issues/17-app-shell-lines.md) | 05 | wontfix | | |
+| 18 | [The mouse tap's re-enable, hotkey recording, a refused combination and the zone a drop highlighted are written](issues/18-hotkeys-mouse-tap-pointer-and-drag-outcomes.md) | none | todo | | |
+| 19 | [The overlay, focus border, HUD, bar snapshot, debug probes and every service write why they hid, failed, started or stopped](issues/19-overlay-hud-snapshot-probes-and-service-lifecycle.md) | 05, 06 | wontfix | | |
+| 20 | [The docs read koko's own process, name SW-28's two public exceptions and state the log's multi-display status](issues/20-docs-and-specs.md) | none | todo | | |
 | 21 | [The day files keep a line's private part in its own field, and only `koko log --private` prints it](issues/21-the-day-files-keep-the-private-part.md) | 01 | wontfix | | |
 | 22 | [The day file keeps koko's error and lifecycle lines, the private part of every line, and which build ran](issues/22-the-day-file-keeps-error-lines-private-parts-and-the-build.md) | none | done | issue/22-the-day-file-keeps-error-lines-private-parts-and-the-build (79f713de) | 2026-12-02 |
 | 23 | [The day file names what koko asked for on each event, and which window each activation named](issues/23-the-day-file-names-the-effects-of-each-event-and-each-activation.md) | none | done | issue/23-the-day-file-names-the-effects-of-each-event-and-each-activation (e09eeed2) | 2026-12-02 |
@@ -62,6 +62,9 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 25 | [The Engine writes what each drag did: move or resize, and where the drop ended](issues/25-the-engine-writes-what-each-drag-did.md) | none | done | issue/25-the-engine-writes-what-each-drag-did (e8817eb8) | 2026-12-02 |
 | 26 | [The Engine writes the front-to-back order of the windows on each display when it changes](issues/26-the-engine-writes-the-window-stacking-order.md) | none | done | issue/26-the-engine-writes-the-window-stacking-order (d619a392) | 2026-12-02 |
 | 27 | [The day file records changes to variants, saved arrangements, profiles and the desk view, and what state.json and settings.json load and write](issues/27-the-day-file-keeps-variants-arrangements-profiles-and-what-the-json-files-hold.md) | none | done | issue/27-the-day-file-keeps-variants-arrangements-profiles-and-what-the-json-files-hold (4d1f67b2) | 2026-12-03 |
+| 28 | [A gone window whose place was filled in the same event says so, and a place that ended says why](issues/28-a-gone-window-whose-place-was-filled-and-why-a-place-ended.md) | none | todo | | |
+| 29 | [Small log fixes: the variant mirror's problem line, the day file's own error, the burst settings and native tiling](issues/29-small-log-fixes-mirror-problem-log-file-error-burst-settings-native-tiling.md) | none | todo | | |
+| 30 | [A window that joined elsewhere instead of filling its waiting place, and a returned place that took none, say why](issues/30-a-window-that-did-not-fill-its-waiting-place-says-why.md) | none | todo | | |
 
 ## Log
 
@@ -91,3 +94,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-03 09:23 — 09 — deliver — Review round 1 (claude): APPROVED with 3 minor findings. This fix round fixed two of them and rejected one (commit a31f87c4). - Finding 1 (fixed): the invariant details showed ids in Swift's default form, like `WindowKey(rawValue: 306) is in 0 workspaces`. Every id in Sources/KokoCore/Workspace/Wor… — b5214e59
 - 2026-12-03 09:33 — 27 — start — launched by /relay-lite:run — b5214e59
 - 2026-12-03 09:56 — 27 — deliver — Review round 1 (claude): APPROVED, with 1 minor finding and 1 nit. I fixed both. - Minor 1, fixed: added the test `an unsettled mirror writes its skip once, and again after a write of the file succeeded` in Tests/KokoPlatformTests/VariantMirrorRecoveryTests.swift. A failed variants save leaves the … — 4d1f67b2
+- 2026-12-03 10:12 — ledger updated (added 28, 29, 30; title of 11, 12, 13, 15, 18, 20; blocked by of 11, 12, 13, 15, 18, 20; wontfix 04, 05, 06, 08, 10, 14, 16, 17, 19)
