@@ -14,13 +14,22 @@ extension Engine {
     /// app keeps the restores from finishing. Then the runtime state keeps
     /// its parked windows for the next launch's crash recovery. Either way,
     /// with a `flushEventLog` the reply then waits for it, at most
-    /// `flushTimeout`, so the quit's own lines reach the day file.
+    /// `flushTimeout`, so the quit's own lines reach the day file. The
+    /// timeout's line names the windows whose restore or park was still
+    /// queued or in flight, the ones a hung app left at their park point.
     package func terminate(reply: @escaping @MainActor () -> Void) {
         terminationReply = reply
         let terminationLog = eventLog.with(.termination)
+        let started = scheduler.now
         terminationTimeout = scheduler.schedule(after: Self.terminationTimeout) { [weak self] in
-            terminationLog.log("quit restores unfinished at the timeout; terminating")
-            self?.replyToTermination()
+            guard let self else { return }
+            let windows = effectDispatcher.windowsQueuedOrInFlight()
+            let milliseconds = Int((scheduler.now - started) / .milliseconds(1))
+            terminationLog.log(
+                "quit restores unfinished at the timeout after \(milliseconds) ms, windows "
+                    + (windows.isEmpty ? "none" : windows.map { String($0.rawValue) }.joined(separator: ","))
+                    + " queued or in flight; terminating")
+            replyToTermination()
         }
         terminating = Task {
             await quit()

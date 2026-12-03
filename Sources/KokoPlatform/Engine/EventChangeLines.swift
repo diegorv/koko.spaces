@@ -17,17 +17,26 @@ package enum EventChangeLines {
     }
 
     /// The lines of the `index`th event, `event`, which turned `before` into
-    /// `after`. The launch starts from the unlaunched state, so it writes no
-    /// line per window (each restored one would read as a join), no workspace
-    /// or saved arrangement line (the `state.json loaded` line counts them)
-    /// and no display line.
+    /// `after`. The launch starts from the unlaunched state: it writes its
+    /// launch line first (`launchLine`), no workspace or saved arrangement
+    /// line (the `state.json loaded` line counts them), no zone line and no
+    /// display change line. A launch that resumed the persisted state reads
+    /// its window, place and returning lines from that state instead, so a
+    /// re-matched window writes no join; a fresh one writes none of them.
     package static func lines(before: WorkspaceState, after: WorkspaceState, event: Event, index: Int) -> [Line] {
         let isLaunch = if case .launched = event { true } else { false }
+        let resumed: WorkspaceState? =
+            if case .launched(let persisted?, _, _, _) = event, persisted.isResumable { persisted } else { nil }
         let displaysChanged = before.displays.map(\.id) != after.displays.map(\.id)
         var lines: [Line] = []
+        if case .launched(let persisted, let observation, let bootSession, _) = event {
+            lines.append(launchLine(persisted, observation, bootSession, after: after))
+        }
         if !isLaunch {
             lines += windowLines(before, after)
             lines += zoneLines(before, after)
+        } else if let resumed {
+            lines += windowLines(resumed, after)
         }
         lines += numberLines(before, after)
         if before.focusedDisplay != after.focusedDisplay {
@@ -36,12 +45,14 @@ package enum EventChangeLines {
                     "focus display \(describe(before.focusedDisplay)) -> \(describe(after.focusedDisplay))"
                         + " by \(EventLogLine.caseName(event))"))
         }
-        lines += placeLines(before, after)
+        lines += placeLines(resumed ?? before, after)
         lines += burstLines(before, after)
         if !isLaunch {
             if displaysChanged { lines.append(displayChangeLine(before, after)) }
             lines += returningLines(before, after)
             if displaysChanged { lines += shownLines(before, after) }
+        } else if let resumed {
+            lines += returningLines(resumed, after)
         }
         if before.isDeskReassertPending != after.isDeskReassertPending {
             lines.append(Line(after.isDeskReassertPending ? "desk reassert pending" : "desk reassert done"))
@@ -67,6 +78,50 @@ package enum EventChangeLines {
                 Line("build display \(describe(before.desk.buildDisplay)) -> \(describe(after.desk.buildDisplay))"))
         }
         return lines.map { Line("\(index) \($0.text)", private: $0.privatePart) }
+    }
+
+    /// Whether the launch resumed `persisted` (`WorkspaceState.isResumable`)
+    /// or started fresh with no state or a damaged one; the boot session,
+    /// `unknown` with no state or when either id is 0; whether the run that
+    /// wrote the state quit or crashed (its `cleanShutdown`), left out with
+    /// no state; the display counts; and what became of each persisted
+    /// window: re-matched, left a place (filled in the launch or not), or
+    /// forgotten, every one on a fresh launch. An observation the core
+    /// ignores, locked or with no displays, is named at the end.
+    private static func launchLine(
+        _ persisted: WorkspaceState?, _ observation: Observation, _ bootSession: BootSessionID,
+        after: WorkspaceState
+    ) -> Line {
+        let kind =
+            if let persisted { persisted.isResumable ? "resumed" : "fresh: damaged" } else { "fresh: no state" }
+        let boot =
+            if let saved = persisted?.bootSession, saved.rawValue != 0, bootSession.rawValue != 0 {
+                saved == bootSession ? "same" : "other"
+            } else { "unknown" }
+        let previousRun = persisted.map { " previous run \($0.cleanShutdown ? "quit" : "crashed")" } ?? ""
+        var rematched = 0
+        var places = 0
+        var forgotten = 0
+        if let persisted, persisted.isResumable {
+            let was = memberships(persisted)
+            for key in persisted.windows.keys {
+                guard after.windows[key] == nil else {
+                    rematched += 1
+                    continue
+                }
+                if case .forgotten = fate(of: key, was: was, after: after) { forgotten += 1 } else { places += 1 }
+            }
+        } else {
+            forgotten = persisted?.windows.count ?? 0
+        }
+        let ignored =
+            if observation.isSessionLocked { " observation locked" } else if observation.displays.isEmpty {
+                " observation no displays"
+            } else { "" }
+        return Line(
+            "launch \(kind) boot \(boot)\(previousRun) displays \(persisted?.displays.count ?? 0)"
+                + " -> \(after.displays.count) windows rematched \(rematched) places \(places) forgotten \(forgotten)"
+                + ignored)
     }
 
     /// Each workspace made, deleted, or kept under another name.
@@ -184,22 +239,17 @@ package enum EventChangeLines {
                     private: window.fingerprint.app.rawValue))
         }
         for key in before.windows.keys.sorted(by: { $0.rawValue < $1.rawValue }) where after.windows[key] == nil {
-            let place = was[key].flatMap { membership in
-                after.waitingPlaces.first { $0.member == membership.member }
-            }
-            if let place {
+            switch fate(of: key, was: was, after: after) {
+            case .place(let place):
                 let kind = place.isProvisional ? "provisional" : "waiting"
                 lines.append(
                     Line(
                         "window \(key.rawValue) gone -> place \(place.member.rawValue)"
                             + " ws \(place.workspace.rawValue) \(kind)"))
-            } else if let (workspace, member) = was[key],
-                let filler = after.workspaces.first(where: { $0.id == workspace })?.members[member]?.window,
-                filler != key
-            {
+            case .filled(let filler, let workspace):
                 lines.append(
                     Line("window \(key.rawValue) gone -> filled by window \(filler.rawValue) ws \(workspace.rawValue)"))
-            } else {
+            case .forgotten:
                 lines.append(Line("window \(key.rawValue) gone -> forgotten"))
             }
         }
@@ -213,6 +263,29 @@ package enum EventChangeLines {
             }
         }
         return lines
+    }
+
+    /// What became of a window gone after the event.
+    private enum Fate {
+        /// It left this place, still there after the event.
+        case place(WaitingPlace)
+        /// Another window holds its member in its workspace after the event.
+        case filled(by: WindowKey, workspace: WorkspaceID)
+        case forgotten
+    }
+
+    /// The fate of `key`, a window `was` (the memberships before the event)
+    /// holds and `after` no longer tracks: a place left after the event wins
+    /// over a filler, as they cannot both hold the member.
+    private static func fate(
+        of key: WindowKey, was: [WindowKey: (workspace: WorkspaceID, member: MemberID)], after: WorkspaceState
+    ) -> Fate {
+        guard let (workspace, member) = was[key] else { return .forgotten }
+        if let place = after.waitingPlaces.first(where: { $0.member == member }) { return .place(place) }
+        if let filler = after.workspaces.first(where: { $0.id == workspace })?.members[member]?.window, filler != key {
+            return .filled(by: filler, workspace: workspace)
+        }
+        return .forgotten
     }
 
     /// Each member kept in its workspace whose placement for the current

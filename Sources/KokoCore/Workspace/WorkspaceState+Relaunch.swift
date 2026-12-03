@@ -5,6 +5,14 @@ extension WorkspaceState {
     /// seconds, for the live binding to still match.
     package static let processStartTolerance = 0.5
 
+    /// Whether a launch from this persisted state resumes it: a damaged
+    /// state without its active workspace is no state to resume, and the
+    /// launch starts fresh (`firstLaunch`).
+    package var isResumable: Bool {
+        guard let main = mainDisplay else { return false }
+        return shownWorkspace(on: main.id) != nil
+    }
+
     /// The `launched(persisted, …)` rows of the spec's "Core rules": the
     /// persisted workspaces, numbers, names, zone layouts and desk are kept,
     /// and the variants of settings.json are read back

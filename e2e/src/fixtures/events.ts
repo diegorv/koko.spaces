@@ -161,6 +161,28 @@ export const changed = {
   profiles: change("profiles added, removed and edited give the counts, the names private", "12 profiles 0 -> 2: added 2 removed 0 changed 0"),
   view: change("build mode and show all write the view line, and the build display line when it changes", "12 view normal -> building"),
   buildDisplay: change("build mode and show all write the view line, and the build display line when it changes", "12 build display none -> 9C1F04B2#0"),
+  launchResumed: change(
+    "a resumed launch names the place a saved window that did not re-match left",
+    "12 launch resumed boot same previous run quit displays 2 -> 2 windows rematched 1 places 1 forgotten 0",
+  ),
+  launchGonePlace: change("a resumed launch names the place a saved window that did not re-match left", "12 window 8 gone -> place 5 ws 2 waiting"),
+  launchJoined: change("a resumed launch names the window that filled a saved window's place, which joined", "12 window 12 joined ws 2 member 5 display 9C1F04B2#0 pid 502 cg 41"),
+  launchGoneFilled: change("a resumed launch names the window that filled a saved window's place, which joined", "12 window 8 gone -> filled by window 12 ws 2"),
+  launchGoneForgotten: change("a resumed launch writes a saved window that left no place as forgotten", "12 window 8 gone -> forgotten"),
+  launchPlaceDropped: change("a resumed launch writes a saved provisional place it dropped and a display gone while stopped", "12 place 6 dropped ws 1: window closed"),
+  launchDisplayGone: change("a resumed launch writes a saved provisional place it dropped and a display gone while stopped", "12 display gone 9C1F04B2#0: ws 2 returning"),
+  launchFresh: change(
+    "a fresh launch with no state writes only its line, boot unknown and no previous run",
+    "12 launch fresh: no state boot unknown displays 0 -> 2 windows rematched 0 places 0 forgotten 0",
+  ),
+};
+
+/** Tests/KokoPlatformTests/EngineDispatchTests.swift: the quit-timeout line, in category `termination`. */
+export const quitTimeout: SwiftFixture = {
+  file: "Tests/KokoPlatformTests/EngineDispatchTests.swift",
+  test: "a quit cut short by a hung app names the windows still queued or in flight and the time it waited",
+  literal: true,
+  text: "quit restores unfinished at the timeout after 3000 ms, windows 1,2 queued or in flight; terminating",
 };
 
 /** Tests/KokoPlatformTests/DragLinesTests.swift: one line per shape of a drag and its drop, each `<n> …` with no `#`. */
@@ -225,7 +247,7 @@ export const added = {
   focusWindow: kind('"focusWindow \\(key.rawValue)"', "#32 focusWindow 3 queued 0 effects 1"),
 };
 
-export const eventFixtures = [...Object.values(tested), announceLogged, ...Object.values(added), ...Object.values(changed), ...Object.values(dragged), ...Object.values(stacked)];
+export const eventFixtures = [...Object.values(tested), announceLogged, ...Object.values(added), ...Object.values(changed), quitTimeout, ...Object.values(dragged), ...Object.values(stacked)];
 
 export const defaultTimestamp = "2026-11-23 14:25:01.123456+0100";
 

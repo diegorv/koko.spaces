@@ -53,9 +53,7 @@ extension WorkspaceState {
     private mutating func apply(_ event: Event, acceptedFreePlacement: inout WindowKey?) -> [Effect] {
         switch event {
         case .launched(let persisted, let observation, let bootSession, let variants):
-            // A damaged state without its active workspace is no state to resume.
-            guard let persisted, let main = persisted.mainDisplay, persisted.shownWorkspace(on: main.id) != nil
-            else {
+            guard let persisted, persisted.isResumable else {
                 return firstLaunch(observation: observation, bootSession: bootSession, variants: variants)
             }
             return relaunch(from: persisted, observation: observation, bootSession: bootSession, variants: variants)

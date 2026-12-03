@@ -868,6 +868,51 @@ struct EngineDispatchTests {
         #expect(texts[position...].contains { processed($0)?.kind == "switchToPrevious" }, "\(texts)")
     }
 
+    // MARK: Launch
+
+    @Test func `a relaunch after a quit writes its launch line at notice, after its processed line`() async throws {
+        var persisted = await launchedEngine().state
+        persisted.cleanShutdown = true
+        let logFile = EventLogFile(folder: logFolder)
+        _ = await launchedEngine(loggingTo: logFile, persisted: persisted)
+
+        let events = await records(in: logFile).filter { $0.category == .events }
+        let texts = events.map(\.text)
+        let launched = try #require(texts.firstIndex { processed($0)?.kind == "launched" }, "\(texts)")
+        let index = try #require(processed(texts[launched])).index
+        let line = try #require(events.firstIndex { $0.text.hasPrefix("\(index) launch ") }, "\(texts)")
+        #expect(
+            texts[line]
+                == "\(index) launch resumed boot same previous run quit displays 1 -> 1 windows rematched 2 places 0"
+                + " forgotten 0")
+        #expect(events[line].level == .notice)
+        #expect(launched < line, "\(texts)")
+    }
+
+    @Test func `a relaunch in another boot after a crash turns each saved window into a waiting place`() async {
+        var persisted = await launchedEngine().state
+        persisted.bootSession = BootSessionID(rawValue: 99)
+        persisted.cleanShutdown = false
+        let logFile = EventLogFile(folder: logFolder)
+        _ = await launchedEngine(loggingTo: logFile, persisted: persisted)
+
+        let texts = await records(in: logFile).filter { $0.category == .events }.map(\.text)
+        let lines = texts.compactMap { text in
+            text.split(separator: " ", maxSplits: 1).last.map(String.init).flatMap {
+                $0.hasPrefix("launch ") || $0.hasPrefix("window ") ? $0 : nil
+            }
+        }
+        #expect(
+            lines == [
+                "launch resumed boot other previous run crashed displays 1 -> 1 windows rematched 0 places 2"
+                    + " forgotten 0",
+                "window 3 joined ws 1 member 3 display \(laptop.id.key) pid 501 cg 11",
+                "window 4 joined ws 1 member 4 display \(laptop.id.key) pid 501 cg 12",
+                "window 1 gone -> place 1 ws 1 waiting",
+                "window 2 gone -> place 2 ws 1 waiting",
+            ], "\(texts)")
+    }
+
     // MARK: What the JSON files hold
 
     @Test func `a launch with no state.json writes that it is missing`() async {
@@ -1550,6 +1595,28 @@ struct EngineDispatchTests {
         scheduler.advance(by: .milliseconds(1))
         #expect(replies == 1)
         #expect(try file.writtenState()?.cleanShutdown == false)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a quit cut short by a hung app names the windows still queued or in flight and the time it waited`()
+        async throws
+    {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await trustedEngine(loggingTo: logFile)
+        engine.start()
+        windowSystem.hungPIDs = [501]
+        engine.send(.newWorkspace)
+
+        engine.terminate {}
+        await yield { !windowSystem.calls.isEmpty }
+        scheduler.advance(by: Engine.terminationTimeout)
+
+        let lines = await records(in: logFile).filter { $0.category == .termination }
+        #expect(
+            lines.map(\.text) == [
+                "quit restores unfinished at the timeout after 3000 ms, windows 1,2 queued or in flight; terminating"
+            ])
+        #expect(lines.map(\.level) == [.notice])
     }
 
     @Test(.timeLimit(.minutes(1)))

@@ -1,6 +1,6 @@
 # 12: A launch says whether it resumed the saved state, and what became of each saved window
 
-**Status:** ready-for-agent
+**Status:** resolved
 **Blocked by:** 28
 
 **What to build:**
@@ -62,24 +62,24 @@ Multiple displays:
 
 ## Acceptance criteria
 
-- [ ] **The launch line:** every `launched` event writes one launch line at notice, after its `processed` line. It carries:
+- [x] **The launch line:** every `launched` event writes one launch line at notice, after its `processed` line. It carries:
   - resumed or fresh, as the core decided, through the shared predicate;
   - the boot field;
   - the previous run, when there was a state;
   - the displays;
   - the counts;
   - the observation field, when the launch observation was locked or had no displays.
-- [ ] **The counts add up:** rematched + places + forgotten equals the number of windows in the persisted state.
-- [ ] **The fates:**
+- [x] **The counts add up:** rematched + places + forgotten equals the number of windows in the persisted state.
+- [x] **The fates:**
   - on a resumed launch, a persisted window that re-matched writes no window line, unless it changed workspace;
   - one that did not re-match writes `gone -> place …`, `gone -> filled by window …` or `gone -> forgotten`;
   - a window new in the launch writes `joined`;
   - a persisted provisional place dropped at launch writes its place line;
   - a display that went away while koko was stopped writes `display gone`.
-- [ ] **Fresh:** a fresh or damaged launch writes the launch line and no window, place or returning line.
-- [ ] **The quit timeout:** the quit-timeout line names the window keys still queued or in flight, and the elapsed ms.
-- [ ] **No oracle prefix:** the lines start with none of the oracle's prefixes.
-- [ ] **Tests, written first and seen failing:**
+- [x] **Fresh:** a fresh or damaged launch writes the launch line and no window, place or returning line.
+- [x] **The quit timeout:** the quit-timeout line names the window keys still queued or in flight, and the elapsed ms.
+- [x] **No oracle prefix:** the lines start with none of the oracle's prefixes.
+- [x] **Tests, written first and seen failing:**
   - pure line tests on built persisted and after states: a resumed launch with each fate, fresh, damaged, `boot unknown`, `previous run crashed`, a locked observation;
   - one Engine launch test read back from a temp-folder `EventLogFile` (`Tests/KokoPlatformTests/EventLogTests.swift:8-20`);
   - one quit-timeout test;
@@ -91,3 +91,6 @@ Multiple displays:
 - 2026-12-02: Re-checked at 62443f28: `Sources/` is unchanged since the audit's 1af3eea8 and every cited range exists. The report gives no level for the quit timeout line; the audit's work note proposes `.error` for it.
 - 2026-12-03: Triaged to `ready-for-agent` on the owner's choice, cut to the launch line, the saved windows' fates and the quit-timeout keys after the review of the remaining Issues, at 4d1f67b2. Line numbers are at that commit. P2-81 (the windows forgotten at launch) came from Issue 08. Blocked by 28: its `gone -> filled by window` line is the fate of a saved window whose place was filled in the launch. The blocks on 05 and 10 are gone. Cut, kept in the report (section 8, Issue 12): P1-18's separate line, P1-19's untrusted half, P1-22's separate .error line (a failed boot read already shows as `boot 0` in the launch record), P1-23's repairs and per-window visibility, P1-24, P1-27, P1-28 and P2-92. Not taken, 2 to 3 lines each if a launch ever hangs: `launch waiting: window list unreadable` on the first failed read in `launchObservation` (`Engine+Launch.swift:55-66`), and a line for a first untrusted reading. Corrections from the review: the flush lines stay in the unified log on purpose (`flushLog` has no file), and the first trusted reading also writes `Accessibility granted; services start`.
 - 2026-12-03: No `E2E:` line: no scenario reboots, and the lines change nothing on the desk.
+- 2026-12-03: Reading of "a re-matched window writes no window line, unless it changed workspace": it writes no `joined`, and still writes `left alone` or `back` when the launch's observation changed that flag while koko was stopped, as any observation does (EventChangeLinesTests pins it). Taken at deliver after review finding 1.
+
+- 2026-12-03, branch `issue/12-launch-relaunch-quit-and-trust-decisions`: docs(scratch): discovery for the launch line and saved-window fates; feat: write the launch line and each saved window's fate at launch; feat: name the windows still moving and the wait in the quit-timeout line; docs: the launch line, the saved windows' fates and the quit-timeout keys; docs(scratch): review of the launch line and saved-window fates; test: pin a re-matched window's left-alone line and a relaunch in another boot; docs(scratch): re-review of the launch line fixes. Deliver: Review round 1 (claude): APPROVED with 2 minor findings and 1 nit. All three are fixed in commit 240ad3d5. 1. minor, fixed: a re-matched window on a resumed launch writes `left alone`/`back` when its flag changed while koko was stopped. I kept the reading discovery and the spec take: the window writes no `joined`, and it still writes the left-alone change, as any observation does. The new EventChangeLinesTests test `a resumed launch writes a re-matched window left alone or back while koko was stopped` covers both directions. The reading is also recorded in the Issue's comments. 2. minor, fixed: the new EngineDispatchTests test `a relaunch in another boot after a crash turns each saved window into a waiting place` keeps the reviewer's probe and goes through the core's own relaunch. It checks for `launch resumed boot other previous run crashed displays 1 -> 1 windows rematched 0 places 2 forgotten 0`, windows 3 and 4 `joined`, and windows 1 and 2 `gone -> place … waiting`. 3. nit, fixed (docs only): docs/spec/persistence-and-recovery.md now says `m` in `displays p -> m` is the state's display count after the launch. That is the connected displays, unless the launch's observation was ignored (locked or no displays); then it stays the saved count. Checks: the typecheck (`swift build --build-tests && scripts/lint.sh`) passed. EngineDispatchTests passed (56 tests) and EventChangeLinesTests passed (52 tests). Not checked: a relaunch on two displays and a live reboot. The pure tests use two displays, but the Engine-level tests use one, and no two-display reboot has been run. Tests: exit=0 at 0707adac (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/logging-audit-2026-12-02/12-deliver.log). Reviews: round 1: APPROVED (.scratch/logging-audit-2026-12-02/work/12/review.md, by claude); round 2: APPROVED (.scratch/logging-audit-2026-12-02/work/12/review-2.md, by claude).

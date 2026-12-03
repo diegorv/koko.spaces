@@ -71,6 +71,50 @@ private func withoutWindow7(_ state: WorkspaceState) -> WorkspaceState {
     return state
 }
 
+private let key12 = WindowKey(rawValue: 12)
+private let member6 = MemberID(rawValue: 6)
+
+/// Notes' window 12, a window new in a launch, back with window 8's pid and CoreGraphics id after a reboot.
+private let window12 = TrackedWindow(
+    key: key12, binding: LiveBinding(pid: 502, processStart: 9_020, windowID: 41),
+    fingerprint: Fingerprint(app: notes, title: "List"), display: aboveID, visibility: .shown(frame: frame7),
+    isLeftAlone: false)
+
+/// The waiting place of Notes' member 5 in workspace 2.
+private let place5 = WaitingPlace(
+    member: member5, bundleID: notes, workspace: two, pid: 502, processStart: 5_020, frame: frame7, display: aboveID,
+    title: "List", isProvisional: false)
+
+/// A provisional place of Terminal's member 6 in workspace 1.
+private let provisional6 = WaitingPlace(
+    member: member6, bundleID: terminal, workspace: one, pid: 501, processStart: 5_010, frame: frame7,
+    display: laptopID, title: "zsh", isProvisional: true)
+
+/// The desk as state.json saved it in boot session 7, after a quit unless
+/// `quit` is false: `desk()` with Notes' window 8 as member 5 of workspace 2.
+private func savedDesk(quit: Bool = true) -> WorkspaceState {
+    var state = desk()
+    state.bootSession = BootSessionID(rawValue: 7)
+    state.cleanShutdown = quit
+    state.windows[key8] = window8
+    state.workspaces[1].members[member5] = Member(id: member5, app: notes, window: key8)
+    return state
+}
+
+/// `state` with window 8 gone: no longer tracked and no longer member 5 of workspace 2.
+private func withoutWindow8(_ state: WorkspaceState) -> WorkspaceState {
+    var state = state
+    state.windows[key8] = nil
+    state.workspaces[1].members[member5] = nil
+    return state
+}
+
+/// A launch from `persisted` in boot session `boot`, with the observation `observed`.
+private func launch(_ persisted: WorkspaceState?, boot: Int64 = 7, observed: Observation? = nil) -> Event {
+    .launched(
+        persisted: persisted, observation: observed ?? observation(), bootSession: BootSessionID(rawValue: boot))
+}
+
 /// A saved arrangement holding `workspaces`, each with an empty arrangement.
 private func saved(_ workspaces: [WorkspaceID]) -> SavedArrangement {
     SavedArrangement(
@@ -128,12 +172,13 @@ struct EventChangeLinesTests {
         #expect(lines.map(\.privatePart) == ["com.apple.Notes"])
     }
 
-    @Test func `the launch writes no line per window`() {
+    @Test func `a fresh launch writes no line per window`() {
         let launch = Event.launched(
             persisted: nil, observation: observation(), bootSession: BootSessionID(rawValue: 1))
         var after = desk()
         after.windows[key7]?.isLeftAlone = true
-        #expect(!texts(WorkspaceState(), after, launch).contains { $0.contains("window") })
+        // The launch line counts `windows`; a window's own line says ` window `.
+        #expect(!texts(WorkspaceState(), after, launch).contains { $0.contains(" window ") })
     }
 
     @Test func `a gone window names the place it left, waiting or provisional`() {
@@ -573,6 +618,116 @@ struct EventChangeLinesTests {
             !texts(WorkspaceState(), after, launch).contains {
                 $0.contains("workspace") || $0.contains("arrangement")
             })
+    }
+
+    // MARK: Launch
+
+    @Test func `a resumed launch writes its line first, and a re-matched window only when it changed workspace`() {
+        #expect(
+            texts(WorkspaceState(), savedDesk(), launch(savedDesk())) == [
+                "12 launch resumed boot same previous run quit displays 2 -> 2 windows rematched 2 places 0 forgotten 0"
+            ])
+        var moved = savedDesk()
+        moved.workspaces[1].members[member5] = nil
+        moved.workspaces[0].members[member5] = Member(id: member5, app: notes, window: key8)
+        #expect(texts(WorkspaceState(), moved, launch(savedDesk())).dropFirst() == ["12 window 8 ws 2 -> 1"])
+    }
+
+    /// The launch's observation refreshes the left-alone flag, so a flag that
+    /// changed while koko was stopped is written as it is on any observation.
+    @Test func `a resumed launch writes a re-matched window left alone or back while koko was stopped`() {
+        var alone = savedDesk()
+        alone.windows[key7]?.isLeftAlone = true
+        #expect(texts(WorkspaceState(), alone, launch(savedDesk())).dropFirst() == ["12 window 7 left alone"])
+        #expect(texts(WorkspaceState(), savedDesk(), launch(alone)).dropFirst() == ["12 window 7 back"])
+    }
+
+    @Test func `a resumed launch names the place a saved window that did not re-match left`() {
+        var after = withoutWindow8(savedDesk())
+        after.waitingPlaces = [place5]
+        #expect(
+            texts(WorkspaceState(), after, launch(savedDesk())) == [
+                "12 launch resumed boot same previous run quit displays 2 -> 2 windows rematched 1 places 1 forgotten 0",
+                "12 window 8 gone -> place 5 ws 2 waiting",
+            ])
+    }
+
+    @Test func `a resumed launch names the window that filled a saved window's place, which joined`() {
+        var after = withoutWindow8(savedDesk())
+        after.windows[key12] = window12
+        after.workspaces[1].members[member5] = Member(id: member5, app: notes, window: key12)
+        #expect(
+            texts(WorkspaceState(), after, launch(savedDesk())) == [
+                "12 launch resumed boot same previous run quit displays 2 -> 2 windows rematched 1 places 1 forgotten 0",
+                "12 window 12 joined ws 2 member 5 display 9C1F04B2#0 pid 502 cg 41",
+                "12 window 8 gone -> filled by window 12 ws 2",
+            ])
+    }
+
+    @Test func `a resumed launch writes a saved window that left no place as forgotten`() {
+        #expect(
+            texts(WorkspaceState(), withoutWindow8(savedDesk()), launch(savedDesk())) == [
+                "12 launch resumed boot same previous run quit displays 2 -> 2 windows rematched 1 places 0 forgotten 1",
+                "12 window 8 gone -> forgotten",
+            ])
+    }
+
+    @Test func `a resumed launch writes a saved provisional place it dropped and a display gone while stopped`() {
+        var persisted = savedDesk()
+        persisted.waitingPlaces = [provisional6]
+        var after = savedDesk()
+        after.displays = [laptop]
+        after.desk = Desk(shown: [laptopID: one], returning: [aboveID: two], view: .normal)
+        #expect(
+            texts(WorkspaceState(), after, launch(persisted, observed: observation(displays: [laptop]))) == [
+                "12 launch resumed boot same previous run quit displays 2 -> 1 windows rematched 2 places 0 forgotten 0",
+                "12 place 6 dropped ws 1: window closed",
+                "12 display gone 9C1F04B2#0: ws 2 returning",
+            ])
+    }
+
+    @Test func `a fresh launch with no state writes only its line, boot unknown and no previous run`() {
+        var after = desk()
+        after.waitingPlaces = [place5]
+        after.desk.returning = [aboveID: two]
+        #expect(
+            texts(WorkspaceState(), after, launch(nil)) == [
+                "12 launch fresh: no state boot unknown displays 0 -> 2 windows rematched 0 places 0 forgotten 0"
+            ])
+    }
+
+    @Test func `a fresh launch from a damaged state forgets every saved window and writes only its line`() {
+        var damaged = savedDesk(quit: false)
+        damaged.desk.shown = [:]
+        // The fresh desk mints window keys again from 1, so a saved key can come back.
+        #expect(
+            texts(WorkspaceState(), desk(), launch(damaged)) == [
+                "12 launch fresh: damaged boot same previous run crashed displays 2 -> 2 windows rematched 0 places 0"
+                    + " forgotten 2"
+            ])
+    }
+
+    @Test func `the boot is unknown when either boot id is 0, and other when they differ`() {
+        func boot(_ saved: Int64, _ now: Int64) -> String? {
+            var persisted = savedDesk()
+            persisted.bootSession = BootSessionID(rawValue: saved)
+            return texts(WorkspaceState(), persisted, launch(persisted, boot: now)).first
+        }
+        #expect(boot(0, 7)?.contains(" boot unknown ") == true)
+        #expect(boot(7, 0)?.contains(" boot unknown ") == true)
+        #expect(boot(7, 9)?.contains(" boot other ") == true)
+        #expect(boot(7, 7)?.contains(" boot same ") == true)
+    }
+
+    @Test func `a launch observed while locked or with no displays says so at the end of its line`() {
+        #expect(
+            texts(WorkspaceState(), savedDesk(), launch(savedDesk(), observed: observation(locked: true))).first
+                == "12 launch resumed boot same previous run quit displays 2 -> 2 windows rematched 2 places 0"
+                + " forgotten 0 observation locked")
+        #expect(
+            texts(WorkspaceState(), desk(), launch(nil, observed: observation(displays: []))).first
+                == "12 launch fresh: no state boot unknown displays 0 -> 2 windows rematched 0 places 0 forgotten 0"
+                + " observation no displays")
     }
 
     // MARK: Transitions of observations
