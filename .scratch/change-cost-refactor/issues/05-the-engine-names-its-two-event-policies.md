@@ -34,3 +34,4 @@ Multiple displays: the profile policy decides when a display change may save the
 
 - 2026-12-03: Filed from the spec. No `E2E:` line: nothing changes on the desk. Whichever of Issues 04 and 05 merges second fills the `default:` row of the README's measures. It ends at 3, not 0: the action lines and the switch and front-window checks keep theirs, by Issue 04's decision.
 - 2026-12-03: Ticket review applied. It was filed to wait for `bug-audit-2026-12-01` Issue 10; the review turned the order round, since that Issue needs a desk sign-off to be resolved and this one is two switch heads. The table test and the setup of the cancel test are from the review.
+- 2026-12-03: From the audit of `log-architecture-2026-12-03`: its Issue 04 moves the log lines of `process` into a `StepLog` called at named points, and the renumber switch whose head this Issue rewrites sits between its `handled` and `changed` points. Whichever lands second re-reads `process` first.
