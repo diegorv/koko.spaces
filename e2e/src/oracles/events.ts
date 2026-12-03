@@ -75,7 +75,7 @@ export function parseMessage(message: string): LogEvent {
 /**
  * One `log stream --style ndjson` object: `eventMessage`, and `timestamp` as `2026-11-23 14:25:01.123456+0100`.
  * Not JSON, or no `eventMessage` (the stream's header line among them), gives null. An unparsable timestamp
- * falls back to `arrived`. The keys are Apple's, unverified until live run 1 (Issue 07).
+ * falls back to `arrived`. The keys are Apple's, as `log stream` prints them in a live run.
  */
 export function parseEnvelope(line: string, arrived: number): { at: number; message: string } | null {
   let o: unknown;

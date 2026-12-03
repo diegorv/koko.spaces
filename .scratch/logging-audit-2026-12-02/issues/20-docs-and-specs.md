@@ -1,6 +1,6 @@
 # 20: The docs read koko's own process, name SW-28's two public exceptions and state the log's multi-display status
 
-**Status:** ready-for-agent
+**Status:** resolved
 **Blocked by:** none
 
 **What to build:** One docs-only change, with no code and no test.
@@ -36,13 +36,13 @@ Decisions: D5 and D11, recommended and taken at triage: the bundle id in a failu
 
 ## Acceptance criteria
 
-- [ ] **The process term:** no unified-log predicate on `subsystem == "dev.diegorv.koko-spaces"` under `docs/` lacks `process == "KokoSpaces"`. Check with `grep -rn 'subsystem == ' docs`.
-- [ ] **Comments:** the two e2e comments no longer say "unverified until live run 1".
-- [ ] **SW-28** names the bundle id in `effect not carried out` lines and the screen name in `announce on <screen>` as its two public exceptions.
-- [ ] **Multiple displays:** `persistence-and-recovery.md` has an event-log bullet under "Multiple displays" listing the display-naming lines as never read on two displays.
-- [ ] **The nits** above are fixed in the Event log section and in `SKILL.md:139`.
-- [ ] **Nothing unbuilt is described.** No doc describes a debug tier, a cap, `log gap`, `log capped`, `--debug`, `--since`, `--level`, `--grep`, `cli …` records or the "debug tier" and "decision note" glossary entries.
-- [ ] **No behavior change:** `swift test` and `cd e2e && bun test` pass unchanged.
+- [x] **The process term:** no unified-log predicate on `subsystem == "dev.diegorv.koko-spaces"` under `docs/` lacks `process == "KokoSpaces"`. Check with `grep -rn 'subsystem == ' docs`.
+- [x] **Comments:** the two e2e comments no longer say "unverified until live run 1".
+- [x] **SW-28** names the bundle id in `effect not carried out` lines and the screen name in `announce on <screen>` as its two public exceptions.
+- [x] **Multiple displays:** `persistence-and-recovery.md` has an event-log bullet under "Multiple displays" listing the display-naming lines as never read on two displays.
+- [x] **The nits** above are fixed in the Event log section and in `SKILL.md:139`.
+- [x] **Nothing unbuilt is described.** No doc describes a debug tier, a cap, `log gap`, `log capped`, `--debug`, `--since`, `--level`, `--grep`, `cli …` records or the "debug tier" and "decision note" glossary entries.
+- [x] **No behavior change:** `swift test` and `cd e2e && bun test` pass unchanged.
 
 ## Comments
 
@@ -53,3 +53,5 @@ Decisions: D5 and D11, recommended and taken at triage: the bundle id in a failu
 - 2026-12-02: `docs/manual-checks.md:430` (check 12 step 6) asks the reader to find a refused activation in the log. Until Issue 07 writes `activateKoko refused` (P2-96), no such line exists. That is outside M1 to M7 and is not changed here.
 - 2026-12-02: Issue 21 was replaced by Issue 22, so the block moved from 21 to 22. Issue 22 changes these docs itself: SW-28's logging rule, the `koko log` docs and help text, `persistence-and-recovery.md:252` and `SKILL.md`'s log step. The rest stays here.
 - 2026-12-03: Triaged to `ready-for-agent` on the owner's choice, cut to a docs pass after the review of the remaining Issues, at 4d1f67b2. Line numbers are at that commit. The blocks on 01, 02 and 22 were met, and 06 is `wontfix`. Dropped: everything about the debug tier, caps, `log gap` and `log capped`, the `--debug`, `--since`, `--level` and `--grep` flags, `cli …` records, the "debug tier" and "decision note" glossary entries (Issues 06, 10 and 16 are `wontfix`), and the criterion that tests log under their own subsystem (Issue 03 was cut to the process term, and a test's `EventLog` still logs under the same subsystem). The SW-28 clause on the bundle id came from Issue 04. Correction from the review: check 12 step 6's refused activation does reach the file, as `effect not carried out: focus of window …`; P2-96 is koko's own `NSApp.activate()`, which stays silent. This corrects the comment above about `docs/manual-checks.md:430`.
+
+- 2026-12-03, branch `issue/20-docs-and-specs`: docs(scratch): issue 20 discovery; docs: name SW-28's two public exceptions and read koko's own process; docs: read koko's own process in the manual checks' log predicates; docs: read koko's own process in the event log spec, fix its nits and state its multi-display status; docs: drop the stale unverified-keys comments and add koko log's unreadable exit to the skill; docs(scratch): issue 20 review; docs: name the printed read lines, UTC log times and log category usage error. Deliver: shipped without a re-review: docs/manual-checks.md, docs/spec/cli.md, docs/spec/persistence-and-recovery.md. Review round 1 (claude): APPROVED with 3 nits. All three were docs-only and are fixed in commit 17980c1c. (1) docs/spec/persistence-and-recovery.md:242: the .debug read list now uses the names the socket line prints (profile-list, display-rule-list, arrangement-list, arrangement-show). I checked these against CommandLogLine.swift:196-229. (2) docs/manual-checks.md:63: added "(the times are UTC)". (3) docs/spec/cli.md exit-2 list: it said a log --category other than events or socket was a usage error. It now says a --category that names no category koko writes, which matches cli.md:80 and CommandParserTests. This line was older than the branch, but it contradicted the new manual checks and the fix was one phrase. No nits were left unfixed. Checks: no code changed. I searched Tests, e2e/src and scripts for the changed text and found no test that checks it. relay after-review exit 0, every listed file kind docs. Not verified: the typecheck was not re-run after this Markdown-only commit; it passed (exit 0) at the review. Tests: exit=0 at 17980c1c (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/logging-audit-2026-12-02/20-deliver.log). Reviews: round 1: APPROVED (.scratch/logging-audit-2026-12-02/work/20/review.md, by claude).

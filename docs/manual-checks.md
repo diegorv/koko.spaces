@@ -34,7 +34,7 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
    koko state | jq -S '[.workspaces[] | {number, name, windows: [.windows[].key]}]' > "$B/<name>.json"
    ```
 
-   Two snapshots are compared with `diff`. koko's log: `log show --last 10m --predicate 'subsystem == "dev.diegorv.koko-spaces"'`; its events alone add `AND category == "events"` to the predicate.
+   Two snapshots are compared with `diff`. koko's log: `log show --last 10m --predicate 'subsystem == "dev.diegorv.koko-spaces" AND process == "KokoSpaces"'` (the `process` term leaves out the lines koko's tests write under the same subsystem); its events alone add `AND category == "events"` to the predicate.
 8. **Results** go into the Comments of the Issue that points at the check, or into the release-gate record that does, with the date, the installed commit (`koko --version`), the arrangement and what was seen. When the **Record** section names an archived or closed issue, cite it as the original criterion from the active issue or release gate. Update the **Last done** line with the build and steps exercised.
 
 ## 1. Unplug and replug the AW2724HF
@@ -60,7 +60,7 @@ Every check has the same parts. **Why by hand** says what the suite cannot do. *
 11. If it came back in B, put the displays back in A.
 12. Run `diff "$B/before.json" "$B/unplugged.json"`.
 13. Run `diff "$B/before.json" "$B/replugged.json"`.
-14. Count the `effect not carried out` lines in `log show --last 10m --predicate 'subsystem == "dev.diegorv.koko-spaces"'`.
+14. Count the `effect not carried out` lines in `log show --last 10m --predicate 'subsystem == "dev.diegorv.koko-spaces" AND process == "KokoSpaces"'`. `koko log --category effects` keeps them after the unified log drops them; count those with a time since step 1 (the times are UTC).
 15. Switch the MacBook to an empty workspace.
 16. Repeat steps 1 to 14, adding `-empty` to every file name (`before-empty.json`, `displays-a-empty.json` and so on), so the first run's files stay.
 17. Switch the MacBook to a workspace whose only window belongs to an app with no other window on the desk (TextEdit with one document, for example), and quit that app with ⌘Q. The MacBook's workspace now has no members and one waiting place.
@@ -360,7 +360,7 @@ if .source == "live" and .ready then . else error("koko is not live and ready") 
 
 **Points here:** [MVP 01 Release gate](../.scratch/archived/mvp-01-one-display/spec.md#release-gate) item 6; [MVP 03 Issue 18](../.scratch/archived/mvp-03-multi-display/issues/18-cmd-tab-to-a-parked-window-with-the-other-display-focused.md); [D4 Manual checks](../.scratch/archived/real-e2e/work/design/D4-two-displays.md#manual-checks-not-afk-need-hands) item 7; [⌘-Tab to an app whose windows are all elsewhere: the desk follows](spec/switching-and-show-all.md#-tab-to-an-app-whose-windows-are-all-elsewhere-the-desk-follows); [Multiple displays at a glance](spec/README.md#multiple-displays-at-a-glance).
 
-**Setup:** arrangement A, with apps the check launched: one with all its windows parked in a hidden workspace; one with its focused window shown on the MacBook; one with its focused window shown on the AW2724HF; one with its focused window parked while another of its windows is shown. Note the number of the workspace the AW2724HF shows. In a terminal that is not the Herdr session, run `log stream --level debug --predicate 'subsystem == "dev.diegorv.koko-spaces" AND category == "events"'`.
+**Setup:** arrangement A, with apps the check launched: one with all its windows parked in a hidden workspace; one with its focused window shown on the MacBook; one with its focused window shown on the AW2724HF; one with its focused window parked while another of its windows is shown. Note the number of the workspace the AW2724HF shows. In a terminal that is not the Herdr session, run `log stream --level debug --predicate 'subsystem == "dev.diegorv.koko-spaces" AND category == "events" AND process == "KokoSpaces"'`.
 
 **Steps:**
 
@@ -427,7 +427,7 @@ if .source == "live" and .ready then . else error("koko is not live and ready") 
 3. Run `koko focus '<key>' --json`.
 4. Note whether the window came forward and whether any workspace switched.
 5. Type a few characters, and note which window gets them.
-6. Check the log for a refused activation or a failed raise: `log show --last 2m --predicate 'subsystem == "dev.diegorv.koko-spaces"'`.
+6. Check the log for a refused activation or a failed raise: `log show --last 2m --predicate 'subsystem == "dev.diegorv.koko-spaces" AND process == "KokoSpaces"'`, or later `koko log --category effects`, where a refused focus starts with `effect not carried out: focus of window <key> (<bundle id>)`.
 
 **Expected:** as built, from [koko focus](spec/cli.md#koko-focus), [koko focus moves the keyboard on purpose](spec/cli.md#koko-focus-moves-the-keyboard-on-purpose): koko raises the window with that key and activates its app; the reply has `"focusOnly":true` and `"changed":false`. The keyboard leaves the terminal and goes to the window, and no switch, restore or park follows. macOS can refuse the activation, which is only logged.
 
