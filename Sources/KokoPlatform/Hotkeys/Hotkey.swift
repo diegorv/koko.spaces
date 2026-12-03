@@ -67,11 +67,14 @@ package struct Hotkey: Hashable, Sendable {
     /// The key combination this hotkey is, the inverse of `init?(_:)`; nil
     /// for a key code outside the table, such as F10 or the up arrow.
     package var keys: KeyCombination? {
-        Self.characters[keyCode].map { key in
-            KeyCombination(
-                key,
-                modifiers: KeyCombination.Modifiers(Self.modifierPairs.filter { modifiers.contains($0.1) }.map(\.0)))
-        }
+        Self.characters[keyCode].map { KeyCombination($0, modifiers: keyModifiers) }
+    }
+
+    /// The modifier symbols in ⌃⌥⌘⇧ order, as "⌃⌥⌘⇧"; empty with none.
+    package var modifierSymbols: String { keyModifiers.symbols }
+
+    private var keyModifiers: KeyCombination.Modifiers {
+        KeyCombination.Modifiers(Self.modifierPairs.filter { modifiers.contains($0.1) }.map(\.0))
     }
 
     /// ⌃⌥⌘1; `kVK_ANSI_1` is 0x12.

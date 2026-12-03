@@ -1,3 +1,4 @@
+import Foundation
 import KokoCore
 import KokoPlatform
 import Testing
@@ -46,14 +47,15 @@ struct EngineHotkeyTests {
     private func makeEngine(
         settings: UserSettings = UserSettings(), windowSystem: FakeWindowSystem = FakeWindowSystem(),
         displays: [Display]? = nil, runtimeStateFile: FakeRuntimeStateFile = FakeRuntimeStateFile(),
-        barSnapshotFile: FakeBarSnapshotFile? = nil, scheduler: FakeScheduler = FakeScheduler()
+        barSnapshotFile: FakeBarSnapshotFile? = nil, scheduler: FakeScheduler = FakeScheduler(),
+        eventLog: EventLog = EventLog(.events)
     ) -> Engine {
         let engine = Engine(
             displayProvider: FakeDisplayProvider(displays: displays ?? [laptop]), windowSystem: windowSystem,
             runtimeStateFile: runtimeStateFile, bootSession: BootSessionID(rawValue: 1),
             trustSource: trustSource, nativeTilingDetector: FakeNativeTilingDetector(initial: false),
             services: [hotkeys], hud: hud, scheduler: scheduler, barSnapshotFile: barSnapshotFile,
-            settings: settings)
+            settings: settings, eventLog: eventLog)
         hotkeys.engine = engine
         engine.watchTrustAndTiling()
         return engine
@@ -748,5 +750,26 @@ struct EngineHotkeyTests {
 
         engine.finish()
         await loop.value
+    }
+
+    @Test func `a recording's start and end each write one hotkeys line, and a repeated start writes none`()
+        async throws
+    {
+        let folder = FileManager.default.temporaryDirectory
+            .appending(path: "koko-hotkey-recording-log-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = EventLogFile(folder: folder)
+        let engine = makeEngine(eventLog: EventLog(.events, file: file))
+
+        engine.beginHotkeyRecording()
+        engine.beginHotkeyRecording()
+        engine.endHotkeyRecording()
+        engine.endHotkeyRecording()
+
+        await file.finish()
+        let records = EventLogRecord.records(in: try EventLogFile.read(folder: folder) ?? Data())
+            .filter { $0.category == .hotkeys }
+        #expect(records.map(\.text) == ["hotkeys off: recording", "hotkeys on: recording ended"])
+        #expect(records.map(\.level) == [.notice, .notice])
     }
 }

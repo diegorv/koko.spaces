@@ -257,13 +257,19 @@ extension Engine {
     }
 
     /// A Settings window row starts recording: the hotkey service
-    /// unregisters every hotkey until `endHotkeyRecording()`.
+    /// unregisters every hotkey until `endHotkeyRecording()`. Each change is
+    /// written, so hotkeys a missed end left off show in the file; neither
+    /// line starts with `hotkey `, the press line the e2e oracle reads.
     package func beginHotkeyRecording() {
+        guard !isRecordingHotkey else { return }
         isRecordingHotkey = true
+        eventLog.with(.hotkeys).log("hotkeys off: recording")
     }
 
     package func endHotkeyRecording() {
+        guard isRecordingHotkey else { return }
         isRecordingHotkey = false
+        eventLog.with(.hotkeys).log("hotkeys on: recording ended")
     }
 
     /// Writes the `fields` of the settings as they are now, after any write

@@ -80,10 +80,14 @@ package final class LiveMouseTap: MouseTap {
 
     /// Decides in O(1) (SW-8): a listen-only tap's return value is ignored, so
     /// nothing here can hold an event back. `location` is in CoreGraphics'
-    /// global space, origin at the main display's top-left (SW-41).
-    private func handle(_ type: CGEventType, at location: CGPoint) {
+    /// global space, origin at the main display's top-left (SW-41). `package`
+    /// so a test can hand it a disable: drags while the tap is off are lost
+    /// and show no zones, so each disable is written.
+    package func handle(_ type: CGEventType, at location: CGPoint) {
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
+            let cause = type == .tapDisabledByTimeout ? "timeout" : "user input"
+            eventLog.log(level: .error, "mouse tap disabled by \(cause); re-enabled")
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
         case .leftMouseDown: onEvent?(.down(at: location))
         case .leftMouseDragged: onEvent?(.dragged(to: location))

@@ -1122,7 +1122,8 @@ struct EngineDispatchTests {
         #expect(
             drags.map { $0.text.split(separator: " ").dropFirst().joined(separator: " ") } == [
                 "drag window \(key.rawValue) armed -> moving",
-                "drop window \(key.rawValue) move shift n -> snapped zone \(zone.rawValue) display \(display.key)",
+                "drop window \(key.rawValue) move shift n highlight \(zone.rawValue) zones 2"
+                    + " -> snapped zone \(zone.rawValue) display \(display.key)",
             ])
         #expect(drags.map(\.level) == [.notice, .notice])
         // The drop line carries the mouse-up's number, the one after the drag's.
@@ -1153,7 +1154,8 @@ struct EngineDispatchTests {
             drags.map { $0.text.split(separator: " ").dropFirst().joined(separator: " ") }.first
                 == "drag window \(key.rawValue) armed -> moving")
         #expect(drags.count == 2)
-        #expect(drags.last?.text.contains("drop window \(key.rawValue) move shift n -> snapped zone") == true)
+        #expect(drags.last?.text.contains("drop window \(key.rawValue) move shift n highlight ") == true)
+        #expect(drags.last?.text.contains(" zones 2 -> snapped zone") == true)
     }
 
     // MARK: Stacking

@@ -36,9 +36,24 @@ package final class CarbonHotkeyRegistry: HotkeyRegistry {
     private var pressHandler: EventHandlerRef?
     /// Where the `hotkeys` lines go; the default writes the unified log only.
     private let eventLog: EventLog
+    private let registerHotkey: RegisterHotkey
 
-    package init(eventLog: EventLog = EventLog(.hotkeys)) {
+    /// `RegisterEventHotKey` for `hotkey` under koko's signature and `id`, on
+    /// the application event target: its status and, on success, the ref.
+    package typealias RegisterHotkey = @MainActor (_ hotkey: Hotkey, _ id: UInt32) -> (OSStatus, EventHotKeyRef?)
+
+    /// `registerHotkey` is Carbon's own unless a test passes one that refuses.
+    package init(eventLog: EventLog = EventLog(.hotkeys), registerHotkey: @escaping RegisterHotkey = carbonRegister) {
         self.eventLog = eventLog
+        self.registerHotkey = registerHotkey
+    }
+
+    private static func carbonRegister(_ hotkey: Hotkey, id: UInt32) -> (OSStatus, EventHotKeyRef?) {
+        var ref: EventHotKeyRef?
+        let status = RegisterEventHotKey(
+            hotkey.keyCode, hotkey.modifiers.rawValue, EventHotKeyID(signature: signature, id: id),
+            GetApplicationEventTarget(), 0, &ref)
+        return (status, ref)
     }
 
     isolated deinit {
@@ -51,12 +66,12 @@ package final class CarbonHotkeyRegistry: HotkeyRegistry {
         try installPressHandlerIfNeeded()
         let id = nextID
         nextID += 1
-        var ref: EventHotKeyRef?
-        let status = RegisterEventHotKey(
-            hotkey.keyCode, hotkey.modifiers.rawValue, EventHotKeyID(signature: Self.signature, id: id),
-            GetApplicationEventTarget(), 0, &ref)
+        let (status, ref) = registerHotkey(hotkey, id)
         guard status == noErr, let ref else {
-            eventLog.log(level: .error, "Hotkey \(hotkey.keyCode) not registered: status \(status)")
+            // The modifiers tell a refused switch (⌃⌥⌘) from a send (⌃⌥⌘⇧) on the same digit.
+            let modifiers = hotkey.modifiers.isEmpty ? "none" : hotkey.modifierSymbols
+            eventLog.log(
+                level: .error, "Hotkey \(hotkey.keyCode) modifiers \(modifiers) not registered: status \(status)")
             throw .registrationFailed(status: status)
         }
         handlers[id] = onPress

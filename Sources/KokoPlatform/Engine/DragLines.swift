@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import KokoCore
 import os
 
@@ -45,6 +46,9 @@ package enum DragLines {
     /// `index`th event, a mouse-up, turned into `after`; nil when no move or
     /// resize was under way. A free drop the workspace could not record, for
     /// lack of an arrangement for the configuration, is the one `.error` line.
+    /// Each line names the zone the move highlighted and how many zones the
+    /// display under the cursor had, which tell a drop that found no zone
+    /// from one that found the wrong one.
     package static func drop(before: WorkspaceState, after: WorkspaceState, index: Int) -> (
         level: OSLogType, text: String
     )? {
@@ -58,8 +62,14 @@ package enum DragLines {
         guard let grab = before.drag.grab else { return nil }
         let key = grab.window
         let head = "\(index) drop window \(key.rawValue)"
+        let underCursor = before.displays.first { $0.frame.rect.contains(grab.cursor) }
+        let zones =
+            underCursor.flatMap {
+                before.shownWorkspace(on: $0.id)?.arrangements[before.currentConfiguration]?.zoneLayout
+            }?.zones.count ?? 0
+        let found = "highlight \(highlighted.map { String($0.rawValue) } ?? "none") zones \(zones)"
         func line(_ outcome: String) -> (level: OSLogType, text: String) {
-            (.default, "\(head) \(kind) shift \(grab.isShiftDown ? "y" : "n") -> \(outcome)")
+            (.default, "\(head) \(kind) shift \(grab.isShiftDown ? "y" : "n") \(found) -> \(outcome)")
         }
 
         // The drop rule's guard, in its order.
@@ -86,10 +96,10 @@ package enum DragLines {
                 "crossed display \(windowAfter?.display.key ?? "none")"
                     + " ws \(ownerAfter.map { String($0.id.rawValue) } ?? "none")")
         }
-        if kind == "resize",
-            owner.arrangements[configuration]?.zoneLayout != ownerAfter?.arrangements[configuration]?.zoneLayout
-        {
-            return line("dividers moved")
+        let layoutBefore = owner.arrangements[configuration]?.zoneLayout
+        let layoutAfter = ownerAfter?.arrangements[configuration]?.zoneLayout
+        if kind == "resize", layoutBefore != layoutAfter {
+            return line("dividers moved layout \(describe(layoutBefore)) -> \(describe(layoutAfter))")
         }
         // The free branch of the rule records the dropped frame as the window's shown one.
         let frameChanged = window.visibility != windowAfter?.visibility
@@ -102,10 +112,22 @@ package enum DragLines {
             return (
                 .error,
                 "\(head) free placement not recorded: ws \(ownerAfter.id.rawValue)"
-                    + " has no arrangement for \(configuration.rawValue)"
+                    + " has no arrangement for \(configuration.rawValue); \(found)"
             )
         }
         return line("nothing")
+    }
+
+    /// `[<zone id>:<x>,<y>,<w>,<h> …]`, each a fraction of the visible frame
+    /// to 3 decimals; `none` with no layout.
+    private static func describe(_ layout: ZoneLayout?) -> String {
+        guard let layout else { return "none" }
+        let zones = layout.zones.map { zone in
+            let rect = [zone.rect.x, zone.rect.y, zone.rect.w, zone.rect.h]
+            return "\(zone.id.rawValue):"
+                + rect.map { String(format: "%g", ($0 * 1000).rounded() / 1000) }.joined(separator: ",")
+        }
+        return "[\(zones.joined(separator: " "))]"
     }
 
     /// The first workspace that has `key` as a member, as the core's own `owner(of:)`.

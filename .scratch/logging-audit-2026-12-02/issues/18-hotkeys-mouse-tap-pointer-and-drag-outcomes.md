@@ -1,6 +1,6 @@
 # 18: The mouse tap's re-enable, hotkey recording, a refused combination and the zone a drop highlighted are written
 
-**Status:** ready-for-agent
+**Status:** resolved
 **Blocked by:** none
 
 **What to build:**
@@ -31,14 +31,14 @@ Multiple displays:
 
 ## Acceptance criteria
 
-- [ ] **The tap:** each disable type writes one `mouse tap disabled by …; re-enabled` line at .error, through the seam.
-- [ ] **Recording:** a recording's start and end write `hotkeys off: recording` and `hotkeys on: recording ended` at notice. Neither starts with `hotkey `.
-- [ ] **The combination:** a refused ⌃⌥⌘1 and a refused ⌃⌥⌘⇧1 write different lines.
-- [ ] **The drop:**
+- [x] **The tap:** each disable type writes one `mouse tap disabled by …; re-enabled` line at .error, through the seam.
+- [x] **Recording:** a recording's start and end write `hotkeys off: recording` and `hotkeys on: recording ended` at notice. Neither starts with `hotkey `.
+- [x] **The combination:** a refused ⌃⌥⌘1 and a refused ⌃⌥⌘⇧1 write different lines.
+- [x] **The drop:**
   - every drop line carries `highlight <zone|none> zones <n>`;
   - a `dividers moved` drop carries the layout before and after.
-- [ ] **No oracle prefix:** the lines start with none of the oracle's prefixes.
-- [ ] **Tests, written first and seen failing:**
+- [x] **No oracle prefix:** the lines start with none of the oracle's prefixes.
+- [x] **Tests, written first and seen failing:**
   - a `LiveMouseTap` seam test with a temp-folder `EventLogFile`;
   - an Engine recording test;
   - a refusal-text test with a refusing registry;
@@ -55,3 +55,5 @@ Multiple displays:
 - 2026-12-02: P1-99, P1-100 and P1-103 moved to Issue 25, on the Engine side, read from the drag state before and after. The blocks on 05 and 10 are soft for them, because the Engine already holds both states. Still here: the hotkey, mouse-tap and pointer-grab rows, P1-101's divider reasons and P1-102. Review notes: [validate-17-18-19](../work/mvp-ranking/validate-17-18-19.md).
 - 2026-12-03: Triaged to `ready-for-agent` on the owner's choice, cut to the tap re-enable, the recording lines, the refused combination's modifiers and the drop fields after the review of the remaining Issues, at 4d1f67b2. Line numbers are at that commit. The blocks on 05 and 10 are gone. Cut, kept in the report (section 8, Issue 18): the HotkeyService `registered n refused k` summary (it repeats the per-binding .error lines), `hotkeys unregistered: stopped` (it repeats the trust lines), the pointer-grab rows (unreachable, or `.debug` with nowhere to go), P1-101's divider reasons beyond the layout, and P1-102. P1-102 (a press that armed and never moved) would fire on every text-selection drag in a tracked app; if B8 comes back, gate a line on a press near the window's edge. Corrections from the review: P1-92 was not fully done by Issue 22 (the refusal names no modifiers), and `bug-audit-2026-11-30` Issue 08 (Esc during a variant prompt) already shows through the `hotkey <kind>` press line plus Issue 27's view line.
 - 2026-12-03: No `E2E:` line: only the text of the lines changes, not the desk, and the fixtures show they still parse.
+
+- 2026-12-03, branch `issue/18-hotkeys-mouse-tap-pointer-and-drag-outcomes`: docs(scratch): discovery for the tap, recording, refusal and drop lines; feat: write each mouse tap disable and its re-enable; feat: write when hotkey recording turns the hotkeys off and on; feat: name the modifiers of a hotkey the system refuses; feat: write a drop's highlight, zone count and moved layout; test(e2e): copy the new drop, tap and hotkey lines and parse them as other; docs: describe the tap, recording, refusal and drop lines; style: wrap the drop line code and tests to the line length; docs(scratch): review of the tap, recording, refusal and drop lines. Deliver: no findings to fix. Tests: exit=0 at 3781f14f (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/logging-audit-2026-12-02/18-deliver.log). Reviews: round 1: APPROVED (.scratch/logging-audit-2026-12-02/work/18/review.md, by claude).

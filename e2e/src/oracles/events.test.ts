@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { FakeClock } from "../core/clock";
 import type { Child, Proc } from "../core/proc";
-import { accessibility, acted, added, announceLogged, changed, dragged, envelope, quitTimeout, stacked, tested } from "../fixtures/events";
+import { accessibility, acted, added, announceLogged, changed, dragged, envelope, quitTimeout, stacked, tapAndHotkeys, tested } from "../fixtures/events";
 import { createEvents, parseEnvelope, parseMessage } from "./events";
 
 const t0 = Date.parse("2026-11-23T14:25:01.000+01:00");
@@ -130,6 +130,13 @@ describe("oracles/events", () => {
 
   test("a drag's armed line and its drop line parse as other, never as a processed event", () => {
     for (const f of Object.values(dragged)) expect(parseMessage(f.text)).toEqual({ type: "other" });
+  });
+
+  test("the mouse tap's re-enable, a hotkey recording's lines and a refused hotkey parse as other, never as a hotkey press", () => {
+    for (const f of Object.values(tapAndHotkeys)) {
+      expect(f.text.startsWith("hotkey ")).toBe(false);
+      expect(parseMessage(f.text)).toEqual({ type: "other" });
+    }
   });
 
   test("a switch line and a send or zone hotkey's did-nothing line parse as other, never as a processed event", () => {

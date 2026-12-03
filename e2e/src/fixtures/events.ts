@@ -197,20 +197,66 @@ const drag = (test: string, text: string): SwiftFixture => ({ file: dragTests, t
 export const dragged = {
   armedMoving: drag("an armed drag that becomes a move or a resize writes the change of case", "12 drag window 7 armed -> moving"),
   armedResizing: drag("an armed drag that becomes a move or a resize writes the change of case", "12 drag window 7 armed -> resizing"),
-  snapped: drag("a move dropped on a highlighted zone snapped there", "12 drop window 7 move shift n -> snapped zone 4 display 37D8832A#0"),
-  crossed: drag("a move that changed the window's display and workspace crossed", "12 drop window 7 move shift n -> crossed display 9C1F04B2#0 ws 2"),
-  dividers: drag("a resize that changed the zone layout moved the dividers", "12 drop window 7 resize shift n -> dividers moved"),
-  free: drag("a drop recorded free on the window's own display is free", "12 drop window 7 move shift y -> free"),
-  nothing: drag("a drop that changed nothing did nothing", "12 drop window 7 move shift n -> nothing"),
-  stayedShowAll: drag("a drop the guard refused stayed, for the guard's reason", "12 drop window 7 move shift n -> stayed: show all"),
-  stayedNotShown: drag("a drop the guard refused stayed, for the guard's reason", "12 drop window 7 move shift n -> stayed: not shown"),
-  stayedNoOwner: drag("a drop the guard refused stayed, for the guard's reason", "12 drop window 7 move shift n -> stayed: no owner"),
-  stayedHidden: drag("a drop the guard refused stayed, for the guard's reason", "12 drop window 7 move shift n -> stayed: hidden workspace"),
+  snapped: drag("a move dropped on a highlighted zone snapped there", "12 drop window 7 move shift n highlight 4 zones 2 -> snapped zone 4 display 37D8832A#0"),
+  crossed: drag("a move that changed the window's display and workspace crossed", "12 drop window 7 move shift n highlight none zones 2 -> crossed display 9C1F04B2#0 ws 2"),
+  dividers: drag(
+    "a resize that changed the zone layout moved the dividers",
+    "12 drop window 7 resize shift n highlight none zones 2 -> dividers moved layout [3:0,0,0.5,1 4:0.5,0,0.5,1] -> [3:0,0,0.6,1 4:0.6,0,0.4,1]",
+  ),
+  free: drag("a drop recorded free on the window's own display is free", "12 drop window 7 move shift y highlight 4 zones 2 -> free"),
+  nothing: drag("a drop that changed nothing did nothing", "12 drop window 7 move shift n highlight none zones 2 -> nothing"),
+  stayedShowAll: drag("a drop the guard refused stayed, for the guard's reason", "12 drop window 7 move shift n highlight 4 zones 2 -> stayed: show all"),
+  stayedNotShown: drag("a drop the guard refused stayed, for the guard's reason", "12 drop window 7 move shift n highlight 4 zones 2 -> stayed: not shown"),
+  stayedNoOwner: drag("a drop the guard refused stayed, for the guard's reason", "12 drop window 7 move shift n highlight 4 zones 2 -> stayed: no owner"),
+  stayedHidden: drag("a drop the guard refused stayed, for the guard's reason", "12 drop window 7 move shift n highlight 4 zones 0 -> stayed: hidden workspace"),
   notRecorded: drag(
     "a free drop into a workspace with no arrangement for the configuration is an error",
-    "12 drop window 7 free placement not recorded: ws 1 has no arrangement for 37D8832A#0,9C1F04B2#0",
+    "12 drop window 7 free placement not recorded: ws 1 has no arrangement for 37D8832A#0,9C1F04B2#0; highlight none zones 0",
   ),
 };
+
+/**
+ * The mouse tap's re-enable (category `mouse-tap`), a hotkey recording's start and end and a refused hotkey
+ * (category `hotkeys`): none starts with `hotkey `, the press line the oracle reads.
+ */
+export const tapAndHotkeys = {
+  tapTimeout: {
+    file: "Tests/KokoPlatformTests/LiveMouseTapTests.swift",
+    test: "a tap the system disables writes why, once per disable, at error",
+    literal: true,
+    text: "mouse tap disabled by timeout; re-enabled",
+  },
+  tapUserInput: {
+    file: "Tests/KokoPlatformTests/LiveMouseTapTests.swift",
+    test: "a tap the system disables writes why, once per disable, at error",
+    literal: true,
+    text: "mouse tap disabled by user input; re-enabled",
+  },
+  recordingOff: {
+    file: "Tests/KokoPlatformTests/EngineHotkeyTests.swift",
+    test: "a recording's start and end each write one hotkeys line, and a repeated start writes none",
+    literal: true,
+    text: "hotkeys off: recording",
+  },
+  recordingOn: {
+    file: "Tests/KokoPlatformTests/EngineHotkeyTests.swift",
+    test: "a recording's start and end each write one hotkeys line, and a repeated start writes none",
+    literal: true,
+    text: "hotkeys on: recording ended",
+  },
+  refusedSwitch: {
+    file: "Tests/KokoPlatformTests/CarbonHotkeyRegistryTests.swift",
+    test: "a refused switch and a refused send on the same digit write different lines",
+    literal: true,
+    text: "Hotkey 18 modifiers ⌃⌥⌘ not registered: status -9878",
+  },
+  refusedSend: {
+    file: "Tests/KokoPlatformTests/CarbonHotkeyRegistryTests.swift",
+    test: "a refused switch and a refused send on the same digit write different lines",
+    literal: true,
+    text: "Hotkey 18 modifiers ⌃⌥⌘⇧ not registered: status -9878",
+  },
+} satisfies Record<string, SwiftFixture>;
 
 /** Tests/KokoPlatformTests/ActionLinesTests.swift: what a switch did and why a send or zone hotkey did nothing, each `<n> …` with no `#`. */
 const actionTests = "Tests/KokoPlatformTests/ActionLinesTests.swift";
@@ -309,6 +355,7 @@ export const eventFixtures = [
   ...Object.values(changed),
   quitTimeout,
   ...Object.values(dragged),
+  ...Object.values(tapAndHotkeys),
   ...Object.values(acted),
   ...Object.values(stacked),
   ...Object.values(accessibility),
