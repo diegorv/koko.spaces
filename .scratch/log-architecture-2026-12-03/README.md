@@ -46,6 +46,16 @@ What it found, in short:
 
 Issue numbers do not change: `.scratch/change-cost-refactor` names 02, 03 and 04 of this folder.
 
+## How to run it
+
+relay-lite treats every status except `resolved` and `wontfix` as to do, so `needs-triage` does not hold an Issue back. Until the owner has answered the open decisions (D2a, D4, D5, D6) and triaged 05, 06 and 07, name the Issues:
+
+`/relay-lite:run log-architecture-2026-12-03 01 02 03`
+
+Issue 04 runs after 01, 02, 03 and 05. Issue 07 runs after 04. Issue 06 can run at any time; before 02 it saves 02 one fixture.
+
+Do not run this folder and `change-cost-refactor` at the same time (that folder's README says the same): its Issue 05 edits lines next to the log calls Issue 04 moves.
+
 ## Other folders
 
 Relay's `Blocked by` takes numbers from this folder only, so these orders are prose. Check them before a run.
@@ -53,10 +63,11 @@ Relay's `Blocked by` takes numbers from this folder only, so these orders are pr
 | Other Issue | Touches | Order |
 |---|---|---|
 | `bug-audit-2026-12-01` 03 (ready-for-agent) | the same `isSettled`, `decide` and `apply` lines as Issue 03 | Issue 03's Order paragraph says what to do in each landing order |
-| `bug-audit-2026-12-01` 10 (ready-for-agent) and `change-cost-refactor` 05 (needs-triage) | the renumber block of `process`, between Issue 04's `handled` and `changed` points | Issue 04 re-checks `process` if either landed first |
-| `change-cost-refactor` 08 and 12 | wait for Issues 02 and 03 of this folder | set them to `ready-for-agent` when 02 and 03 are resolved |
-| `change-cost-refactor` 10 and 11 | wait for Issue 04 of this folder | 10 closes itself if the step is already simple enough after 04 |
-| `change-cost-refactor` 03 and 04 | pin and move `namedDisplay`, the list behind the processed line's ` not connected` | see the ledger row; a decision there must be written in both folders |
+| `bug-audit-2026-12-01` 10 (ready-for-agent) and `change-cost-refactor` 05 (ready-for-agent, can start now) | the renumber switch of `process`, between Issue 04's `handled` and `changed` points | whichever lands second re-reads `process`; Issue 04 says so |
+| `change-cost-refactor` 09 (ready-for-agent, builds now) | a test that pins the order of settings writes, state writes and dispatch in the step | a net for Issues 01-04 here; it should land before Issue 04 |
+| `change-cost-refactor` 12 | waits for Issues 02 and 03 of this folder to merge | carries its own gate sentence |
+| `change-cost-refactor` 11 | waits for Issue 04 of this folder to merge | carries its own gate sentence |
+| `change-cost-refactor` 03 and 04 | pin and move `namedDisplay`, the list behind the processed line's ` not connected`; 04's gate sits just below the part of `handle` Issue 02 extends | see the ledger row; a decision there must be written in both folders |
 | `logging-audit-2026-12-02` 20 (landed at bed2862e) | rewrote SW-28, the rule above the new SW-48 | Issue 05 adds SW-48 after it and leaves it as it is |
 | `logging-audit-2026-12-02` 30 (needs-triage) | names a `DecisionNotes` field as its fallback | closed by D1; at its triage, take the fill reasons from a query or a report under SW-48 |
 

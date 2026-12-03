@@ -9,7 +9,7 @@
 - bug-audit 10 changes when the renumber's settings write lands against the state write. It has no discovery, so its edit is not known. If it moves the re-handle after `persist`, `changed` can no longer sit after the re-handle and before `persist`: stop and ask.
 - change-cost 05 replaces the `switch event` of that block with `event.resyncsRuleSettings`, and the one at `:557-561` with `event.mayChooseProfile`, keeping both bodies. No point moves.
 
-`change-cost-refactor` Issues 10 and 11 wait for this Issue, and 11's discovery cites these point names, so keep them.
+`change-cost-refactor` Issue 11 waits for this Issue, and its discovery cites these point names, so keep them (its Issue 10 is `wontfix`). Its Issue 09, a test that pins the order of settings writes, state writes and dispatch in the step, should land before this Issue.
 
 Source: the log architecture review ([work/evaluation.md](../work/evaluation.md), cost C1, option O3). Discovery: [work/04/discovery.md](../work/04/discovery.md); the ordered list of log steps and the options: [work/04/notes.md](../work/04/notes.md). The rule this Issue completes is D1 in the [README](../README.md), which Issue 05 writes as SW-48.
 Decisions:
