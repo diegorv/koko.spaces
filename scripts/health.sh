@@ -3,8 +3,9 @@
 # MVP to the next: code, test and comment size, the Engine and its coordination
 # state, the reducer and which of its files write each state field, the event
 # and effect enums, the largest and the most changed files, function
-# complexity (Lizard, when installed), and the relay-lite runs (time, tokens,
-# review findings, discovery defaults, other Issues named in reviews). With
+# complexity, hotspots and duplicated code (Lizard, when installed), and the
+# relay-lite runs (time, tokens, review findings, discovery defaults, other
+# Issues named in reviews). With
 # --coverage it also builds, runs the tests with code coverage and prints line
 # coverage per module, which takes minutes. With --unused it builds an index
 # store and lists the code Periphery finds unused. It changes nothing in the
@@ -36,6 +37,8 @@ most_changed_count=10
 # Cyclomatic complexity above which a function is listed. Lizard's own warning
 # threshold is 15; 10 is the usual "worth splitting" mark.
 complexity_limit=10
+hotspot_count=10
+duplicated_file_count=10
 
 # Prints "<files> files, <lines> lines" for the Swift files the arguments find.
 size() {
@@ -127,6 +130,62 @@ print(f"  {len(over)} functions over CCN {limit}:")
 for ccn, nloc, name, path, line in over:
     print(f"  {ccn:5} CCN {nloc:4} NLOC  {name} ({path}:{line})")
 ' "$complexity_limit" || echo "  (could not read the Lizard report)"
+else
+    echo "  lizard not installed (brew install lizard-analyzer)"
+fi
+
+echo
+# A complex file that few Issues touch costs little; one that most Issues
+# change is where the next change costs most. Like the most changed list, it
+# misses the commits made under a file's old path.
+echo "Hotspots (commits that touched the file x total CCN of its functions):"
+if command -v lizard >/dev/null; then
+    lizard -l swift --csv Sources 2>/dev/null | python3 -c '
+import collections, csv, subprocess, sys
+
+count = int(sys.argv[1])
+ccn = collections.Counter()
+for row in csv.reader(sys.stdin):
+    ccn[row[6]] += int(row[1])
+log = subprocess.run(["git", "log", "--format=", "--name-only", "--", "Sources"],
+                     capture_output=True, text=True, check=True).stdout
+commits = collections.Counter(line for line in log.splitlines() if line.endswith(".swift"))
+for path in sorted(ccn, key=lambda p: -commits[p] * ccn[p])[:count]:
+    print(f"  {commits[path] * ccn[path]:6} = {commits[path]:3} commits x {ccn[path]:4} CCN  {path}")
+' "$hotspot_count" || echo "  (could not read the Lizard report)"
+else
+    echo "  lizard not installed (brew install lizard-analyzer)"
+fi
+
+echo
+# Lizard renames identifiers and literals before comparing, so a copy with
+# other names still counts. Its blocks overlap a lot, so they are folded into
+# the lines of each file that some block covers.
+echo "Duplicated code (Lizard -Eduplicate; renamed copies count):"
+if command -v lizard >/dev/null; then
+    lizard -Eduplicate -l swift Sources 2>/dev/null | python3 -c '
+import collections, re, sys
+
+count = int(sys.argv[1])
+text = sys.stdin.read()
+lines = collections.defaultdict(set)
+others = collections.defaultdict(set)
+for block in re.findall(r"^Duplicate block:\n-+\n(.*?)\n\^+$", text, re.M | re.S):
+    copies = [(path, int(start), int(end)) for path, start, end in re.findall(r"^(.+):(\d+) ~ (\d+)$", block, re.M)]
+    paths = [path for path, _, _ in copies]
+    for path, start, end in copies:
+        lines[path].update(range(start, end + 1))
+        others[path].update("this file" if p == path else p.rsplit("/", 1)[-1]
+                            for p in set(paths) if p != path or paths.count(p) > 1)
+rate = re.search(r"^Total duplicate rate: (.*)$", text, re.M)
+if not rate:
+    sys.exit(1)
+print(f"  {rate.group(1)} of the tokens are in a duplicated block, in {len(lines)} files")
+for path in sorted(lines, key=lambda p: -len(lines[p]))[:count]:
+    total = sum(1 for _ in open(path))
+    where = ", ".join(sorted(others[path]))
+    print(f"  {len(lines[path]):5} of {total:4} lines  {path}  (copies in {where})")
+' "$duplicated_file_count" || echo "  (could not read the Lizard report)"
 else
     echo "  lizard not installed (brew install lizard-analyzer)"
 fi
