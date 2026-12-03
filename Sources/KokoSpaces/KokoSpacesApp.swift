@@ -41,7 +41,7 @@ struct KokoSpacesApp: App {
             EventLogLine.launch(
                 pid: ProcessInfo.processInfo.processIdentifier, version: version,
                 macOS: "\(macOS.majorVersion).\(macOS.minorVersion).\(macOS.patchVersion)", boot: bootSession))
-        let windowSystem = LiveWindowSystem()
+        let windowSystem = LiveWindowSystem(eventLog: eventLog.with(.observing))
         let triggers = LiveObservationTriggers(windowSystem: windowSystem)
         // Read once, so a change made outside koko needs a relaunch; the
         // Settings window changes them through the Engine. The

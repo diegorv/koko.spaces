@@ -75,6 +75,21 @@ struct AccessibilityWorkerTests {
         #expect(!ran.isSet)
     }
 
+    @Test func `a worker made again for an app keeps the app's lines, so a later refusal writes none`() {
+        let reports = AppAccessibilityReports()
+        let first = AccessibilityWorker(pid: getpid(), reports: reports)
+        let firstLine = first.reports.update {
+            $0.registrationFailed(pid: 502, notification: "create", error: .failure)
+        }
+        let again = AccessibilityWorker(pid: getpid(), reports: reports)
+        let laterLine = again.reports.update {
+            $0.registrationFailed(pid: 502, notification: "create", error: .failure)
+        }
+
+        #expect(firstLine != nil)
+        #expect(laterLine == nil)
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func `the app's thread stops when the worker is released`() async throws {
         // A running thread keeps its `Thread` alive, and the thread's

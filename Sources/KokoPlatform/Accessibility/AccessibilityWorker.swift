@@ -1,8 +1,10 @@
 // Adapted from AeroSpace (MIT, Copyright (c) 2023 Nikita Bobko), Sources/AppBundle/runLoop.swift and
 // Sources/AppBundle/tree/MacApp.swift: one thread with its own run loop per app.
+import AppKit
 import ApplicationServices
 import Foundation
 import Synchronization
+import os
 
 /// The one thread that talks to one app through Accessibility (SW-4). A hung
 /// app then stalls only this thread, never the main thread or another app.
@@ -16,6 +18,10 @@ package final class AccessibilityWorker: Sendable {
     package static let messagingTimeout: Float = 1
 
     let pid: Int32
+    /// Where the app's refused observer and dropped windows are written.
+    let eventLog: EventLog
+    /// The lines already written about the app.
+    package let reports: AppAccessibilityReports
     // Safety: the thread is configured and started in `init` and never changed
     // after; the only use from other threads is `perform(_:on:with:waitUntilDone:)`,
     // which Foundation allows from any thread.
@@ -23,8 +29,13 @@ package final class AccessibilityWorker: Sendable {
     /// The app's observer while it is watched.
     let watching = WatcherSlot()
 
-    package init(pid: Int32) {
+    package init(
+        pid: Int32, eventLog: EventLog = EventLog(.observing),
+        reports: AppAccessibilityReports = AppAccessibilityReports()
+    ) {
         self.pid = pid
+        self.eventLog = eventLog
+        self.reports = reports
         thread = Thread {
             // A run loop with no source returns at once; the port keeps it
             // running until `deinit` stops it.
@@ -46,9 +57,13 @@ package final class AccessibilityWorker: Sendable {
     /// Starts sending the app's window notifications to `handler`, which is
     /// called on the worker's thread. Does nothing while already watching.
     package func startWatching(_ handler: @escaping @Sendable (AccessibilityNotification) -> Void) {
-        perform { [pid, watching] in
+        perform { [pid, watching, reports, eventLog] in
             guard watching.watcher == nil else { return }
-            watching.watcher = AccessibilityWatcher(pid: pid, handler: handler)
+            watching.watcher = AccessibilityWatcher(pid: pid, handler: handler) { name, error in
+                guard let line = reports.update({ $0.registrationFailed(pid: pid, notification: name, error: error) })
+                else { return }
+                Self.write(line, level: .error, pid: pid, to: eventLog)
+            }
         }
     }
 
@@ -81,6 +96,11 @@ package final class AccessibilityWorker: Sendable {
         } onCancel: {
             slot.cancel()
         }
+    }
+
+    /// Writes `line` with the app's bundle id private (SW-28).
+    static func write(_ line: String, level: OSLogType = .default, pid: Int32, to eventLog: EventLog) {
+        eventLog.log(level: level, line, private: NSRunningApplication(processIdentifier: pid)?.bundleIdentifier)
     }
 
     private func perform(_ work: @escaping @Sendable () -> Void) {

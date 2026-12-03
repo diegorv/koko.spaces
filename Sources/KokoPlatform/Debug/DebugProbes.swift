@@ -126,8 +126,8 @@ package final class DebugProbes {
                 of: window.binding, to: CGPoint(x: origin.x + Self.moveDistance, y: origin.y))
             try await engine.windowSystem.setPosition(of: window.binding, to: origin)
             engine.hud.announce(ProbeText.moved(windowID: windowID))
-        } catch let error as AccessibilityError {
-            engine.hud.announce(ProbeText.moveFailed(error))
+        } catch let failure as AccessibilityFailure {
+            engine.hud.announce(ProbeText.moveFailed(failure.error))
         } catch {
             // The worker throws nothing else but `CancellationError`, and this
             // task is never cancelled.

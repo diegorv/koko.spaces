@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { FakeClock } from "../core/clock";
 import type { Child, Proc } from "../core/proc";
-import { added, announceLogged, changed, dragged, envelope, quitTimeout, stacked, tested } from "../fixtures/events";
+import { accessibility, added, announceLogged, changed, dragged, envelope, quitTimeout, stacked, tested } from "../fixtures/events";
 import { createEvents, parseEnvelope, parseMessage } from "./events";
 
 const t0 = Date.parse("2026-11-23T14:25:01.000+01:00");
@@ -104,6 +104,10 @@ describe("oracles/events", () => {
     for (const f of [tested.unmanagedSettled, tested.unmanagedSubrole]) {
       expect(parseMessage(f.text)).toEqual({ type: "other" });
     }
+  });
+
+  test("a failed effect's point, a refused observer and dropped windows parse as other, never as a dropped park", () => {
+    for (const f of Object.values(accessibility)) expect(parseMessage(f.text)).toEqual({ type: "other" });
   });
 
   test("a dropped-effects line parses as other, never as a processed event or a dropped park", () => {

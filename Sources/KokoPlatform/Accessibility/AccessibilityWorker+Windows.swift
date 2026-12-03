@@ -4,16 +4,19 @@ import KokoCore
 
 extension AccessibilityWorker {
     /// The app's window candidates, read on its thread. While the app is
-    /// watched, its windows not watched yet are registered on the way.
+    /// watched, its windows not watched yet are registered on the way. The
+    /// windows the read left out are written when their counts change.
     ///
     /// - Parameter layers: the CoreGraphics layer of each of the app's listed
     ///   windows, by window id.
     package func windowCandidates(isAppHidden: Bool, layers: [UInt32: Int]) async throws -> [WindowCandidate] {
-        try await run { [watching] app in
-            let candidates = try AccessibilityElement.windowCandidates(
-                ofApp: app, isAppHidden: isAppHidden, layers: layers)
+        try await run { [pid, watching, reports, eventLog] app in
+            let read = try AccessibilityElement.windowCandidates(ofApp: app, isAppHidden: isAppHidden, layers: layers)
+            if let line = reports.update({ $0.scanned(pid: pid, dropped: read.dropped) }) {
+                Self.write(line, pid: pid, to: eventLog)
+            }
             watching.watcher?.watchWindows()
-            return candidates
+            return read.candidates
         }
     }
 
@@ -21,7 +24,9 @@ extension AccessibilityWorker {
     /// the park plan: its size is left alone.
     package func setPosition(_ position: CGPoint, ofWindow windowID: UInt32) async throws {
         try await run { [pid] app in
-            let isOn = try AccessibilityElement.isEnhancedUserInterfaceOn(ofApp: app)
+            let isOn = try AccessibilityFailure.at(.enhancedUserInterfaceRead) { () throws(AccessibilityError) in
+                try AccessibilityElement.isEnhancedUserInterfaceOn(ofApp: app)
+            }
             _ = try AccessibilityElement.perform(
                 AccessibilityPlan.park(at: position, isEnhancedUserInterfaceOn: isOn), onWindow: windowID, inApp: app,
                 pid: pid)
@@ -33,7 +38,9 @@ extension AccessibilityWorker {
     /// refuse a park's y. Nil when that read fails.
     package func park(window windowID: UInt32, at position: CGPoint) async throws -> CGPoint? {
         try await run { [pid] app in
-            let isOn = try AccessibilityElement.isEnhancedUserInterfaceOn(ofApp: app)
+            let isOn = try AccessibilityFailure.at(.enhancedUserInterfaceRead) { () throws(AccessibilityError) in
+                try AccessibilityElement.isEnhancedUserInterfaceOn(ofApp: app)
+            }
             let window = try AccessibilityElement.perform(
                 AccessibilityPlan.park(at: position, isEnhancedUserInterfaceOn: isOn), onWindow: windowID,
                 inApp: app, pid: pid)
@@ -47,7 +54,9 @@ extension AccessibilityWorker {
     /// frame cannot be read is restored as one that stays on its display.
     package func restore(window windowID: UInt32, to frame: Frame, displays: [Frame]) async throws {
         try await run { [pid] app in
-            let isOn = try AccessibilityElement.isEnhancedUserInterfaceOn(ofApp: app)
+            let isOn = try AccessibilityFailure.at(.enhancedUserInterfaceRead) { () throws(AccessibilityError) in
+                try AccessibilityElement.isEnhancedUserInterfaceOn(ofApp: app)
+            }
             let window = try AccessibilityElement.window(windowID, inApp: app)
             let current = try? AccessibilityElement.frame(of: window)
             try AccessibilityElement.perform(
@@ -61,7 +70,9 @@ extension AccessibilityWorker {
     package func focus(window windowID: UInt32) async throws {
         try await run { [pid] app in
             let window = try AccessibilityElement.window(windowID, inApp: app)
-            let isMinimized = try AccessibilityElement.isMinimized(window)
+            let isMinimized = try AccessibilityFailure.at(.minimizedRead) { () throws(AccessibilityError) in
+                try AccessibilityElement.isMinimized(window)
+            }
             try AccessibilityElement.perform(
                 AccessibilityPlan.focus(isMinimized: isMinimized), onWindow: window, inApp: app, pid: pid)
         }

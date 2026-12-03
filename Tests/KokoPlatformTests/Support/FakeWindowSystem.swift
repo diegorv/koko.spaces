@@ -29,7 +29,7 @@ final class FakeWindowSystem: WindowSystem {
     /// Every position write, in order, refused ones included.
     private(set) var positionWrites: [PositionWrite] = []
     /// The error every position write fails with; nil lets them succeed.
-    var positionError: AccessibilityError?
+    var positionError: AccessibilityFailure?
 
     struct PositionWrite: Equatable {
         let window: LiveBinding
@@ -48,8 +48,10 @@ final class FakeWindowSystem: WindowSystem {
     private(set) var calls: [Call] = []
     /// Runs as each call arrives, before it is recorded.
     var willCall: ((Call) -> Void)?
-    /// Calls that are recorded, then fail with `AccessibilityError.cannotComplete`.
+    /// Calls that are recorded, then fail with `failure`.
     var failingCalls: [Call] = []
+    /// The error the failing calls throw.
+    var failure: any Error = AccessibilityError.cannotComplete
     /// How many points above the requested park point a park lands. macOS
     /// keeps a park's x but may refuse its y: on a real Mac parked windows
     /// sat 27 to 51 points higher (Issue 05 of mvp-01-hardening), so by
@@ -233,7 +235,7 @@ final class FakeWindowSystem: WindowSystem {
         calls.append(call)
         if holdsCalls { await withCheckedContinuation { heldCalls.append($0) } }
         if let window, hungPIDs.contains(window.pid) { try await Task.sleep(for: Self.hangTime) }
-        if failingCalls.contains(call) { throw AccessibilityError.cannotComplete }
+        if failingCalls.contains(call) { throw failure }
         if let window { move(window, change) }
     }
 

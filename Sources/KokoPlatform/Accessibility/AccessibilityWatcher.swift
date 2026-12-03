@@ -33,22 +33,31 @@ final class AccessibilityWatcher {
     private let observer: AXObserver
     private let app: AXUIElement
     private let handler: @Sendable (AccessibilityNotification) -> Void
+    /// Called with the notification, or `create` for the observer itself, and the error of
+    /// each registration macOS refused.
+    private let registrationFailed: (String, AXError) -> Void
     /// The window elements watched so far, by CoreGraphics id.
     private var windows: [UInt32: AXUIElement] = [:]
 
     /// Starts watching the app on the current thread's run loop; nil when
     /// macOS refuses an observer for it.
-    init?(pid: Int32, handler: @escaping @Sendable (AccessibilityNotification) -> Void) {
+    init?(
+        pid: Int32, handler: @escaping @Sendable (AccessibilityNotification) -> Void,
+        registrationFailed: @escaping (String, AXError) -> Void
+    ) {
         var created: AXObserver?
-        guard AXObserverCreate(pid, Self.callback, &created) == .success, let created else { return nil }
+        let result = AXObserverCreate(pid, Self.callback, &created)
+        guard result == .success, let created else {
+            registrationFailed("create", result)
+            return nil
+        }
         observer = created
         app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, AccessibilityWorker.messagingTimeout)
         self.handler = handler
-        // SW-37: the observer holds `self` unretained; `stop()` removes every
-        // registration before the slot that owns `self` lets it go.
+        self.registrationFailed = registrationFailed
         for name in Self.appNotifications {
-            AXObserverAddNotification(observer, app, name as CFString, Unmanaged.passUnretained(self).toOpaque())
+            register(name, on: app)
         }
         CFRunLoopAddSource(CFRunLoopGetCurrent(), AXObserverGetRunLoopSource(observer), .defaultMode)
         watchWindows()
@@ -87,8 +96,18 @@ final class AccessibilityWatcher {
     private func watch(_ window: AXUIElement) {
         AXUIElementSetMessagingTimeout(window, AccessibilityWorker.messagingTimeout)
         for name in Self.windowNotifications {
-            AXObserverAddNotification(observer, window, name as CFString, Unmanaged.passUnretained(self).toOpaque())
+            register(name, on: window)
         }
+    }
+
+    /// Registers `name` on `element`, reporting a refusal; a refused window
+    /// stays watched, and nothing tries again.
+    private func register(_ name: String, on element: AXUIElement) {
+        // SW-37: the observer holds `self` unretained; `stop()` removes every
+        // registration before the slot that owns `self` lets it go.
+        let result = AXObserverAddNotification(
+            observer, element, name as CFString, Unmanaged.passUnretained(self).toOpaque())
+        if result != .success { registrationFailed(name, result) }
     }
 
     private func unwatch(_ window: AXUIElement) {

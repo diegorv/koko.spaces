@@ -252,7 +252,50 @@ export const added = {
   focusWindow: kind('"focusWindow \\(key.rawValue)"', "#32 focusWindow 3 queued 0 effects 1"),
 };
 
-export const eventFixtures = [...Object.values(tested), announceLogged, ...Object.values(added), ...Object.values(changed), quitTimeout, ...Object.values(dragged), ...Object.values(stacked)];
+/**
+ * Tests/KokoPlatformTests/AccessibilityFailureTests.swift and AccessibilityReportsTests.swift: where a move or focus
+ * failed (category `effects`), a refused observer registration and dropped windows (category `observing`).
+ */
+const failureTests = "Tests/KokoPlatformTests/AccessibilityFailureTests.swift";
+const reportsTests = "Tests/KokoPlatformTests/AccessibilityReportsTests.swift";
+
+export const accessibility = {
+  effectAtPoint: {
+    file: failureTests,
+    test: "the effect line names the failure point and logs the app's error type and code",
+    literal: true,
+    text: "effect not carried out: restore of window 7 (com.apple.calculator) at window lookup: AccessibilityError -25202",
+  },
+  effectNotListed: {
+    file: failureTests,
+    test: "the effect line names the failure point and logs the app's error type and code",
+    literal: true,
+    text: "effect not carried out: focus of window 7 (com.apple.calculator) not listed by pid, 3 windows: AccessibilityError -25202",
+  },
+  observerFailed: {
+    file: reportsTests,
+    test: "an app's first registration failure in a run writes one line, a later one none",
+    literal: true,
+    text: "observer for pid 502 failed: AXWindowCreated -25204",
+  },
+  droppedWindows: {
+    file: reportsTests,
+    test: "dropped windows are written when their counts change, not on every scan",
+    literal: true,
+    text: "pid 502 dropped windows: id0 or unlisted 1, no frame 0",
+  },
+} satisfies Record<string, SwiftFixture>;
+
+export const eventFixtures = [
+  ...Object.values(tested),
+  announceLogged,
+  ...Object.values(added),
+  ...Object.values(changed),
+  quitTimeout,
+  ...Object.values(dragged),
+  ...Object.values(stacked),
+  ...Object.values(accessibility),
+];
 
 export const defaultTimestamp = "2026-11-23 14:25:01.123456+0100";
 

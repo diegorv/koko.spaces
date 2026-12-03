@@ -146,7 +146,8 @@ struct DebugProbesTests {
 
     @Test func `a refused move shows the AX error and is not written back`() async {
         windowSystem.frontmostWindow = 11
-        windowSystem.positionError = .failed(code: -25200)
+        windowSystem.positionError = AccessibilityFailure(
+            point: .step(.setPosition(CGPoint(x: 60, y: 60))), error: .failed(code: -25200))
         let probes = await makeProbes()
 
         probes.moveTheFrontWindow()

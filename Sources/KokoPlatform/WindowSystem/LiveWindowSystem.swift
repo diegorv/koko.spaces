@@ -18,8 +18,14 @@ package final class LiveWindowSystem: WindowSystem {
     /// The windows an app posted the destroyed notification for, kept while
     /// CoreGraphics still lists them.
     private var destroyedWindowIDs: Set<UInt32> = []
+    /// Where each app's worker writes its refused observer and dropped windows.
+    private let eventLog: EventLog
+    /// The lines written about each running app, kept across its workers.
+    private var reports: [Int32: AppAccessibilityReports] = [:]
 
-    package init() {}
+    package init(eventLog: EventLog = EventLog(.observing)) {
+        self.eventLog = eventLog
+    }
 
     package func observe(displays: [Display], time: Duration) async -> Observation? {
         let running = NSWorkspace.shared.runningApplications
@@ -34,6 +40,9 @@ package final class LiveWindowSystem: WindowSystem {
             layers[entry.pid, default: [:]][entry.windowID] = entry.layer
         }
 
+        let runningPIDs = Set(running.map(\.processIdentifier))
+        // A pid that ended may be given to another app later.
+        reports = reports.filter { runningPIDs.contains($0.key) }
         var scanned: [Int32: AccessibilityWorker] = [:]
         let reads = apps.map { app -> WindowScan.Read in
             let pid = app.processIdentifier
@@ -61,7 +70,7 @@ package final class LiveWindowSystem: WindowSystem {
         let frontmost = await focusedWindow(of: frontmostPID, answers: answersByPID)
         return Observation(
             displays: displays, windowList: windowList, apps: observedApps,
-            runningPIDs: Set(running.map(\.processIdentifier)), frontmostWindow: frontmost,
+            runningPIDs: runningPIDs, frontmostWindow: frontmost,
             frontmostPID: frontmostPID,
             isSessionLocked: Self.isSessionLocked, isLeftMouseDown: NSEvent.pressedMouseButtons & 1 != 0, time: time,
             destroyedWindows: destroyedWindowIDs)
@@ -144,7 +153,9 @@ package final class LiveWindowSystem: WindowSystem {
     }
 
     private func makeWorker(pid: Int32) -> AccessibilityWorker {
-        let worker = AccessibilityWorker(pid: pid)
+        let appReports = reports[pid] ?? AppAccessibilityReports()
+        reports[pid] = appReports
+        let worker = AccessibilityWorker(pid: pid, eventLog: eventLog, reports: appReports)
         if let notificationHandler {
             worker.startWatching { notificationHandler(pid, $0) }
         }

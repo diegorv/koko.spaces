@@ -728,6 +728,24 @@ struct EngineDispatchTests {
         #expect(failures.first?.privatePart == String(describing: AccessibilityError.cannotComplete))
     }
 
+    @Test func `a failed restore names where it failed in its effects record, with the app's error type and code`()
+        async
+    {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        await engine.process(.newWorkspace)
+        await engine.waitForEffects()
+        windowSystem.failingCalls = [.restore(terminal11, terminalFrame)]
+        windowSystem.failure = AccessibilityFailure(point: .notListed(windowCount: 2), error: .failed(code: -25202))
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
+        await engine.waitForEffects()
+
+        let failures = await records(in: logFile).filter { $0.category == .effects }
+        #expect(failures.map(\.level) == [.error])
+        #expect(failures.first?.text.hasSuffix(") not listed by pid, 2 windows: AccessibilityError -25202") == true)
+        #expect(failures.first?.privatePart == String(describing: AccessibilityError.failed(code: -25202)))
+    }
+
     /// The number, kind and effect count of a `processed` line; nil for any other line.
     private func processed(_ text: String) -> (index: Int, kind: String, effects: Int)? {
         let words = text.split(separator: " ")

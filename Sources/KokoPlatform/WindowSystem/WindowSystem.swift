@@ -23,8 +23,8 @@ package protocol WindowSystem: AnyObject {
     func onScreenWindowList() async -> [WindowListEntry]
 
     /// Moves one window's top-left corner to `position`, in the core's
-    /// coordinate space (SW-41), without touching its size. Throws the
-    /// `AccessibilityError` the app answered with.
+    /// coordinate space (SW-41), without touching its size. Throws an
+    /// `AccessibilityFailure`: where it failed and the error the app answered with.
     func setPosition(of window: LiveBinding, to position: CGPoint) async throws
 
     /// Brings a window back on screen at `frame`, in the core's coordinate space.

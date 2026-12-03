@@ -9,7 +9,8 @@ import KokoCore
 /// they run only on that app's worker thread (SW-4, SW-5), and every element
 /// carries the messaging timeout (SW-6).
 enum AccessibilityElement {
-    /// The window candidates of `app`, the app element of an app.
+    /// The window candidates of `app`, the app element of an app, and the
+    /// listed windows left out.
     ///
     /// Throws when the app's window list cannot be read, or when any window
     /// attribute cannot complete, so a slow app is never read as one with fewer
@@ -17,15 +18,23 @@ enum AccessibilityElement {
     /// id) is closing and is left out, as is one without a readable frame.
     static func windowCandidates(
         ofApp app: AXUIElement, isAppHidden: Bool, layers: [UInt32: Int]
-    ) throws -> [WindowCandidate] {
+    ) throws -> (candidates: [WindowCandidate], dropped: DroppedWindows) {
         var value: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value)
         guard error == .success else { throw AccessibilityError(error) }
         guard let windows = value as? [AXUIElement] else { throw AccessibilityError(.failure) }
-        return try windows.compactMap { window in
+        var dropped = DroppedWindows()
+        let candidates = try windows.compactMap { window -> WindowCandidate? in
             AXUIElementSetMessagingTimeout(window, AccessibilityWorker.messagingTimeout)
             let windowID = windowID(of: window)
-            guard let layer = layers[windowID], let frame = try frame(of: window) else { return nil }
+            guard let layer = layers[windowID] else {
+                dropped.unlisted += 1
+                return nil
+            }
+            guard let frame = try frame(of: window) else {
+                dropped.noFrame += 1
+                return nil
+            }
             return WindowCandidate(
                 role: try string(window, kAXRoleAttribute), subrole: try string(window, kAXSubroleAttribute),
                 windowID: windowID, layer: layer, frame: frame,
@@ -33,6 +42,7 @@ enum AccessibilityElement {
                 isMinimized: try bool(window, kAXMinimizedAttribute), isAppHidden: isAppHidden,
                 isFullscreen: try bool(window, "AXFullScreen"), title: try string(window, kAXTitleAttribute))
         }
+        return (candidates, dropped)
     }
 
     /// Carries out `steps`, in order, on the window of `app` (whose process is
@@ -42,45 +52,42 @@ enum AccessibilityElement {
     @discardableResult
     static func perform(
         _ steps: [AccessibilityStep], onWindow windowID: UInt32, inApp app: AXUIElement, pid: Int32
-    ) throws -> AXUIElement {
+    ) throws(AccessibilityFailure) -> AXUIElement {
         let window = try window(windowID, inApp: app)
         try perform(steps, onWindow: window, inApp: app, pid: pid)
         return window
     }
 
     /// The window of `app` with the CoreGraphics id `windowID`, carrying the
-    /// messaging timeout. Throws the `AXError` of reading the app's windows,
-    /// or `invalidUIElement` when the app lists no window with that id.
-    static func window(_ windowID: UInt32, inApp app: AXUIElement) throws -> AXUIElement {
+    /// messaging timeout. Throws the `AXError` of reading the app's windows at
+    /// the window lookup, or `invalidUIElement` as not listed when the app
+    /// lists no window with that id.
+    static func window(_ windowID: UInt32, inApp app: AXUIElement) throws(AccessibilityFailure) -> AXUIElement {
         var value: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value)
-        guard error == .success else { throw AccessibilityError(error) }
-        guard let windows = value as? [AXUIElement] else { throw AccessibilityError(.failure) }
+        guard error == .success else {
+            throw AccessibilityFailure(point: .windowLookup, error: AccessibilityError(error))
+        }
+        guard let windows = value as? [AXUIElement] else {
+            throw AccessibilityFailure(point: .windowLookup, error: AccessibilityError(.failure))
+        }
         guard let window = windows.first(where: { self.windowID(of: $0) == windowID }) else {
-            throw AccessibilityError(.invalidUIElement)
+            throw AccessibilityFailure(
+                point: .notListed(windowCount: windows.count), error: AccessibilityError(.invalidUIElement))
         }
         AXUIElementSetMessagingTimeout(window, AccessibilityWorker.messagingTimeout)
         return window
     }
 
     /// Carries out `steps`, in order, on `window` of `app` (whose process is
-    /// `pid`).
-    ///
-    /// Every step runs even after one fails, so a flag turned off is always put
-    /// back; the first failure is thrown after the last step, as the `AXError`
-    /// of the failed call.
+    /// `pid`), as `AccessibilityFailure.perform(_:with:)`: the first failure is
+    /// thrown after the last step, at its step, as the `AXError` of the failed call.
     static func perform(
         _ steps: [AccessibilityStep], onWindow window: AXUIElement, inApp app: AXUIElement, pid: Int32
-    ) throws {
-        var firstFailure: AccessibilityError?
-        for step in steps {
-            do {
-                try perform(step, onWindow: window, inApp: app, pid: pid)
-            } catch {
-                firstFailure = firstFailure ?? error
-            }
+    ) throws(AccessibilityFailure) {
+        try AccessibilityFailure.perform(steps) { step throws(AccessibilityError) in
+            try perform(step, onWindow: window, inApp: app, pid: pid)
         }
-        if let firstFailure { throw firstFailure }
     }
 
     /// The top-left `window` reports; nil when it cannot be read.
@@ -92,14 +99,14 @@ enum AccessibilityElement {
 
     /// Whether the app's enhanced-user-interface flag is on; an app without
     /// the attribute reads as off. Throws only when the app did not answer in time.
-    static func isEnhancedUserInterfaceOn(ofApp app: AXUIElement) throws -> Bool {
+    static func isEnhancedUserInterfaceOn(ofApp app: AXUIElement) throws(AccessibilityError) -> Bool {
         try bool(app, enhancedUserInterface)
     }
 
     private static let enhancedUserInterface = "AXEnhancedUserInterface"
 
     /// Whether the window is in the Dock. Throws only when the app did not answer in time.
-    static func isMinimized(_ window: AXUIElement) throws -> Bool {
+    static func isMinimized(_ window: AXUIElement) throws(AccessibilityError) -> Bool {
         try bool(window, kAXMinimizedAttribute)
     }
 
@@ -146,7 +153,7 @@ enum AccessibilityElement {
 
     /// The attribute's value, or nil when the element has none. Throws only
     /// when the app did not answer in time.
-    private static func attribute(_ element: AXUIElement, _ name: String) throws -> CFTypeRef? {
+    private static func attribute(_ element: AXUIElement, _ name: String) throws(AccessibilityError) -> CFTypeRef? {
         var value: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(element, name as CFString, &value)
         if error == .cannotComplete { throw AccessibilityError.cannotComplete }
@@ -157,7 +164,7 @@ enum AccessibilityElement {
         try attribute(element, name) as? String
     }
 
-    private static func bool(_ element: AXUIElement, _ name: String) throws -> Bool {
+    private static func bool(_ element: AXUIElement, _ name: String) throws(AccessibilityError) -> Bool {
         (try attribute(element, name) as? Bool) ?? false
     }
 

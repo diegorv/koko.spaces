@@ -292,8 +292,22 @@ final class EffectDispatcher: Service {
                 : effect.lanePID.flatMap { pid in
                     NSRunningApplication(processIdentifier: pid)?.bundleIdentifier.map(BundleID.init(rawValue:))
                 }
-            effectsLog.logError("effect not carried out: \(effect.failureSummary(app: app))", error)
+            effectsLog.logEffectNotCarriedOut(effect.failureSummary(app: app), error)
         }
+    }
+}
+
+extension EventLog {
+    /// Writes `effect not carried out: <summary>` with the error's type and
+    /// code. An `AccessibilityFailure` adds its point to the public text, as
+    /// `logError` makes only the type and code public, and is logged as the
+    /// `AccessibilityError` the app answered with.
+    package func logEffectNotCarriedOut(_ summary: String, _ error: any Error) {
+        guard let failure = error as? AccessibilityFailure else {
+            logError("effect not carried out: \(summary)", error)
+            return
+        }
+        logError("effect not carried out: \(summary) \(failure.point.text)", failure.error)
     }
 }
 
