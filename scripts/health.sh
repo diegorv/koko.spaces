@@ -3,27 +3,32 @@
 # MVP to the next: code, test and comment size, the Engine and its coordination
 # state, the reducer and which of its files write each state field, the event
 # and effect enums, the largest and the most changed files, function
-# complexity, hotspots and duplicated code (Lizard, when installed), and the
-# relay-lite runs (time, tokens, review findings, discovery defaults, other
-# Issues named in reviews). With
+# complexity, hotspots and duplicated code (Lizard, when installed), the
+# folders and files that change in the same commits, and the relay-lite runs
+# (time, tokens, review findings, discovery defaults, other Issues named in
+# reviews). With
 # --coverage it also builds, runs the tests with code coverage and prints line
 # coverage per module, which takes minutes. With --unused it builds an index
-# store and lists the code Periphery finds unused. It changes nothing in the
-# sources and fails on nothing.
+# store and lists the code Periphery finds unused. With --coupling it builds
+# the index store and scripts/coupling, prints which folders use which, and
+# writes the folder graph to .build/coupling/folders.dot. It changes nothing in
+# the sources and fails on nothing.
 #
-# Usage: scripts/health.sh [--coverage] [--unused]
+# Usage: scripts/health.sh [--coverage] [--unused] [--coupling]
 set -eu
 
 cd "$(dirname "$0")/.."
 
 coverage=false
 unused=false
+coupling=false
 for argument in "$@"; do
     case "$argument" in
         --coverage) coverage=true ;;
         --unused) unused=true ;;
+        --coupling) coupling=true ;;
         *)
-            echo "usage: $0 [--coverage] [--unused]" >&2
+            echo "usage: $0 [--coverage] [--unused] [--coupling]" >&2
             exit 2
             ;;
     esac
@@ -39,6 +44,25 @@ most_changed_count=10
 complexity_limit=10
 hotspot_count=10
 duplicated_file_count=10
+co_change_count=10
+# Commits that touched more Sources files than this are left out of the
+# co-change counts: a sweeping change pairs every file with every other.
+co_change_max_files=30
+co_change_min_commits=5
+coupling_count=10
+
+# SwiftPM's default build system writes no index store, so the native one
+# builds into its own scratch folder, which leaves .build/debug alone.
+index_scratch=.build/periphery
+index_built=false
+
+# Builds the index store, once for --unused and --coupling together.
+build_index() {
+    if [ "$index_built" = false ]; then
+        swift build --build-tests --build-system native --enable-index-store --scratch-path "$index_scratch" >/dev/null 2>&1 || return 1
+        index_built=true
+    fi
+}
 
 # Prints "<files> files, <lines> lines" for the Swift files the arguments find.
 size() {
@@ -190,6 +214,42 @@ else
     echo "  lizard not installed (brew install lizard-analyzer)"
 fi
 
+echo
+# Two places that change in the same commits are coupled even when neither
+# names the other. The percentage is the shared commits over the average of
+# the two commit counts. Paths renamed or deleted since are left out.
+echo "Change together (commits of at most $co_change_max_files Sources files, pairs with $co_change_min_commits or more):"
+git log --format=@%h --name-only -- Sources | python3 -c '
+import collections, itertools, os, sys
+
+count, max_files, min_commits = (int(a) for a in sys.argv[1:4])
+
+def folder(path):
+    parts = path.split("/")
+    return "/".join(parts[1:3]) if len(parts) > 3 else parts[1]
+
+commits = []
+for line in sys.stdin:
+    line = line.strip()
+    if line.startswith("@"):
+        commits.append([])
+    elif line.endswith(".swift") and os.path.exists(line):
+        commits[-1].append(line)
+commits = [files for files in commits if 0 < len(files) <= max_files]
+for label, key, across_folders in (("Folders", folder, False), ("Files in different folders", lambda p: p, True)):
+    changes, shared = collections.Counter(), collections.Counter()
+    for files in commits:
+        items = sorted(set(key(path) for path in files))
+        changes.update(items)
+        for a, b in itertools.combinations(items, 2):
+            if not across_folders or folder(a) != folder(b):
+                shared[a, b] += 1
+    pairs = [(n, 2 * n / (changes[a] + changes[b]), a, b) for (a, b), n in shared.items() if n >= min_commits]
+    print(f"  {label}:")
+    for n, degree, a, b in sorted(pairs, key=lambda p: (-p[1], -p[0]))[:count]:
+        print(f"  {n:5} commits {100 * degree:3.0f}%  {a} <-> {b}")
+' "$co_change_count" "$co_change_max_files" "$co_change_min_commits" || echo "  (could not read the git log)"
+
 python3 - "$(pwd)" "$runs_log" <<'PY' || echo "(the state and run sections failed)"
 import glob, json, os, re, sys
 
@@ -314,11 +374,8 @@ if [ "$unused" = true ]; then
     if ! command -v periphery >/dev/null; then
         echo "  periphery not installed (brew install periphery)"
     else
-        # SwiftPM's default build system writes no index store, so the native
-        # one builds into its own scratch folder, which leaves .build/debug alone.
-        scratch=.build/periphery
-        if swift build --build-tests --build-system native --enable-index-store --scratch-path "$scratch" >/dev/null 2>&1; then
-            periphery scan --skip-build --index-store-path "$scratch/debug/index/store" --format csv \
+        if build_index; then
+            periphery scan --skip-build --index-store-path "$index_scratch/debug/index/store" --format csv \
                 --relative-results --quiet --disable-update-check 2>/dev/null | python3 -c '
 import csv, sys
 
@@ -331,6 +388,130 @@ print(f"  {len(sources)} in Sources, {len(rows) - len(sources)} in Tests")
 ' || echo "  (could not read the Periphery report)"
         else
             echo "  the index build failed; no report"
+        fi
+    fi
+fi
+
+if [ "$coupling" = true ]; then
+    echo
+    echo "Folder dependencies (compiler index: references from the files of one folder to symbols another folder defines):"
+    if ! build_index; then
+        echo "  the index build failed; no report"
+    elif ! swift build -c release --package-path scripts/coupling >/dev/null 2>&1; then
+        echo "  scripts/coupling did not build; no report"
+    else
+        library="$(dirname "$(xcrun --find swift)")/../lib/libIndexStore.dylib"
+        graphs=.build/coupling
+        rm -rf "$graphs"
+        if scripts/coupling/.build/release/coupling "$library" "$index_scratch/debug/index/store" "$(pwd)/Sources" | python3 -c '
+import collections, math, os, sys
+
+count, graphs = int(sys.argv[1]), sys.argv[2]
+
+def folder(path):
+    parts = path.split("/")
+    return "/".join(parts[1:3]) if len(parts) > 3 else parts[1]
+
+# The index store keeps the records of files deleted since, so only paths
+# that still exist count.
+refs = collections.Counter()
+for line in sys.stdin:
+    source, target, n = line.rstrip("\n").split("\t")
+    if os.path.exists(source) and os.path.exists(target) and folder(source) != folder(target):
+        refs[folder(source), folder(target)] += int(n)
+if not refs:
+    sys.exit(1)
+folders = sorted({f for edge in refs for f in edge})
+uses, used_by = collections.defaultdict(set), collections.defaultdict(set)
+for a, b in refs:
+    uses[a].add(b)
+    used_by[b].add(a)
+print(f"  {len(folders)} folders, {len(refs)} dependencies between them, {sum(refs.values())} references")
+print("  Strongest:")
+for (a, b), n in refs.most_common(count):
+    print(f"  {n:6} refs  {a} -> {b}")
+
+# Instability near 0: many folders lean on it, so a change ripples out. Near
+# 1: it leans on others and nothing leans on it, so it is cheap to change.
+print("  Most connected (in: folders that use it, out: folders it uses, instability = out / (in + out)):")
+for f in sorted(folders, key=lambda f: -(len(used_by[f]) + len(uses[f])))[:count]:
+    i, o = len(used_by[f]), len(uses[f])
+    print(f"  {i:4} in {o:4} out  {o / (i + o):4.2f}  {f}")
+
+# Tarjan: folders that reach each other form a cycle, and none of them can
+# become a module of its own until the cycle is cut.
+order, low, stack, on_stack, cycles = {}, {}, [], set(), []
+def visit(v):
+    order[v] = low[v] = len(order)
+    stack.append(v)
+    on_stack.add(v)
+    for w in sorted(uses[v]):
+        if w not in order:
+            visit(w)
+            low[v] = min(low[v], low[w])
+        elif w in on_stack:
+            low[v] = min(low[v], order[w])
+    if low[v] == order[v]:
+        component = []
+        while True:
+            w = stack.pop()
+            on_stack.discard(w)
+            component.append(w)
+            if w == v:
+                break
+        if len(component) > 1:
+            cycles.append(sorted(component))
+for f in folders:
+    if f not in order:
+        visit(f)
+cycles.sort(key=len, reverse=True)
+cycle_of = {}
+print(f"  Cycles: {len(cycles)} (each with its weakest edges, the cheapest to cut)")
+for number, component in enumerate(cycles, 1):
+    members = set(component)
+    edges = sorted((n, a, b) for (a, b), n in refs.items() if a in members and b in members)
+    for f in component:
+        cycle_of[f] = number
+    names = ", ".join(component)
+    print(f"  {number}. {len(component)} folders, {len(edges)} edges: {names}")
+    for n, a, b in edges[:count]:
+        print(f"  {n:6} refs  {a} -> {b}")
+
+# The graph of every folder is too dense to read; one graph per cycle shows
+# the edges a split would have to cut.
+def write_dot(path, nodes):
+    with open(path, "w") as dot:
+        # Without newrank, dot stops with "trouble in init_rank" on this many
+        # edges between clusters.
+        dot.write("digraph coupling {\n  newrank=true;\n  rankdir=LR;\n  node [shape=box, fontsize=10];\n")
+        for module in sorted({f.split("/")[0] for f in nodes}):
+            dot.write(f"  subgraph \"cluster_{module}\" {{\n    label=\"{module}\";\n")
+            for f in sorted(nodes):
+                if f.split("/")[0] == module:
+                    name = f.rsplit("/", 1)[-1]
+                    dot.write(f"    \"{f}\" [label=\"{name}\"];\n")
+            dot.write("  }\n")
+        for (a, b), n in sorted(refs.items()):
+            if a in nodes and b in nodes:
+                color = "red" if a in cycle_of and cycle_of[a] == cycle_of.get(b) else "gray40"
+                dot.write(f"  \"{a}\" -> \"{b}\" [label=\"{n}\", penwidth={1 + math.log10(n):.1f}, color={color}];\n")
+        dot.write("}\n")
+
+os.makedirs(graphs, exist_ok=True)
+write_dot(os.path.join(graphs, "folders.dot"), set(folders))
+for number, component in enumerate(cycles, 1):
+    write_dot(os.path.join(graphs, f"cycle-{number}.dot"), set(component))
+' "$coupling_count" "$graphs"; then
+            if command -v dot >/dev/null; then
+                for graph in "$graphs"/*.dot; do
+                    dot -Tsvg "$graph" -o "${graph%.dot}.svg" || echo "  dot could not draw $graph"
+                done
+                echo "  Graphs: $graphs/folders.svg and one cycle-N.svg per cycle (red edges are in a cycle)"
+            else
+                echo "  Graphs: $graphs/*.dot (brew install graphviz to get SVGs)"
+            fi
+        else
+            echo "  (could not read the coupling report)"
         fi
     fi
 fi
