@@ -45,7 +45,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 08 | [The Engine writes what an event changed in membership, profiles, rules, displays and focus, by comparing the state before and after](issues/08-engine-state-diffs.md) | 03 | wontfix | | |
 | 09 | [A broken state invariant is written once as a fault, naming the event that broke it](issues/09-invariant-check-in-production.md) | none | done | issue/09-invariant-check-in-production (b5214e59) | 2026-12-03 |
 | 10 | [A refused or no-op command, and a refused switch or focus inside the core, says why in the log](issues/10-decision-notes-and-command-refusal-reasons.md) | 03 | wontfix | | |
-| 11 | [A switch says what it did, and a send or zone hotkey that did nothing says why](issues/11-core-refusal-notes-for-user-actions.md) | none | in-progress | | |
+| 11 | [A switch says what it did, and a send or zone hotkey that did nothing says why](issues/11-core-refusal-notes-for-user-actions.md) | none | done | issue/11-core-refusal-notes-for-user-actions (f069ca3b) | 2026-12-03 |
 | 12 | [A launch says whether it resumed the saved state, and what became of each saved window](issues/12-launch-relaunch-quit-and-trust-decisions.md) | 28 | done | issue/12-launch-relaunch-quit-and-trust-decisions (7581987e) | 2026-12-03 |
 | 13 | [A window koko does not manage says why, and a window whose CoreGraphics id changed says so](issues/13-observation-fill-and-display-change-decisions.md) | none | done | issue/13-observation-fill-and-display-change-decisions (41c9dbec) | 2026-12-03 |
 | 14 | [Loading, saving and dropping settings, state.json and variant-mirror data leaves a line in the day file](issues/14-settings-state-json-and-the-variant-mirror.md) | 04, 05, 10 | wontfix | | |
@@ -106,3 +106,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-03 16:17 — 29 — start — launched by /relay-lite:run — e02d61f0
 - 2026-12-03 16:32 — 29 — deliver — Review round 1 (claude): APPROVED, with 1 minor finding and 2 nits; a fix round ran. - Finding 1 (minor), fixed: Engine+VariantRecovery.swift `reportMirrorProblem` now drops the final period of the HUD sentence before `logError`, so a mirror line reads `...and retry: NSError 513` like the other log… — 80cca3ff
 - 2026-12-03 16:43 — 11 — start — launched by /relay-lite:run — 80cca3ff
+- 2026-12-03 17:15 — 11 — deliver — no findings to fix Reviews: round 1: CHANGES_REQUESTED (.scratch/logging-audit-2026-12-02/work/11/review.md, by claude); round 2: APPROVED (.scratch/logging-audit-2026-12-02/work/11/review-2.md, by claude) ticked 7 of 7 criteria sync rebased, merge merged subject: feat: a switch says what it did, a… — f069ca3b
