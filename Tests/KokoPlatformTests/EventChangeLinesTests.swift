@@ -149,6 +149,36 @@ struct EventChangeLinesTests {
         #expect(texts(desk(), withoutWindow7(desk())) == ["12 window 7 gone -> forgotten"])
     }
 
+    @Test func `a gone window whose place another window filled in the same event names it`() {
+        // A give-back refilled in one event: window 8 moves from workspace 2
+        // into the member window 7 gave back, so no place is left after the event.
+        var before = desk()
+        before.windows[key8] = window8
+        before.workspaces[1].members[member5] = Member(id: member5, app: notes, window: key8)
+        var refilled = withoutWindow7(desk())
+        refilled.windows[key8] = window8
+        refilled.workspaces[0].members[member4] = Member(id: member4, app: notes, window: key8)
+        #expect(texts(before, refilled) == ["12 window 7 gone -> filled by window 8 ws 1", "12 window 8 ws 2 -> 1"])
+        // A newcomer fills the returned place in the same event.
+        var newcomer = withoutWindow7(desk())
+        newcomer.windows[key8] = window8
+        newcomer.workspaces[0].members[member4] = Member(id: member4, app: notes, window: key8)
+        #expect(
+            texts(desk(), newcomer) == [
+                "12 window 8 joined ws 1 member 4 display 9C1F04B2#0 pid 502 cg 41",
+                "12 window 7 gone -> filled by window 8 ws 1",
+            ])
+        // The same member id held in another workspace fills nothing.
+        var elsewhere = withoutWindow7(desk())
+        elsewhere.windows[key8] = window8
+        elsewhere.workspaces[1].members[member4] = Member(id: member4, app: notes, window: key8)
+        #expect(
+            texts(desk(), elsewhere) == [
+                "12 window 8 joined ws 2 member 4 display 9C1F04B2#0 pid 502 cg 41",
+                "12 window 7 gone -> forgotten",
+            ])
+    }
+
     @Test func `a window kept by the event in another workspace moved from one to the other`() {
         var after = withoutWindow7(desk())
         after.workspaces[1].members[member4] = Member(id: member4, app: terminal, window: key7)
@@ -259,10 +289,29 @@ struct EventChangeLinesTests {
         #expect(texts(before, after) == ["12 place 4 settled ws 1"])
     }
 
-    @Test func `a place dropped with no window in it expired`() {
+    @Test func `a waiting place that ended with no window in it expired`() {
         var before = withoutWindow7(desk())
         before.waitingPlaces = [place(provisional: false)]
         #expect(texts(before, withoutWindow7(desk())) == ["12 place 4 expired ws 1"])
+    }
+
+    @Test func `a provisional place that ended with no window in it was dropped because the window closed`() {
+        var before = withoutWindow7(desk())
+        before.waitingPlaces = [place(provisional: true)]
+        #expect(texts(before, withoutWindow7(desk())) == ["12 place 4 dropped ws 1: window closed"])
+    }
+
+    @Test func `a place whose workspace went with the event was dropped, waiting or provisional`() {
+        for provisional in [false, true] {
+            var before = desk()
+            before.workspaces.append(Workspace(id: three, number: 3, name: "Chat", arrangements: [:]))
+            var place = place(provisional: provisional)
+            place.member = member5
+            place.workspace = three
+            before.waitingPlaces = [place]
+            #expect(
+                texts(before, desk()) == ["12 place 5 dropped ws 3: workspace gone", "12 workspace 3 deleted"])
+        }
     }
 
     @Test func `a place a window filled names that window`() {

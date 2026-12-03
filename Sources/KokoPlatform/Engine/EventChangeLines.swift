@@ -165,7 +165,10 @@ package enum EventChangeLines {
         return memberships
     }
 
-    /// Joined, gone, moved to another workspace, left alone and back.
+    /// Joined, gone, moved to another workspace, left alone and back. A gone
+    /// window's place can be filled in the same event (a give-back that
+    /// another window moves into), so no place is left after the event: the
+    /// window that holds its member then is named instead.
     private static func windowLines(_ before: WorkspaceState, _ after: WorkspaceState) -> [Line] {
         let was = memberships(before)
         let now = memberships(after)
@@ -190,6 +193,12 @@ package enum EventChangeLines {
                     Line(
                         "window \(key.rawValue) gone -> place \(place.member.rawValue)"
                             + " ws \(place.workspace.rawValue) \(kind)"))
+            } else if let (workspace, member) = was[key],
+                let filler = after.workspaces.first(where: { $0.id == workspace })?.members[member]?.window,
+                filler != key
+            {
+                lines.append(
+                    Line("window \(key.rawValue) gone -> filled by window \(filler.rawValue) ws \(workspace.rawValue)"))
             } else {
                 lines.append(Line("window \(key.rawValue) gone -> forgotten"))
             }
@@ -274,8 +283,10 @@ package enum EventChangeLines {
         return lines
     }
 
-    /// Places settled, filled or expired. A place's start is the `gone` line
-    /// of the window that left it.
+    /// Places settled, filled, or ended with no window in it: dropped with
+    /// its workspace, dropped when provisional (its app kept running, so the
+    /// window was closed), expired when waiting. A place's start is the
+    /// `gone` line of the window that left it.
     private static func placeLines(_ before: WorkspaceState, _ after: WorkspaceState) -> [Line] {
         let now = memberships(after)
         let fillers = Dictionary(now.map { ($1.member, ($0, $1.workspace)) }, uniquingKeysWith: { first, _ in first })
@@ -288,6 +299,10 @@ package enum EventChangeLines {
                 }
             } else if let (window, workspace) = fillers[place.member] {
                 lines.append(Line("place \(member) filled by window \(window.rawValue) ws \(workspace.rawValue)"))
+            } else if !after.workspaces.contains(where: { $0.id == place.workspace }) {
+                lines.append(Line("place \(member) dropped ws \(place.workspace.rawValue): workspace gone"))
+            } else if place.isProvisional {
+                lines.append(Line("place \(member) dropped ws \(place.workspace.rawValue): window closed"))
             } else {
                 lines.append(Line("place \(member) expired ws \(place.workspace.rawValue)"))
             }
