@@ -49,7 +49,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 12 | [A launch says whether it resumed the saved state, and what became of each saved window](issues/12-launch-relaunch-quit-and-trust-decisions.md) | 28 | done | issue/12-launch-relaunch-quit-and-trust-decisions (7581987e) | 2026-12-03 |
 | 13 | [A window koko does not manage says why, and a window whose CoreGraphics id changed says so](issues/13-observation-fill-and-display-change-decisions.md) | none | done | issue/13-observation-fill-and-display-change-decisions (41c9dbec) | 2026-12-03 |
 | 14 | [Loading, saving and dropping settings, state.json and variant-mirror data leaves a line in the day file](issues/14-settings-state-json-and-the-variant-mirror.md) | 04, 05, 10 | wontfix | | |
-| 15 | [A failed window move or focus names where it broke, and a failed Accessibility registration is written](issues/15-accessibility-and-window-system-failure-lines.md) | none | in-progress | | |
+| 15 | [A failed window move or focus names where it broke, and a failed Accessibility registration is written](issues/15-accessibility-and-window-system-failure-lines.md) | none | done | issue/15-accessibility-and-window-system-failure-lines (e02d61f0) | 2026-12-03 |
 | 16 | [Every failure of the command socket and every `koko` CLI outcome is written to the day file](issues/16-socket-server-and-cli-lines.md) | 01, 05 | wontfix | | |
 | 17 | [Every alert, prompt and panel path in the app shell writes a line saying what it did, and events say where they came from](issues/17-app-shell-lines.md) | 05 | wontfix | | |
 | 18 | [The mouse tap's re-enable, hotkey recording, a refused combination and the zone a drop highlighted are written](issues/18-hotkeys-mouse-tap-pointer-and-drag-outcomes.md) | none | todo | | |
@@ -102,3 +102,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-03 15:41 — 13 — start — launched by /relay-lite:run — 7581987e
 - 2026-12-03 15:56 — 13 — deliver — Review round 1 (claude): APPROVED, with 2 minor findings and 1 nit. Fixed, finding 1 (minor): a resumed launch writes `window <k> cg <old> -> <new>` for each re-matched window whose CoreGraphics id changed. That line is kept, because it reports exactly that re-match. docs/spec/persistence-and-recov… — 41c9dbec
 - 2026-12-03 15:57 — 15 — start — launched by /relay-lite:run — 41c9dbec
+- 2026-12-03 16:17 — 15 — deliver — Review round 1 (claude): APPROVED, with 1 minor finding and 1 nit. Fixed, finding 1 (minor): the once-per-app report state was kept per worker. An app whose activation policy changed from regular to accessory and back kept its pid but got a new worker, so it could write a second registration-failur… — e02d61f0
