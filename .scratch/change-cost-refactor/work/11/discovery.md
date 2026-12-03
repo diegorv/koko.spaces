@@ -1,59 +1,45 @@
-Lines at eb97bf0a (`Sources/KokoCore/Workspace/WorkspaceState+Handle.swift`, 321 lines). Nothing was built or run.
+Filed as Issue 11. This discovery was written under the draft number 10, so "ticket 10" in the text below means this Issue; the other ticket numbers it names are draft numbers too (draft 08 is Issue 09, 09 is 10, 10 is 11, 11 is 12).
+
+Lines at eb97bf0a, before log-architecture Issues 01-04 and this effort's tickets 08 and 09 land; re-read every number below at the base commit.
 
 ## Disagrees with the spec
 
-- **M5's start condition is incomplete.** The spec says M5 starts after M3 and the three Issues. Three more edits hit this file: M2's core-traits Issue replaces the pre-launch `default:` (`Handle.swift:28-31`) and `announcesShowAllEnded` (`:251-256`, `default: true`); M3's frame accessor replaces the two-case switch inside `.parkLanded` (`:85-89`). Start after those too.
-- **logging-audit 11 has landed** (f069ca3b), so the numbers here already hold its switch case (`:95-105`) and `createWorkspace` guard (`:123`). log-architecture 02 and 03 have not (`grep observationGate|DropReport Sources` is empty). No replay fixture exists yet (M3's Issue is not built); find it by name at build time.
-- **"One line per case" cannot hold for 4 cases.** Joined, they pass the 120-column limit (`.swift-format`): `setAccordion` (121), `moveWorkspaceToDisplay` (127), `swapShownWorkspaces` (121), `seatApp` (135). They stay `case` plus one `return` line. `.pointer` may join them after Issue 02 adds `dropped:`.
+- M4 says "the check for a stopped dispatcher stays after the state write in each" ending. In the quit it is before: `logIfDropped` (`Engine.swift:544`) runs before `dispatch` (`:545`), `waitForEffects` (`:546`) and `persist` (`:547`). Only the other two endings read the dispatcher after `await persist` (`:550`, then `:571` and `:585`). Log-architecture Issue 04's acceptance says "after `persist` on the normal path", so the two agree; the spec line is wrong for the quit. The doc comment of `endQuit` must say the dispatcher is read before the restores.
+- The re-measure gate will most likely not fire (see Risks), so "do only the ordering test and stop" is probably not the path.
 
 ## Files that change
 
-`apply` is `:53-233`, 181 lines: 50 `case` clauses for 53 events (`:95` takes four). **37 clauses (37 events, 74 lines, 2 lines each) are already one rule call**: `:93-94`, `:106-117`, `:120-121`, `:125-128`, `:131-138`, `:181-222` (21 clauses), `:228-231`. **13 clauses (16 events, 103 lines) hold logic.** Moved: about 90 body lines (28 are comments, which move with the code); each case becomes one `case ...: return rule(...)` line, so `apply` shrinks to about 55 lines.
-
-| Lines | Event | Lines | Does what, touches | New method, file |
-|---|---|---|---|---|
-| 55-59 | launched | 5 | resumable choice: `firstLaunch` or `relaunch`; whole state | `launch(from:observation:bootSession:variants:)`, +Relaunch |
-| 60-77 | observed | 18 | `isSettled`, `chooseProfile`, `observe`, lock and button test, `rescue`, `joining`; activeProfile, windows | `observeAndRescue(_:)`, +Observed (takes `joining`, `:237-245`, only user) |
-| 78-92 | parkLanded | 15 | size from visibility, `isParkPoint`, sets `parkedTopLeft` | `recordParkLanding(of:at:)`, +Observed (beside `isParkPoint`, `:765`) |
-| 95-105 | switch x4 | 11 | `switchRoute(of:)` result to four rules, `noWorkspace`; desk | `switchByEvent(_:)`, +Switch (keeps the `event` parameter) |
-| 118-119 | focusDisplay | 2 | `connected(...)` lookup | `focusDisplay(on: DisplayID?)`, +Switch (`:159`) |
-| 122-124 | createWorkspace | 3 | `displayActedOn` guard | `createWorkspace(named:naming:)`, +Switch (`:212`) |
-| 129-130 | toggleBuildMode | 2 | `desk.view != .building` | `toggleBuildMode()`, +BuildMode (`:45`) |
-| 139-141 | setWaitingPlaceSettings | 3 | one field | `setWaitingPlaceSettings(_:)`, +WaitingPlaces |
-| 142-144 | setPointerFollowsDisplay | 3 | one field | `setPointerFollowsDisplay(_:)`, +Switch |
-| 145-147 | appRulesChanged | 3 | one field | `adoptAppRules(_:)`, +AppRules (`adopt*` as `:51`, `:55` of DisplayChange, VariantDefinitions) |
-| 148-180 | displayProfilesChanged | 33 | removed-profile and slot-rename walks on `savedArrangements`, `displayProfiles`, `activeProfile`, first-event choice | `adoptDisplayProfiles(_:active:)`, +ProfileChoice (28 lines now) |
-| 223-224 | showAll | 2 | ternary `endShowAll`/`showAll` | `toggleShowAll()`, +ShowAll |
-| 225-227 | delete | 3 | `connected` lookup (local shadows `connected(_:)`, `:260`), `targetDisplay` | `delete(_:on:into:)` overload, +Delete (`:56`) |
-
-## Shared code and what cannot move as is
-
-- No clause shares a local with another. `acceptedFreePlacement` is read only by `.pointer` (`:229`); log-architecture 02 adds `dropped:` to that line, `handle` (`:25`, `:37`) and `apply` (`:53`). It stays a pass-through.
-- After the switch `handle` runs `announcesShowAllEnded(event)` (`:38`), `if case .observed` for `admitted` (`:41`), `relayoutAccordions` and the `.restore` bookkeeping (`:44-49`). All read `event` or `effects`, none a case local. `handle` stays as is.
-- `firstLaunch` is `private` in this file (`:286`): if `launch` goes to +Relaunch, move it too or loosen it. Default: move it (35 lines, pure move).
-- `.observed` (`:71-77`): `isSettled` (`hasSameDisplays` and `!isDeskReassertPending`) and the profile line must run before `observe`, which adopts displays and sets the re-assert flag. Moving the lines in order keeps that. Issue 03 turns `:71-77` into `let gate = observationGate(for:)` plus `gate.ignored == nil, gate.isSettled, !gate.waitsForButtonUp` (work/03/discovery.md: "Never ask the query after `decide` has run"); the body to move is then shorter. Issue 03 also edits `:74`'s lock test. Port Issue 03's version, not today's.
-- Issue 02 also edits `.pointer` and the two signatures. Re-read `apply` after both Issues land.
+- `Sources/KokoPlatform/Engine/Engine.swift`: `process` (`:452-590`). The shared prefix stays: `index` and the two `defer`s (`:453-455`), `unwritten`, landed parks, `before`, `handle`, `acceptForeground`, the `foregroundOrder` increment (`:472`), the log lines (`:473-494`, StepLog after Issue 04), `parkedByEvent` (`:495-508`), prompt closing (`:513-524`), `updateVariantDefinitions` (`:525`), the renumber re-handle (`:530-537`), `logChanges`, `logBrokenInvariants` and `didHandle` (`:538-540`). The split point is exactly after `didHandle?(event, effects)` (`:540`); everything after it is an ending, and nothing between `handle` and `:540` is skipped by any ending.
+- Three new private methods in the same file (`process` is private at `:452`), `@MainActor` through the class. Proposed:
+  - `endQuit(_ event: Event, effects: [Effect], index: Int, unwritten: WorkspaceState) async` for `:541-549`: `cancelTitleWrite`, dropped check, `dispatch`, `waitForEffects`, `persist`. Order rule: restores first, the clean-shutdown write last, the dropped check before both (ADR-0005, SW-34, `docs/adr/0005-...md:17`).
+  - `endObservation(_ observation: Observation, effects:, index:, before:, unwritten:, mirrorChanged: Bool) async` for `:550-583`: write, the dropped check, `dispatchReparks` (`:572`), the park-point reports, `stacking.shouldRead` then `eventHadEffects` (`:581-582`), the window-list read last (`:583`). `before` is needed for `isSettled`, `wereParked`, `windowsLeftAtParkPoint` and `windowsSeen` (`:567-578`).
+  - `endEvent(_ event: Event, effects:, index:, unwritten:, mirrorChanged:) async` for `:550-587`: write, dropped check, `dispatch`, `eventHadEffects`. Order rule: write before dispatch (ADR-0005).
+  - Both non-quit endings begin with `persist`, then the variant write (`:551`) and the profile write (`:557-565`). After ticket 09 those two become what 09 left. To avoid copying them twice I take a fourth private helper (`persistThenSettings(event:unwritten:mirrorChanged:)`) that both endings call first; see Defaults.
+- `process` ends as: `if case .quit { await endQuit(...); return effects }`, else the observation or the event ending, then `return effects`. The `return effects` serves `:701` (`effects += await process(...)`).
+- `Tests/KokoPlatformTests/EngineDispatchTests.swift` (or the file ticket 08 used): only a gap-filling test, if ticket 08 does not already pin one of the three orders.
+- `docs/adr/0005-...md:17` links `Engine.swift#L478-L512`, already stale; not fixed here.
 
 ## Plan (tests first, each seen failing)
 
-1. At the base: `KokoCoreTests` and M3's fixed-seed replay green. The replay is the net across builds; the random generator covers about 42 of 53 events.
-2. Per family, one `refactor:` commit, pure move, no test edited. Before moving, a deliberate wrong edit in the rule (observed: read `isSettled` after `observe`; displayProfilesChanged: drop `guard isFirst`; parkLanded: drop the `isParkPoint` test) must turn a named test red: ObservedTests, ProfileChangeTests, SavedArrangementTests, MembersOnEveryDisplayTests. Revert. If none fails, add one `test:` commit first (a gap, not assumed).
-3. Order: the 8 one-expression rules, then displayProfilesChanged, parkLanded, switch, observed, launch.
-4. Last commit: collapse remaining two-line cases, delete the replay fixture, run `scripts/health.sh`, record `apply`'s numbers in this folder's README (spec `:123`).
-
-## Tests that cover the inline cases
-
-launched: FirstLaunchTests, RelaunchTests, PlacesAtLaunchTests, FillAtLaunchTests. observed: ObservedTests, RescueTests, ProfileChoiceTests, ProfileChangeTests. parkLanded: ObservedTests, MembersOnEveryDisplayTests. switch family: SwitchTests, SwitchCheckTests, FocusedDisplaySwitchTests, PreferredDisplaySwitchTests. displayProfilesChanged: ProfileChangeTests, SavedArrangementTests, DisplaySlotTests. settings events: WaitingPlaceTests, AppRulesTests. showAll: ShowAllTests. delete: DeleteTests. buildMode: BuildModeTests. All plus RandomSequenceTests (all under Tests/KokoCoreTests). Per-branch coverage was not checked.
+1. At the base, read ticket 08's ordering test and list which of the three endings it pins: settings write, state write, dispatch for the event ending; the quit's absence of a settings write; the observation's write before `dispatchReparks`. Add a test only for what is missing.
+2. Likely gap: the observation's dispatch order (write, then re-parks, then stacking read) and the quit's dropped line before the restores. Existing pins: the restore-before-flag test (`EngineDispatchTests.swift:1682-1694`), the drop line of a command, an observation and a quit (`:814-832`), `EngineQuitSavesArrangementTests.swift:81, :96`, the re-park cap tests (`:587, :626, :659`), the left-at-park-point test (`:1405-1420`), and `RandomEngineRun.swift:927-951` (a call must follow the write of its event, except quit calls). Log-architecture Issue 04's pinning tests add the full log order of both dispatcher states.
+3. Seen failing on each deliberate swap: in `endQuit`, `persist` before `waitForEffects`; in `endEvent`, `dispatch` before `persist`; in `endObservation`, `dispatchReparks` before `persist`, and `eventHadEffects` before `shouldRead`. Revert, commit `test:` before any Sources change.
+4. One `refactor:` commit: extract the three methods and the foreground comment; no statement changes order. Then typecheck, and `scripts/test-file.sh` on `EngineDispatchTests`, `EngineQuitSavesArrangementTests`, `EngineRandomSequenceTests`, `EngineRequestTests`, `EngineRuntimeStateTests`, `EngineSettingsTests`, `EngineTrustTests`.
 
 ## Defaults taken (open questions)
 
-- One Issue, not split: about 90 moved lines in 13 methods across 9 files, each a pure move behind existing tests. If it runs long, split as (a) the 8 one-expression rules, (b) the five rules with real logic.
-- `apply` stays one exhaustive switch with no `default:` (SW-40); the new methods are `mutating` extension members, internal (SW-26), documented where the contract is not obvious (SW-29); `private` helpers stay in their file (SW-30 unchanged).
-- Complexity after (not measured): a flat switch still has cyclomatic about 51 (one per clause; the spec's 54 counts every event), down from 76. Cognitive goes from 32 to about 1-3. The gain is that `apply` reads as an index, not that it is simpler to count.
-- `.delete` keeps its own `connected` expression (pure move); calling `connected(_:)` is identical but left to a later change.
+- The `foregroundOrder` increment (`:472`) stays in `process`, before the log call and the first `await`, with a comment: `acceptForeground` (`Engine+Observing.swift:29-43`) accepts a notice only while `notice.order == foregroundOrder` (`:34`), so the increment must come after it, or the step would void the notice it just accepted; and it must come before any suspension (`Engine.swift:117-118`: "record the request when the reducer returns it, before waiting to write state"), or a notice stamped during the write (`Engine+Observing.swift:14-17`) is numbered then bumped past, and is wrongly refused. Tests: `EngineDispatchTests.swift:296-312`.
+- The `defer`s (`:454-455`) stay in `process`. They run in reverse: the revision bump first, then the count. They cover every exit (the quit's early return too) and run after the last `await`, so the revision includes the write and the landed parks (doc `:444-445`), and `handledEventCount` (read by `isReadBeforeKokoParked`, `:719-726`, and `:701`'s revision counter) moves once per step. An ending with its own defer would split that.
+- The quit never writes the variant or profile settings (`:551-565` are after its `return`). Whether that is deliberate: unknown. No comment, test or spec line says so (grep for quit near settings found only `Engine.swift:365-375`, where `quit()` awaits `settingsWriting` and `retryVariantMirror`). In practice it is unreachable: `WorkspaceState.quit` (`WorkspaceState+Relaunch.swift:279-284`) saves the arrangement, sets the flag and restores; `mayChooseProfile` is false for `.quit` (`:557-561`); `updateVariantDefinitions` (`Engine+Variants.swift:11-17`) could only differ if a restore changed zones. `endQuit` keeps it and its doc says "a quit writes no settings".
+- The dropped-line call stays `logIfDropped` until Issue 04, then its `dispatching(_:index:dispatcherRunning:)` point, called where it is today in each ending. Likewise `reparked`, `stacked` (and `dispatched` after `dispatch`, StepLog after 04) keep their positions.
+- Four methods rather than three (the shared persist-and-settings helper): the spec says three endings, and a copy of 13 lines in two of them is worse than one more name. If ticket 09 left the settings writes as one call, drop the helper.
+- `endObservation` takes the unpacked `Observation`, not the event, so it has no `if case`.
 
 ## Risks
 
-- Highest: `.observed` order (above) and `.displayProfilesChanged`, which mutates `savedArrangements` while reading the old `displayProfiles`: move the whole body with its comments, reorder nothing.
-- The 4 over-length cases may tempt renaming parameters; do not.
-- Three Issues (02, 03, M2/M3 traits and accessor) can invalidate this table's line numbers; re-read `apply` before starting.
+- Complexity gate. `Engine.process` is 43 at `d89ec751`. By counting branches, Issue 04 removes the `displaysChanged` conditional, the `.activated` block with its closures, five `if !effects.isEmpty` or `if readsStacking` tests and the `for ... where` loops of the park-point reports: about 12-16 points, so 27-31 after 04. Ticket 09 takes the renumber `switch` with its nested `if` and the profile `switch` and `if`: about 6-8 more, so 19-25. Over 15, the gate does not fire. This ticket then removes the quit `if`, the observation `if`/`else` and what is nested in it (about 9-11), leaving about 10-14. These are counts by hand; run `scripts/health.sh` at the base to decide, and record both numbers.
+- Issue 04 must leave `:472` in `process`. Its discovery lists `:472-493` as the log block; the increment sits at that block's head and is not a log line.
+- The window-list read must stay after the `await` it is today and in `endObservation` (the second suspension of the step), so the stacking order is read after the dispatch.
+- Pending Issues that edit the same lines: log-architecture 01 (removes `:542`), 03 (the observation gate in `process`), 04 (about 39 lines, the dropped, re-park and stacking calls in all three endings), and logging-audit 30 (drains reports after each `handle` site in `process`, `.scratch/logging-audit-2026-12-02/issues/30-...md:15`; ready-for-agent). focus-border-crossing 04 (ready-for-agent) bumps a counter after every `.activated` the Engine processes, so it may add a line to the shared prefix. This effort's tickets 08 and 09 land before this one. bug-audit-2026-12-01 03 only adds an Engine test.
+- Multi-display: no behavior changes; the re-park and settled checks (`:567`) read `before.hasSameDisplays`, moved as they are, untested on more than one monitor by hand (owner has not hand-tested multiple displays).
+- SW-36 (no new classes), SW-26 (the methods are `private`), SW-29 (a doc comment on each, since the order is not obvious), SW-40 (the quit and observation routing uses `if case`, as today; no `default:` added).

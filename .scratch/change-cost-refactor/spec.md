@@ -159,5 +159,5 @@ Considered and left out, with the reason:
 - The log architecture review advised touching `Engine.process` only when the next change runs into it. M4 goes against that advice on purpose, for the settings part only: it is the part of the step that changed most often after logging (six feature commits). The re-measure gate before M4 is there so the milestone can be skipped.
 - The point of M2 is that the compiler asks, not that a new Event touches fewer files. No bug in the history came from the five `default:` lists.
 - Baseline at `d89ec751`: `Engine.process` cognitive 43, `apply` 32 (cyclomatic 76), `invariantViolations` 117; five `default:` or `if case` switches over `Event`; 558 of 1,008 parser lines and 164 of 599 request lines flagged as duplicated.
-- The Issues are not filed yet. Each bullet under "Issues:" above is one ticket, eleven in all; file them per milestone when the milestone is about to start, so their line references are fresh.
+- The Issues are filed in `issues/`, twelve in all, and listed in [README.md](README.md). Their discoveries corrected this spec in a few places; the README lists them, and where the two disagree the Issues are right.
 - The analyses read code and git history. Nothing was built or run for this spec, and whether the M3 effect check passes today is unknown.
