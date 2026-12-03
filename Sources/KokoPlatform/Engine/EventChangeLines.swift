@@ -1,0 +1,338 @@
+import KokoCore
+
+/// The `events` lines that say what an event changed in the state, read from
+/// the state before and after it: each starts with the event's number, as its
+/// `processed` line does, without its `#`, so the e2e oracle reads it as
+/// `other`. Ids, keys, pids and indexes are public; a bundle id, a workspace
+/// or profile name, a slot and the combination go in the private part.
+package enum EventChangeLines {
+    package struct Line: Equatable, Sendable {
+        package var text: String
+        package var privatePart: String?
+
+        package init(_ text: String, private privatePart: String? = nil) {
+            self.text = text
+            self.privatePart = privatePart
+        }
+    }
+
+    /// The lines of the `index`th event, `event`, which turned `before` into
+    /// `after`. The launch starts from the unlaunched state, so it writes no
+    /// line per window (each restored one would read as a join) and no
+    /// display line.
+    package static func lines(before: WorkspaceState, after: WorkspaceState, event: Event, index: Int) -> [Line] {
+        let isLaunch = if case .launched = event { true } else { false }
+        let displaysChanged = before.displays.map(\.id) != after.displays.map(\.id)
+        var lines: [Line] = []
+        if !isLaunch {
+            lines += windowLines(before, after)
+            lines += zoneLines(before, after)
+        }
+        lines += numberLines(before, after)
+        if before.focusedDisplay != after.focusedDisplay {
+            lines.append(
+                Line(
+                    "focus display \(describe(before.focusedDisplay)) -> \(describe(after.focusedDisplay))"
+                        + " by \(EventLogLine.caseName(event))"))
+        }
+        lines += placeLines(before, after)
+        lines += burstLines(before, after)
+        if !isLaunch {
+            if displaysChanged { lines.append(displayChangeLine(before, after)) }
+            lines += returningLines(before, after)
+            if displaysChanged { lines += shownLines(before, after) }
+        }
+        if before.isDeskReassertPending != after.isDeskReassertPending {
+            lines.append(Line(after.isDeskReassertPending ? "desk reassert pending" : "desk reassert done"))
+        }
+        if before.activeProfile != after.activeProfile {
+            func index(_ state: WorkspaceState) -> String {
+                state.displayProfiles.firstIndex { $0.name == state.activeProfile }.map(String.init) ?? "none"
+            }
+            lines.append(
+                Line(
+                    "profile \(index(before)) -> \(index(after))",
+                    private: "\(before.activeProfile ?? "none") -> \(after.activeProfile ?? "none")"))
+        }
+        return lines.map { Line("\(index) \($0.text)", private: $0.privatePart) }
+    }
+
+    /// The workspace and member each tracked window is a member of, the
+    /// first workspace's when several share it.
+    private static func memberships(_ state: WorkspaceState) -> [WindowKey: (workspace: WorkspaceID, member: MemberID)]
+    {
+        var memberships: [WindowKey: (workspace: WorkspaceID, member: MemberID)] = [:]
+        for workspace in state.workspaces {
+            for member in workspace.members.values.sorted(by: { $0.id.rawValue < $1.id.rawValue })
+            where memberships[member.window] == nil {
+                memberships[member.window] = (workspace.id, member.id)
+            }
+        }
+        return memberships
+    }
+
+    /// Joined, gone, moved to another workspace, left alone and back.
+    private static func windowLines(_ before: WorkspaceState, _ after: WorkspaceState) -> [Line] {
+        let was = memberships(before)
+        let now = memberships(after)
+        var lines: [Line] = []
+        for key in after.windows.keys.sorted(by: { $0.rawValue < $1.rawValue }) where before.windows[key] == nil {
+            guard let window = after.windows[key] else { continue }
+            let membership = now[key]
+            lines.append(
+                Line(
+                    "window \(key.rawValue) joined ws \(describe(membership?.workspace))"
+                        + " member \(membership.map { String($0.member.rawValue) } ?? "none")"
+                        + " display \(window.display.key) pid \(window.binding.pid) cg \(window.binding.windowID)",
+                    private: window.fingerprint.app.rawValue))
+        }
+        for key in before.windows.keys.sorted(by: { $0.rawValue < $1.rawValue }) where after.windows[key] == nil {
+            let place = was[key].flatMap { membership in
+                after.waitingPlaces.first { $0.member == membership.member }
+            }
+            if let place {
+                let kind = place.isProvisional ? "provisional" : "waiting"
+                lines.append(
+                    Line(
+                        "window \(key.rawValue) gone -> place \(place.member.rawValue)"
+                            + " ws \(place.workspace.rawValue) \(kind)"))
+            } else {
+                lines.append(Line("window \(key.rawValue) gone -> forgotten"))
+            }
+        }
+        for key in before.windows.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
+            guard let old = before.windows[key], let new = after.windows[key] else { continue }
+            if let from = was[key]?.workspace, let to = now[key]?.workspace, from != to {
+                lines.append(Line("window \(key.rawValue) ws \(from.rawValue) -> \(to.rawValue)"))
+            }
+            if old.isLeftAlone != new.isLeftAlone {
+                lines.append(Line("window \(key.rawValue) \(new.isLeftAlone ? "left alone" : "back")"))
+            }
+        }
+        return lines
+    }
+
+    /// Each member kept in its workspace whose placement for the current
+    /// configuration changed kind or zone; a free window's new frame is no
+    /// change. A display change remaps every placement, so its own lines
+    /// say what happened instead.
+    private static func zoneLines(_ before: WorkspaceState, _ after: WorkspaceState) -> [Line] {
+        let configuration = after.currentConfiguration
+        guard before.currentConfiguration == configuration else { return [] }
+        func describe(_ placement: Placement) -> String {
+            switch placement {
+            case .zone(let id, _): String(id.rawValue)
+            case .free: "free"
+            }
+        }
+        var lines: [Line] = []
+        for workspace in after.workspaces {
+            guard let old = before.workspaces.first(where: { $0.id == workspace.id }) else { continue }
+            for member in workspace.members.values.sorted(by: { $0.id.rawValue < $1.id.rawValue }) {
+                guard old.members[member.id] != nil,
+                    let from = old.arrangements[configuration]?.placements[member.id].map(describe),
+                    let to = workspace.arrangements[configuration]?.placements[member.id].map(describe), from != to
+                else { continue }
+                lines.append(
+                    Line("window \(member.window.rawValue) ws \(workspace.id.rawValue) zone \(from) -> \(to)"))
+            }
+        }
+        return lines
+    }
+
+    /// Workspace numbers, app rules and preferred displays.
+    private static func numberLines(_ before: WorkspaceState, _ after: WorkspaceState) -> [Line] {
+        var lines: [Line] = []
+        for workspace in after.workspaces {
+            guard let old = before.workspaces.first(where: { $0.id == workspace.id }), old.number != workspace.number
+            else { continue }
+            lines.append(
+                Line(
+                    "ws \(workspace.id.rawValue) number \(describe(old.number)) -> \(describe(workspace.number))",
+                    private: workspace.name))
+        }
+        if before.appRules != after.appRules {
+            func numbers(_ rules: [AppRule]) -> String {
+                rules.isEmpty ? "none" : rules.map { String($0.workspace) }.joined(separator: ",")
+            }
+            func apps(_ rules: [AppRule]) -> String {
+                rules.isEmpty
+                    ? "none"
+                    : rules.map { "\($0.app.rawValue):\($0.workspace)\($0.switch ? " switch" : "")" }
+                        .joined(separator: ", ")
+            }
+            lines.append(
+                Line(
+                    "app rules \(numbers(before.appRules)) -> \(numbers(after.appRules))",
+                    private: "\(apps(before.appRules)) -> \(apps(after.appRules))"))
+        }
+        if before.preferredSlots != after.preferredSlots {
+            func slots(_ preferred: [Int: String]) -> String {
+                preferred.isEmpty
+                    ? "none"
+                    : preferred.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator: ", ")
+            }
+            lines.append(
+                Line(
+                    "preferred displays changed",
+                    private: "\(slots(before.preferredSlots)) -> \(slots(after.preferredSlots))"))
+        }
+        return lines
+    }
+
+    /// Places settled, filled or expired. A place's start is the `gone` line
+    /// of the window that left it.
+    private static func placeLines(_ before: WorkspaceState, _ after: WorkspaceState) -> [Line] {
+        let now = memberships(after)
+        let fillers = Dictionary(now.map { ($1.member, ($0, $1.workspace)) }, uniquingKeysWith: { first, _ in first })
+        var lines: [Line] = []
+        for place in before.waitingPlaces.sorted(by: { $0.member.rawValue < $1.member.rawValue }) {
+            let member = place.member.rawValue
+            if let kept = after.waitingPlaces.first(where: { $0.member == place.member }) {
+                if place.isProvisional, !kept.isProvisional {
+                    lines.append(Line("place \(member) settled ws \(kept.workspace.rawValue)"))
+                }
+            } else if let (window, workspace) = fillers[place.member] {
+                lines.append(Line("place \(member) filled by window \(window.rawValue) ws \(workspace.rawValue)"))
+            } else {
+                lines.append(Line("place \(member) expired ws \(place.workspace.rawValue)"))
+            }
+        }
+        return lines
+    }
+
+    /// A process's burst started, the process got none, or its burst was
+    /// forgotten with its process.
+    private static func burstLines(_ before: WorkspaceState, _ after: WorkspaceState) -> [Line] {
+        func pids(_ keys: some Sequence<RestoreBursts.Key>) -> [Int32] { keys.map(\.pid).sorted() }
+        let was = Set(before.restoreBursts.startedAt.keys)
+        let now = Set(after.restoreBursts.startedAt.keys)
+        return pids(now.subtracting(was)).map { Line("burst pid \($0) started") }
+            + pids(after.restoreBursts.none.subtracting(before.restoreBursts.none)).map {
+                Line("burst pid \($0) excluded")
+            }
+            + pids(was.subtracting(now)).map { Line("burst pid \($0) closed") }
+    }
+
+    /// The displays and configuration before and after, and each workspace
+    /// whose active variant reused an arrangement it held for the new
+    /// configuration or seeded one from the outgoing configuration's.
+    private static func displayChangeLine(_ before: WorkspaceState, _ after: WorkspaceState) -> Line {
+        let outgoing = before.currentConfiguration
+        let configuration = after.currentConfiguration
+        var reused: [WorkspaceID] = []
+        var seeded: [WorkspaceID] = []
+        for workspace in after.workspaces where workspace.arrangements[configuration] != nil {
+            guard let old = before.workspaces.first(where: { $0.id == workspace.id }) else { continue }
+            if old.arrangements[configuration] != nil {
+                reused.append(workspace.id)
+            } else if old.arrangements[outgoing] != nil {
+                seeded.append(workspace.id)
+            }
+        }
+        func ids(_ workspaces: [WorkspaceID]) -> String {
+            workspaces.isEmpty ? "none" : workspaces.map { String($0.rawValue) }.joined(separator: ",")
+        }
+        func configurationText(_ id: DisplayConfigurationID) -> String { id.rawValue.isEmpty ? "none" : id.rawValue }
+        return Line(
+            "display change: displays \(before.displays.count) -> \(after.displays.count)"
+                + " configuration \(configurationText(outgoing)) -> \(configurationText(configuration))"
+                + " arrangement reused ws \(ids(reused)) seeded ws \(ids(seeded))",
+            private: "\(before.combination) -> \(after.combination)")
+    }
+
+    /// Each display gone whose workspace became returning, and the display
+    /// that holds it when one took it.
+    private static func returningLines(_ before: WorkspaceState, _ after: WorkspaceState) -> [Line] {
+        after.desk.returning.sorted { $0.key.key < $1.key.key }.compactMap { display, workspace in
+            guard before.desk.returning[display] != workspace else { return nil }
+            let holder = after.desk.held.sorted { $0.key.key < $1.key.key }.first { $0.value == workspace }?.key
+            return Line(
+                "display gone \(display.key): ws \(workspace.rawValue) returning"
+                    + (holder.map { " held by display \($0.key)" } ?? ""))
+        }
+    }
+
+    /// Each display that shows another workspace after a change of the
+    /// displays, and where that workspace came from. `hidden` covers a
+    /// preferred slot, an empty filler and a saved arrangement, which the
+    /// states cannot tell apart.
+    private static func shownLines(_ before: WorkspaceState, _ after: WorkspaceState) -> [Line] {
+        let connected = Set(after.displays.map(\.id))
+        let gone = before.displays.map(\.id).filter { !connected.contains($0) }
+        return after.desk.shown.sorted { $0.key.key < $1.key.key }.compactMap { display, workspace in
+            guard before.desk.shown[display] != workspace else { return nil }
+            let via: String
+            if before.desk.returning[display] == workspace {
+                via = "returning"
+            } else if before.desk.previous[display] == workspace {
+                via = "previous"
+            } else if let from = gone.first(where: { before.desk.shown[$0] == workspace }) {
+                via = "held from \(from.key)"
+            } else if !before.workspaces.contains(where: { $0.id == workspace }) {
+                via = "new"
+            } else {
+                via = "hidden"
+            }
+            return Line("display \(display.key) shows ws \(workspace.rawValue) via \(via)")
+        }
+    }
+
+    private static func describe(_ display: DisplayID?) -> String { display?.key ?? "none" }
+    private static func describe(_ workspace: WorkspaceID?) -> String {
+        workspace.map { String($0.rawValue) } ?? "none"
+    }
+    private static func describe(_ number: Int?) -> String { number.map(String.init) ?? "none" }
+
+    /// What the Engine remembers of the observations so far, so that a
+    /// stretch of them writes a line on entering and one on leaving, not one
+    /// per observation: why they are ignored or deferred, and which apps do
+    /// not answer.
+    package struct Transitions: Equatable, Sendable {
+        private var ignored: String?
+        private var deferred: String?
+        private var notAnswering: Set<Int32> = []
+
+        package init() {}
+
+        /// The lines of the `index`th event, `observation`, handled from
+        /// `before` into `after`. The reasons are the core's own tests
+        /// (`WorkspaceState.observeFilling`, `handle`); an ignored
+        /// observation reads no deferral and no app.
+        package mutating func lines(
+            for observation: Observation, before: WorkspaceState, after: WorkspaceState, index: Int
+        ) -> [Line] {
+            var lines: [Line] = []
+            let ignoredNow: String? =
+                if observation.isSessionLocked { "locked" } else if observation.displays.isEmpty {
+                    "no displays"
+                } else if after.mainDisplay == nil { "no main display" } else { nil }
+            if ignoredNow != ignored {
+                lines.append(Line(ignoredNow.map { "observation ignored: \($0)" } ?? "observation handled again"))
+                ignored = ignoredNow
+            }
+            if ignoredNow == nil {
+                let deferredNow: String? =
+                    if observation.isLeftMouseDown { "mouse down" } else if !before.hasSameDisplays(as: observation) {
+                        "displays unsettled"
+                    } else if before.isDeskReassertPending { "reassert pending" } else { nil }
+                if deferredNow != deferred {
+                    lines.append(
+                        Line(deferredNow.map { "observation deferred: \($0)" } ?? "observation no longer deferred"))
+                    deferred = deferredNow
+                }
+                for app in observation.apps.sorted(by: { $0.pid < $1.pid }) {
+                    let answers = if case .answered = app.answer { true } else { false }
+                    guard answers == notAnswering.contains(app.pid) else { continue }
+                    if answers { notAnswering.remove(app.pid) } else { notAnswering.insert(app.pid) }
+                    lines.append(
+                        Line(
+                            "app pid \(app.pid) \(answers ? "answering again" : "not answering")",
+                            private: app.bundleID.rawValue))
+                }
+                notAnswering.formIntersection(observation.apps.map(\.pid))
+            }
+            return lines.map { Line("\(index) \($0.text)", private: $0.privatePart) }
+        }
+    }
+}

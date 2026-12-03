@@ -65,12 +65,15 @@ struct EngineDispatchTests {
 
     /// A launched Engine, as `launchedEngine()`, whose lines go to `logFile`,
     /// with the default re-park-cap and park-point lines.
-    private func launchedEngine(loggingTo logFile: EventLogFile) async -> Engine {
+    private func launchedEngine(loggingTo logFile: EventLogFile, settings: UserSettings = UserSettings()) async
+        -> Engine
+    {
         let engine = Engine(
             displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: windowSystem,
             runtimeStateFile: file, bootSession: BootSessionID(rawValue: 1),
             trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
-            services: [], hud: FakeHUD(), scheduler: scheduler, eventLog: EventLog(.events, file: logFile))
+            services: [], hud: FakeHUD(), scheduler: scheduler, settings: settings,
+            eventLog: EventLog(.events, file: logFile))
         engine.watchTrustAndTiling()
         await engine.launching?.value
         await engine.process(
@@ -765,6 +768,84 @@ struct EngineDispatchTests {
         #expect(around.count == 3)
         #expect(around.dropFirst().first?.hasPrefix("effects of \(last): ") == true, "\(around)")
         #expect(around.last == "activation \(last) pid 501 window \(key11)", "\(around)")
+    }
+
+    // MARK: What each event changed
+
+    /// The lines of what the `index`th event changed (`EventChangeLines`).
+    private func changes(of index: Int, in events: [EventLogRecord]) -> [EventLogRecord] {
+        events.filter { $0.text.hasPrefix("\(index) ") }
+    }
+
+    @Test func `a reorder's change lines come once, after the re-handle that renumbered the rules`() async {
+        let logFile = EventLogFile(folder: logFolder)
+        let terminal = BundleID(rawValue: "com.apple.Terminal")
+        let rules = [AppRule(app: terminal, workspace: 1)]
+        let engine = await launchedEngine(loggingTo: logFile, settings: UserSettings(appRules: rules))
+        // The core has not been handed the settings' rules, so only the re-handle
+        // after the renumber gives it renumbered ones: a line written before the
+        // re-handle would not hold the rules line.
+        #expect(engine.state.appRules.isEmpty)
+        await engine.process(.reorderWorkspace(.right))
+        await engine.waitForEffects()
+
+        let events = await records(in: logFile).filter { $0.category == .events }
+        let reorder = events.firstIndex { processed($0.text)?.kind == "reorderWorkspace" }
+        let index = reorder.flatMap { processed(events[$0].text) }?.index ?? -1
+        let lines = changes(of: index, in: events)
+        #expect(lines.map(\.text) == ["\(index) ws 1 number 1 -> 2", "\(index) app rules none -> 2"])
+        #expect(lines.last?.privatePart == "none -> com.apple.Terminal:2")
+        #expect(lines.allSatisfy { $0.level == .notice })
+        // They follow the event's `processed` line.
+        let first = events.firstIndex { $0.text.hasPrefix("\(index) ") }
+        #expect(first != nil && reorder != nil && first! > reorder!)
+        // The launch named no window as joining.
+        #expect(!events.contains { $0.text.contains(" joined ") })
+    }
+
+    @Test func `a mouse-down that moves the focused display writes the focus line, and one that does not writes none`()
+        async
+    {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        #expect(engine.state.focusedDisplay == nil)
+        let down = Event.pointer(.down(location: CGPoint(x: 700, y: 500), window: nil))
+        await engine.process(down)
+        await engine.process(down)
+        await engine.process(.pointer(.dragged(location: CGPoint(x: 710, y: 500), frame: terminalFrame)))
+
+        let texts = await records(in: logFile).filter { $0.category == .events }.map(\.text)
+        let focus = texts.filter { $0.contains(" focus display ") }
+        #expect(focus.count == 1, "\(focus)")
+        let words = focus.first?.split(separator: " ") ?? []
+        #expect(words.first.flatMap { Int($0) } != nil)
+        #expect(words.dropFirst().joined(separator: " ") == "focus display none -> \(laptop.id.key) by pointer")
+    }
+
+    @Test func `events that change none of the rows write no change line`() async {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        // Two focus events bracket the quiet ones: their `processed` lines are kept and give the numbers.
+        await engine.process(.focusDisplay(laptop.id))
+        await engine.process(.observed(await observation()))
+        await engine.process(.pointer(.down(location: CGPoint(x: 700, y: 500), window: nil)))
+        await engine.process(.switchToPrevious)
+        await engine.process(.focusDisplay(laptop.id))
+        await engine.waitForEffects()
+
+        let events = await records(in: logFile).filter { $0.category == .events }
+        let marks = events.compactMap { processed($0.text) }.filter { $0.kind == "focusDisplay" }.map(\.index)
+        #expect(marks.count == 2)
+        let first = marks.first ?? 0
+        let last = marks.last ?? 0
+        #expect(
+            changes(of: first, in: events).map(\.text) == [
+                "\(first) focus display none -> \(laptop.id.key) by focusDisplay"
+            ])
+        #expect(last - first == 4)
+        for index in (first + 1)...max(first + 1, last) {
+            #expect(changes(of: index, in: events).isEmpty, "\(index)")
+        }
     }
 
     // MARK: Moves under way

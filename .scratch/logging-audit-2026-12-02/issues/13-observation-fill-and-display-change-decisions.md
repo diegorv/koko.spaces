@@ -78,3 +78,4 @@ E2E: quick, day-03, displays-01
   - to Issue 23: the first half of P1-10, the pid and the window.
 
   Still here: P1-10's branch reasons and every row that needs a core note.
+- 2026-12-02: One part of P2-68 comes back here from Issue 24: the timed close, a burst that closes by time while its process keeps running (`burst pid <p> closed`). The Engine reads only `restoreBursts.startedAt` and cannot see that close without copying the core's `isRestoreBurstOpen`, so it is a core note owned by this Issue. Issue 24 writes `closed` only when the process ended. Decided at Issue 24's fix step; the owner confirms or overrules it (then the Engine computes the close in Issue 24's follow-up).

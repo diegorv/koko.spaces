@@ -1,0 +1,453 @@
+import CoreGraphics
+import KokoCore
+import KokoPlatform
+import Testing
+
+private let laptopID = DisplayID(uuid: "37D8832A", index: 0)
+private let aboveID = DisplayID(uuid: "9C1F04B2", index: 0)
+private let laptop = Display(
+    id: laptopID, frame: Frame(x: 0, y: 0, width: 1512, height: 982),
+    visibleFrame: Frame(x: 0, y: 33, width: 1512, height: 949), isMain: true, isBuiltIn: true)
+private let above = Display(
+    id: aboveID, frame: Frame(x: 0, y: -1080, width: 1920, height: 1080),
+    visibleFrame: Frame(x: 0, y: -1080, width: 1920, height: 1080), isMain: false)
+private let one = WorkspaceID(rawValue: 1)
+private let two = WorkspaceID(rawValue: 2)
+private let three = WorkspaceID(rawValue: 3)
+private let key7 = WindowKey(rawValue: 7)
+private let key8 = WindowKey(rawValue: 8)
+private let member4 = MemberID(rawValue: 4)
+private let member5 = MemberID(rawValue: 5)
+private let terminal = BundleID(rawValue: "com.apple.Terminal")
+private let notes = BundleID(rawValue: "com.apple.Notes")
+private let frame7 = Frame(x: 40, y: 60, width: 800, height: 500)
+private let both = DisplayConfigurationID(displays: [laptopID, aboveID])
+private let laptopOnly = DisplayConfigurationID(displays: [laptopID])
+
+/// Terminal's window 7 (member 4, pid 501, CoreGraphics id 306), free on the laptop.
+private let window7 = TrackedWindow(
+    key: key7, binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 306),
+    fingerprint: Fingerprint(app: terminal, title: "zsh"), display: laptopID, visibility: .shown(frame: frame7),
+    isLeftAlone: false)
+
+/// Notes' window 8 (pid 502, CoreGraphics id 41), on the display above.
+private let window8 = TrackedWindow(
+    key: key8, binding: LiveBinding(pid: 502, processStart: 5_020, windowID: 41),
+    fingerprint: Fingerprint(app: notes, title: "List"), display: aboveID, visibility: .shown(frame: frame7),
+    isLeftAlone: false)
+
+/// Two displays: workspace 1 "Mail" on the laptop holds window 7 as member 4,
+/// workspace 2 "Web" on the display above is empty.
+private func desk() -> WorkspaceState {
+    var state = WorkspaceState()
+    state.displays = [laptop, above]
+    state.workspaces = [
+        Workspace(
+            id: one, number: 1, name: "Mail", members: [member4: Member(id: member4, app: terminal, window: key7)],
+            arrangements: [
+                both: Arrangement(zoneLayout: nil, placements: [member4: .free(frame: frame7, display: laptopID)])
+            ]),
+        Workspace(
+            id: two, number: 2, name: "Web", arrangements: [both: Arrangement(zoneLayout: nil, placements: [:])]),
+    ]
+    state.desk = Desk(shown: [laptopID: one, aboveID: two], view: .normal)
+    state.windows = [key7: window7]
+    return state
+}
+
+/// A place of Terminal's member 4 in workspace 1.
+private func place(provisional: Bool) -> WaitingPlace {
+    WaitingPlace(
+        member: member4, bundleID: terminal, workspace: one, pid: 501, processStart: 5_010, frame: frame7,
+        display: laptopID, title: "zsh", isProvisional: provisional)
+}
+
+/// `state` with window 7 gone: no longer tracked and no longer member 4 of workspace 1.
+private func withoutWindow7(_ state: WorkspaceState) -> WorkspaceState {
+    var state = state
+    state.windows[key7] = nil
+    state.workspaces[0].members[member4] = nil
+    state.workspaces[0].arrangements[both]?.placements[member4] = nil
+    return state
+}
+
+/// An event that changes nothing by itself: the lines come from the states alone.
+private let anEvent = Event.switchToPrevious
+
+private func texts(
+    _ before: WorkspaceState, _ after: WorkspaceState, _ event: Event = anEvent, index: Int = 12
+) -> [String] {
+    EventChangeLines.lines(before: before, after: after, event: event, index: index).map(\.text)
+}
+
+private func observation(
+    displays: [Display] = [laptop, above], locked: Bool = false, mouseDown: Bool = false, apps: [ObservedApp] = []
+) -> Observation {
+    Observation(displays: displays, apps: apps, isSessionLocked: locked, isLeftMouseDown: mouseDown)
+}
+
+private func app(_ pid: Int32, _ bundle: BundleID, answering: Bool) -> ObservedApp {
+    ObservedApp(
+        bundleID: bundle, pid: pid, processStart: 5_010, activationPolicy: .regular, isKoko: false,
+        answer: answering ? .answered([]) : .notAnswering)
+}
+
+struct EventChangeLinesTests {
+    // MARK: Nothing changed
+
+    @Test func `an event that changes none of the rows writes no line`() {
+        #expect(texts(desk(), desk()).isEmpty)
+        // A free window moved within its display changes its frame only.
+        var moved = desk()
+        moved.workspaces[0].arrangements[both]?.placements[member4] = .free(
+            frame: Frame(x: 300, y: 300, width: 800, height: 500), display: laptopID)
+        moved.windows[key7]?.visibility = .shown(frame: Frame(x: 300, y: 300, width: 800, height: 500))
+        #expect(texts(desk(), moved).isEmpty)
+    }
+
+    // MARK: Windows
+
+    @Test func `a window new in the state joined its workspace, its bundle id private`() {
+        var after = desk()
+        after.windows[key8] = window8
+        after.workspaces[1].members[member5] = Member(id: member5, app: notes, window: key8)
+        after.workspaces[1].arrangements[both]?.placements[member5] = .free(frame: frame7, display: aboveID)
+        let lines = EventChangeLines.lines(before: desk(), after: after, event: anEvent, index: 12)
+        #expect(lines.map(\.text) == ["12 window 8 joined ws 2 member 5 display 9C1F04B2#0 pid 502 cg 41"])
+        #expect(lines.map(\.privatePart) == ["com.apple.Notes"])
+    }
+
+    @Test func `the launch writes no line per window`() {
+        let launch = Event.launched(
+            persisted: nil, observation: observation(), bootSession: BootSessionID(rawValue: 1))
+        var after = desk()
+        after.windows[key7]?.isLeftAlone = true
+        #expect(!texts(WorkspaceState(), after, launch).contains { $0.contains("window") })
+    }
+
+    @Test func `a gone window names the place it left, waiting or provisional`() {
+        var waiting = withoutWindow7(desk())
+        waiting.waitingPlaces = [place(provisional: false)]
+        #expect(texts(desk(), waiting) == ["12 window 7 gone -> place 4 ws 1 waiting"])
+        var provisional = withoutWindow7(desk())
+        provisional.waitingPlaces = [place(provisional: true)]
+        #expect(texts(desk(), provisional) == ["12 window 7 gone -> place 4 ws 1 provisional"])
+    }
+
+    @Test func `a gone window that left no place is forgotten`() {
+        #expect(texts(desk(), withoutWindow7(desk())) == ["12 window 7 gone -> forgotten"])
+    }
+
+    @Test func `a window kept by the event in another workspace moved from one to the other`() {
+        var after = withoutWindow7(desk())
+        after.workspaces[1].members[member4] = Member(id: member4, app: terminal, window: key7)
+        after.workspaces[1].arrangements[both]?.placements[member4] = .free(frame: frame7, display: laptopID)
+        after.windows[key7] = window7
+        #expect(texts(desk(), after, .sendWindow(key7, to: two)) == ["12 window 7 ws 1 -> 2"])
+    }
+
+    @Test func `a window left alone, then back`() {
+        var alone = desk()
+        alone.windows[key7]?.isLeftAlone = true
+        #expect(texts(desk(), alone) == ["12 window 7 left alone"])
+        #expect(texts(alone, desk()) == ["12 window 7 back"])
+    }
+
+    // MARK: Zones
+
+    @Test func `a window put in a zone, in another zone, then back to free writes one zone line each`() {
+        func placed(_ placement: Placement) -> WorkspaceState {
+            var state = desk()
+            state.workspaces[0].arrangements[both]?.placements[member4] = placement
+            return state
+        }
+        let zone3 = placed(.zone(id: ZoneID(rawValue: 3), display: laptopID))
+        let zone4 = placed(.zone(id: ZoneID(rawValue: 4), display: laptopID))
+        #expect(texts(desk(), zone3) == ["12 window 7 ws 1 zone free -> 3"])
+        #expect(texts(zone3, zone4) == ["12 window 7 ws 1 zone 3 -> 4"])
+        #expect(texts(zone4, desk()) == ["12 window 7 ws 1 zone 4 -> free"])
+        // The same zone carried to another display is no change of zone.
+        #expect(texts(zone3, placed(.zone(id: ZoneID(rawValue: 3), display: aboveID))).isEmpty)
+    }
+
+    @Test func `placements are not compared when the configuration changed`() {
+        var after = desk()
+        after.displays = [laptop]
+        after.desk.shown = [laptopID: one]
+        after.desk.returning = [aboveID: two]
+        after.workspaces[0].arrangements[laptopOnly] = Arrangement(
+            zoneLayout: nil, placements: [member4: .zone(id: ZoneID(rawValue: 3), display: laptopID)])
+        #expect(!texts(desk(), after).contains { $0.contains(" zone ") })
+    }
+
+    // MARK: Numbers, rules and preferred displays
+
+    @Test func `an exchange of numbers writes one number line per workspace, its name private`() {
+        var after = desk()
+        after.workspaces[0].number = 2
+        after.workspaces[1].number = 1
+        let lines = EventChangeLines.lines(
+            before: desk(), after: after, event: .reorderWorkspace(.right), index: 12)
+        #expect(lines.map(\.text) == ["12 ws 1 number 1 -> 2", "12 ws 2 number 2 -> 1"])
+        #expect(lines.map(\.privatePart) == ["Mail", "Web"])
+        var unnumbered = desk()
+        unnumbered.workspaces[1].number = nil
+        #expect(texts(desk(), unnumbered) == ["12 ws 2 number 2 -> none"])
+    }
+
+    @Test func `changed app rules give their numbers, the apps private`() {
+        var before = desk()
+        before.appRules = [AppRule(app: terminal, workspace: 1), AppRule(app: notes, workspace: 2, switch: true)]
+        var after = before
+        after.appRules = [AppRule(app: terminal, workspace: 2), AppRule(app: notes, workspace: 1, switch: true)]
+        let lines = EventChangeLines.lines(before: before, after: after, event: anEvent, index: 12)
+        #expect(lines.map(\.text) == ["12 app rules 1,2 -> 2,1"])
+        #expect(
+            lines.map(\.privatePart) == [
+                "com.apple.Terminal:1, com.apple.Notes:2 switch -> com.apple.Terminal:2, com.apple.Notes:1 switch"
+            ])
+        var none = before
+        none.appRules = []
+        #expect(texts(before, none) == ["12 app rules 1,2 -> none"])
+    }
+
+    @Test func `changed preferred displays are written, their slots private`() {
+        var before = desk()
+        before.displayProfiles = [DisplayProfile(name: "trabalho", preferredDisplays: [1: "mac", 2: "aw"])]
+        before.activeProfile = "trabalho"
+        var after = before
+        after.displayProfiles = [DisplayProfile(name: "trabalho", preferredDisplays: [1: "aw", 2: "mac"])]
+        let lines = EventChangeLines.lines(before: before, after: after, event: anEvent, index: 12)
+        #expect(lines.map(\.text) == ["12 preferred displays changed"])
+        #expect(lines.map(\.privatePart) == ["1:mac, 2:aw -> 1:aw, 2:mac"])
+    }
+
+    // MARK: The focused display
+
+    @Test func `a mouse-down that moves the focused display names the event kind`() {
+        var before = desk()
+        before.focusedDisplay = laptopID
+        var after = desk()
+        after.focusedDisplay = aboveID
+        let down = Event.pointer(.down(location: CGPoint(x: 10, y: -500), window: nil))
+        #expect(texts(before, after, down) == ["12 focus display 37D8832A#0 -> 9C1F04B2#0 by pointer"])
+        #expect(
+            texts(after, desk(), .activated(pid: 501, focusedWindow: 306))
+                == ["12 focus display 9C1F04B2#0 -> none by activated"])
+    }
+
+    // MARK: Waiting places
+
+    @Test func `a provisional place settles into a waiting one`() {
+        var before = desk()
+        before.waitingPlaces = [place(provisional: true)]
+        var after = desk()
+        after.waitingPlaces = [place(provisional: false)]
+        #expect(texts(before, after) == ["12 place 4 settled ws 1"])
+    }
+
+    @Test func `a place dropped with no window in it expired`() {
+        var before = withoutWindow7(desk())
+        before.waitingPlaces = [place(provisional: false)]
+        #expect(texts(before, withoutWindow7(desk())) == ["12 place 4 expired ws 1"])
+    }
+
+    @Test func `a place a window filled names that window`() {
+        var before = withoutWindow7(desk())
+        before.waitingPlaces = [place(provisional: false)]
+        var after = desk()
+        after.windows[key7] = nil
+        after.windows[key8] = window8
+        after.workspaces[0].members[member4] = Member(id: member4, app: terminal, window: key8)
+        let lines = texts(before, after)
+        #expect(lines.contains("12 place 4 filled by window 8 ws 1"))
+        #expect(lines.contains("12 window 8 joined ws 1 member 4 display 9C1F04B2#0 pid 502 cg 41"))
+    }
+
+    // MARK: Restore bursts
+
+    @Test func `a burst started, a process excluded, and a burst closed`() {
+        let first = RestoreBursts.Key(pid: 501, processStart: 5_010)
+        let second = RestoreBursts.Key(pid: 502, processStart: 5_020)
+        var started = desk()
+        started.restoreBursts.startedAt = [first: .seconds(3)]
+        #expect(texts(desk(), started) == ["12 burst pid 501 started"])
+        var excluded = desk()
+        excluded.restoreBursts.none = [second]
+        #expect(texts(desk(), excluded) == ["12 burst pid 502 excluded"])
+        #expect(texts(started, desk()) == ["12 burst pid 501 closed"])
+    }
+
+    // MARK: Display changes
+
+    /// `desk()` after the display above went: workspace 2 is returning, and
+    /// workspace 1 keeps its arrangement, seeded into the laptop's configuration.
+    private func unplugged() -> WorkspaceState {
+        var after = desk()
+        after.displays = [laptop]
+        after.desk.shown = [laptopID: one]
+        after.desk.returning = [aboveID: two]
+        for index in after.workspaces.indices {
+            after.workspaces[index].arrangements[laptopOnly] = after.workspaces[index].arrangements[both]
+        }
+        return after
+    }
+
+    @Test func `an unplug writes the change, the display gone and its returning workspace, the combination private`() {
+        let lines = EventChangeLines.lines(
+            before: desk(), after: unplugged(), event: .observed(observation(displays: [laptop])), index: 12)
+        #expect(
+            lines.map(\.text) == [
+                "12 display change: displays 2 -> 1 configuration 37D8832A#0,9C1F04B2#0 -> 37D8832A#0 arrangement reused ws none seeded ws 1,2",
+                "12 display gone 9C1F04B2#0: ws 2 returning",
+            ])
+        #expect(lines.map(\.privatePart) == ["9C1F04B2#0,built-in -> built-in", nil])
+    }
+
+    @Test func `a display that took the gone display's workspace holds it, shown via held`() {
+        var before = desk()
+        before.workspaces[0].members = [:]
+        var after = unplugged()
+        after.workspaces[0].members = [:]
+        after.desk.shown = [laptopID: two]
+        after.desk.previous = [laptopID: one]
+        after.desk.held = [laptopID: two]
+        #expect(
+            texts(before, after).dropFirst() == [
+                "12 display gone 9C1F04B2#0: ws 2 returning held by display 37D8832A#0",
+                "12 display 37D8832A#0 shows ws 2 via held from 9C1F04B2#0",
+            ])
+    }
+
+    @Test func `a replug shows the returning workspace via returning, its arrangement reused`() {
+        var after = desk()
+        after.workspaces = unplugged().workspaces
+        #expect(
+            texts(unplugged(), after) == [
+                "12 display change: displays 1 -> 2 configuration 37D8832A#0 -> 37D8832A#0,9C1F04B2#0 arrangement reused ws 1,2 seeded ws none",
+                "12 display 9C1F04B2#0 shows ws 2 via returning",
+            ])
+    }
+
+    @Test func `a display shows its previous workspace via previous`() {
+        var before = unplugged()
+        before.desk.shown = [laptopID: two]
+        before.desk.previous = [laptopID: one]
+        before.desk.held = [laptopID: two]
+        var after = desk()
+        after.workspaces = before.workspaces
+        after.desk.previous = [laptopID: two]
+        #expect(texts(before, after).contains("12 display 37D8832A#0 shows ws 1 via previous"))
+    }
+
+    @Test func `a display shows a workspace minted for it via new, and another hidden one via hidden`() {
+        var before = unplugged()
+        before.desk.returning = [:]
+        before.workspaces.append(
+            Workspace(
+                id: three, number: 3, name: "Chat",
+                arrangements: [laptopOnly: Arrangement(zoneLayout: nil, placements: [:])]))
+        var minted = desk()
+        minted.workspaces = before.workspaces
+        minted.workspaces.append(
+            Workspace(id: WorkspaceID(rawValue: 4), number: 4, name: "Workspace 4", arrangements: [:]))
+        minted.desk.shown = [laptopID: one, aboveID: WorkspaceID(rawValue: 4)]
+        #expect(texts(before, minted).contains("12 display 9C1F04B2#0 shows ws 4 via new"))
+        var hidden = desk()
+        hidden.workspaces = before.workspaces
+        hidden.desk.shown = [laptopID: one, aboveID: three]
+        #expect(texts(before, hidden).contains("12 display 9C1F04B2#0 shows ws 3 via hidden"))
+    }
+
+    @Test func `the desk re-assert pending, then done`() {
+        var pending = desk()
+        pending.isDeskReassertPending = true
+        #expect(texts(desk(), pending) == ["12 desk reassert pending"])
+        #expect(texts(pending, desk()) == ["12 desk reassert done"])
+    }
+
+    @Test func `a profile change gives the indexes, the names private`() {
+        var before = desk()
+        before.displayProfiles = [DisplayProfile(name: "casa"), DisplayProfile(name: "trabalho")]
+        before.activeProfile = "casa"
+        var after = before
+        after.activeProfile = "trabalho"
+        let lines = EventChangeLines.lines(before: before, after: after, event: anEvent, index: 12)
+        #expect(lines.map(\.text) == ["12 profile 0 -> 1"])
+        #expect(lines.map(\.privatePart) == ["casa -> trabalho"])
+        var none = before
+        none.activeProfile = nil
+        #expect(texts(before, none) == ["12 profile 0 -> none"])
+    }
+
+    // MARK: Transitions of observations
+
+    @Test func `an app that stays not answering writes one line, then one when it answers again`() {
+        var transitions = EventChangeLines.Transitions()
+        var lines: [EventChangeLines.Line] = []
+        for answering in [false, false, false, true, true] {
+            lines += transitions.lines(
+                for: observation(apps: [app(501, terminal, answering: answering)]), before: desk(), after: desk(),
+                index: 12)
+        }
+        #expect(lines.map(\.text) == ["12 app pid 501 not answering", "12 app pid 501 answering again"])
+        #expect(lines.map(\.privatePart) == ["com.apple.Terminal", "com.apple.Terminal"])
+    }
+
+    @Test func `an app that stops being listed while not answering is dropped without a line`() {
+        var transitions = EventChangeLines.Transitions()
+        let silent = observation(apps: [app(501, terminal, answering: false)])
+        _ = transitions.lines(for: silent, before: desk(), after: desk(), index: 1)
+        #expect(transitions.lines(for: observation(), before: desk(), after: desk(), index: 2).isEmpty)
+        #expect(
+            transitions.lines(for: silent, before: desk(), after: desk(), index: 3).map(\.text)
+                == ["3 app pid 501 not answering"])
+    }
+
+    @Test func `a stretch of ignored observations writes one line on entering and one on leaving`() {
+        var transitions = EventChangeLines.Transitions()
+        var lines: [String] = []
+        for (index, locked) in [false, true, true, true, false, false].enumerated() {
+            lines += transitions.lines(for: observation(locked: locked), before: desk(), after: desk(), index: index)
+                .map(\.text)
+        }
+        #expect(lines == ["1 observation ignored: locked", "4 observation handled again"])
+    }
+
+    @Test func `observations with no displays or no main display after are ignored for that reason`() {
+        var transitions = EventChangeLines.Transitions()
+        #expect(
+            transitions.lines(for: observation(displays: []), before: desk(), after: desk(), index: 1).map(\.text)
+                == ["1 observation ignored: no displays"])
+        var noMain = desk()
+        noMain.displays = [above]
+        #expect(
+            transitions.lines(for: observation(displays: [above]), before: desk(), after: noMain, index: 2)
+                .map(\.text) == ["2 observation ignored: no main display"])
+    }
+
+    @Test func `a stretch of deferred observations writes one line on entering and one on leaving`() {
+        var transitions = EventChangeLines.Transitions()
+        var lines: [String] = []
+        for (index, down) in [false, true, true, false, false].enumerated() {
+            lines += transitions.lines(for: observation(mouseDown: down), before: desk(), after: desk(), index: index)
+                .map(\.text)
+        }
+        #expect(lines == ["1 observation deferred: mouse down", "3 observation no longer deferred"])
+    }
+
+    @Test func `an observation after a display change or with a re-assert pending is deferred for that reason`() {
+        var transitions = EventChangeLines.Transitions()
+        #expect(
+            transitions.lines(for: observation(displays: [laptop]), before: desk(), after: unplugged(), index: 1)
+                .map(\.text) == ["1 observation deferred: displays unsettled"])
+        var pending = unplugged()
+        pending.isDeskReassertPending = true
+        #expect(
+            transitions.lines(for: observation(displays: [laptop]), before: pending, after: unplugged(), index: 2)
+                .map(\.text) == ["2 observation deferred: reassert pending"])
+        #expect(
+            transitions.lines(for: observation(displays: [laptop]), before: unplugged(), after: unplugged(), index: 3)
+                .map(\.text) == ["3 observation no longer deferred"])
+    }
+}

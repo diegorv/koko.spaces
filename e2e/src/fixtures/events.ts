@@ -86,6 +86,55 @@ export const tested = {
   activationNone: literal("an activation that names no window says none", "activation 22 pid 501 window none"),
 };
 
+/** Tests/KokoPlatformTests/EventChangeLinesTests.swift: one line per shape of what an event changed, each `<n> …` with no `#`. */
+const changeTests = "Tests/KokoPlatformTests/EventChangeLinesTests.swift";
+const change = (test: string, text: string): SwiftFixture => ({ file: changeTests, test, literal: true, text });
+
+export const changed = {
+  joined: change("a window new in the state joined its workspace, its bundle id private", "12 window 8 joined ws 2 member 5 display 9C1F04B2#0 pid 502 cg 41"),
+  goneWaiting: change("a gone window names the place it left, waiting or provisional", "12 window 7 gone -> place 4 ws 1 waiting"),
+  goneProvisional: change("a gone window names the place it left, waiting or provisional", "12 window 7 gone -> place 4 ws 1 provisional"),
+  goneForgotten: change("a gone window that left no place is forgotten", "12 window 7 gone -> forgotten"),
+  movedWorkspace: change("a window kept by the event in another workspace moved from one to the other", "12 window 7 ws 1 -> 2"),
+  leftAlone: change("a window left alone, then back", "12 window 7 left alone"),
+  back: change("a window left alone, then back", "12 window 7 back"),
+  zoneFromFree: change("a window put in a zone, in another zone, then back to free writes one zone line each", "12 window 7 ws 1 zone free -> 3"),
+  zoneToZone: change("a window put in a zone, in another zone, then back to free writes one zone line each", "12 window 7 ws 1 zone 3 -> 4"),
+  number: change("an exchange of numbers writes one number line per workspace, its name private", "12 ws 1 number 1 -> 2"),
+  numberNone: change("an exchange of numbers writes one number line per workspace, its name private", "12 ws 2 number 2 -> none"),
+  appRules: change("changed app rules give their numbers, the apps private", "12 app rules 1,2 -> 2,1"),
+  preferred: change("changed preferred displays are written, their slots private", "12 preferred displays changed"),
+  focus: change("a mouse-down that moves the focused display names the event kind", "12 focus display 37D8832A#0 -> 9C1F04B2#0 by pointer"),
+  settled: change("a provisional place settles into a waiting one", "12 place 4 settled ws 1"),
+  expired: change("a place dropped with no window in it expired", "12 place 4 expired ws 1"),
+  filled: change("a place a window filled names that window", "12 place 4 filled by window 8 ws 1"),
+  burstStarted: change("a burst started, a process excluded, and a burst closed", "12 burst pid 501 started"),
+  burstExcluded: change("a burst started, a process excluded, and a burst closed", "12 burst pid 502 excluded"),
+  burstClosed: change("a burst started, a process excluded, and a burst closed", "12 burst pid 501 closed"),
+  displayChange: change(
+    "an unplug writes the change, the display gone and its returning workspace, the combination private",
+    "12 display change: displays 2 -> 1 configuration 37D8832A#0,9C1F04B2#0 -> 37D8832A#0 arrangement reused ws none seeded ws 1,2",
+  ),
+  displayGone: change("an unplug writes the change, the display gone and its returning workspace, the combination private", "12 display gone 9C1F04B2#0: ws 2 returning"),
+  displayGoneHeld: change("a display that took the gone display's workspace holds it, shown via held", "12 display gone 9C1F04B2#0: ws 2 returning held by display 37D8832A#0"),
+  viaHeld: change("a display that took the gone display's workspace holds it, shown via held", "12 display 37D8832A#0 shows ws 2 via held from 9C1F04B2#0"),
+  viaReturning: change("a replug shows the returning workspace via returning, its arrangement reused", "12 display 9C1F04B2#0 shows ws 2 via returning"),
+  viaPrevious: change("a display shows its previous workspace via previous", "12 display 37D8832A#0 shows ws 1 via previous"),
+  viaNew: change("a display shows a workspace minted for it via new, and another hidden one via hidden", "12 display 9C1F04B2#0 shows ws 4 via new"),
+  viaHidden: change("a display shows a workspace minted for it via new, and another hidden one via hidden", "12 display 9C1F04B2#0 shows ws 3 via hidden"),
+  reassertPending: change("the desk re-assert pending, then done", "12 desk reassert pending"),
+  reassertDone: change("the desk re-assert pending, then done", "12 desk reassert done"),
+  profile: change("a profile change gives the indexes, the names private", "12 profile 0 -> 1"),
+  notAnswering: change("an app that stays not answering writes one line, then one when it answers again", "12 app pid 501 not answering"),
+  answeringAgain: change("an app that stays not answering writes one line, then one when it answers again", "12 app pid 501 answering again"),
+  ignored: change("a stretch of ignored observations writes one line on entering and one on leaving", "1 observation ignored: locked"),
+  handledAgain: change("a stretch of ignored observations writes one line on entering and one on leaving", "4 observation handled again"),
+  ignoredNoMain: change("observations with no displays or no main display after are ignored for that reason", "2 observation ignored: no main display"),
+  deferred: change("a stretch of deferred observations writes one line on entering and one on leaving", "1 observation deferred: mouse down"),
+  noLongerDeferred: change("a stretch of deferred observations writes one line on entering and one on leaving", "3 observation no longer deferred"),
+  deferredUnsettled: change("an observation after a display change or with a re-assert pending is deferred for that reason", "1 observation deferred: displays unsettled"),
+};
+
 /** Sources/KokoPlatform/HUD/LiveHUD.swift, built: the announce line as logged, its text private. */
 export const announceLogged: SwiftFixture = {
   file: "Sources/KokoPlatform/HUD/LiveHUD.swift",
@@ -111,7 +160,7 @@ export const added = {
   focusWindow: kind('"focusWindow \\(key.rawValue)"', "#32 focusWindow 3 queued 0 effects 1"),
 };
 
-export const eventFixtures = [...Object.values(tested), announceLogged, ...Object.values(added)];
+export const eventFixtures = [...Object.values(tested), announceLogged, ...Object.values(added), ...Object.values(changed)];
 
 export const defaultTimestamp = "2026-11-23 14:25:01.123456+0100";
 

@@ -169,6 +169,9 @@ package final class Engine {
     /// observation whose effects parked it; a window loses its entry once
     /// any event un-parks it.
     @ObservationIgnored private var parkedByEvent: [WindowKey: Int] = [:]
+    /// Why the last observations were ignored or deferred, and which apps
+    /// did not answer, so each stretch is written once (`EventChangeLines.Transitions`).
+    @ObservationIgnored private var observationTransitions = EventChangeLines.Transitions()
     /// SW-7, SW-12: one ordered stream, consumed by one loop, so no event or request is dropped or reordered.
     @ObservationIgnored private let events: AsyncStream<Queued>
     @ObservationIgnored private let continuation: AsyncStream<Queued>.Continuation
@@ -399,7 +402,10 @@ package final class Engine {
     /// Each event writes one `events` log line (`EventLogLine.processed`)
     /// once the core has handled it, then the effects it gave
     /// (`EventLogLine.effects`) when it gave any, and an activation the
-    /// window it named (`EventLogLine.activation`). The step ends with the revision bump
+    /// window it named (`EventLogLine.activation`). What the event changed
+    /// (`EventChangeLines`) is written after a renumber's re-handle, so the
+    /// rules it moved are in it, and before the `quit` branch returns; a drag's
+    /// moves and ⇧ changes are not compared. The step ends with the revision bump
     /// (`bumpRevisionIfChanged()`), the landed parks included.
     package func process(_ event: Event) async {
         await process(event, scanAskedAt: nil)
@@ -493,6 +499,7 @@ package final class Engine {
             }
         default: break
         }
+        logChanges(of: event, index: index, from: before)
         didHandle?(event, effects)
         if case .quit = event {
             logArrangementSavedAtQuit(from: before)
@@ -536,6 +543,24 @@ package final class Engine {
             effectDispatcher.dispatch(effects)
         }
         return effects
+    }
+
+    /// Writes what the `index`th event changed from `before` to the state
+    /// now, at notice, then, for an observation of the launched desk, the
+    /// observation's transitions. A drag's moves and ⇧ changes, many a
+    /// second, are not compared: the drop is.
+    private func logChanges(of event: Event, index: Int, from before: WorkspaceState) {
+        if case .pointer(let pointer) = event {
+            switch pointer {
+            case .dragged, .shiftChanged: return
+            case .down, .up: break
+            }
+        }
+        var lines = EventChangeLines.lines(before: before, after: state, event: event, index: index)
+        if case .observed(let observation) = event, state.isLaunched {
+            lines += observationTransitions.lines(for: observation, before: before, after: state, index: index)
+        }
+        for line in lines { eventLog.log(line.text, private: line.privatePart) }
     }
 
     /// The variant names of the workspace the build display shows; nil

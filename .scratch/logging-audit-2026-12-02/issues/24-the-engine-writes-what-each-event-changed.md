@@ -1,6 +1,6 @@
 # 24: The Engine writes what each event changed: windows joining, going and moving, zone placements, workspace numbers, places, the focused display, display changes, restore bursts and apps that stop answering
 
-**Status:** ready-for-agent
+**Status:** resolved
 **Blocked by:** none
 
 **What to build:**
@@ -28,7 +28,7 @@ Decisions:
 Of the 15 real bugs replayed ([bug-replay](../work/mvp-ranking/bug-replay.md)), this Issue answers:
 - **B6:** `focus display MB -> AW by pointer` at the event before the pill switch.
 - **B7:** `focus display AW -> MB by activated`, together with Issue 23's activation line.
-- **B5:** `burst pid … closed` at t1, then `window <k> joined ws 2` at t2 > t1.
+- **B5, only when the process ended:** `burst pid … closed` at t1, then `window <k> joined ws 2` at t2 > t1. A burst that closes by time while its process keeps running writes no `closed` line here: the Engine reads only `restoreBursts.startedAt`, and the open test (`isRestoreBurstOpen`) is internal to the core, which this Issue does not change. That close is a core outcome and stays in Issue 13 (P2-68, `burst pid <p> closed`). Taken at the fix step of the build; the owner confirms or overrules it.
 - **B1 Q3:** Unity was not answering from t1 to t2.
 
 It answers in part:
@@ -80,26 +80,26 @@ Rules:
 
 ## Acceptance criteria
 
-- [ ] **Change lines:**
+- [x] **Change lines:**
   - each change in the table writes its line once, for the event that made it, with that event's `<n>`;
   - an event that changes none of them writes none of them.
-- [ ] **Placement:**
+- [x] **Placement:**
   - a reorder that renumbers writes its lines once, after the re-handle;
   - a `quit` event writes its lines before the quit branch returns.
-- [ ] **Mouse-down:** it writes `focus display <a> -> <b> by pointer` when it moves the focused display.
-- [ ] **`launched`** writes no `joined` line.
-- [ ] **Transitions:**
+- [x] **Mouse-down:** it writes `focus display <a> -> <b> by pointer` when it moves the focused display.
+- [x] **`launched`** writes no `joined` line.
+- [x] **Transitions:**
   - an app that stays not answering over several observations writes one `not answering` line, then one `answering again`;
   - a stretch of ignored or deferred observations writes one line on entering and one on leaving.
-- [ ] **Zones:** moving a window into a zone, out to free, or into another zone writes one `zone <a> -> <b>` line. A free window moved within its display writes none.
-- [ ] **Workspace numbers:** ⌃⌥⌘→ that exchanges two numbers writes one `number` line per workspace, and the `app rules` and `preferred displays` lines when they moved.
-- [ ] **Display changes:**
+- [x] **Zones:** moving a window into a zone, out to free, or into another zone writes one `zone <a> -> <b>` line. A free window moved within its display writes none.
+- [x] **Workspace numbers:** ⌃⌥⌘→ that exchanges two numbers writes one `number` line per workspace, and the `app rules` and `preferred displays` lines when they moved.
+- [x] **Display changes:**
   - an unplug writes one `display change`, one `display gone` per gone display, and one `display <d> shows … via` per display whose workspace changed;
   - a replug writes the same with `via returning` for the display that got its workspace back;
   - a profile change writes one `profile` line.
 - [ ] **The unplug and replug by hand:** after [manual check 1](../../../docs/manual-checks.md#1-unplug-and-replug-the-aw2724hf), `koko log` shows those lines for both the unplug and the replug, and their workspaces match the snapshots the check takes.
-- [ ] **Privacy:** ids, keys, pids and indexes are public. Bundle ids, workspace and profile names and the combination are only in the private part.
-- [ ] **Tests, written first and seen failing:**
+- [x] **Privacy:** ids, keys, pids and indexes are public. Bundle ids, workspace and profile names and the combination are only in the private part.
+- [x] **Tests, written first and seen failing:**
   - pure tests of the diff function on constructed before/after states, one per row, and one per `via` case of P1-153;
   - Engine wiring tests through a temp-folder `EventLogFile` (`Tests/KokoPlatformTests/EventLogTests.swift:8-20`): the placement after the renumber, the mouse-down focus change, and no line for an event that changes nothing;
   - `e2e/src/oracles/events.test.ts`: a fixture for each new line shape, parsed as `other`.
@@ -127,3 +127,5 @@ E2E: quick, displays-01
   - **The unplug and replug lines** are checked only by manual check 1, because no e2e scenario unplugs a display (`displays-02` is not written).
 
   Line shape: every line starts with `<n> `, never `#`, so the oracle's anchored patterns (`e2e/src/oracles/events.ts:37-41`) read it as `other`.
+
+- 2026-12-02, branch `issue/24-the-engine-writes-what-each-event-changed`: docs(scratch): discovery for logging-audit Issue 24; feat: the lines of what an event changed, read from the state before and after; feat: the Engine writes what each event changed, after a renumber's re-handle; test(e2e): the lines of what an event changed parse as other; docs(spec): the lines of what each event changed; style: format the change lines and their tests; docs(scratch): review for logging-audit Issue 24; test: the reorder's change lines test fails when the lines are written before the re-handle; docs: a burst closed by time is not written by the Engine, Issue 13 owns it; docs(scratch): resolution of the review of Issue 24; docs(scratch): re-review of Issue 24, round 2; docs(scratch): Issue 13 owns the timed close of P2-68. Deliver: Review round 1 (review.md, claude): CHANGES_REQUESTED, then a fix round ran. Review round 2 (review-2.md, claude): APPROVED with one minor finding, fixed here. Fixed: minor finding 1 (Issue 13 tracking gap for P2-68). Issue 13 now has a dated comment (.scratch/logging-audit-2026-12-02/issues/13-observation-fill-and-display-change-decisions.md) saying the timed close of P2-68 comes back to Issue 13 as a core note. That is a burst that closes by time while its process keeps running. The comment also says Issue 24 writes `closed` only when the process ended, and that the owner confirms or overrules this. It is written now, before the owner's answer, so the close cannot be dropped from both Issues in the meantime. The resolution is recorded in work/24/review-2.md. Checks: this round changed only .scratch tracking files, so no tests or typecheck were re-run. relay after-review printed [] (exit 0). Tests: exit=0 at 4ceca784 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/logging-audit-2026-12-02/24-deliver.log). Reviews: round 1: CHANGES_REQUESTED (.scratch/logging-audit-2026-12-02/work/24/review.md, by claude); round 2: APPROVED (.scratch/logging-audit-2026-12-02/work/24/review-2.md, by claude).

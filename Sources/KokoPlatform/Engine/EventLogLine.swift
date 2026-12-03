@@ -160,6 +160,11 @@ package enum EventLogLine {
         skipped ? "movePointer skipped: already on the display" : "movePointer"
     }
 
+    /// The event's case name alone, such as `pointer` or `activated`.
+    package static func caseName(_ event: Event) -> String {
+        String(kind(event).prefix { $0 != " " })
+    }
+
     /// The event's case name, then the numbers, ids, display keys and
     /// directions it acts on, as the Engine resolved them: a zone is its id,
     /// a variant its index from 0. Never a name a user typed, a bundle id or
