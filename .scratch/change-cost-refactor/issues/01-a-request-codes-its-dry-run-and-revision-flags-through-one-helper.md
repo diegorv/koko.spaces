@@ -17,6 +17,8 @@ At eb97bf0a, 25 request cases carry the pair. It is decoded in 23 inline places 
 
 The spec said the `arrangement` request had no literal wire test. It has one (save, apply, remove, show and the list, each as a literal line and a round trip), so that step is dropped. The gap the discovery found instead: no test shows that a request without `dryRun` is refused.
 
+Multiple displays: nothing here depends on the display count. The requests' display fields are coded as today.
+
 ## Acceptance criteria
 
 - [ ] **Pinning test first:** a table test has one literal line per request that carries the pair, without `dryRun`: the 23 plain commands, one profile request and one arrangement request (each of those two families decodes through one helper). Each line is refused, and the same line with `"dryRun":false` put back decodes as a request, so a row cannot pass because of a typo elsewhere in it. The table passes at the base, is seen failing when one decode site reads `dryRun` as optional with a default, and is committed as `test:` before any change to `Sources/`.

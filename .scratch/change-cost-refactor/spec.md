@@ -89,7 +89,7 @@ Before M4 starts, measure `Engine.process` again. If it is under cognitive compl
 - `EventLogLine`'s `level` and `isSwitch`, the reducer's pre-launch gate and its show-all announcement, and the log's named-display lookup read the traits instead of holding their own case lists. `EventLogLine`'s `kind` (the text) is not touched.
 - The two Engine policies are not core facts and stay in the platform module, each as its own exhaustive switch over `Event`: which events make the Engine re-sync the numbered rule settings, and which events may save the chosen display profile. The second stays an explicit list. It must not be derived from any grouping: a settings event arrives right after launch while the state's chosen profile is still empty, and saving then would erase the saved choice.
 - No `family` value is added. Nothing would read it, and the log level does not follow from it.
-- Issues: the pinning test; the core traits with the three core and log readers; the two Engine switches.
+- Issues: the pinning test; the core traits with their five readers; the two Engine switches.
 
 ### M3: Reducer guardrails
 
@@ -120,7 +120,7 @@ Before M4 starts, measure `Engine.process` again. If it is under cognitive compl
 - ADR-0002 holds: one `WorkspaceState`, one `handle`. ADR-0005 holds: the write before the effects, and the quit's reverse order.
 - New types are structs or enums (SW-36), switches over own enums have no `default:` (SW-40), one primary type per file (SW-30).
 - No multi-display behavior changes. No Issue has an `E2E:` line, because nothing changes on the desk.
-- After each milestone, run `scripts/health.sh` and record in this folder's README: the cognitive complexity of `Engine.process`, `apply` and `invariantViolations`, the count of `default:` switches over `Event`, and the duplicated lines the script reports for the parser and the request.
+- After each milestone, record in this folder's README: from `lizard -l swift -Ecognitive`, the cognitive complexity of `Engine.process`, `apply` and the invariant functions (`scripts/health.sh` prints only the cyclomatic number); from `scripts/health.sh`, the duplicated lines of the parser and the request; and the count of `default:` switches over `Event`.
 
 ## Testing Decisions
 
@@ -151,6 +151,8 @@ Considered and left out, with the reason:
 - **One shared rule for closing the build-mode prompts.** The Engine's step closes them per event; the command reply reports a transition across several events. They are not the same rule.
 - **Removing duplicated facts from the state** (the build display beside the build view, the member's app beside the fingerprint's). Each is a schema change across 25 or more files. A separate spec if it is ever wanted.
 - **Making the reducer's fields writable only by helpers.** 372 test lines assign them directly.
+- **One pure settings decision in the Engine's step (M4, Issue 10).** Closed by the ticket review: measured, it raises the step's cognitive complexity from 40 to 44, and after Issue 05 the settings part is three named statements. User story 24 is not met.
+- **A committed replay fixture (M3).** The reducer never calls the invariants, and every reducer fix would have to regenerate it. Issue 12 records a replay on its own branch and deletes it before merging.
 - **Typing `perform` to take only user intents**, the Command and ReadModel folder cycle, the resolver's `Result` unwraps, moving log text out of `EventLogLine`.
 - **Any change to log text, CLI grammar, reply keys, exit codes, the wire format, `state.json` or `settings.json`.**
 

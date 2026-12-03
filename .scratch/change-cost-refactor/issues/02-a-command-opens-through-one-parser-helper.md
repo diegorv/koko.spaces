@@ -19,6 +19,8 @@ At eb97bf0a the parser has 28 parse functions. The spec counted 27 copies of a 1
 
 Tests today do not cover the parts most likely to break. No test puts `--help` after `--` for a command of the anywhere scope, and one does for the other scope. No test puts `--display` after `--`, and help before the refusal is pinned for one command only. So a helper that used one scope for both kinds of refusal, or refused before answering help, would pass every existing test while `koko` answered differently. One operand message (`switch takes one workspace`) is spelled out by no test, and `switch needs a workspace` only by the tests of the `koko` command.
 
+Multiple displays: the refusal of `--display` is a parse rule. Nothing here depends on the display count.
+
 ## Acceptance criteria
 
 - [ ] **Pinning tests first, the help scope:** for each of the 22 commands, a test with `--help` after `--` states the exact result: help for the eleven of the anywhere scope, and for the other eleven what the command does with `--help` as an operand (for example `rule-remove -- --help` is the request for an app named `--help`, and `variant-delete -- --help` is `variant-delete needs --yes`). They pass at the base and are seen failing on a deliberate swap of the two scopes for one command.
