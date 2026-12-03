@@ -71,6 +71,19 @@ export const tested = {
   // `a dropped park gives the window key and why`
   droppedPending: literal("a dropped park gives the window key and why", "dropped park of window 7: move pending"),
   droppedLanded: literal("a dropped park gives the window key and why", "dropped park of window 7: landed after the observation"),
+  // `the effects line names each kind in Effect's order, with its window keys, never the HUD text`
+  effectsOf: literal(
+    "the effects line names each kind in Effect's order, with its window keys, never the HUD text",
+    "effects of 412: restore 12 park 41,42 focus 12 activateKoko movePointer announce",
+  ),
+  // `the effects line leaves out the kinds the event did not ask for`
+  effectsOfKoko: literal("the effects line leaves out the kinds the event did not ask for", "effects of 8: activateKoko"),
+  // `an activation names its pid and the tracked window's key`
+  activationTracked: literal("an activation names its pid and the tracked window's key", "activation 20 pid 501 window 7"),
+  // `an activation of a window koko does not track names its CoreGraphics id`
+  activationUntracked: literal("an activation of a window koko does not track names its CoreGraphics id", "activation 21 pid 501 window untracked cg 306"),
+  // `an activation that names no window says none`
+  activationNone: literal("an activation that names no window says none", "activation 22 pid 501 window none"),
 };
 
 /** Sources/KokoPlatform/HUD/LiveHUD.swift, built: the announce line as logged, its text private. */

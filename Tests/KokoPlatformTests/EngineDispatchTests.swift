@@ -702,6 +702,71 @@ struct EngineDispatchTests {
         #expect(failures.first?.privatePart == String(describing: AccessibilityError.cannotComplete))
     }
 
+    /// The number, kind and effect count of a `processed` line; nil for any other line.
+    private func processed(_ text: String) -> (index: Int, kind: String, effects: Int)? {
+        let words = text.split(separator: " ")
+        guard words.count >= 4, words[0].hasPrefix("#"), let index = Int(words[0].dropFirst()),
+            words[words.count - 2] == "effects", let effects = Int(words[words.count - 1])
+        else { return nil }
+        return (index, String(words[1]), effects)
+    }
+
+    @Test func `each event with effects is followed by its effects line, and each activation names its window`()
+        async
+    {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        await engine.process(.newWorkspace)
+        await engine.waitForEffects()
+        // Terminal's window 11 escapes its park point, and the observation re-parks it.
+        scheduler.advance(by: .seconds(1))
+        windowSystem.move(terminal11) { $0 = terminalFrame }
+        await engine.process(.observed(await observation()))
+        await engine.waitForEffects()
+        await engine.process(.activated(pid: 501, focusedWindow: 99))
+        await engine.process(.activated(pid: 501, focusedWindow: nil))
+        await engine.process(.activated(pid: 501, focusedWindow: terminal11.windowID))
+        await engine.waitForEffects()
+        let key11 = engine.state.windows.values.first { $0.binding == terminal11 }?.key.rawValue ?? -1
+
+        let events = await records(in: logFile).filter { $0.category == .events }
+        let texts = events.map(\.text)
+        #expect(events.allSatisfy { $0.level == .notice })
+        for (position, text) in texts.enumerated() {
+            guard let line = processed(text) else { continue }
+            let next = texts.indices.contains(position + 1) ? texts[position + 1] : ""
+            #expect(next.hasPrefix("effects of \(line.index): ") == (line.effects > 0), "after \(text): \(next)")
+        }
+        #expect(
+            texts.filter { $0.hasPrefix("effects of ") }.count
+                == texts.compactMap(processed).filter { $0.effects > 0 }.count)
+
+        // A quiet observation's line is kept once it had effects.
+        let reparked = texts.firstIndex { processed($0)?.kind == "observed" && processed($0)?.effects == 1 }
+        let observed = reparked.flatMap { processed(texts[$0]) }?.index ?? -1
+        #expect(reparked.map { texts[$0 + 1] } == "effects of \(observed): park \(key11)")
+
+        // Only the activation of the parked window 11 had effects, so only its
+        // `processed` line is kept; the two before it are the two events before.
+        let switched = texts.compactMap(processed).filter { $0.kind == "activated" }.map(\.index)
+        #expect(switched.count == 1)
+        let last = switched.first ?? -1
+        let activations = events.filter { $0.text.hasPrefix("activation ") }
+        #expect(
+            activations.map(\.text) == [
+                "activation \(last - 2) pid 501 window untracked cg 99",
+                "activation \(last - 1) pid 501 window none",
+                "activation \(last) pid 501 window \(key11)",
+            ])
+        // The app comes from any tracked window of the pid, not only the one named.
+        #expect(activations.map(\.privatePart) == Array(repeating: "com.apple.Terminal", count: 3))
+        // An activation's effects line comes between its `processed` line and its activation line.
+        let around = texts.drop { processed($0)?.index != last }.prefix(3).map { $0 }
+        #expect(around.count == 3)
+        #expect(around.dropFirst().first?.hasPrefix("effects of \(last): ") == true, "\(around)")
+        #expect(around.last == "activation \(last) pid 501 window \(key11)", "\(around)")
+    }
+
     // MARK: Moves under way
 
     /// The right half of the laptop's visible frame, a Halves zone.

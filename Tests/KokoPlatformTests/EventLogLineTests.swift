@@ -228,55 +228,63 @@ struct EventLogLineTests {
 
     @Test func `a switch is kept at notice even when it changes nothing`() {
         #expect(
-            EventLogLine.level(for: .switchToNumber(9, display: above), shownChanged: false, displaysChanged: false)
+            EventLogLine.level(
+                for: .switchToNumber(9, display: above), shownChanged: false, displaysChanged: false, hadEffects: false)
                 == .default)
     }
 
     @Test func `an observation with the same displays and shown unchanged is debug`() {
         #expect(
-            EventLogLine.level(for: .observed(Observation(displays: [])), shownChanged: false, displaysChanged: false)
+            EventLogLine.level(
+                for: .observed(Observation(displays: [])), shownChanged: false, displaysChanged: false,
+                hadEffects: false)
                 == .debug)
     }
 
     @Test func `an observation that saw the displays change is kept at notice`() {
         #expect(
-            EventLogLine.level(for: .observed(Observation(displays: [])), shownChanged: false, displaysChanged: true)
+            EventLogLine.level(
+                for: .observed(Observation(displays: [])), shownChanged: false, displaysChanged: true, hadEffects: false
+            )
                 == .default)
     }
 
     @Test func `an activation that changes shown is kept at notice`() {
         #expect(
             EventLogLine.level(
-                for: .activated(pid: 412, focusedWindow: 31), shownChanged: true, displaysChanged: false)
+                for: .activated(pid: 412, focusedWindow: 31), shownChanged: true, displaysChanged: false,
+                hadEffects: false)
                 == .default)
     }
 
     @Test func `an activation or a pointer event that changes nothing is debug`() {
         #expect(
             EventLogLine.level(
-                for: .activated(pid: 412, focusedWindow: 31), shownChanged: false, displaysChanged: false)
+                for: .activated(pid: 412, focusedWindow: 31), shownChanged: false, displaysChanged: false,
+                hadEffects: false)
                 == .debug)
         #expect(
             EventLogLine.level(
                 for: .pointer(.down(location: CGPoint(x: 10, y: 10), window: nil)), shownChanged: false,
-                displaysChanged: false) == .debug)
+                displaysChanged: false, hadEffects: false) == .debug)
     }
 
     @Test func `a park that landed is debug`() {
         #expect(
             EventLogLine.level(
                 for: .parkLanded(window: WindowKey(rawValue: 7), topLeft: CGPoint(x: 0, y: 0)), shownChanged: false,
-                displaysChanged: false) == .debug)
+                displaysChanged: false, hadEffects: false) == .debug)
     }
 
     @Test func `a renumber and an app rule change are kept at notice`() {
         #expect(
             EventLogLine.level(
-                for: .renumberWorkspace(WorkspaceID(rawValue: 4), to: 2), shownChanged: false, displaysChanged: false)
+                for: .renumberWorkspace(WorkspaceID(rawValue: 4), to: 2), shownChanged: false, displaysChanged: false,
+                hadEffects: false)
                 == .default)
         #expect(
             EventLogLine.level(
-                for: .appRulesChanged(rules: []), shownChanged: false, displaysChanged: false)
+                for: .appRulesChanged(rules: []), shownChanged: false, displaysChanged: false, hadEffects: false)
                 == .default)
     }
 
@@ -285,15 +293,18 @@ struct EventLogLineTests {
             EventLogLine.level(
                 for: .launched(
                     persisted: nil, observation: Observation(displays: []), bootSession: BootSessionID(rawValue: 1)),
-                shownChanged: false, displaysChanged: false) == .debug)
+                shownChanged: false, displaysChanged: false, hadEffects: false) == .debug)
         #expect(
-            EventLogLine.level(for: .quit(at: .distantPast), shownChanged: false, displaysChanged: false) == .default)
+            EventLogLine.level(
+                for: .quit(at: .distantPast), shownChanged: false, displaysChanged: false, hadEffects: false)
+                == .default)
     }
 
     @Test func `displays changed counts only for an observation`() {
         #expect(
             EventLogLine.level(
-                for: .activated(pid: 412, focusedWindow: 31), shownChanged: false, displaysChanged: true)
+                for: .activated(pid: 412, focusedWindow: 31), shownChanged: false, displaysChanged: true,
+                hadEffects: false)
                 == .debug)
     }
 
@@ -417,7 +428,8 @@ struct EventLogLineTests {
             alone(event)
                 == "#0 setWaitingPlaceSettings waitingPlaceSeconds 120.0 provisionalPlaceSeconds 5.0 queued 0 effects 0"
         )
-        #expect(EventLogLine.level(for: event, shownChanged: false, displaysChanged: false) == .default)
+        #expect(
+            EventLogLine.level(for: event, shownChanged: false, displaysChanged: false, hadEffects: false) == .default)
     }
 
     @Test(arguments: [false, true])
@@ -425,7 +437,8 @@ struct EventLogLineTests {
         let event = Event.setPointerFollowsDisplay(isOn)
 
         #expect(alone(event) == "#0 setPointerFollowsDisplay \(isOn) queued 0 effects 0")
-        #expect(EventLogLine.level(for: event, shownChanged: false, displaysChanged: false) == .default)
+        #expect(
+            EventLogLine.level(for: event, shownChanged: false, displaysChanged: false, hadEffects: false) == .default)
     }
 
     @Test func `the launch line names the pid, the bundle's version, build and commit, macOS and the boot`() {
@@ -452,5 +465,75 @@ struct EventLogLineTests {
             boot: BootSessionID(rawValue: 12))
 
         #expect(line == "launch pid 3 version 0.4.0 build 57 commit unknown bundled y macOS 15.6.1 boot 12")
+    }
+
+    // MARK: The effects line
+
+    private static let binding = LiveBinding(pid: 501, processStart: 5_010, windowID: 306)
+    private static let frame = Frame(x: 0, y: 0, width: 800, height: 500)
+
+    private static func park(_ key: Int) -> Effect {
+        .park(window: WindowKey(rawValue: key), binding: binding, position: CGPoint(x: 1511, y: 981))
+    }
+
+    @Test func `the effects line names each kind in Effect's order, with its window keys, never the HUD text`() {
+        let effects: [Effect] = [
+            .announce("No workspace 4"), .movePointer(to: CGPoint(x: 400, y: 300), display: Self.frame),
+            .focus(window: WindowKey(rawValue: 12), binding: Self.binding), Self.park(41), Self.park(42),
+            .restore(window: WindowKey(rawValue: 12), binding: Self.binding, frame: Self.frame), .activateKoko,
+        ]
+
+        #expect(
+            EventLogLine.effects(of: 412, effects)
+                == "effects of 412: restore 12 park 41,42 focus 12 activateKoko movePointer announce")
+    }
+
+    @Test func `the effects line leaves out the kinds the event did not ask for`() {
+        #expect(EventLogLine.effects(of: 7, [Self.park(41), .announce("Mail")]) == "effects of 7: park 41 announce")
+        #expect(EventLogLine.effects(of: 8, [.activateKoko]) == "effects of 8: activateKoko")
+    }
+
+    @Test func `the effects line lists 20 keys of one kind, and past 20 the count of the rest`() {
+        let twenty = (1...20).map(String.init).joined(separator: ",")
+
+        #expect(EventLogLine.effects(of: 3, (1...20).map(Self.park)) == "effects of 3: park \(twenty)")
+        #expect(EventLogLine.effects(of: 3, (1...23).map(Self.park)) == "effects of 3: park \(twenty),+3")
+    }
+
+    /// The events whose `processed` line is debug when it changed nothing.
+    private static let quietEvents: [Event] = [
+        .activated(pid: 412, focusedWindow: 31),
+        .parkLanded(window: WindowKey(rawValue: 7), topLeft: CGPoint(x: 0, y: 0)),
+        .pointer(.down(location: CGPoint(x: 10, y: 10), window: nil)),
+        .launched(persisted: nil, observation: Observation(displays: []), bootSession: BootSessionID(rawValue: 1)),
+        .observed(Observation(displays: [])),
+    ]
+
+    @Test(arguments: quietEvents)
+    func `a quiet event with effects is kept at notice, and without effects stays debug`(event: Event) {
+        #expect(
+            EventLogLine.level(for: event, shownChanged: false, displaysChanged: false, hadEffects: true) == .default)
+        #expect(
+            EventLogLine.level(for: event, shownChanged: false, displaysChanged: false, hadEffects: false) == .debug)
+    }
+
+    // MARK: The activation line
+
+    @Test func `an activation names its pid and the tracked window's key`() {
+        #expect(
+            EventLogLine.activation(20, pid: 501, focusedWindow: 306, tracked: WindowKey(rawValue: 7))
+                == "activation 20 pid 501 window 7")
+    }
+
+    @Test func `an activation of a window koko does not track names its CoreGraphics id`() {
+        #expect(
+            EventLogLine.activation(21, pid: 501, focusedWindow: 306, tracked: nil)
+                == "activation 21 pid 501 window untracked cg 306")
+    }
+
+    @Test func `an activation that names no window says none`() {
+        #expect(
+            EventLogLine.activation(22, pid: 501, focusedWindow: nil, tracked: nil)
+                == "activation 22 pid 501 window none")
     }
 }

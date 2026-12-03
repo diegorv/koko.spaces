@@ -57,12 +57,15 @@ package enum EventLogLine {
     }
 
     /// The level of a `processed` line. `.default` (Logger's `notice`) persists
-    /// to disk; `.debug` shows only while streaming. A line where `shown` or the
-    /// displays changed is kept, and so is every event but the launch, an
-    /// activation, a pointer event, an observation or a landed park.
+    /// to disk; `.debug` shows only while streaming. A line of an event that
+    /// had effects, or where `shown` or the displays changed, is kept, and so
+    /// is every event but the launch, an activation, a pointer event, an
+    /// observation or a landed park.
     /// `displaysChanged` is read only for an `observed` event.
-    package static func level(for event: Event, shownChanged: Bool, displaysChanged: Bool) -> OSLogType {
-        if shownChanged { return .default }
+    package static func level(
+        for event: Event, shownChanged: Bool, displaysChanged: Bool, hadEffects: Bool
+    ) -> OSLogType {
+        if shownChanged || hadEffects { return .default }
         switch event {
         case .observed: return displaysChanged ? .default : .debug
         case .launched, .parkLanded, .activated, .pointer: return .debug
@@ -79,6 +82,53 @@ package enum EventLogLine {
             .seatApp, .unseatApp, .rename, .showAll, .delete, .quit:
             return .default
         }
+    }
+
+    /// What the core asked for on the `index`th event, written after its
+    /// `processed` line: each kind in the order of `Effect`, with the keys of
+    /// the windows it names, and a kind the event did not ask for left out.
+    /// A kind's first `maxKeys` keys are listed, then `+<k>` for the rest. A
+    /// HUD text, a frame and a point stay out.
+    package static func effects(of index: Int, _ effects: [Effect]) -> String {
+        var restore: [WindowKey] = []
+        var park: [WindowKey] = []
+        var focus: [WindowKey] = []
+        var activateKoko = false
+        var movePointer = false
+        var announce = false
+        for effect in effects {
+            switch effect {
+            case .restore(let window, _, _): restore.append(window)
+            case .park(let window, _, _): park.append(window)
+            case .focus(let window, _): focus.append(window)
+            case .activateKoko: activateKoko = true
+            case .movePointer: movePointer = true
+            case .announce: announce = true
+            }
+        }
+        var parts: [String] = []
+        for (kind, keys) in [("restore", restore), ("park", park), ("focus", focus)] where !keys.isEmpty {
+            var listed = keys.prefix(maxKeys).map { String($0.rawValue) }
+            if keys.count > maxKeys { listed.append("+\(keys.count - maxKeys)") }
+            parts.append("\(kind) \(listed.joined(separator: ","))")
+        }
+        if activateKoko { parts.append("activateKoko") }
+        if movePointer { parts.append("movePointer") }
+        if announce { parts.append("announce") }
+        return "effects of \(index): \(parts.joined(separator: " "))"
+    }
+
+    /// How many window keys of one kind the effects line lists.
+    private static let maxKeys = 20
+
+    /// The `index`th event, an activation of `pid` whose focused window is
+    /// `focusedWindow`: the key of the tracked window with that pid and
+    /// window id, `untracked cg <id>` when no tracked window has them, and
+    /// `none` when the app named no window.
+    package static func activation(_ index: Int, pid: Int32, focusedWindow: UInt32?, tracked: WindowKey?) -> String {
+        let untracked = focusedWindow.map { "untracked cg \($0)" } ?? "none"
+        let window = tracked.map { String($0.rawValue) } ?? untracked
+        return "activation \(index) pid \(pid) window \(window)"
     }
 
     /// The public part of a HUD line: the screen named `screen` showed a text;

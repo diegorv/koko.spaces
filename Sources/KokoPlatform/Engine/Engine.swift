@@ -397,7 +397,9 @@ package final class Engine {
     /// (daily-workflow-gaps Issue 22).
     ///
     /// Each event writes one `events` log line (`EventLogLine.processed`)
-    /// once the core has handled it. The step ends with the revision bump
+    /// once the core has handled it, then the effects it gave
+    /// (`EventLogLine.effects`) when it gave any, and an activation the
+    /// window it named (`EventLogLine.activation`). The step ends with the revision bump
     /// (`bumpRevisionIfChanged()`), the landed parks included.
     package func process(_ event: Event) async {
         await process(event, scanAskedAt: nil)
@@ -434,7 +436,20 @@ package final class Engine {
             effects: effects.count)
         let shownChanged = before.desk.shown != state.desk.shown
         eventLog.log(
-            level: EventLogLine.level(for: event, shownChanged: shownChanged, displaysChanged: displaysChanged), line)
+            level: EventLogLine.level(
+                for: event, shownChanged: shownChanged, displaysChanged: displaysChanged, hadEffects: !effects.isEmpty),
+            line)
+        if !effects.isEmpty { eventLog.log(EventLogLine.effects(of: index, effects)) }
+        if case .activated(let pid, let focusedWindow) = event {
+            let tracked = focusedWindow.flatMap { id in
+                before.windows.values.first { $0.binding.pid == pid && $0.binding.windowID == id }
+            }
+            // An untracked window, or none, still names its app when koko tracks another window of the pid.
+            let app = (tracked ?? before.windows.values.first { $0.binding.pid == pid })?.fingerprint.app
+            eventLog.log(
+                EventLogLine.activation(index, pid: pid, focusedWindow: focusedWindow, tracked: tracked?.key),
+                private: app?.rawValue)
+        }
         parkedByEvent = parkedByEvent.filter {
             if case .parked = state.windows[$0.key]?.visibility { true } else { false }
         }

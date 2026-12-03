@@ -1,6 +1,6 @@
 # 23: The day file names what koko asked for on each event, and which window each activation named
 
-**Status:** ready-for-agent
+**Status:** resolved
 **Blocked by:** none
 
 **What to build:** Three parts:
@@ -43,17 +43,17 @@ None of the lines starts with `#<digits> `, `hotkey `, `url `, `announce on` or 
 
 ## Acceptance criteria
 
-- [ ] **The `processed` line** is byte-identical for every event kind, in every case it has today. The `EventLogLineTests` strings stay as they are.
-- [ ] **The effects line:**
+- [x] **The `processed` line** is byte-identical for every event kind, in every case it has today. The `EventLogLineTests` strings stay as they are.
+- [x] **The effects line:**
   - every event that produced effects is followed by one `effects of <n>:` line in the format above, with the same `<n>`;
   - an event with no effects writes none;
   - the `+<k>` cap holds past 20 keys of one kind.
-- [ ] **The level rule:** an `activated`, `parkLanded`, `pointer`, `launched` or `observed` event with effects logs its `processed` line at notice. One with no effects keeps today's level.
-- [ ] **The activation line:**
+- [x] **The level rule:** an `activated`, `parkLanded`, `pointer`, `launched` or `observed` event with effects logs its `processed` line at notice. One with no effects keeps today's level.
+- [x] **The activation line:**
   - every `activated` event writes one `activation <n>` line at notice, with or without effects;
   - `<k>` is the tracked key, `untracked cg <id>` or `none`, as above.
-- [ ] **No oracle prefix:** no new line starts with an oracle prefix.
-- [ ] **Tests, written first and seen failing:**
+- [x] **No oracle prefix:** no new line starts with an oracle prefix.
+- [x] **Tests, written first and seen failing:**
   - `EventLogLine`: the `effects of` text (kind order, empty kinds, the `+<k>` cap), the level table for each event kind with and without effects, and the activation text for each of the three window cases;
   - one Engine wiring test through a temp-folder `EventLogFile` (`Tests/KokoPlatformTests/EventLogTests.swift:8-20`). The dispatcher is built inside the Engine, so the test drives it through `FakeWindowSystem`, not a fake dispatcher;
   - `e2e/src/oracles/events.test.ts`: one fixture for each new line shape, parsed as `other`, and the `processed` fixtures parse as before.
@@ -76,3 +76,5 @@ E2E: quick
   - there is no cap within a day (Issue 02), and the busiest day so far is 330 KB against the 100 MB cap.
 - 2026-12-02: Land this after Issue 22, so the activation line's bundle id reaches the file from the first day; that order is not required. It edits `Engine.process` near Issue 24's call site. The two are independent, and landing them in number order avoids a conflict.
 - 2026-12-02: Multiple displays: neither line depends on a display. The activation line is meant to answer the displays-01 step 4 question, which comes from a two-display e2e run. Neither line was read on two displays.
+
+- 2026-12-02, branch `issue/23-the-day-file-names-the-effects-of-each-event-and-each-activation`: docs(scratch): discovery for logging-audit Issue 23; feat: effects and activation line texts, and the effects level rule; feat: the Engine writes each event's effects and each activation's window; test(e2e): the effects and activation lines parse as other; docs(spec): the effects and activation lines and the effects level rule; style: format the effects and activation lines and their tests; docs(scratch): review for logging-audit Issue 23; fix: name the app on an activation of an untracked window of a tracked pid; docs(scratch): re-review round 2 for logging-audit Issue 23. Deliver: Review round 1 (claude): APPROVED, with 2 minor findings and 1 nit. I fixed both minor findings. - Finding 1 (minor) fixed: `Engine.process` now takes the activation line's private part (the bundle id) from the named tracked window. If that window is not tracked, it takes it from any window in `before` with the same pid. Before, an untracked window or no window from a pid koko tracks lost the bundle id. The wiring test in EngineDispatchTests now expects `com.apple.Terminal` on all three activation lines. It failed before the fix and passes after. - Finding 3 (minor) partly fixed: the wiring test now checks that the three lines around the last activation come in order: `processed`, then `effects of n:`, then `activation n pid 501 window <k>`. It does not check that the lookup reads `before` rather than `state`. In this scenario both give the same key, and only a contrived setup could tell them apart, for a default that no criterion names. This is written under "## Resolution" in work/23/review.md. - not fixed (nit): `Sources/KokoPlatform/Engine/Engine.swift:400-402`: the doc comment "and an activation the window it named" has lost a verb ("and, for an activation, the window it named"). Line 402 is also wrapped longer than its neighbours. These nits are not tracked further. Checks: EngineDispatchTests failed before the fix (1 issue) and passed after it (37/37). The typecheck and lint (`swift build --build-tests && scripts/lint.sh`) exited 0. Tests: exit=0 at 5f80e756 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/logging-audit-2026-12-02/23-deliver.log). Reviews: round 1: APPROVED (.scratch/logging-audit-2026-12-02/work/23/review.md, by claude); round 2: APPROVED (.scratch/logging-audit-2026-12-02/work/23/review-2.md, by claude). not fixed (nit): nit: docs/spec/persistence-and-recovery.md:248. "A tracked window's bundle id is the private part." is narrower than the code, which also uses the bundle id of another tracked window with the same pid. Fix: reword it to "the named tracked window's bundle id, or else that of any tracked window with that pid".; not fixed (nit): nit: Sources/KokoPlatform/Engine/Engine.swift:400-402 (carried over from round 1). The doc comment "and an activation the window it named" has lost a verb, and line 402 is also wrapped longer than its neighbours. Fix: "and, for an activation, the window it named", wrapped to match the lines around it.. These nits are not tracked further.

@@ -94,6 +94,12 @@ describe("oracles/events", () => {
     for (const f of [...Object.values(tested), ...Object.values(added)]) expect(parseEnvelope(envelope(f.text), 0)).toEqual({ at: Date.parse("2026-11-23T14:25:01.123+01:00"), message: f.text });
   });
 
+  test("an effects line and an activation line parse as other, never as a processed event", () => {
+    for (const f of [tested.effectsOf, tested.effectsOfKoko, tested.activationTracked, tested.activationUntracked, tested.activationNone]) {
+      expect(parseMessage(f.text)).toEqual({ type: "other" });
+    }
+  });
+
   test("lines that are not JSON or have no eventMessage are skipped", async () => {
     const h = setup();
     const starting = h.events.start();
