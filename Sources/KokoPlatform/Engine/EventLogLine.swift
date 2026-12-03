@@ -158,6 +158,39 @@ package enum EventLogLine {
         return "activation \(index) pid \(pid) window \(window)"
     }
 
+    /// The lines of the `index`th event, `observation`, handled into `state`:
+    /// one per window of an answering app, listed, that `state` does not track
+    /// and its eligibility refuses for good (`Eligibility.decision`, the
+    /// decision `isManaged` made), unless its id is in `reported`. The bundle
+    /// id is private. Returns the lines and the ids reported from now on: the
+    /// listed ones of `reported` and those written, so an id that leaves the
+    /// list and comes back is written again.
+    package static func unmanaged(
+        _ index: Int, in observation: Observation, state: WorkspaceState, reported: Set<UInt32>
+    ) -> (lines: [EventChangeLines.Line], reported: Set<UInt32>) {
+        let listed = Set(observation.windowList.map(\.windowID))
+        var reported = reported.intersection(listed)
+        var lines: [EventChangeLines.Line] = []
+        for app in observation.apps {
+            guard case .answered(let candidates) = app.answer else { continue }
+            for candidate in candidates where listed.contains(candidate.windowID) {
+                let isTracked = state.windows.values.contains {
+                    $0.binding.pid == app.pid && $0.binding.windowID == candidate.windowID
+                }
+                guard !isTracked, !reported.contains(candidate.windowID),
+                    case .unmanaged(let reason) = state.eligibility.decision(
+                        for: candidate, of: app, at: observation.time)
+                else { continue }
+                reported.insert(candidate.windowID)
+                lines.append(
+                    EventChangeLines.Line(
+                        "\(index) window pid \(app.pid) cg \(candidate.windowID) unmanaged: \(reason.rawValue)",
+                        private: app.bundleID.rawValue))
+            }
+        }
+        return (lines, reported)
+    }
+
     /// The public part of a HUD line: the screen named `screen` showed a text;
     /// nil when the HUD found no screen.
     package static func announced(on screen: String?) -> String {

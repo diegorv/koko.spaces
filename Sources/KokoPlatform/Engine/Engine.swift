@@ -190,6 +190,9 @@ package final class Engine {
     /// The invariants the state broke at the last check, each written once
     /// when it broke (`EventLogLine.newlyBroken`).
     @ObservationIgnored private var openViolations: Set<InvariantViolation> = []
+    /// The CoreGraphics ids of the windows written as unmanaged, each once
+    /// while it stays listed (`EventLogLine.unmanaged`).
+    @ObservationIgnored private var reportedUnmanaged: Set<UInt32> = []
     /// SW-7, SW-12: one ordered stream, consumed by one loop, so no event or request is dropped or reordered.
     @ObservationIgnored private let events: AsyncStream<Queued>
     @ObservationIgnored private let continuation: AsyncStream<Queued>.Continuation
@@ -613,7 +616,8 @@ package final class Engine {
 
     /// Writes what the `index`th event changed from `before` to the state
     /// now, at notice, then, for an observation of the launched desk, the
-    /// observation's transitions. A drag's moves and ⇧ changes, many a
+    /// observation's transitions, and for any observation each window it
+    /// saw that eligibility refuses for good, once while listed. A drag's moves and ⇧ changes, many a
     /// second, are not compared: a move compares only the case of the
     /// drag, and the drop writes what it did before what it changed, with the
     /// armed line first when the mouse-up itself made the move or resize.
@@ -637,6 +641,11 @@ package final class Engine {
         var lines = EventChangeLines.lines(before: before, after: state, event: event, index: index)
         if case .observed(let observation) = event, state.isLaunched {
             lines += observationTransitions.lines(for: observation, before: before, after: state, index: index)
+        }
+        if case .observed(let observation) = event {
+            let unmanaged = EventLogLine.unmanaged(index, in: observation, state: state, reported: reportedUnmanaged)
+            reportedUnmanaged = unmanaged.reported
+            lines += unmanaged.lines
         }
         for line in lines { eventLog.log(line.text, private: line.privatePart) }
     }

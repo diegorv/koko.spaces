@@ -239,6 +239,13 @@ struct EventChangeLinesTests {
         #expect(texts(alone, desk()) == ["12 window 7 back"])
     }
 
+    @Test func `a window that keeps its key while its CoreGraphics id changes says so`() {
+        // A native-tab swap: the tab shown takes the window's place under a new id.
+        var swapped = desk()
+        swapped.windows[key7]?.binding.windowID = 307
+        #expect(texts(desk(), swapped) == ["12 window 7 cg 306 -> 307"])
+    }
+
     // MARK: Zones
 
     @Test func `a window put in a zone, in another zone, then back to free writes one zone line each`() {
@@ -640,6 +647,13 @@ struct EventChangeLinesTests {
         alone.windows[key7]?.isLeftAlone = true
         #expect(texts(WorkspaceState(), alone, launch(savedDesk())).dropFirst() == ["12 window 7 left alone"])
         #expect(texts(WorkspaceState(), savedDesk(), launch(alone)).dropFirst() == ["12 window 7 back"])
+    }
+
+    /// After a reboot or an app relaunch, every re-matched window has a new CoreGraphics id.
+    @Test func `a resumed launch writes a re-matched window whose CoreGraphics id changed`() {
+        var rematched = savedDesk()
+        rematched.windows[key7]?.binding.windowID = 307
+        #expect(texts(WorkspaceState(), rematched, launch(savedDesk())).dropFirst() == ["12 window 7 cg 306 -> 307"])
     }
 
     @Test func `a resumed launch names the place a saved window that did not re-match left`() {

@@ -220,7 +220,8 @@ package enum EventChangeLines {
         return memberships
     }
 
-    /// Joined, gone, moved to another workspace, left alone and back. A gone
+    /// Joined, gone, a new CoreGraphics id under the same key (a native-tab
+    /// swap), moved to another workspace, left alone and back. A gone
     /// window's place can be filled in the same event (a give-back that
     /// another window moves into), so no place is left after the event: the
     /// window that holds its member then is named instead.
@@ -255,6 +256,9 @@ package enum EventChangeLines {
         }
         for key in before.windows.keys.sorted(by: { $0.rawValue < $1.rawValue }) {
             guard let old = before.windows[key], let new = after.windows[key] else { continue }
+            if old.binding.windowID != new.binding.windowID {
+                lines.append(Line("window \(key.rawValue) cg \(old.binding.windowID) -> \(new.binding.windowID)"))
+            }
             if let from = was[key]?.workspace, let to = now[key]?.workspace, from != to {
                 lines.append(Line("window \(key.rawValue) ws \(from.rawValue) -> \(to.rawValue)"))
             }

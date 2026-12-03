@@ -1015,6 +1015,37 @@ struct EngineDispatchTests {
         #expect(words.dropFirst().joined(separator: " ") == "focus display none -> \(laptop.id.key) by pointer")
     }
 
+    @Test func `a window first seen small and normal after its settling time writes unmanaged settled once`() async {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        var notes = notes()
+        notes.answer = .answered([
+            WindowCandidate(
+                role: "AXWindow", subrole: "AXStandardWindow", windowID: 21,
+                frame: Frame(x: 100, y: 100, width: 60, height: 40))
+        ])
+        windowSystem.apps.append(notes)
+        await engine.process(.observed(await observation()))
+        scheduler.advance(by: .seconds(2))
+        await engine.process(.observed(await observation()))
+        scheduler.advance(by: .seconds(3))
+        windowSystem.move(notes21) { $0 = notesFrame }
+        await engine.process(.observed(await observation()))
+        scheduler.advance(by: .seconds(1))
+        await engine.process(.observed(await observation()))
+        await engine.waitForEffects()
+        #expect(!engine.state.windows.values.contains { $0.binding == notes21 })
+
+        let unmanaged = await records(in: logFile).filter { $0.text.contains(" unmanaged: ") }
+        #expect(unmanaged.count == 1, "\(unmanaged.map(\.text))")
+        let words = unmanaged.first?.text.split(separator: " ") ?? []
+        #expect(words.first.flatMap { Int($0) } != nil)
+        #expect(words.dropFirst().joined(separator: " ") == "window pid 502 cg 21 unmanaged: settled")
+        #expect(unmanaged.map(\.privatePart) == ["com.apple.Notes"])
+        #expect(unmanaged.map(\.category) == [.events])
+        #expect(unmanaged.map(\.level) == [.notice])
+    }
+
     @Test func `events that change none of the rows write no change line`() async {
         let logFile = EventLogFile(folder: logFolder)
         let engine = await launchedEngine(loggingTo: logFile)

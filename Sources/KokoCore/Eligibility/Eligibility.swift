@@ -23,23 +23,67 @@ package struct Eligibility: Equatable, Sendable {
 
     package init() {}
 
-    /// Whether koko manages `candidate`, seen at observation time `time`.
+    /// What the rule decides about a window at an observation time.
+    package enum Decision: Equatable, Sendable {
+        /// Managed, or passes the rule within its settling time.
+        case managed
+        /// Not managed yet and minimized: decided once it is restored.
+        case minimized
+        /// Refused within its settling time, so decided again at the next observation.
+        case settling
+        /// Refused for good, until its id leaves the window list or its app quits.
+        case unmanaged(UnmanagedReason)
+    }
+
+    /// Why a window is refused for good: the first check of the rule it
+    /// fails, or `settled` when it was refused within its settling time and
+    /// passes the rule now.
+    package enum UnmanagedReason: String, Sendable {
+        case settled
+        case role
+        case subrole
+        case layer
+        case small
+        case notSettable = "not settable"
+        case windowIDZero = "window id 0"
+        case notRegular = "not regular"
+        case koko
+    }
+
+    /// What the rule decides about `candidate`, seen at observation time
+    /// `time`, from the decisions made so far, without recording it. Asked
+    /// after `isManaged` saw the same candidate at `time`, it is the decision
+    /// `isManaged` made.
+    package func decision(for candidate: WindowCandidate, of app: ObservedApp, at time: Duration) -> Decision {
+        let sighting = Sighting(pid: app.pid, windowID: candidate.windowID)
+        if managed.contains(sighting) { return .managed }
+        if candidate.isMinimized { return .minimized }
+        let refusal = Self.refusal(of: candidate, of: app)
+        if time - firstSeen[sighting, default: time] < Self.settlingTime {
+            return refusal == nil ? .managed : .settling
+        }
+        return .unmanaged(refusal ?? .settled)
+    }
+
+    /// Whether koko manages `candidate`, seen at observation time `time`
+    /// (`decision`), recording a managed decision and the first sighting of
+    /// a window refused.
     ///
     /// A window not yet managed that is minimized is not registered and starts
     /// no clock, so it is decided once it is restored.
     package mutating func isManaged(_ candidate: WindowCandidate, of app: ObservedApp, at time: Duration) -> Bool {
         let sighting = Sighting(pid: app.pid, windowID: candidate.windowID)
-        if managed.contains(sighting) { return true }
-        guard !candidate.isMinimized else { return false }
-
-        let first = firstSeen[sighting, default: time]
-        guard time - first < Self.settlingTime, Self.passesRule(candidate, of: app) else {
-            firstSeen[sighting] = first
+        switch decision(for: candidate, of: app, at: time) {
+        case .managed:
+            managed.insert(sighting)
+            firstSeen[sighting] = nil
+            return true
+        case .minimized:
+            return false
+        case .settling, .unmanaged:
+            firstSeen[sighting] = firstSeen[sighting, default: time]
             return false
         }
-        managed.insert(sighting)
-        firstSeen[sighting] = nil
-        return true
     }
 
     /// Drops every decision about a window that is gone: its CoreGraphics id
@@ -52,12 +96,16 @@ package struct Eligibility: Equatable, Sendable {
         firstSeen = firstSeen.filter { !isGone($0.key) }
     }
 
-    private static func passesRule(_ candidate: WindowCandidate, of app: ObservedApp) -> Bool {
-        app.activationPolicy == .regular && !app.isKoko
-            && candidate.role == "AXWindow" && candidate.subrole == "AXStandardWindow"
-            && candidate.windowID != 0
-            && candidate.layer == 0
-            && candidate.frame.width >= minimumWidth && candidate.frame.height >= minimumHeight
-            && candidate.isPositionSettable
+    /// The first check of the rule `candidate` fails; nil when it passes.
+    private static func refusal(of candidate: WindowCandidate, of app: ObservedApp) -> UnmanagedReason? {
+        if app.isKoko { return .koko }
+        if app.activationPolicy != .regular { return .notRegular }
+        if candidate.role != "AXWindow" { return .role }
+        if candidate.subrole != "AXStandardWindow" { return .subrole }
+        if candidate.windowID == 0 { return .windowIDZero }
+        if candidate.layer != 0 { return .layer }
+        if candidate.frame.width < minimumWidth || candidate.frame.height < minimumHeight { return .small }
+        if !candidate.isPositionSettable { return .notSettable }
+        return nil
     }
 }

@@ -572,4 +572,105 @@ struct EventLogLineTests {
             EventLogLine.activation(22, pid: 501, focusedWindow: nil, tracked: nil)
                 == "activation 22 pid 501 window none")
     }
+
+    // MARK: The unmanaged line
+
+    private static let notes = BundleID(rawValue: "com.apple.Notes")
+
+    private static func standard(_ windowID: UInt32, width: Double = 900, isMinimized: Bool = false)
+        -> WindowCandidate
+    {
+        WindowCandidate(
+            role: "AXWindow", subrole: "AXStandardWindow", windowID: windowID,
+            frame: Frame(x: 40, y: 60, width: width, height: 600), isMinimized: isMinimized)
+    }
+
+    /// Notes (pid 502) answering with `candidates`, each listed unless in `unlisted`, at `seconds`.
+    private static func observation(
+        _ candidates: [WindowCandidate], unlisted: Set<UInt32> = [], answering: Bool = true, seconds: Int
+    ) -> Observation {
+        Observation(
+            displays: [],
+            windowList: candidates.filter { !unlisted.contains($0.windowID) }.map {
+                WindowListEntry(windowID: $0.windowID, pid: 502, layer: 0, bounds: $0.frame)
+            },
+            apps: [
+                ObservedApp(
+                    bundleID: notes, pid: 502, processStart: 5_020, activationPolicy: .regular, isKoko: false,
+                    answer: answering ? .answered(candidates) : .notAnswering)
+            ],
+            runningPIDs: [502], time: .seconds(seconds))
+    }
+
+    /// A state whose eligibility saw each of `observations`' candidates, in order, as the core does.
+    private static func state(seeing observations: [Observation]) -> WorkspaceState {
+        var state = WorkspaceState()
+        for observation in observations {
+            for app in observation.apps {
+                guard case .answered(let candidates) = app.answer else { continue }
+                for candidate in candidates {
+                    _ = state.eligibility.isManaged(candidate, of: app, at: observation.time)
+                }
+            }
+        }
+        return state
+    }
+
+    @Test func `a window refused for good writes its pid, id and reason once, its bundle id private`() {
+        let opening = Self.observation([Self.standard(4711, width: 60)], seconds: 10)
+        let later = Self.observation([Self.standard(4711)], seconds: 15)
+        let state = Self.state(seeing: [opening, later])
+
+        let first = EventLogLine.unmanaged(12, in: later, state: state, reported: [])
+        #expect(first.lines.map(\.text) == ["12 window pid 502 cg 4711 unmanaged: settled"])
+        #expect(first.lines.map(\.privatePart) == ["com.apple.Notes"])
+        #expect(first.reported == [4711])
+        let again = EventLogLine.unmanaged(13, in: later, state: state, reported: first.reported)
+        #expect(again.lines.isEmpty)
+        #expect(again.reported == [4711])
+    }
+
+    @Test func `an id that leaves the window list is dropped, so it is written again when it is back`() {
+        let refused = WindowCandidate(
+            role: "AXWindow", subrole: "AXDialog", windowID: 4711, frame: Frame(x: 40, y: 60, width: 900, height: 600))
+        // Refused for good, and still answered by its app, but no longer listed.
+        let gone = Self.observation([refused], unlisted: [4711], seconds: 15)
+        let refusedState = Self.state(seeing: [Self.observation([refused], seconds: 10), gone])
+        #expect(EventLogLine.unmanaged(12, in: gone, state: refusedState, reported: [4711]) == ([], []))
+        #expect(EventLogLine.unmanaged(13, in: gone, state: refusedState, reported: []) == ([], []))
+        let back = Self.observation([refused], seconds: 30)
+        let state = Self.state(seeing: [Self.observation([refused], seconds: 20), back])
+        #expect(
+            EventLogLine.unmanaged(14, in: back, state: state, reported: []).lines.map(\.text) == [
+                "14 window pid 502 cg 4711 unmanaged: subrole"
+            ])
+    }
+
+    @Test func `a managed, tracked, minimized or settling window, or one of an app not answering, writes nothing`() {
+        let small = Self.standard(4711, width: 60)
+        let refused = Self.state(seeing: [
+            Self.observation([small], seconds: 10), Self.observation([small], seconds: 15),
+        ])
+        // Managed.
+        let managed = Self.observation([Self.standard(4712)], seconds: 15)
+        #expect(EventLogLine.unmanaged(1, in: managed, state: Self.state(seeing: [managed]), reported: []) == ([], []))
+        // Tracked: a relaunch starts eligibility afresh, so a tracked window need not be in it.
+        var tracked = refused
+        tracked.windows[WindowKey(rawValue: 7)] = TrackedWindow(
+            key: WindowKey(rawValue: 7), binding: LiveBinding(pid: 502, processStart: 5_020, windowID: 4711),
+            fingerprint: Fingerprint(app: Self.notes, title: nil), display: laptop,
+            visibility: .shown(frame: small.frame), isLeftAlone: false)
+        let seen = Self.observation([small], seconds: 15)
+        #expect(EventLogLine.unmanaged(2, in: seen, state: tracked, reported: []).lines.isEmpty)
+        // Minimized until it is restored.
+        let minimized = Self.observation([Self.standard(4711, width: 60, isMinimized: true)], seconds: 30)
+        #expect(EventLogLine.unmanaged(3, in: minimized, state: refused, reported: []).lines.isEmpty)
+        // Still within its settling time.
+        let settling = Self.observation([small], seconds: 12)
+        let early = Self.state(seeing: [Self.observation([small], seconds: 10), settling])
+        #expect(EventLogLine.unmanaged(4, in: settling, state: early, reported: []).lines.isEmpty)
+        // Its app did not answer, so the window was not seen.
+        let silent = Self.observation([small], answering: false, seconds: 15)
+        #expect(EventLogLine.unmanaged(5, in: silent, state: refused, reported: []).lines.isEmpty)
+    }
 }

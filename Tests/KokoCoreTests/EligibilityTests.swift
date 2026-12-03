@@ -143,6 +143,79 @@ struct EligibilityTests {
                 == [false, false, true])
     }
 
+    /// One reason row: a window refused at first sight, and why it is still refused once settled.
+    struct ReasonRow: Sendable, CustomTestStringConvertible {
+        let candidate: WindowCandidate
+        var app = Fixtures.app(pid: 501)
+        let reason: Eligibility.UnmanagedReason
+
+        var testDescription: String { reason.rawValue }
+    }
+
+    static let reasons: [ReasonRow] = [
+        ReasonRow(candidate: window(role: "AXSheet", subrole: nil), reason: .role),
+        ReasonRow(candidate: window(subrole: "AXDialog"), reason: .subrole),
+        ReasonRow(candidate: standard(layer: 3), reason: .layer),
+        ReasonRow(candidate: standard(width: 99, height: 600), reason: .small),
+        ReasonRow(candidate: standard(width: 900, height: 49), reason: .small),
+        ReasonRow(candidate: standard(isPositionSettable: false), reason: .notSettable),
+        ReasonRow(candidate: standard(windowID: 0), reason: .windowIDZero),
+        ReasonRow(
+            candidate: standard(), app: Fixtures.app(pid: 501, activationPolicy: .accessory), reason: .notRegular),
+        // koko is an accessory app: its own window names koko, not the policy.
+        ReasonRow(
+            candidate: standard(), app: Fixtures.app(pid: 501, activationPolicy: .accessory, isKoko: true),
+            reason: .koko),
+    ]
+
+    /// Feeds each sighting to one record of decisions, in order, and returns
+    /// each decision and the record after the last.
+    private func recorded(_ sightings: [(WindowCandidate, ObservedApp, seconds: Int)]) -> (
+        decisions: [Bool], eligibility: Eligibility
+    ) {
+        var eligibility = Eligibility()
+        let decisions = sightings.map { candidate, app, seconds in
+            eligibility.isManaged(candidate, of: app, at: .seconds(seconds))
+        }
+        return (decisions, eligibility)
+    }
+
+    @Test(arguments: reasons)
+    func `a window refused for good names the check it fails, as the decision isManaged made`(row: ReasonRow) {
+        let (decisions, eligibility) = recorded([
+            (row.candidate, row.app, seconds: 10), (row.candidate, row.app, seconds: 15),
+        ])
+        #expect(decisions == [false, false])
+        #expect(eligibility.decision(for: row.candidate, of: row.app, at: .seconds(15)) == .unmanaged(row.reason))
+    }
+
+    @Test func `a window refused in its first 5 s that passes the rule now is unmanaged because it settled`() {
+        let app = Fixtures.app(pid: 501)
+        let (decisions, eligibility) = recorded([
+            (Self.standard(width: 60), app, seconds: 10), (Self.standard(), app, seconds: 15),
+        ])
+        #expect(decisions == [false, false])
+        #expect(eligibility.decision(for: Self.standard(), of: app, at: .seconds(15)) == .unmanaged(.settled))
+    }
+
+    @Test func `a window still in its settling time, a minimized one and a managed one are not unmanaged`() {
+        let app = Fixtures.app(pid: 501)
+        let (decisions, eligibility) = recorded([
+            (Self.standard(width: 60), app, seconds: 10), (Self.standard(windowID: 102), app, seconds: 10),
+        ])
+        #expect(decisions == [false, true])
+        #expect(eligibility.decision(for: Self.standard(width: 60), of: app, at: .seconds(14)) == .settling)
+        #expect(
+            eligibility.decision(for: Self.standard(width: 60, isMinimized: true), of: app, at: .seconds(60))
+                == .minimized)
+        #expect(
+            eligibility.decision(for: Self.standard(windowID: 102, width: 60), of: app, at: .seconds(60)) == .managed)
+        // A window never seen starts its settling time now.
+        #expect(eligibility.decision(for: Self.standard(windowID: 103), of: app, at: .seconds(60)) == .managed)
+        #expect(
+            eligibility.decision(for: Self.standard(windowID: 104, layer: 3), of: app, at: .seconds(60)) == .settling)
+    }
+
     @Test func `the same window id in another app is decided on its own`() {
         #expect(
             decisions([

@@ -98,6 +98,10 @@ export const tested = {
   activationUntracked: literal("an activation of a window koko does not track names its CoreGraphics id", "activation 21 pid 501 window untracked cg 306"),
   // `an activation that names no window says none`
   activationNone: literal("an activation that names no window says none", "activation 22 pid 501 window none"),
+  // `a window refused for good writes its pid, id and reason once, its bundle id private`
+  unmanagedSettled: literal("a window refused for good writes its pid, id and reason once, its bundle id private", "12 window pid 502 cg 4711 unmanaged: settled"),
+  // `an id that leaves the window list is dropped, so it is written again when it is back`
+  unmanagedSubrole: literal("an id that leaves the window list is dropped, so it is written again when it is back", "14 window pid 502 cg 4711 unmanaged: subrole"),
 };
 
 /** Tests/KokoPlatformTests/EventChangeLinesTests.swift: one line per shape of what an event changed, each `<n> …` with no `#`. */
@@ -110,6 +114,7 @@ export const changed = {
   goneProvisional: change("a gone window names the place it left, waiting or provisional", "12 window 7 gone -> place 4 ws 1 provisional"),
   goneForgotten: change("a gone window that left no place is forgotten", "12 window 7 gone -> forgotten"),
   goneFilled: change("a gone window whose place another window filled in the same event names it", "12 window 7 gone -> filled by window 8 ws 1"),
+  cgChanged: change("a window that keeps its key while its CoreGraphics id changes says so", "12 window 7 cg 306 -> 307"),
   movedWorkspace: change("a window kept by the event in another workspace moved from one to the other", "12 window 7 ws 1 -> 2"),
   leftAlone: change("a window left alone, then back", "12 window 7 left alone"),
   back: change("a window left alone, then back", "12 window 7 back"),
