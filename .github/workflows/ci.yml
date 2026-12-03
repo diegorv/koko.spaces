@@ -100,8 +100,9 @@ jobs:
       - name: actionlint
         run: actionlint -color
 
+      # .scratch/ holds throwaway notes and repro scripts, not maintained code.
       - name: shellcheck
-        run: git ls-files -z '*.sh' | xargs -0 shellcheck
+        run: git ls-files -z -- '*.sh' ':!.scratch/' | xargs -0 shellcheck
 
   # The relay-lite typecheck and suite checks, minus the desk: the e2e
   # scenarios drive real windows and need the Accessibility grant, so they
