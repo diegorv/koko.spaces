@@ -363,7 +363,7 @@ export const eventFixtures = [
 
 export const defaultTimestamp = "2026-11-23 14:25:01.123456+0100";
 
-/** One `log stream --style ndjson` line carrying `line` (the keys are unverified until live run 1, Issue 07). */
+/** One `log stream --style ndjson` line carrying `line`, with the keys a live run's stream prints. */
 export function envelope(line: string, timestamp = defaultTimestamp): string {
   return JSON.stringify({ timestamp, eventMessage: line, subsystem: "dev.diegorv.koko-spaces", category: "events", messageType: "Info" });
 }

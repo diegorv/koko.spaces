@@ -3,30 +3,34 @@
 **Status:** ready-for-agent
 **Blocked by:** none
 
-**What to build:** One test file with a sample of every Event and, for each, today's answer to five questions: its log level, whether it is a switch, the display it names, whether the unlaunched core takes it, and whether it announces that show all ended. A new Event breaks the test build until its answers are written there. Tests only.
+**What to build:** Tests that hold a sample of every Event and, for each, today's answer to five questions: its log level, whether it is a switch, the display it names, whether the unlaunched core takes it, and whether it announces that show all ended. A new Event breaks the test build until its answers are written there. Tests only.
 
-Source: [spec](../spec.md), M2. Discovery: [work/03/discovery.md](../work/03/discovery.md), with today's full answer per list.
+Source: [spec](../spec.md), M2. Discovery: [work/03/discovery.md](../work/03/discovery.md), with today's full answer per list. Review: [work/03/ticket-review.md](../work/03/ticket-review.md).
 Decisions:
-- The expected values are exhaustive switches over `Event` inside the test, with no `default:`, so the compiler asks about a new case.
-- One file in the platform tests, which can reach both the core and the log line builder. No `@testable`: the private lists are seen through what they do (a switch adds the shown-before-and-after part to the processed line; a named display that is not connected adds `not connected`).
+- The expected values are exhaustive switches over `Event` inside the tests, with no `default:`, so the compiler asks about a new case.
+- The level, switch, named-display and gate tables are one new file in the platform tests, which can reach both the core and the log line builder. The show-all rows join the core's existing show-all tests, which have the desk fixtures they need.
+- No `@testable`: the private lists are seen through what they do. A switch adds the shown-before-and-after part to the processed line; a named display that is not connected adds `not connected`.
 - The log text (`kind`) is not pinned: nothing in this effort touches it, and a literal would be one more copy of each line.
-- The Engine's two lists (which events re-sync the numbered rule settings, which may save the chosen profile) are left to Issue 05. Seeing that an Event is *not* in them needs an Engine run per Event; the exhaustive switch of Issue 05 pins them at compile time.
+- The Engine's two lists (which events re-sync the numbered rule settings, which may save the chosen profile) belong to Issue 05, which has its own table.
 
 ## Problem and evidence
 
 At eb97bf0a, `Event` has 53 cases and is not `CaseIterable`; no helper lists them all. The level and switch lists are already exhaustive switches in the log line builder; the named display, the pre-launch gate and the show-all announcement use `default:`. Existing tests pin the level for about 8 events.
 
-One answer cannot be seen from outside for most events: the show-all announcement shows only on an Event that really ends show all.
+The show-all answer can be seen only on an Event that really ends show all. Seventeen can: three end it silently (`showAll`, `launched`, `observed`) and fourteen announce it (the four switch events, `createWorkspace`, `newWorkspace`, `setBuildMode`, `toggleBuildMode`, `sendFrontWindow`, `moveShownWorkspace`, `moveWorkspaceToDisplay`, `swapShownWorkspaces`, `delete`, `applyArrangement`). Seven of the seventeen have a test today. For the other 36 events only the compiler holds the answer.
+
+Multiple displays: the named-display, move, swap and two-display show-all rows run on built states only. None is tested by hand on two displays.
 
 ## Acceptance criteria
 
-- [ ] **Every Event sampled:** the file holds one sample of each of the 53 cases, and a check fails when a case has no sample.
-- [ ] **Level:** all 53, in the three situations that decide it (nothing changed, the shown workspaces changed or the Event had effects, and for an observation whether the displays changed).
-- [ ] **Switch and named display:** seen in the processed line for all 53.
-- [ ] **Pre-launch gate:** on an unlaunched state, each of the 49 refused events returns no effects and leaves the state equal; each of the 4 accepted ones is shown to be taken.
-- [ ] **Show all:** on a state that is showing all, each Event that ends it is checked for the announcement. The Issue's notes list the events whose answer could not be observed.
-- [ ] **It guards:** each table is seen failing on one deliberate wrong edit of the list it pins, then the edit is reverted. No file under `Sources/` changes.
+- [ ] **Every Event sampled:** one sample per case, names unique, and their count equal to a literal 53 written beside the samples, with a comment that a new case raises it. The expected switches force a new case's answers; only the literal reminds of its sample.
+- [ ] **Level:** for every Event, all eight combinations of the three flags the level takes (the shown workspaces changed, the displays changed, the Event had effects).
+- [ ] **Switch and named display:** seen in the processed line for all 53, once with no display connected and once with the sample's displays connected. Samples with an optional display carry one, and `switchTo` and `switchToNumber` also have a row without.
+- [ ] **Pre-launch gate:** on an unlaunched state, each of the 49 refused events returns no effects and leaves the state equal; each of the 4 accepted ones is shown to be taken. A refused sample that carries data carries data the Event would store if it were taken (non-empty rules and profiles at least), and the four accepted samples carry values that differ from the defaults. Otherwise a row passes whether the Event is refused or not.
+- [ ] **Show all:** each of the seventeen events that can end show all is checked on a desk showing all, for the announcement or its absence, by a new row or by an existing test named in the Issue's notes. The ten with no test today get rows.
+- [ ] **It guards:** each table is seen failing on one deliberate wrong edit of the list it pins (for the gate: the rule-settings event added to the accepted ones), then the edit is reverted. No file under `Sources/` changes.
 
 ## Comments
 
 - 2026-12-03: Filed from the spec. No `E2E:` line: tests only.
+- 2026-12-03: Ticket review applied: the sample check says what it can and cannot force, the gate rows carry payloads that would show a wrongly accepted Event, the level runs over all flag combinations, and the show-all rows name their seventeen events and moved to the core tests. Not verified by the review: whether an activation can end show all; if it can, it gets a row too.

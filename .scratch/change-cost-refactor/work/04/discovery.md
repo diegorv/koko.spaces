@@ -15,7 +15,7 @@ Lines at eb97bf0a. M2 Issue 2: one core traits switch over `Event`, read by five
 
 ## What each reader takes (read in full)
 
-- `level`: also `shownChanged`, `displaysChanged`, `hadEffects` (`:66`). Class: `.observed` is debug unless `displaysChanged` (`:70`); `.launched, .parkLanded, .activated, .pointer` debug (`:71`); the other 47 `.default` (`:72-83`).
+- `level`: also `shownChanged`, `displaysChanged`, `hadEffects` (`:66`). Class: `.observed` is debug unless `displaysChanged` (`:70`); `.launched, .parkLanded, .activated, .pointer` debug (`:71`); the other 48 `.default` (`:72-83`).
 - `isSwitch`: `.switchTo, .switchToNumber, .switchToOwnDisplay, .switchToPrevious` (`:318`). A plain static trait.
 - `namedDisplay`: a function of the payload: `switchTo(_, display:)` and `switchToNumber(_, display:)` give an optional, `focusDisplay(d)` a non-optional (`:310-311`). Not a static trait; a field computed from the event value, so the switch binds `let display`. Other display payloads (chooseTemplate, gather) are not named here.
 - Gate: unlaunched takes `launched, setAccordionPadding, setWaitingPlaceSettings, setPointerFollowsDisplay` (`:29`); `default: return []` (`:30`).

@@ -36,7 +36,7 @@ Proposed helper, private in `CommandParser`:
 - Pass the eight `accepts*` flags through as defaulted parameters, not a new option set: changing `MutationFlags.read` is outside this ticket. An option set would shorten the signature; say so if wanted.
 - `refusesDisplay` is a Bool and the message follows the scope. Today the pairing is always anywhere with the focused-display text and before-`--` with the workspace text.
 - The six commands that do not fit stay as they are. `profile` could call the helper with `rest`, but its help check would then run twice.
-- No `docs/swift.md` rule asks for more than SW-19/20 (Swift Testing, sentence names), SW-29 (a doc comment on the helper, its contract is not obvious), SW-30 and SW-42 (nested private types, no new file).
+- No `docs/swift.md` rule asks for more than SW-19/20 (Swift Testing, sentence names), SW-29 (a doc comment on the helper, its contract is not obvious), SW-30 (nested private types, no new file).
 
 ## Risks
 

@@ -1,7 +1,9 @@
 # 10: One pure decision says how the settings follow an Event
 
-**Status:** needs-triage
+**Status:** wontfix
 **Blocked by:** 05, 09
+
+**Closed before it was built, 2026-12-03.** The ticket review measured that this extraction does not pay; the first comment at the end of this file has the numbers. The text below is kept as the record of what was considered.
 
 **What to build:** What the Engine's step works out about the settings after an Event (the variant definitions to mirror, the numbered rules and preferred displays to renumber, the chosen profile to keep) moves into one pure function with its own unit tests. The step calls it once and then does what it says, at the same moments as today: the renumber's save and the core's re-handle before the state write, the variants and profile saves after it. koko behaves exactly as before.
 
@@ -29,4 +31,6 @@ At eb97bf0a the three pieces sit at three places in the step, about 25 lines apa
 
 ## Comments
 
-- 2026-12-03: Filed from the spec as `needs-triage` only because it waits for Issues outside this folder, which relay's `Blocked by` cannot name. The independent evaluation named this the step of the effort most likely to introduce a real fault, which is why Issue 09 comes first. No `E2E:` line: nothing changes on the desk.
+- 2026-12-03: Closed as `wontfix` by the ticket review ([work/10/ticket-review.md](../work/10/ticket-review.md)). Measured with Lizard's cognitive complexity on hand-edited copies of the Engine's file, so the numbers are estimates: the step is 43 today and 40 with Issue 05's two properties; deleting the whole settings part gives 37, so that part is worth about 3; replacing it with this Issue's decision type gives 44, more than today. After Issue 05 the settings part is three statements, each behind a named helper. The decision type would restate a schedule that never changes (rules before the state write, variants and profile after) as data, and need a test for a combination nothing produces. The gate this Issue relied on could not have caught it: `scripts/health.sh` prints no cognitive complexity, and "under 15" would not be reached after log architecture Issue 04 (about 29).
+- 2026-12-03: The smaller piece the review offers, not filed: the only real logic in this part is "which workspace number moved", which could be a core query with its own tests. `bug-audit-2026-12-01` Issue 10 rewrites that code; consider it there.
+- 2026-12-03: Filed from the spec. The independent evaluation of the spec had named this the step most likely to introduce a real fault.

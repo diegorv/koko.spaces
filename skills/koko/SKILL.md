@@ -136,7 +136,7 @@ With `--json`, a desk command writes a single reply on stdout. A successful `kok
 | Exit | Meaning | Codes |
 | --- | --- | --- |
 | 0 | done, no-op included (`changed: false`) | |
-| 1 | `koko state` fell back to `state.json` and could not read it, or `koko log` found no event log | |
+| 1 | `koko state` fell back to `state.json` and could not read it, or `koko log` found no event log or could read none of its day files | |
 | 2 | usage: fix the command line, or name a profile, slot or saved combination that exists | `usage` |
 | 3 | a selector matches nothing, or a name matches several | `no_such_workspace`, `no_such_display`, `no_such_zone`, `no_such_template`, `no_such_variant`, `no_such_window`, `ambiguous` |
 | 4 | koko will not do it; `message` says why | `not_trusted`, `not_ready`, `refused`, `shutting_down` |
