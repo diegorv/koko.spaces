@@ -106,7 +106,7 @@ else:
                  f"replugged: the second display shows workspace id {other_workspace} again")
         assert_kept("replugged", members)
 
-log = subprocess.run(["/usr/bin/log", "show", "--predicate", 'subsystem == "dev.diegorv.koko-spaces"', "--start", start],
+log = subprocess.run(["/usr/bin/log", "show", "--predicate", 'subsystem == "dev.diegorv.koko-spaces" AND process == "KokoSpaces"', "--start", start],
                      capture_output=True, text=True).stdout
 failed = [line for line in log.splitlines() if "effect not carried out" in line]
 for line in failed:

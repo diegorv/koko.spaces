@@ -1,6 +1,6 @@
 # 03: A live run judges the events of koko's own process only
 
-**Status:** ready-for-agent
+**Status:** resolved
 **Blocked by:** none
 
 **What to build:**
@@ -35,10 +35,10 @@ Multiple displays: the predicate does not depend on displays. The evidence runs 
 
 ## Acceptance criteria
 
-- [ ] **The oracle** streams with `subsystem == "dev.diegorv.koko-spaces" AND category == "events" AND process == "KokoSpaces"`, and nothing else in its `log stream` arguments changes.
-- [ ] **The skill:** the `log show` step at `skills/koko/SKILL.md:124` carries `AND process == "KokoSpaces"`, and the sentence at `:127` that adds `AND category == "events"` still reads correctly with it.
-- [ ] **The smoke script:** `scripts/smoke/unplug.py:109` carries the same term, and `python3 -m py_compile scripts/smoke/unplug.py` passes.
-- [ ] **Tests, written first and seen failing:** the oracle unit test in `e2e/src/oracles/events.test.ts` (the `toEqual` at `:121`) expects the process term. It pins the predicate, which is what leaves another process's lines out; only a live run proves that `log stream` applies it.
+- [x] **The oracle** streams with `subsystem == "dev.diegorv.koko-spaces" AND category == "events" AND process == "KokoSpaces"`, and nothing else in its `log stream` arguments changes.
+- [x] **The skill:** the `log show` step at `skills/koko/SKILL.md:124` carries `AND process == "KokoSpaces"`, and the sentence at `:127` that adds `AND category == "events"` still reads correctly with it.
+- [x] **The smoke script:** `scripts/smoke/unplug.py:109` carries the same term, and `python3 -m py_compile scripts/smoke/unplug.py` passes.
+- [x] **Tests, written first and seen failing:** the oracle unit test in `e2e/src/oracles/events.test.ts` (the `toEqual` at `:121`) expects the process term. It pins the predicate, which is what leaves another process's lines out; only a live run proves that `log stream` applies it.
 - [ ] **Live, after the merge:** a zones-01 run while a `swift test` of this repo runs does not FAIL on the test's events.
 
 E2E: zones-01
@@ -54,3 +54,5 @@ E2E: zones-01
   `work/03/discovery.md` was written for the uncut Issue; its triage note says what no longer applies.
 - 2026-12-03: Not covered: the process term does not tell two koko builds apart (`work/persistence.md` L12). `processImagePath` of the build under test would; not needed while one koko runs at a time.
 - 2026-12-03: The block this Issue put on 07-10 is soft (the new lines parse as `other`, and the oracle reads no level), so 07 and 09 no longer wait on it.
+
+- 2026-12-03, branch `issue/03-keep-tests-out-of-kokos-unified-log`: docs(scratch): rewrite Issue 03 discovery for the process term; fix(e2e): the events oracle streams koko's own process only; fix: the koko skill and the unplug smoke read koko's own process only; docs(scratch): review Issue 03; docs(scratch): record review resolution for Issue 03. Deliver: Review round 1 (claude): APPROVED. It had no blocker, major or minor findings, so nothing needed fixing. Both nits were left as they are and recorded under "## Resolution" in .scratch/logging-audit-2026-12-02/work/03/review.md: - not fixed (nit): `skills/koko/SKILL.md:127`: the added sentence "The `process` term leaves out the lines koko's own tests log under the same subsystem." was not asked by the Issue. It is accurate and helps an agent understand the predicate, so keep it; noted only as a small doc addition beyond the criteria. - not fixed (nit): `.scratch/logging-audit-2026-12-02/work/03/discovery.md` (Plan, step 1) names `scripts/test-file.sh e2e/src/oracles/events.test.ts`, but that script only runs Swift files under `Tests/` (it exits 1 with "is not under Tests/"); the e2e file runs with `cd e2e && bun test src/oracles/events.test.ts`. Workflow record only; fix the wording if discovery is revisited. These nits are not tracked further. Checks: no code changed after the review, so no targeted checks were re-run. `relay after-review` returned [] (exit 0). Tests: exit=0 at 4a6e4f47 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/logging-audit-2026-12-02/03-deliver.log). Reviews: round 1: APPROVED (.scratch/logging-audit-2026-12-02/work/03/review.md, by claude).

@@ -1,46 +1,34 @@
-# 03 discovery: keep tests out of koko's unified log
+# 03 discovery: a live run judges the events of koko's own process only
 
-> Triage note, 2026-12-03: the Issue was cut to the process term. Out of scope now: the test subsystem (`EventLog.subsystem`, `testSubsystem` and the three defaults), the hand-built test logs, `RecordingEventLog` and its test, the Engine default test, and the edits to `docs/swift.md`, `docs/manual-checks.md` and `docs/spec/persistence-and-recovery.md`. In scope: the oracle predicate at `e2e/src/oracles/events.ts:119`, its pin (now `events.test.ts:121`, not `:103`), `skills/koko/SKILL.md:124` and `scripts/smoke/unplug.py:109`. Plan steps 1 and 4 (the script part) and 6 remain.
+Rewritten at 62afe04b for the Issue as cut at triage (the process term only). The earlier draft covered the test subsystem, `RecordingEventLog` and the docs; none of that is in scope. No spec.md for this feature; the Issue holds the evidence, report.md section 8 and D10 the background.
 
-No spec.md for this feature; the Issue holds the evidence, report.md 4.4 (M3), 5.4 (P1-07) and D10 the background. Prior art for a read-back sink: `Tests/KokoPlatformTests/EventLogTests.swift:9-20`.
+## Files that change (line numbers re-checked at 62afe04b)
 
-## Files that change
+- `e2e/src/oracles/events.ts:119`: the `--predicate` value gains ` AND process == "KokoSpaces"`; the other `log stream` arguments stay.
+- `e2e/src/oracles/events.test.ts:121`: the `toEqual` on `h.started` expects the new predicate.
+- `skills/koko/SKILL.md:124`: `'subsystem == "dev.diegorv.koko-spaces" AND process == "KokoSpaces"'`. The sentence at :127 ("add `AND category == "events"` inside the predicate") still reads correctly: the term is appended anywhere inside the quotes.
+- `scripts/smoke/unplug.py:109`: the same term in its predicate.
 
-- `Sources/KokoPlatform/EventLogFile/EventLog.swift:10-19`: `package static let subsystem = "dev.diegorv.koko-spaces"`, `package static let testSubsystem = "dev.diegorv.koko-spaces.tests"`, a stored `package let subsystem`, and `init(_:file:subsystem: String = EventLog.subsystem)` builds its `Logger` from it. The doc at :5-9 ("with none (the tests)") says tests log under `testSubsystem`.
-- The three defaults only tests use become `EventLog(<category>, subsystem: EventLog.testSubsystem)`: `Engine/Engine.swift:208` (and its doc at :194-195), `HUD/LiveHUD.swift:26`, `CommandSocket/LiveCommandSocketServer.swift:50`. The app passes its own (`KokoSpacesApp.swift:34, 61, 66, 105`); unchanged.
-- Hand-built `EventLog`s in tests, under the real subsystem today, pass `subsystem: EventLog.testSubsystem`: `EventLogTests.swift:25, 26, 52` (they log `#3 switchToNumber 2 queued 1 effects 3` in `events`), `LiveCommandSocketTests.swift:209`, and the two Issue 02 adds to `EngineDispatchTests` (the quit test's `EventLog(.events, file:)` and the `eventLog:` default of `trustedEngine`), which log `#<n> quit` in `events`. Re-grep `EventLog(` under `Tests/` for any other.
-- New `Tests/KokoPlatformTests/Support/RecordingEventLog.swift` (SW-42 helper): a final class over `EventLogFile(folder:)` in `temporaryDirectory/koko-event-log-<UUID>`. `log(_ category:) -> EventLog` logs under the test subsystem into that file; `records() async throws -> [EventLogRecord]` awaits `finish()`, decodes with `EventLogRecord.records(in:)` and removes the folder.
-- `e2e/src/oracles/events.ts:119`: the predicate gains ` AND process == "KokoSpaces"`.
-- The same term in `docs/swift.md:81` (which becomes `log stream --level debug --predicate …`), `docs/manual-checks.md:37, 63, 363, 430`, `docs/spec/persistence-and-recovery.md:242` (both forms), `skills/koko/SKILL.md:124`, `scripts/smoke/unplug.py:109`.
+No Swift change. No other reader in `e2e/src`, `scripts` or `skills` filters koko's unified log (grep of `dev.diegorv.koko-spaces"`); `e2e/src/fixtures/events.ts:206` builds envelopes and needs no `process` field, since `log stream` does the filtering.
 
 ## Plan
 
-1. AC3: `e2e/src/oracles/events.test.ts:103` (test `lines that are not JSON or have no eventMessage are skipped`) expects the process term; `cd e2e && bun test src/oracles/events.test.ts` fails; change `events.ts:119`; green.
-2. AC5: `Tests/KokoPlatformTests/RecordingEventLogTests.swift`, suite `RecordingEventLogTests`, test `a line written through the sink is read back with its category, level and text, and its folder is removed`: an `.error` line in `events` and a notice in `socket` come back with those categories, levels and texts, and the folder no longer exists. It fails to compile; add `subsystem:` and the sink; `scripts/test-file.sh Tests/KokoPlatformTests/RecordingEventLogTests.swift`.
-3. AC1: `Tests/KokoPlatformTests/EngineTests.swift`, suite `EngineTests`, test `an Engine built with no event log logs under the test subsystem`: `makeEngine().eventLog.subsystem == EventLog.testSubsystem` (helper at :36). It fails; switch the three defaults and the four hand-built sites; green.
-4. AC4: the doc and script edits; `python3 -m py_compile scripts/smoke/unplug.py`.
-5. AC2: after the suite's `swift test`, `/usr/bin/log show --last 10m --predicate 'subsystem == "dev.diegorv.koko-spaces" AND category == "events" AND process == "swiftpm-testing-helper"'` prints no line, and the same predicate with `dev.diegorv.koko-spaces.tests` prints some, so the first is not empty only because nothing ran.
-6. AC6 is live (`E2E: zones-01` during a `swift test`), after the merge.
+1. AC4 first: change the pin at `events.test.ts:121`; `scripts/test-file.sh e2e/src/oracles/events.test.ts` fails on the predicate; change `events.ts:119`; green. Commit.
+2. AC2 and AC3: edit SKILL.md:124 and unplug.py:109; `python3 -m py_compile scripts/smoke/unplug.py`. Commit.
+3. Targeted checks: typecheck (`swift build --build-tests && scripts/lint.sh`), `events.test.ts`, and a grep of the tests for the old predicate string.
+4. AC5 is live (`E2E: zones-01` during a `swift test`), after the merge; not run here.
 
 ## Prior-art tests
 
-- `Tests/KokoPlatformTests/EventLogTests.swift:9-20, 49-63`: temporary folder, `finish()`, `EventLogFile.read`, `EventLogRecord.records(in:)`, category and level assertions.
-- `e2e/src/oracles/events.test.ts:97-103`: the assertion on the `log stream` arguments.
+- `e2e/src/oracles/events.test.ts:115-121`: the assertion on the `log stream` arguments (the one changed).
 
 ## Defaults taken
 
-- D10 (recommended, open at triage): both halves, the test subsystem and the process term.
-- The defaults change instead of being removed: removing them means passing `eventLog:` at 45 `Engine(` calls in 26 test files and 5 socket-server calls.
-- The Issue lists no test for AC1: the Engine default is pinned through `engine.eventLog.subsystem`; the HUD and socket defaults are private, so the AC2 log check covers them.
-- "One form" is one predicate, `subsystem == "dev.diegorv.koko-spaces" AND process == "KokoSpaces"`, plus `AND category == "events"` for the events alone. Live reads use `log stream --level debug`; steps that count past lines keep `log show --last <t>` with their window, flags and path (SKILL.md keeps `/usr/bin/log` and `--info`).
-- The hand-built sinks in `EventLogTests` and `LiveCommandSocketTests` only gain `subsystem:`; `EventLogTests.swift:44-46` read the raw bytes, which `records()` deletes.
-- The sink is read once (`records()` removes the folder); a test that never reads it leaves the folder in the temporary directory.
-- The process is `KokoSpaces`, the bundle's executable (`scripts/bundle.sh:45`) and the name in the Issue's run table.
+- The process name is `KokoSpaces`, the bundle's executable (`scripts/bundle.sh:45`), as the Issue states it.
+- `process == "KokoSpaces"` is appended last in every predicate, so the skill's "add `AND category == "events"`" step yields the oracle's terms in a different order, which `log` does not care about.
 
 ## Risks
 
-- Assumed from Issue 01: records gain `seq` and a millisecond time, and the composition root, not `EventLogFile`, writes the `launch` record; if the file writes it, the sink test sees it first. From Issue 02: `EventLogFile(folder:)` keeps defaults for any new writer or cap parameter, and `finish()` still waits for every queued record. Re-check `EventLog.swift:10-19` after both.
-- The 19 bare `Logger`s still log under the real subsystem in other categories until Issue 05, so AC2 is checked on `events` only.
-- AC2 reads the whole Mac's store: a `swift test` on old code in another worktree at the same time shows lines. Narrow with `senderImagePath CONTAINS "<worktree>"` (from memory; confirm with `log help predicates`).
-- A production call that omits `eventLog:` would log under the test subsystem and the oracle would see no events from it.
-- The process term does not tell two koko builds apart (`work/persistence.md` L12).
+- A koko run from `swift run` or another executable name would log under another process and the oracle would see none of its events. Every live run uses the bundle.
+- The process term does not tell two koko builds apart (`work/persistence.md` L12); not needed while one koko runs at a time.
+- Only a live run shows that `log stream` applies the term; the unit test pins the string.

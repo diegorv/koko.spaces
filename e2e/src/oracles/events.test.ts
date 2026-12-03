@@ -118,7 +118,7 @@ describe("oracles/events", () => {
     h.push("Filtering the log data using \"subsystem == \\\"dev.diegorv.koko-spaces\\\"\"");
     await starting;
     const arrived = h.clock.now() - t0;
-    expect(h.started).toEqual([["log", "stream", "--level", "debug", "--style", "ndjson", "--predicate", 'subsystem == "dev.diegorv.koko-spaces" AND category == "events"']]);
+    expect(h.started).toEqual([["log", "stream", "--level", "debug", "--style", "ndjson", "--predicate", 'subsystem == "dev.diegorv.koko-spaces" AND category == "events" AND process == "KokoSpaces"']]);
     h.push('{"timestamp":"2026-11-23 14:25:01.000000+0100","subsystem":"dev.diegorv.koko-spaces"}');
     h.push(envelope(tested.hotkey.text, at(500)));
     h.push(envelope(tested.rename.text, "yesterday"));

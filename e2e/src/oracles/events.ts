@@ -116,7 +116,8 @@ export function createEvents(o: { proc: Proc; clock: Clock }): Events {
 
   return {
     async start() {
-      const c = proc.start(["log", "stream", "--level", "debug", "--style", "ndjson", "--predicate", 'subsystem == "dev.diegorv.koko-spaces" AND category == "events"']);
+      // koko's own `swift test` logs under the same subsystem and category; only the process tells its lines apart.
+      const c = proc.start(["log", "stream", "--level", "debug", "--style", "ndjson", "--predicate", 'subsystem == "dev.diegorv.koko-spaces" AND category == "events" AND process == "KokoSpaces"']);
       child = c;
       void pump(c).catch(() => undefined);
       // The stream takes a moment to start (research 10 §5).
