@@ -1,12 +1,12 @@
 # 06: The e2e fixtures hold only the lines the oracle reads
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 **Blocked by:** none
 
 **What to build:** `e2e/src/fixtures/events.ts` keeps a fixture for a log line only when the events oracle must classify it: a line the oracle parses (`#<n> …` processed lines, `hotkey`/`url` lines, `announce on`, `dropped park of window`), or a line that starts like one of those and must not be taken for it. The groups that exist only to assert "this line parses as `other`" go, with their tests. One structural test takes their place: a line that starts with a digit, or that belongs to a category the oracle never streams, is `other`. No Swift file, no builder, no spec and no scenario changes.
 
 Source: the log architecture review ([work/evaluation.md](../work/evaluation.md), costs C3 and C4), which called these fixtures accidental and weighed only a separate log category (O7) as the remedy. The 2026-12-03 audit measured the cost and found this cheaper cut.
-Decisions (added by the 2026-12-03 audit; the owner decides at triage, since this deletes tests):
+Decisions (added by the 2026-12-03 audit; the owner triaged the Issue on 2026-12-03, knowing it deletes tests):
 - The spec texts and the Swift test literals stay. They are the log's catalogue for a person and the builders' real tests.
 - O7 (a category of their own for the change, drag and stacking lines) stays closed: this cut gives the same gain without touching Swift or old day files.
 
@@ -34,3 +34,4 @@ Multiple displays: no behavior changes.
 ## Comments
 
 - 2026-12-03: Filed by the audit of this folder at b1b32487. No discovery file. If this lands before Issue 02, Issue 02 adds no fixture for its new reason; Issues 01 and 03 lose nothing (their "fixtures unchanged" criteria then cover fewer fixtures). No `E2E:` line: harness self-tests only.
+- 2026-12-03: Triaged to `ready-for-agent` by the owner.

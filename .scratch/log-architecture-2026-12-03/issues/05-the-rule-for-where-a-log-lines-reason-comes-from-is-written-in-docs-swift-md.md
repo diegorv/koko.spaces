@@ -1,13 +1,13 @@
 # 05: The rule for where a log line's reason comes from is written in `docs/swift.md`
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 **Blocked by:** none
 
 **What to build:** `docs/swift.md` gets one new rule, SW-48, right after SW-28. It says where a log line may take a reason from, so the next log Issue follows the rule that Issues 02 and 03 of this folder apply. No code changes.
 
 Source: the log architecture review ([work/evaluation.md](../work/evaluation.md), option O2, its first recommendation: "registrar uma regra"). The 2026-12-03 audit found that decision D1 of this folder's README was written only in `.scratch`, which relay's `docs` list does not read (`.agent-relay-lite/config.json` reads `docs/swift.md` and `docs/adr/`).
 Decisions:
-- A new rule id, not a clause of SW-28: `logging-audit-2026-12-02` Issue 20 edits SW-28 itself, and a rule of its own can be cited by id in a review. Added by the 2026-12-03 audit; owner to confirm at triage.
+- A new rule id, not a clause of SW-28: `logging-audit-2026-12-02` Issue 20 edits SW-28 itself, and a rule of its own can be cited by id in a review. Added by the 2026-12-03 audit; the owner triaged the Issue on 2026-12-03.
 - Not an ADR: ADR-0002 already holds the reducer decision, and the build and review agents are told to follow SW ids.
 - No lint. The audit weighed three mechanical guards (no builder takes two states; no copy of a named core helper; every `package` query a builder calls is also called by the reducer) and found that none would have caught the two copies Issues 02 and 03 remove. The guard is the rule plus a KokoCore test that ties each query or report to what its rule does.
 
@@ -35,3 +35,4 @@ Multiple displays: no behavior changes.
 ## Comments
 
 - 2026-12-03: Filed by the audit of this folder at b1b32487. No discovery file: the change is the text above. Issue 04 appends one sentence to this rule (the Engine's step writes its lines through `StepLog`), so 04 is blocked by this Issue. `logging-audit-2026-12-02` Issue 20 edits the line above it; if both are open, rebase on whichever lands first. No `E2E:` line: nothing changes on the desk.
+- 2026-12-03: Triaged to `ready-for-agent` by the owner.

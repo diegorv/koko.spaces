@@ -34,3 +34,4 @@ Multiple displays: the named-display, move, swap and two-display show-all rows r
 
 - 2026-12-03: Filed from the spec. No `E2E:` line: tests only.
 - 2026-12-03: Ticket review applied: the sample check says what it can and cannot force, the gate rows carry payloads that would show a wrongly accepted Event, the level runs over all flag combinations, and the show-all rows name their seventeen events and moved to the core tests. Not verified by the review: whether an activation can end show all; if it can, it gets a row too.
+- 2026-12-03: From `log-architecture-2026-12-03`: its Issue 10 takes the processed line's ` not connected` marker from a core query that also covers `createWorkspace`, and removes the builder's `namedDisplay` list this table pins. Its **Order** paragraph says what to edit here in each landing order.

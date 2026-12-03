@@ -37,3 +37,4 @@ Multiple displays: nothing changes. The named-display trait only reads the Event
 
 - 2026-12-03: Filed from the spec. No `E2E:` line: nothing changes on the desk or in the log.
 - 2026-12-03: Ticket review applied: Issue 03's tables are the pin (a test of a type that does not exist yet can only fail to compile), the off-preset cases are listed so the switch can be checked by reading, and the dependency criterion no longer relies on `scripts/health.sh --coupling`, which prints only the strongest edges.
+- 2026-12-03: From `log-architecture-2026-12-03`: its Issue 10 takes the processed line's ` not connected` marker from a core query that also covers `createWorkspace`, so the `namedDisplay` trait this Issue builds changes or goes. Its **Order** paragraph says what to edit here in each landing order.

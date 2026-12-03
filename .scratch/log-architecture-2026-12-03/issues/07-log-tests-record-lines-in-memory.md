@@ -1,12 +1,12 @@
 # 07: Log tests record lines in memory
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 **Blocked by:** 04
 
 **What to build:** `EventLog` writes its day-file records through a small seam, and tests that only want to read the lines a class wrote pass a recorder that keeps them in memory. The tests that use a temp-folder `EventLogFile` only as a recorder move to it; the tests of the file itself stay on the real file. The app's wiring and every log line are unchanged.
 
 Source: the log architecture review ([work/evaluation.md](../work/evaluation.md), cost C5). `logging-audit-2026-12-02` Issue 03 said the recording sink "lands with the first Issue whose tests need it", and Issue 04 of this folder called it "another ticket"; neither ticket existed.
-Decisions (added by the 2026-12-03 audit; the owner decides at triage):
+Decisions (added by the 2026-12-03 audit; the owner triaged the Issue on 2026-12-03):
 - After Issue 04, not before it. Issue 04's proof that nothing moved rests on the file-based log tests as they are; changing their recorder right before the move would put the move on a net nobody has proven. A recorder would not make 04's pinning tests shorter: the existing helpers already return the ordered records.
 - The seam sits after the level filter, so a migrated test sees exactly the records it sees today (notice and above).
 
@@ -34,3 +34,4 @@ Multiple displays: no behavior changes.
 ## Comments
 
 - 2026-12-03: Filed by the audit of this folder at b1b32487. No discovery file; re-count the uses at the run. This also moves the temp-file tests that Issues 01, 03 and 04 of this folder add. Unit tests of `StepLog` on its own are not part of this: the step's order lives in `process`, and only Engine tests see it. No `E2E:` line: nothing changes on the desk.
+- 2026-12-03: Triaged to `ready-for-agent` by the owner.

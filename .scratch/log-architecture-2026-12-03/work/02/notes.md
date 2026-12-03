@@ -30,7 +30,7 @@ It runs the core's own code, so it copies no rule. It is still a second reducer 
 | :101 no owner after the cross | `[]` | `nothing` | unreachable: `cross` keeps membership |
 | :107 move, centre not on the cursor's display | `[]` | `nothing` (:118) | yes |
 | :108-111 cross by the cursor | `cross`, accepted free placement, restore if moved below the bar | `crossed display <d> ws <id>` (:94-98), inferred from the display or owner changing | yes, except when `cross` refuses (`Membership.swift:120-123`, a display showing no workspace). Then the line says `nothing` while a restore may still go out |
-| :113-117 resize without ⇧, `moveDividers` non-nil | new layout, restores | `dividers moved layout <before> -> <after>` (:99-103), only if `zoneLayout` changed | **no**. `movingDivider` can return the same rects (the magnet or the minimum-width clamp, `ZoneGeometry+Divider.swift:88-89`). The rule still restores the window to its zone (tested: `ZoneResizeTests.swift:208-222`, "a middle edge dropped at 49 percent snaps back…"), and the line says `nothing` |
+| :113-117 resize without ⇧, `moveDividers` non-nil | new layout, restores | `dividers moved layout <before> -> <after>` (:99-103), only if `zoneLayout` changed | **no**. `movingDivider` can return the same rects (the magnet or the minimum-width clamp, `ZoneGeometry+Divider.swift:88-89`). The rule still restores the window to its zone (tested: `ZoneResizeTests.swift:208-222`, "a middle edge dropped at 49 percent snaps back…"), and the line says `nothing`. Owner's answer (D2a, 2026-12-03): the line writes the new text `dividers kept layout <layout>`, the builder choosing it when the two layouts are equal |
 | :119 centre on no display | `[]` | `nothing` | yes |
 | :120-123 cross by the centre | as the cross by the cursor | `crossed …` | yes, with the same caveat for a refused cross |
 | :125-132 free, arrangement exists | records `.free`, sets the shown frame, restore if moved below the bar | `free` (:104-110), only when the placement or the shown frame changed | **no**. A drop back onto its own free frame says `nothing` |
@@ -40,7 +40,7 @@ Lines whose condition is not a branch:
 - All of them except `stayed:`. Each one infers the outcome from the states before and after (and the highlight, for `snapped`).
 - `nothing` is the catch-all. Today it also stands for:
   - the own-display refusal;
-  - the magnet or clamp snap-back;
+  - the magnet or clamp snap-back (it will write `dividers kept layout <layout>`, README D2a);
   - the free drop that changed nothing;
   - the not-recorded drop at the same frame;
   - the cross that `cross` refused;
