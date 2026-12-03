@@ -1,5 +1,7 @@
 # 03 discovery: keep tests out of koko's unified log
 
+> Triage note, 2026-12-03: the Issue was cut to the process term. Out of scope now: the test subsystem (`EventLog.subsystem`, `testSubsystem` and the three defaults), the hand-built test logs, `RecordingEventLog` and its test, the Engine default test, and the edits to `docs/swift.md`, `docs/manual-checks.md` and `docs/spec/persistence-and-recovery.md`. In scope: the oracle predicate at `e2e/src/oracles/events.ts:119`, its pin (now `events.test.ts:121`, not `:103`), `skills/koko/SKILL.md:124` and `scripts/smoke/unplug.py:109`. Plan steps 1 and 4 (the script part) and 6 remain.
+
 No spec.md for this feature; the Issue holds the evidence, report.md 4.4 (M3), 5.4 (P1-07) and D10 the background. Prior art for a read-back sink: `Tests/KokoPlatformTests/EventLogTests.swift:9-20`.
 
 ## Files that change
