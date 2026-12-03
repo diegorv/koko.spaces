@@ -8,12 +8,12 @@
   - `<n> switch ws <id> number <k> switched on <display>`, plus ` via preferred` or ` via other` when `switchToNumber` or `switchToOwnDisplay` opened a hidden workspace;
   - `<n> switch ws <id> number <k> already shown on <display>: re-assert`;
   - `<n> switch ws <id> number <k> shown on <display>: focus only`;
-  - `<n> switch refused: <reason>`, one reason per guard of the core, at least `no previous`, `previous is the shown workspace`, `no target display` and `display shows nothing`.
+  - `<n> switch refused: <reason>`, at least `no previous`, `previous is the shown workspace`, `no target display` and `display shows nothing`. The reasons come from a pure `package` query in KokoCore that returns why a switch stops, and that the switch rules themselves use for their guards (`switchTo`, `switchToOwnDisplay`, `switchToPrevious` and `switchDesk` in `WorkspaceState+Switch.swift`, and the `switchToNumber` case of the handler), as the front-window line does, so the reason cannot drift from the decision. The Engine and the line builder do not test the core's guards again on the state before and after. A listed reason that no guard of the core gives is an outcome line, not a refusal.
 - **The front-window line.** A `sendFrontWindow` or `putFrontWindowInZone` event that returned no effects writes `<n> <send|zone> did nothing: <reason>`. The reasons come from a pure `package` query that returns why `frontWindow(on:)` found no window (its six `nil` cases) or that there is no target display, and that `frontWindow(on:)` itself uses, so the reason cannot drift from the decision. Add `same workspace` for a send to the front window's own workspace and `showing all` for a zone hotkey during show all.
 - **Out of scope.** Activations, which also switch (`WorkspaceState+Activated.swift:68`), and cycle zone, which has its own guard (`WorkspaceState+Cycle.swift:12-17, 26-28`), write no such line. The CLI's messages (`CommandResolver.swift:215, :240`) do not change.
 
 Source: logging audit 2026-12-02 ([report](../report.md), section 8, Issues 10 and 11). Cut at triage on 2026-12-03 after the review of the remaining Issues ([review](../work/review-2026-12-03/review.md), Issues 10 and 11).
-Decisions: D4, recommended and taken at triage: new lines with no oracle prefix. D6 dropped: the reasons come from the state before and after and from pure `package` queries, not from `DecisionNotes`.
+Decisions: D4, recommended and taken at triage: new lines with no oracle prefix. D6 dropped: the outcomes come from the state before and after, and every refusal reason from a pure `package` query that the core's own guard uses, not from `DecisionNotes`.
 
 ## Problem and evidence
 
@@ -54,7 +54,7 @@ Multiple displays:
   - `switched` is written exactly when the target display's shown workspace changed;
   - `re-assert` when the workspace was already shown there;
   - `focus only` when it was shown on another display;
-  - `refused: <reason>` otherwise, with the reason of the guard that stopped it.
+  - `refused: <reason>` otherwise, with the reason of the guard that stopped it, taken from the shared switch query.
 - [ ] **Preferred display:** a hidden workspace opened by `switchToNumber` or `switchToOwnDisplay` says `via preferred` when it opened on its preferred display and `via other` when it did not.
 - [ ] **Front window:**
   - a `sendFrontWindow` or `putFrontWindowInZone` with no effects writes one `did nothing` line, with the reason from the shared query;
@@ -64,6 +64,7 @@ Multiple displays:
 - [ ] **Tests, written first and seen failing:**
   - pure line tests on built before and after states, one per outcome and per refusal reason;
   - a test that `switched` holds exactly when the shown workspace changed;
+  - a KokoCore test per case of the switch query, and one that each switch rule returns no effects exactly when the query gives a reason;
   - a test per `nil` case of the front-window query;
   - an Engine wiring test per family through a temp-folder `EventLogFile` (`Tests/KokoPlatformTests/EventLogTests.swift:8-20`);
   - `e2e/src/oracles/events.test.ts`: fixtures for the lines, parsed as `other`.
@@ -74,3 +75,4 @@ Multiple displays:
 - 2026-12-02: Re-checked against the tree at 62443f28: `Sources/` is unchanged since the audit's 1af3eea8, and every cited range exists. Report rows give no text for P2-61; triage picks it. Reasons listed per row come from the audit's work files (`core-variants-seats-send-zone.md`, `core-arrangements-membership-misc.md`, `core-waiting-displays-invariants.md`, `core-handle-switch.md`) and have not been compared guard by guard with the code.
 - 2026-12-03: Triaged to `ready-for-agent` on the owner's choice, cut to the switch line and the front-window reason after the review of the remaining Issues, at 4d1f67b2. Line numbers are at that commit. Issue 10's two cases moved here: ⌃⌥⌘B with no previous told apart from a previous that is already shown, and why a send or zone hotkey did nothing. The block on 10 is gone. Cut, kept in the report (section 8, Issue 11) if a bug asks for one: every other row (variants, seats, gather, delete, move and swap, reorder, accordion, templates, build mode, rename, show all, cycle zone), the `note <n> <slug>` lines and every `.debug` row (Issue 06 is `wontfix`). Corrections from the review: P1-145's `cycleVariant` is a global hotkey (hyper-L), refused silently on a workspace with one variant, which now reads as no `variants` line after it; P1-150's seats live in each workspace's arrangements, so a seat change shows only as `settings.json written: variants`; P1-138's cancel refusal is also `bug-audit-2026-11-30` Issue 09, readable as a `cancelNewWorkspace` with no `view building -> normal` line.
 - 2026-12-03: No `E2E:` line: the lines change nothing on the desk, and the oracle fixtures show they parse.
+- 2026-12-03: On the owner's choice, the switch refusal reasons come from a shared KokoCore query that the switch rules use, as the front-window reasons already did. A review of the log architecture found that log lines which test the core's guards again can give a stale reason once a rule changes: `DragLines.drop` (`DragLines.swift:65-72`, against `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:86-90`) and `EventChangeLines.Transitions` do. The four listed reasons were not compared with the guards: `switchToPrevious` returns `[]` only with no previous (`WorkspaceState+Switch.swift:170`), and a previous that is already shown runs `switchTo`, which may make `previous is the shown workspace` a re-assert outcome.
