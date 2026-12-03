@@ -37,7 +37,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 |---|---|---|---|---|---|
 | 01 | [Every day-file record has a sequence number and a millisecond time, and `koko log` reports what it could not read](issues/01-record-identity-and-an-honest-reader.md) | 22 | done | issue/01-record-identity-and-an-honest-reader (fedc8d98) | 2026-12-02 |
 | 02 | [A quit waits, for at most 1 s, until the day-file writer has written what it holds](issues/02-day-file-durability.md) | 01, 22 | done | issue/02-day-file-durability (a33949ee) | 2026-12-03 |
-| 03 | [A live run judges the events of koko's own process only](issues/03-keep-tests-out-of-kokos-unified-log.md) | none | todo | | |
+| 03 | [A live run judges the events of koko's own process only](issues/03-keep-tests-out-of-kokos-unified-log.md) | none | in-progress | | |
 | 04 | [No path, slot name, profile name or error text is logged public, and every error line shows type, domain and code](issues/04-privacy-fixes-and-one-failure-helper.md) | none | todo | | |
 | 05 | [Every log call goes through EventLog, so effect failures and the lifecycle, trust, settings and socket lines reach the day file](issues/05-route-every-logger-through-eventlog.md) | 01, 04 | todo | | |
 | 06 | [The `.info` and `.debug` lines of every category reach an always-on debug tier that `koko log --debug` merges with the events tier](issues/06-debug-tier.md) | 01, 02 | todo | | |
@@ -81,3 +81,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-02 23:49 — 02 — start — launched by /relay-lite:run — fedc8d98
 - 2026-12-03 00:06 — 02 — deliver — Review round 1 (claude): APPROVED, with 3 minor findings and 1 nit. A fix round followed (commits 870c03d1 and the resolution commit). Fixed: - Finding 1 (minor), EngineDispatchTests.swift:1467. Once the flush is done the day file is closed. The test then reads the file again and asserts that the r… — a33949ee
 - 2026-12-03 08:48 — ledger updated (title of 03, 07, 09; blocked by of 07, 09)
+- 2026-12-03 08:49 — 03 — start — launched by /relay-lite:run — 62afe04b
