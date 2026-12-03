@@ -59,7 +59,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 22 | [The day file keeps koko's error and lifecycle lines, the private part of every line, and which build ran](issues/22-the-day-file-keeps-error-lines-private-parts-and-the-build.md) | none | done | issue/22-the-day-file-keeps-error-lines-private-parts-and-the-build (79f713de) | 2026-12-02 |
 | 23 | [The day file names what koko asked for on each event, and which window each activation named](issues/23-the-day-file-names-the-effects-of-each-event-and-each-activation.md) | none | done | issue/23-the-day-file-names-the-effects-of-each-event-and-each-activation (e09eeed2) | 2026-12-02 |
 | 24 | [The Engine writes what each event changed: windows joining, going and moving, zone placements, workspace numbers, places, the focused display, display changes, restore bursts and apps that stop answering](issues/24-the-engine-writes-what-each-event-changed.md) | none | done | issue/24-the-engine-writes-what-each-event-changed (80bcd501) | 2026-12-02 |
-| 25 | [The Engine writes what each drag did: move or resize, and where the drop ended](issues/25-the-engine-writes-what-each-drag-did.md) | none | todo | | |
+| 25 | [The Engine writes what each drag did: move or resize, and where the drop ended](issues/25-the-engine-writes-what-each-drag-did.md) | none | in-progress | | |
 | 26 | [The Engine writes the front-to-back order of the windows on each display when it changes](issues/26-the-engine-writes-the-window-stacking-order.md) | none | todo | | |
 
 ## Log
@@ -72,3 +72,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-02 22:38 — 23 — deliver — Review round 1 (claude): APPROVED, with 2 minor findings and 1 nit. I fixed both minor findings. - Finding 1 (minor) fixed: `Engine.process` now takes the activation line's private part (the bundle id) from the named tracked window. If that window is not tracked, it takes it from any window in `bef… — e09eeed2
 - 2026-12-02 22:38 — 24 — start — launched by /relay-lite:run — e09eeed2
 - 2026-12-02 23:01 — 24 — deliver — Review round 1 (review.md, claude): CHANGES_REQUESTED, then a fix round ran. Review round 2 (review-2.md, claude): APPROVED with one minor finding, fixed here. Fixed: minor finding 1 (Issue 13 tracking gap for P2-68). Issue 13 now has a dated comment (.scratch/logging-audit-2026-12-02/issues/13-obs… — 80bcd501
+- 2026-12-02 23:01 — 25 — start — launched by /relay-lite:run — 80bcd501
