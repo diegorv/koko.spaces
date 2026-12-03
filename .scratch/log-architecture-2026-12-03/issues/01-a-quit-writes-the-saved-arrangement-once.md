@@ -11,7 +11,7 @@ Decisions: keep the `events` line, drop the `termination` one. The `events` line
 ## Problem and evidence
 
 - **Two lines for one save.** `Engine.process` writes the change lines (`Engine.swift:537`), among them `EventChangeLines.arrangementLines` (`EventChangeLines.swift:71`, `:165-189`), and then the `quit` branch calls `logArrangementSavedAtQuit` (`Engine.swift:541`, `Engine+Termination.swift:40-46`). Both check `before.savedArrangements != state.savedArrangements`, and nothing between them changes the state. Read from the code at 80cca3ff, not run.
-- **One of them is untested.** No test has ever checked `quit saved the arrangement` (`git log -G"quit saved the arrangement" -- Tests` finds only the commit that added it, d7dcb7e9, with no assertion on it).
+- **One of them is untested.** No test has ever checked `quit saved the arrangement`: `git log -G"quit saved the arrangement" -- Tests` finds no commit, and no file under `Tests/` names the line or `logArrangementSavedAtQuit`.
 - **The spec names the line that goes.** `docs/spec/persistence-and-recovery.md:45` says "The termination log names the saved combination"; `:263` lists "the arrangement saved at quit" among the lines queued before the flush wait.
 
 Multiple displays: nothing here depends on the number of displays; the combination is a private string either way.
@@ -21,7 +21,7 @@ Multiple displays: nothing here depends on the number of displays; the combinati
 - [ ] **Test first, seen failing**, in `EngineQuitSavesArrangementTests`: after a quit that replaces the saved arrangement, from the `#<n> quit` record on, exactly one record names the combination. It is in category `events`, its text is `<n> arrangement replaced profile 0 workspaces <w>` and its private part is `<profile>: <combination>`. There is no `termination` record.
 - [ ] `logArrangementSavedAtQuit` and its call in the `quit` branch are gone, and nothing else in `Engine.process` moves.
 - [ ] The two `state.json` tests in `EngineQuitSavesArrangementTests` and the termination tests in `EngineDispatchTests` pass unchanged.
-- [ ] Spec: `:45` names the quit's `events` change line instead of "the termination log", `:263` no longer mentions a separate arrangement-saved line, and the new test is in the evidence.
+- [ ] Spec `docs/spec/persistence-and-recovery.md`: at `:45`, "The termination log names the saved combination." becomes "The quit's change line, `<n> arrangement replaced profile <i> workspaces <w>` in category `events` (the profile name and the combination private), names the replacement."; at `:263`, "and the arrangement saved at quit are queued" becomes "and the quit's change lines are queued"; and the new test's name is added to the evidence at `:47`.
 - [ ] `EventChangeLines`, its tests, `e2e/src/fixtures/events.ts`, `e2e/src/oracles/events.test.ts` and `skills/koko/SKILL.md` are unchanged.
 
 ## Comments

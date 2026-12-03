@@ -21,7 +21,7 @@ No `spec.md`. The decisions come from the ticket and from the log review (`work/
    - There is no `.termination` record.
    - Run it and see it fail on the second record: `termination` `quit saved the arrangement`.
 2. Delete `Engine.swift:541` and `Engine+Termination.swift:40-46`. Run the new test, `EngineQuitSavesArrangementTests` and `EngineDispatchTests`, and see them pass.
-3. Edit the spec sentences and evidence. Run `swift format lint --strict`. The full suite runs at delivery.
+3. Edit the spec sentences and evidence. Run `scripts/lint.sh`. The full suite runs at delivery.
 
 ## Defaults taken (open questions)
 
@@ -32,5 +32,5 @@ No `spec.md`. The decisions come from the ticket and from the log review (`work/
 ## Risks
 
 - Behavior: no change. The save, the restores and the final write are untouched, and the two `state.json` tests in the same file stay.
-- Issue 30 (todo) edits the `handle` sites in `Engine.swift`, and Issue 20 (todo) edits the spec's Event log section. A small rebase conflict is possible.
+- `logging-audit-2026-12-02` Issue 30 (needs-triage) edits the `handle` sites in `Engine.swift`, and Issue 20 there (ready-for-agent) edits the spec's Event log section. A small rebase conflict is possible.
 - Not run live: the two lines are read from the code. The test in step 1 is the first run that shows them.

@@ -26,7 +26,7 @@ History:
 - d7dcb7e9 (2026-11-30, arrangement-autosave Issue 01) added the `termination` line. At that time it went to the unified log only. Its decision: "one log line on the termination logger says which combination was saved" (`.scratch/archived/arrangement-autosave/issues/01-save-arrangement-on-quit.md:15`).
 - 79f713de (logging-audit Issue 22) sent it to the day file and made the names private.
 - 4d1f67b2 (2026-12-03, Issue 27) added `arrangementLines`.
-- No test has ever checked the `termination` line. `git log -G"quit saved the arrangement" -- Tests` finds only d7dcb7e9, and that commit's test diff has no such string.
+- No test has ever checked the `termination` line. `git log -G"quit saved the arrangement" -- Tests` finds no commit; d7dcb7e9 changed tests, but none of them holds the string.
 
 ## Who reads each line
 
@@ -91,5 +91,5 @@ This fits one fresh context window easily: two deletions in `Sources`, one test,
 ## Not checked, and risks
 
 - The two lines are not shown by a run, only by reading the code. The new test is the first run that shows them.
-- Issue 30 (todo) edits the `handle` sites in `Engine.swift`, and Issue 20 (todo) edits the spec's Event log section. Either can cause a small rebase conflict.
+- `logging-audit-2026-12-02` Issue 30 (needs-triage) edits the `handle` sites in `Engine.swift`, and Issue 20 there (ready-for-agent) edits the spec's Event log section. Either can cause a small rebase conflict.
 - Unrelated and out of scope: the evidence at spec `:47` and `:55` cites `Engine.swift:478-484` for the quit, but the quit branch is now at `:540-548`.
