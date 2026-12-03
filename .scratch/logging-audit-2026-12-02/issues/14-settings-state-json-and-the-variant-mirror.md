@@ -86,3 +86,4 @@ E2E: quick, day-04
 
 - 2026-12-02: Filed from the logging audit at 62443f28. Line numbers are at that commit. Not reproduced live.
 - 2026-12-02: Re-checked at 62443f28: `Sources/` is unchanged since the audit's 1af3eea8 and every cited range exists. settings-01 would cover this area but is not written yet, so the E2E line does not name it.
+- 2026-12-03: Moved to Issue 27, cut: P1-29 (the state.json loaded or missing line; the set-aside detail and the dropped places stay here), P1-30 (the skipped writes, once per run of skips), P2-15 (the saved fields, without the byte count) and P2-44 (the settings.json load line). Everything else stays here.

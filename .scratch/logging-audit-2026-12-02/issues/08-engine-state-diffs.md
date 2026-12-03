@@ -72,3 +72,4 @@ E2E: quick, displays-01
   P1-130, P1-153, P2-72 and the profile-change part of P1-139 moved to Issue 24 too.
 
   Still here: P1-51, P1-52, P1-53, P1-139's outcome enum, P2-59, P2-60 and P2-81.
+- 2026-12-03: Moved to Issue 27, as before-and-after lines of the Engine's diff: what P1-51 and P1-53 change in saved arrangements and the profile list, and P2-59's view and build display (without naming the event that ended a mode; the line's index names it). Still here: P1-52's skip counts, P1-53's swap partner, P1-139's outcome enum, P2-60 and P2-81.

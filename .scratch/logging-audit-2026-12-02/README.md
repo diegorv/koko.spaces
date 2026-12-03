@@ -44,6 +44,7 @@ The owner decided on 2026-12-02 to file the Issues below as `needs-triage`.
 | [24](issues/24-the-engine-writes-what-each-event-changed.md) | MVP cut, Change 3: the Engine writes what each event changed: windows, zone placements, workspace numbers, places, focus display, display changes, restore bursts and app answers | none |
 | [25](issues/25-the-engine-writes-what-each-drag-did.md) | Added to the MVP by the owner: each drag says move or resize and where the drop ended | none |
 | [26](issues/26-the-engine-writes-the-window-stacking-order.md) | Added to the MVP by the owner: the front-to-back order of the windows on each display, when it changes | none |
+| [27](issues/27-the-day-file-keeps-variants-arrangements-profiles-and-what-the-json-files-hold.md) | Added by the owner after the MVP: changes to workspaces, variants, saved arrangements, profiles and the desk view, and what state.json and settings.json load, write and skip | none |
 
 ## MVP cut
 
