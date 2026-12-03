@@ -43,7 +43,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 06 | [The `.info` and `.debug` lines of every category reach an always-on debug tier that `koko log --debug` merges with the events tier](issues/06-debug-tier.md) | 01, 02 | todo | | |
 | 07 | [An event whose effects the stopped dispatcher dropped says so in the day file](issues/07-effects-line-dispatcher-outcomes-level-rule.md) | none | done | issue/07-effects-line-dispatcher-outcomes-level-rule (6824f0fd) | 2026-12-03 |
 | 08 | [The Engine writes what an event changed in membership, profiles, rules, displays and focus, by comparing the state before and after](issues/08-engine-state-diffs.md) | 03 | todo | | |
-| 09 | [A broken state invariant is written once as a fault, naming the event that broke it](issues/09-invariant-check-in-production.md) | none | in-progress | | |
+| 09 | [A broken state invariant is written once as a fault, naming the event that broke it](issues/09-invariant-check-in-production.md) | none | done | issue/09-invariant-check-in-production (b5214e59) | 2026-12-03 |
 | 10 | [A refused or no-op command, and a refused switch or focus inside the core, says why in the log](issues/10-decision-notes-and-command-refusal-reasons.md) | 03 | todo | | |
 | 11 | [A refused or chosen user action in the core writes a note line with a closed reason](issues/11-core-refusal-notes-for-user-actions.md) | 10 | todo | | |
 | 12 | [A launch, a relaunch, a quit and every trust change leave a line in the day file](issues/12-launch-relaunch-quit-and-trust-decisions.md) | 05, 10 | todo | | |
@@ -88,3 +88,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-03 09:05 — 07 — deliver — shipped without a re-review: docs/spec/persistence-and-recovery.md. Review round 1 (claude): APPROVED, with 1 nit. Fixed the nit: at docs/spec/persistence-and-recovery.md:248 the bullet said "an observation's re-parks". It now says "an observation's effects (its re-parks among them)", because an ob… — 6824f0fd
 - 2026-12-03 09:05 — 09 — start — launched by /relay-lite:run — 6824f0fd
 - 2026-12-03 09:13 — ledger updated (added 27)
+- 2026-12-03 09:23 — 09 — deliver — Review round 1 (claude): APPROVED with 3 minor findings. This fix round fixed two of them and rejected one (commit a31f87c4). - Finding 1 (fixed): the invariant details showed ids in Swift's default form, like `WindowKey(rawValue: 306) is in 0 workspaces`. Every id in Sources/KokoCore/Workspace/Wor… — b5214e59
