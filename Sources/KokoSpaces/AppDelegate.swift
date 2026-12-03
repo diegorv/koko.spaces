@@ -1,7 +1,6 @@
 import AppKit
 import KokoCore
 import KokoPlatform
-import OSLog
 
 /// Holds termination back until every parked window is on screen again
 /// (story 80). Quit from the menu and a logout both come through here, so
@@ -13,7 +12,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     static var engine: Engine?
     /// Handed over by the composition root, as the Engine is.
     static var commandSocket: LiveCommandSocketServer?
-    private let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "url")
+
+    /// The `url` lines go to the Engine's log file; before the Engine is
+    /// handed over, to the unified log only.
+    private var urlLog: EventLog {
+        Self.engine?.eventLog.with(.url) ?? EventLog(.url)
+    }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         // No command is answered while windows come back, and the socket file goes.
@@ -31,11 +35,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
             guard let number = SwitchURL.number(in: url) else {
-                logger.notice("dropped a URL that is not a switch URL: \(url)")
+                urlLog.log("dropped a URL that is not a switch URL:", private: url.absoluteString, separator: " ")
                 continue
             }
             guard let engine = Self.engine, engine.trust == .trusted else {
-                logger.notice("dropped a switch URL while untrusted: \(url)")
+                urlLog.log("dropped a switch URL while untrusted:", private: url.absoluteString, separator: " ")
                 continue
             }
             let event = Event.switchToNumber(number, display: SwitchURL.display(in: url))

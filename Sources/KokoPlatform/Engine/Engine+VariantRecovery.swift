@@ -1,6 +1,5 @@
 import Foundation
 import KokoCore
-import os
 
 @MainActor
 final class VariantMirrorPersistence {
@@ -32,11 +31,9 @@ final class VariantMirrorPersistence {
 }
 
 extension Engine {
-    private static let mirrorLogger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "variant-recovery")
-
     func reportMirrorProblem(_ action: String, _ error: any Error) {
         let code = (error as NSError).code
-        Self.mirrorLogger.error("\(action, privacy: .public) (error \(code, privacy: .public))")
+        eventLog.with(.variantRecovery).log(level: .error, "\(action) (error \(code))")
     }
 
     /// The first settings write or trusted launch prepares reconciliation once. A failure to protect the
@@ -60,8 +57,13 @@ extension Engine {
                     let detail =
                         conflicts.isEmpty ? "" : " Reapply independent edits for workspace numbers \(conflicts)."
                     hud.announce("Variant recovery copies: \(url.path).\(detail)")
-                    Self.mirrorLogger.notice(
-                        "Variant recovery copies: \(url.path, privacy: .private).\(detail, privacy: .public)")
+                    // The path is private and the workspace numbers are public
+                    // ids, so the numbers get a line of their own.
+                    let recoveryLog = eventLog.with(.variantRecovery)
+                    recoveryLog.log("Variant recovery copies:", private: "\(url.path).", separator: " ")
+                    if !conflicts.isEmpty {
+                        recoveryLog.log("Reapply independent edits for workspace numbers \(conflicts).")
+                    }
                 } catch {
                     mirrors.blocked = true
                     let action =

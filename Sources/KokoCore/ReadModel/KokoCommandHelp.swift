@@ -117,23 +117,29 @@ package enum KokoCommandHelp {
                   koko state --offline
                 """),
         "log": Page(
-            summary: "Print koko's recent event and request lines",
-            usage: "log [--last <n>] [--category events|socket] [--json]",
+            summary: "Print koko's recent event, request, error and lifecycle lines",
+            usage: "log [--last <n>] [--category <name>] [--private] [--json]",
             details: """
                 Read koko's own log files, ~/Library/Application Support/dev.diegorv.koko-spaces/
                 events-AAAA-MM-DD.jsonl (one per UTC day), with no sudo, also when koko is not running. It holds the kept
-                (notice) lines of the events category (switches, sends, zones, hotkeys, URLs,
-                HUD screens) and of the socket category (one per CLI request), public parts
-                only. Files older than 30 days are removed, and the oldest go first past 100 MB.
+                (notice, error and fault) lines of the events category (switches, sends, zones,
+                hotkeys, URLs, HUD screens), the socket category (one per CLI request, and the
+                socket's own lines), and effects (effect not carried out), trust, termination,
+                runtime-state, bar-snapshot, variant-recovery, observing, app (the launch line
+                naming the build), url, settings, hotkeys, mouse-tap and pointer. Files older
+                than 30 days are removed, and the oldest go first past 100 MB.
 
                 Each line prints as: <time, UTC> <category> <level> <text>, oldest first.
                 --last <n> prints the last n lines, after --category picks one category.
-                --json prints each record as one line of JSON instead. It prints and exits;
-                it does not follow. Exit 1 when the file is missing or unreadable.
+                --private adds each line's private part (names, paths, URLs, error text) as
+                " | <private>", and keeps the "private" key with --json. --json prints each
+                record as one line of JSON instead. It prints and exits; it does not follow.
+                Exit 1 when the file is missing or unreadable.
                 """,
             examples: """
                   koko log --last 20
                   koko log --category socket --last 5 --json
+                  koko log --category effects --private
                 """),
         "ping": Page(
             summary: "Check the running app and its revision",

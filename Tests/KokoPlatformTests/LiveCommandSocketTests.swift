@@ -197,7 +197,9 @@ struct LiveCommandSocketTests {
         #expect(result == .reply(.protocolMismatch(app: Self.app, requestProtocol: 2)))
     }
 
-    @Test func `a request with names writes only its public part to the event log file`() async throws {
+    @Test func `a request with names keeps its public part as text and its names in the private field`()
+        async throws
+    {
         defer { removeFolder() }
         let file = EventLogFile(folder: folder)
         let reply = CommandReply(
@@ -217,10 +219,29 @@ struct LiveCommandSocketTests {
         #expect(result == .reply(reply))
         let data = try #require(try EventLogFile.read(folder: folder))
         let records = EventLogRecord.records(in: data)
-        #expect(records.map(\.category) == [.socket])
-        #expect(records.first?.text.hasPrefix("rename -> no_such_workspace rev 812:58 wait ") == true)
-        #expect(!String(decoding: data, as: UTF8.self).contains("Secret"))
-        #expect(!String(decoding: data, as: UTF8.self).contains("Private"))
+        #expect(records.map(\.category) == [.socket, .socket])
+        #expect(records.first?.text == "listening")
+        let request = try #require(records.last)
+        #expect(request.text.hasPrefix("rename -> no_such_workspace rev 812:58 wait "))
+        #expect(!request.text.contains("Secret") && !request.text.contains("Private"))
+        #expect(request.privatePart?.contains("Secret Mail") == true)
+        #expect(request.privatePart?.contains("Private Inbox") == true)
+    }
+
+    @Test func `a socket path too long writes its error line to the event log file, the path private`() async throws {
+        defer { removeFolder() }
+        let file = EventLogFile(folder: folder)
+        let long = CommandSocketPath(folder: folder.appending(path: String(repeating: "x", count: 120)))
+        let server = LiveCommandSocketServer(
+            path: long, app: Self.app, handler: { _ in Self.pingReply }, requestLog: EventLog(.socket, file: file))
+
+        #expect(!server.start())
+        await file.finish()
+
+        let records = EventLogRecord.records(in: try #require(try EventLogFile.read(folder: folder)))
+        #expect(records.map(\.text) == ["socket path too long, not listening:"])
+        #expect(records.map(\.level) == [.error])
+        #expect(records.map(\.privatePart) == [long.path])
     }
 
     @Test func `a line that is not request JSON is closed without a reply`() async {

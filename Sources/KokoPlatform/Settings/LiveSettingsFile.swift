@@ -1,6 +1,5 @@
 import Foundation
 import KokoCore
-import os
 
 /// Reading, preparing or encoding a settings update failed before atomic replacement was attempted.
 struct SettingsWritePreparationFailure: Error {
@@ -13,19 +12,22 @@ struct SettingsWritePreparationFailure: Error {
 /// Settings window change, keeping what the file holds then apart from the
 /// fields the change touched.
 package struct LiveSettingsFile: Sendable {
-    private static let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "settings")
-
     package let url: URL
     /// Where an undecodable file is kept.
     package var badURL: URL { url.appendingPathExtension("bad") }
+    /// Where the `settings` lines go; the default writes the unified log only.
+    private let eventLog: EventLog
 
-    package init(folder: URL) {
+    package init(folder: URL, eventLog: EventLog = EventLog(.settings)) {
         url = folder.appending(path: "settings.json")
+        self.eventLog = eventLog
     }
 
     /// The file for `bundleID` in the user's Application Support folder.
-    package init(bundleID: String) {
-        self.init(folder: URL.applicationSupportDirectory.appending(path: bundleID, directoryHint: .isDirectory))
+    package init(bundleID: String, eventLog: EventLog = EventLog(.settings)) {
+        self.init(
+            folder: URL.applicationSupportDirectory.appending(path: bundleID, directoryHint: .isDirectory),
+            eventLog: eventLog)
     }
 
     /// The settings at launch. Without a file, the `focusBorderColor`,
@@ -58,15 +60,17 @@ package struct LiveSettingsFile: Sendable {
         do {
             let decoded = try SettingsCodec.decodeReportingHotkeys(data)
             settings = decoded.settings
+            // A decoding error names the entry and the value at fault, never a
+            // path; its text stays private all the same, as every error's does.
             if let error = decoded.hotkeysError {
-                // A decoding error names the entry and the value at fault, never a path.
-                Self.logger.error(
-                    "hotkeys in settings unreadable, using the defaults: \(String(describing: error), privacy: .public)"
-                )
+                eventLog.log(
+                    level: .error, "hotkeys in settings unreadable, using the defaults:",
+                    private: String(describing: error), separator: " ")
             }
             if let error = decoded.variantsError {
-                Self.logger.error(
-                    "variants in settings unreadable, ignored: \(String(describing: error), privacy: .public)")
+                eventLog.log(
+                    level: .error, "variants in settings unreadable, ignored:", private: String(describing: error),
+                    separator: " ")
             }
         } catch {
             return setAside(error)
@@ -79,7 +83,7 @@ package struct LiveSettingsFile: Sendable {
                 case .commandOnly(let keys): "\(keys.name) has no modifier but command"
                 case .boundTwice(let keys): "\(keys.name) is bound twice"
                 }
-            Self.logger.error("hotkeys in settings unusable, using the defaults: \(reason, privacy: .public)")
+            eventLog.log(level: .error, "hotkeys in settings unusable, using the defaults: \(reason)")
             settings.hotkeys = HotkeySettings()
         }
         return settings
@@ -140,13 +144,13 @@ package struct LiveSettingsFile: Sendable {
     /// and writes the built-in settings in its place. When the move fails the
     /// file is left untouched, so its bytes survive and the next launch tries again.
     private func setAside(_ error: any Error) -> UserSettings {
-        Self.log("settings unreadable, set aside", error)
+        eventLog.logError("settings unreadable, set aside", error)
         let files = FileManager.default
         do {
             if files.fileExists(atPath: badURL.path) { try files.removeItem(at: badURL) }
             try files.moveItem(at: url, to: badURL)
         } catch {
-            Self.log("settings not set aside", error)
+            eventLog.logError("settings not set aside", error)
             return UserSettings()
         }
         let settings = UserSettings()
@@ -162,16 +166,7 @@ package struct LiveSettingsFile: Sendable {
                 at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try SettingsCodec.encode(settings).write(to: url, options: .atomic)
         } catch {
-            Self.log("settings not written", error)
+            eventLog.logError("settings not written", error)
         }
-    }
-
-    /// The error's type and code are public; its text may hold a path, so it stays private (SW-28).
-    private static func log(_ message: String, _ error: any Error) {
-        let type = String(describing: Swift.type(of: error))
-        let code = (error as NSError).code
-        logger.error(
-            "\(message, privacy: .public): \(type, privacy: .public) \(code, privacy: .public) \(error, privacy: .private)"
-        )
     }
 }

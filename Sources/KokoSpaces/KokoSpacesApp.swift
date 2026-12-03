@@ -1,7 +1,6 @@
 import AppKit
 import KokoCore
 import KokoPlatform
-import OSLog
 import SwiftUI
 
 /// The menu-bar app and the composition root (SW-16): the one place that
@@ -9,8 +8,8 @@ import SwiftUI
 /// from `KokoSpacesMain`, after the single-instance check.
 struct KokoSpacesApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
-    /// SW-28: one subsystem for every log, one category per area.
-    private let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "app")
+    /// The `app` lines, on the day files.
+    private let appLog: EventLog
     private let engine: Engine
     private let probes: DebugProbes
     private let optionKey = OptionKeyAtMenuOpen()
@@ -29,33 +28,43 @@ struct KokoSpacesApp: App {
     init() {
         let bundleID = KokoSpacesMain.bundleID
         let scheduler = LiveScheduler()
-        // One file for both categories, so `koko log` reads them in order.
+        // One file for every category, so `koko log` reads them in order.
         let eventLogFile = EventLogFile(bundleID: bundleID)
         let eventLog = EventLog(.events, file: eventLogFile)
+        let appLog = eventLog.with(.app)
+        self.appLog = appLog
+        // The launch line comes first in each run, so it names the build of every line after it.
+        let version = AppVersion(infoDictionary: Bundle.main.infoDictionary)
+        let bootSession = BootSessionReader.current()
+        let macOS = ProcessInfo.processInfo.operatingSystemVersion
+        appLog.log(
+            EventLogLine.launch(
+                pid: ProcessInfo.processInfo.processIdentifier, version: version,
+                macOS: "\(macOS.majorVersion).\(macOS.minorVersion).\(macOS.patchVersion)", boot: bootSession))
         let windowSystem = LiveWindowSystem()
         let triggers = LiveObservationTriggers(windowSystem: windowSystem)
         // Read once, so a change made outside koko needs a relaunch; the
         // Settings window changes them through the Engine. The
         // defaults keys are read only on the first launch without
         // settings.json (ADR-0009).
-        let settingsFile = LiveSettingsFile(bundleID: bundleID)
+        let settingsFile = LiveSettingsFile(bundleID: bundleID, eventLog: eventLog.with(.settings))
         let settings = settingsFile.load { key in
             CFPreferencesCopyAppValue(key as CFString, bundleID as CFString)
         }
         // One registry for the service and the probes: each registry numbers its
         // ids from 1 and dispatches a press by id alone, so two would collide.
-        let hotkeyRegistry = CarbonHotkeyRegistry()
+        let hotkeyRegistry = CarbonHotkeyRegistry(eventLog: eventLog.with(.hotkeys))
         hotkeys = HotkeyService(registry: hotkeyRegistry, buildModeBindings: HotkeyBinding.buildMode)
         let pointer = PointerService(
-            mouseTap: LiveMouseTap(), windowSystem: windowSystem, scheduler: scheduler,
-            isShiftDown: LiveMouseTap.isShiftDown)
+            mouseTap: LiveMouseTap(eventLog: eventLog.with(.mouseTap)), windowSystem: windowSystem,
+            scheduler: scheduler, isShiftDown: LiveMouseTap.isShiftDown, eventLog: eventLog.with(.pointer))
         let zoneOverlay = ZoneOverlay()
         // Always a service: it follows the settings' colour, so no colour, no border.
         let focusBorder = FocusBorder()
         let services: [any Service] = [triggers, hotkeys, pointer, zoneOverlay, focusBorder]
         engine = Engine(
             displayProvider: LiveDisplayProvider(topInset: settings.barTopInset), windowSystem: windowSystem,
-            runtimeStateFile: LiveRuntimeStateFile(bundleID: bundleID), bootSession: BootSessionReader.current(),
+            runtimeStateFile: LiveRuntimeStateFile(bundleID: bundleID), bootSession: bootSession,
             trustSource: LiveTrustSource(scheduler: scheduler),
             nativeTilingDetector: LiveNativeTilingDetector(defaults: WindowManagerDefaults()),
             services: services, hud: LiveHUD(scheduler: scheduler, eventLog: eventLog),
@@ -78,21 +87,20 @@ struct KokoSpacesApp: App {
                 showsDebug: optionKey.wasHeld)
         }
         probes = DebugProbes(
-            engine: engine, hotkeys: hotkeyRegistry, mouseTap: LiveMouseTap(),
+            engine: engine, hotkeys: hotkeyRegistry, mouseTap: LiveMouseTap(eventLog: eventLog.with(.mouseTap)),
             isShiftDown: LiveMouseTap.isShiftDown)
         setupWindow = SetupWindowController(
             engine: engine,
             resetter: TCCAccessibilityEntryResetter(bundleID: bundleID))
         buildModePanel = BuildModePanelController(engine: engine)
         namePrompt = NamePromptController(engine: engine)
-        let version = AppVersion(infoDictionary: Bundle.main.infoDictionary)
         settingsWindow = SettingsWindowController(
             engine: engine, hotkeys: hotkeys, launchAtLogin: LaunchAtLogin(service: LiveLoginItemService()),
             version: version)
         // Story 89: a second copy hands over to this one; it shows the setup window while untrusted.
         showRequests = systemCenter.addObserver(forName: LiveInstanceDetector.showRequest) {
-            [engine, setupWindow, logger] in
-            logger.notice("another copy asked koko to show itself")
+            [engine, setupWindow, appLog] in
+            appLog.log("another copy asked koko to show itself")
             if engine.trust != .trusted { setupWindow.show() }
         }
         engine.start()
@@ -102,13 +110,13 @@ struct KokoSpacesApp: App {
         commandSocket = LiveCommandSocketServer(
             path: CommandSocketPath(bundleID: bundleID), app: app,
             handler: { [engine] request in await engine.reply(to: request, app: app) },
-            requestLog: EventLog(.socket, file: eventLogFile))
+            requestLog: eventLog.with(.socket))
         commandSocket.start()
         AppDelegate.commandSocket = commandSocket
         setupWindow.watchTrust()
         buildModePanel.watchBuildMode()
         namePrompt.watchPrompt()
-        logger.notice("launched")
+        appLog.log("launched")
     }
 
     var body: some Scene {
@@ -118,8 +126,8 @@ struct KokoSpacesApp: App {
                 openSetup: { [setupWindow] in setupWindow.show() },
                 openSettings: { [settingsWindow] page in settingsWindow.show(page: page) },
                 rename: { [engine] in engine.openRename() }
-            ) { [logger] in
-                logger.notice("quit from the menu")
+            ) { [appLog] in
+                appLog.log("quit from the menu")
                 // AppDelegate holds termination back until every window is unparked.
                 NSApplication.shared.terminate(nil)
             }

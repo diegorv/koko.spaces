@@ -1,6 +1,5 @@
 import Foundation
 import KokoCore
-import os
 
 /// The running app's end of the command socket (ADR-0013). It is not a
 /// `Service`: services stop while koko is untrusted, and ping must answer
@@ -17,15 +16,13 @@ package final class LiveCommandSocketServer {
     /// The longest request line, not counting its newline.
     package nonisolated static let maxLineLength = 64 * 1024
 
-    /// SW-28: one subsystem for every log, one category per area.
-    private nonisolated static let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "socket")
-
     private let path: CommandSocketPath
     private let app: String
     private let handler: @MainActor (CommandRequest) async -> CommandReply
     private let idleTimeout: Duration
-    /// Where the `socket` lines (`CommandLogLine`) go: the unified log and,
-    /// from the app, the event log files. The lifecycle lines use `logger` alone.
+    /// Where the `socket` lines go, the requests (`CommandLogLine`) and the
+    /// server's own lifecycle and failure lines: the unified log and, from
+    /// the app, the event log files. A path or an error's text is private.
     private let requestLog: EventLog
     /// The write end of the pipe that wakes the listening thread; nil while
     /// the server does not listen.
@@ -62,13 +59,14 @@ package final class LiveCommandSocketServer {
     package func start() -> Bool {
         guard wakeFD == nil else { return true }
         guard !path.isTooLong else {
-            Self.logger.error("socket path too long, not listening: \(self.path.path, privacy: .public)")
+            requestLog.log(level: .error, "socket path too long, not listening:", private: path.path, separator: " ")
             return false
         }
         do {
             try FileManager.default.createDirectory(at: path.folder, withIntermediateDirectories: true)
         } catch {
-            Self.logger.error("cannot create the socket folder: \(error, privacy: .public)")
+            requestLog.log(
+                level: .error, "cannot create the socket folder:", private: String(describing: error), separator: " ")
             return false
         }
         // The umask decides the mode of a new folder, and an existing one keeps
@@ -102,7 +100,7 @@ package final class LiveCommandSocketServer {
         wakeFD = ends[1]
         self.thread = thread
         self.continuation = continuation
-        Self.logger.notice("listening")
+        requestLog.log("listening")
         return true
     }
 
@@ -123,12 +121,12 @@ package final class LiveCommandSocketServer {
         continuation = nil
         task?.cancel()
         task = nil
-        Self.logger.notice("stopped listening")
+        requestLog.log("stopped listening")
     }
 
     private func failed(_ call: String) -> Bool {
         let text = SocketCalls.errorText(errno)
-        Self.logger.error("cannot \(call, privacy: .public), not listening: \(text, privacy: .public)")
+        requestLog.log(level: .error, "cannot \(call), not listening:", private: text, separator: " ")
         return false
     }
 
@@ -144,7 +142,8 @@ package final class LiveCommandSocketServer {
         let code = errno
         close(probe)
         if result == 0 {
-            Self.logger.error("another server holds the socket, not listening: \(self.path.path, privacy: .public)")
+            requestLog.log(
+                level: .error, "another server holds the socket, not listening:", private: path.path, separator: " ")
             return false
         }
         guard code == ECONNREFUSED else {
@@ -152,7 +151,7 @@ package final class LiveCommandSocketServer {
             return failed("probe the socket")
         }
         guard unlink(path.path) == 0 || errno == ENOENT else { return failed("remove the stale socket") }
-        Self.logger.notice("removed a stale socket")
+        requestLog.log("removed a stale socket")
         return true
     }
 
@@ -198,12 +197,13 @@ package final class LiveCommandSocketServer {
             let ready = poll(&watched, 2, -1)
             if ready < 0 && errno == EINTR { continue }
             guard ready > 0 else {
-                logger.error("cannot poll the socket: \(SocketCalls.errorText(errno), privacy: .public)")
+                log.log(
+                    level: .error, "cannot poll the socket:", private: SocketCalls.errorText(errno), separator: " ")
                 return
             }
             guard watched[1].revents == 0 else { return }
             guard watched[0].revents & Int16(POLLIN) != 0 else {
-                logger.error("the listening socket failed, not listening any more")
+                log.log(level: .error, "the listening socket failed, not listening any more")
                 return
             }
             let fd = accept(listener, nil, nil)
@@ -212,7 +212,9 @@ package final class LiveCommandSocketServer {
                 // The listener stays ready while accept keeps failing (EMFILE),
                 // so poll returns at once: back off instead of spinning.
                 if code != EINTR && code != ECONNABORTED {
-                    logger.error("cannot accept a connection: \(SocketCalls.errorText(code), privacy: .public)")
+                    log.log(
+                        level: .error, "cannot accept a connection:", private: SocketCalls.errorText(code),
+                        separator: " ")
                     usleep(100_000)
                 }
                 continue
@@ -304,20 +306,20 @@ package final class LiveCommandSocketServer {
             close(connection.fd)
             return
         }
-        await send(reply, to: connection.fd)
+        await send(reply, to: connection.fd, log: log)
     }
 
     /// Encodes and writes the reply line, then closes the connection, off the
     /// main actor (SW-3, SW-45).
-    @concurrent private nonisolated static func send(_ reply: CommandReply, to fd: Int32) async {
+    @concurrent private nonisolated static func send(_ reply: CommandReply, to fd: Int32, log: EventLog) async {
         defer { close(fd) }
         do {
             let line = try reply.line()
             if !SocketCalls.writeAll(line + [UInt8(ascii: "\n")], to: fd) {
-                logger.notice("could not write a reply: \(SocketCalls.errorText(errno), privacy: .public)")
+                log.log("could not write a reply:", private: SocketCalls.errorText(errno), separator: " ")
             }
         } catch {
-            logger.error("cannot encode a reply: \(error, privacy: .public)")
+            log.log(level: .error, "cannot encode a reply:", private: String(describing: error), separator: " ")
         }
     }
 }

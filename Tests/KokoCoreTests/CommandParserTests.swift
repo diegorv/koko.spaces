@@ -1102,19 +1102,34 @@ struct CommandParserTests {
     // MARK: log
 
     @Test(arguments: [
-        (["log"], CommandParser.Parsed.offline(.log(last: nil, category: nil, json: false))),
-        (["log", "--last", "3"], .offline(.log(last: 3, category: nil, json: false))),
-        (["log", "--category", "socket"], .offline(.log(last: nil, category: .socket, json: false))),
+        (["log"], CommandParser.Parsed.offline(.log(last: nil, category: nil, json: false, showsPrivate: false))),
+        (["log", "--last", "3"], .offline(.log(last: 3, category: nil, json: false, showsPrivate: false))),
+        (
+            ["log", "--category", "socket"],
+            .offline(.log(last: nil, category: .socket, json: false, showsPrivate: false))
+        ),
         (
             ["log", "--json", "--category", "events", "--last", "20"],
-            .offline(.log(last: 20, category: .events, json: true))
+            .offline(.log(last: 20, category: .events, json: true, showsPrivate: false))
+        ),
+        (["log", "--private"], .offline(.log(last: nil, category: nil, json: false, showsPrivate: true))),
+        (
+            ["log", "--last", "5", "--private", "--category", "effects", "--json"],
+            .offline(.log(last: 5, category: .effects, json: true, showsPrivate: true))
         ),
         (["log", "--help"], .help), (["log", "-h"], .help), (["log", "--last", "3", "--help"], .help),
     ])
-    func `log reads the file offline with --last, --category and --json in any order`(
+    func `log reads the file offline with --last, --category, --private and --json in any order`(
         arguments: [String], expected: CommandParser.Parsed
     ) {
         #expect(CommandParser.parse(arguments) == expected)
+    }
+
+    @Test(arguments: EventLogRecord.Category.allCases)
+    func `log --category accepts every category koko writes`(category: EventLogRecord.Category) {
+        #expect(
+            CommandParser.parse(["log", "--category", category.rawValue])
+                == .offline(.log(last: nil, category: category, json: false, showsPrivate: false)))
     }
 
     @Test(arguments: [
@@ -1123,11 +1138,21 @@ struct CommandParserTests {
         (["log", "--last", "0"], "log --last needs a number of 1 or more: 0"),
         (["log", "--last", "x"], "log --last needs a number of 1 or more: x"),
         (["log", "--category"], "--category needs a value"),
-        (["log", "--category", "pointer"], "log --category needs events or socket: pointer"),
+        (["log", "--category", "x"], "log --category needs a category koko writes: x"),
         (["log", "--dry-run"], "unknown option for log: --dry-run"),
         (["log", "extra"], "log takes no arguments: extra"),
     ])
     func `log with a bad flag, value or operand is a usage error`(arguments: [String], problem: String) {
+        expectUsage(arguments, problem: problem)
+    }
+
+    @Test(arguments: [
+        (["state", "--private"], "unknown arguments: state --private"),
+        (["switch", "2", "--private"], "unknown option for switch: --private"),
+        (["rename", "2", "Mail", "--private"], "unknown option for rename: --private"),
+        (["templates", "--private"], "unknown arguments: templates --private"),
+    ])
+    func `--private on any command but log is a usage error`(arguments: [String], problem: String) {
         expectUsage(arguments, problem: problem)
     }
 

@@ -1,7 +1,6 @@
 // Copied from Plonk (MIT, Copyright (c) 2026 ostapondo), App/Sources/plonk/EventTap.swift;
 // made main-actor, listen-only and mouse-only, with its port invalidated on stop.
 import CoreGraphics
-import os
 
 /// A listen-only event tap on the main run loop for the left mouse button's
 /// down, dragged and up events. It never asks for keyboard events, so it needs
@@ -16,8 +15,6 @@ package final class LiveMouseTap: MouseTap {
         CGEventType.leftMouseDown, .leftMouseDragged, .leftMouseUp,
     ].reduce(0) { $0 | 1 << CGEventMask($1.rawValue) }
 
-    private static let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "mouse-tap")
-
     /// Whether ⇧ is down now, read from the combined session state instead of
     /// a keyboard tap.
     package static func isShiftDown() -> Bool {
@@ -27,8 +24,12 @@ package final class LiveMouseTap: MouseTap {
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
     private var onEvent: (@MainActor (MouseEvent) -> Void)?
+    /// Where the `mouse-tap` lines go; the default writes the unified log only.
+    private let eventLog: EventLog
 
-    package init() {}
+    package init(eventLog: EventLog = EventLog(.mouseTap)) {
+        self.eventLog = eventLog
+    }
 
     isolated deinit {
         stop()
@@ -55,7 +56,7 @@ package final class LiveMouseTap: MouseTap {
                 },
                 userInfo: context)
         else {
-            Self.logger.error("The mouse tap could not be created")
+            eventLog.log(level: .error, "The mouse tap could not be created")
             throw .cannotCreate
         }
         let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)

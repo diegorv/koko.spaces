@@ -427,4 +427,30 @@ struct EventLogLineTests {
         #expect(alone(event) == "#0 setPointerFollowsDisplay \(isOn) queued 0 effects 0")
         #expect(EventLogLine.level(for: event, shownChanged: false, displaysChanged: false) == .default)
     }
+
+    @Test func `the launch line names the pid, the bundle's version, build and commit, macOS and the boot`() {
+        let line = EventLogLine.launch(
+            pid: 68444, version: AppVersion(shortVersion: "0.4.0", build: "57", gitCommit: "b25a154"),
+            macOS: "26.1.0", boot: BootSessionID(rawValue: -7_046_029_254_386_353_131))
+
+        #expect(
+            line
+                == "launch pid 68444 version 0.4.0 build 57 commit b25a154 bundled y macOS 26.1.0 boot -7046029254386353131"
+        )
+    }
+
+    @Test func `the launch line under swift run says unknown for each missing value and bundled n`() {
+        let line = EventLogLine.launch(
+            pid: 3, version: AppVersion(infoDictionary: nil), macOS: "26.1.0", boot: BootSessionID(rawValue: 0))
+
+        #expect(line == "launch pid 3 version unknown build unknown commit unknown bundled n macOS 26.1.0 boot 0")
+    }
+
+    @Test func `the launch line of a bundle with no commit says unknown for the commit alone`() {
+        let line = EventLogLine.launch(
+            pid: 3, version: AppVersion(shortVersion: "0.4.0", build: "57"), macOS: "15.6.1",
+            boot: BootSessionID(rawValue: 12))
+
+        #expect(line == "launch pid 3 version 0.4.0 build 57 commit unknown bundled y macOS 15.6.1 boot 12")
+    }
 }

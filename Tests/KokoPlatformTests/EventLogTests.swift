@@ -19,7 +19,9 @@ struct EventLogTests {
         return EventLogRecord.records(in: data)
     }
 
-    @Test func `a HUD line and a socket line with names write only their public text`() async throws {
+    @Test func `a HUD line and a socket line with names keep their public text and their private part apart`()
+        async throws
+    {
         defer { removeFolder() }
         let file = EventLogFile(folder: folder)
         let events = EventLog(.events, file: file)
@@ -41,9 +43,39 @@ struct EventLogTests {
         #expect(records.map(\.text) == [hud, request.publicPart])
         #expect(records.map(\.category) == [.events, .socket])
         #expect(records.map(\.level) == [.notice, .notice])
-        let data = try #require(try EventLogFile.read(folder: folder))
-        #expect(!String(decoding: data, as: UTF8.self).contains("Secret"))
-        #expect(!String(decoding: data, as: UTF8.self).contains("Private"))
+        #expect(records.map(\.privatePart) == ["Workspace 2 / Secret Mail", request.privatePart])
+        #expect(records.allSatisfy { !$0.text.contains("Secret") && !$0.text.contains("Private") })
+    }
+
+    @Test func `a log made for another category writes to the same file`() async throws {
+        defer { removeFolder() }
+        let file = EventLogFile(folder: folder)
+        let events = EventLog(.events, file: file)
+        let effects = events.with(.effects)
+
+        events.log("hotkey switchToNumber 3")
+        effects.log(level: .error, "effect not carried out: restore of window 7 (unknown app)")
+
+        let records = try await written(by: file)
+        #expect(effects.category == .effects)
+        #expect(records.map(\.category) == [.events, .effects])
+        #expect(records.map(\.level) == [.notice, .error])
+    }
+
+    @Test func `an error line keeps its type and code public and the error's text private`() async throws {
+        defer { removeFolder() }
+        let file = EventLogFile(folder: folder)
+        EventLog(.runtimeState, file: file).logError("runtime state not written", WriteFailure())
+
+        let records = try await written(by: file)
+        #expect(records.map(\.text) == ["runtime state not written: WriteFailure 1"])
+        #expect(records.map(\.level) == [.error])
+        #expect(records.map(\.privatePart) == ["cannot write /Users/someone/state.json"])
+    }
+
+    /// An error whose description holds a path.
+    private struct WriteFailure: Error, CustomStringConvertible {
+        var description: String { "cannot write /Users/someone/state.json" }
     }
 
     @Test func `only notice and the levels above it are written`() async throws {

@@ -781,16 +781,19 @@ struct KokoCommandTests {
 
     private let eventLogPath = "/Users/someone/Library/Application Support/dev.diegorv.koko-spaces/events.jsonl"
 
-    /// Five records a second apart from 2026-11-27 10:15:31 UTC, the fourth in `socket`.
+    /// Five records a second apart from 2026-11-27 10:15:31 UTC, the fourth in
+    /// `socket`; the third and the fourth have a private part.
     private func eventLog() throws -> Data {
-        let texts = [
-            "hotkey switchToNumber 3", "#12 switchToNumber 3 queued 1 effects 4", "announce on AW2724HF",
-            "ping -> ok rev 1:2 wait 0 ms took 1 ms", "#13 sendWindow 41 to 2 queued 1 effects 1",
+        let lines: [(text: String, privatePart: String?)] = [
+            ("hotkey switchToNumber 3", nil), ("#12 switchToNumber 3 queued 1 effects 4", nil),
+            ("announce on AW2724HF", "No workspace 4"), ("ping -> ok rev 1:2 wait 0 ms took 1 ms", "Secret Mail"),
+            ("#13 sendWindow 41 to 2 queued 1 effects 1", nil),
         ]
-        return try texts.enumerated().reduce(Data()) { data, entry in
+        return try lines.enumerated().reduce(Data()) { data, entry in
             let record = EventLogRecord(
                 time: Date(timeIntervalSince1970: 1_795_774_531 + Double(entry.offset)),
-                category: entry.offset == 3 ? .socket : .events, level: .notice, text: entry.element)
+                category: entry.offset == 3 ? .socket : .events, level: .notice, text: entry.element.text,
+                privatePart: entry.element.privatePart)
             return data + (try record.line())
         }
     }
@@ -849,6 +852,44 @@ struct KokoCommandTests {
                 == #"{"category":"socket","level":"notice","text":"ping -> ok rev 1:2 wait 0 ms took 1 ms","time":"2026-11-27T10:15:34Z"}"#
                 + "\n")
         #expect(outcome.status == 0)
+    }
+
+    @Test func `log --private prints each private part after a bar, and a line without one as it is`() throws {
+        let (outcome, _) = runLog(["log", "--private", "--last", "3"], file: try eventLog())
+
+        #expect(
+            outcome.output == """
+                2026-11-27T10:15:33Z events notice announce on AW2724HF | No workspace 4
+                2026-11-27T10:15:34Z socket notice ping -> ok rev 1:2 wait 0 ms took 1 ms | Secret Mail
+                2026-11-27T10:15:35Z events notice #13 sendWindow 41 to 2 queued 1 effects 1
+
+                """)
+        #expect(outcome.status == 0)
+    }
+
+    @Test func `log --private --category keeps one category's private parts`() throws {
+        let (outcome, _) = runLog(["log", "--category", "socket", "--private"], file: try eventLog())
+
+        #expect(
+            outcome.output
+                == "2026-11-27T10:15:34Z socket notice ping -> ok rev 1:2 wait 0 ms took 1 ms | Secret Mail\n")
+    }
+
+    @Test func `log --json without --private leaves the private key out`() throws {
+        let (outcome, _) = runLog(["log", "--json", "--last", "3"], file: try eventLog())
+
+        #expect(!outcome.output.contains("private"))
+        #expect(!outcome.output.contains("No workspace 4"))
+        #expect(outcome.output.split(separator: "\n").count == 3)
+    }
+
+    @Test func `log --private --json keeps the private key`() throws {
+        let (outcome, _) = runLog(["log", "--private", "--json", "--category", "socket"], file: try eventLog())
+
+        #expect(
+            outcome.output
+                == #"{"category":"socket","level":"notice","private":"Secret Mail","text":"ping -> ok rev 1:2 wait 0 ms took 1 ms","time":"2026-11-27T10:15:34Z"}"#
+                + "\n")
     }
 
     @Test func `log with no file names it and exits 1`() {

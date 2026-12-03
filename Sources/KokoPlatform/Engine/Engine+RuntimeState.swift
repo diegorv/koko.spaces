@@ -1,14 +1,10 @@
 import Foundation
 import KokoCore
-import os
 
 extension Engine {
     /// How long a title-only change waits before it is written. A tuning
     /// value: the spec asks for a few seconds.
     package static let titleWriteDelay = Duration.seconds(3)
-
-    private static let runtimeStateLogger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "runtime-state")
-    private static let barSnapshotLogger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "bar-snapshot")
 
     /// The runtime state at launch, nil when there is none. A file that
     /// cannot be read or decoded (an unknown newer schema version included)
@@ -18,11 +14,11 @@ extension Engine {
             guard let data = try await runtimeStateFile.read() else { return nil }
             return try await Self.decode(data)
         } catch {
-            Self.log("runtime state unreadable, set aside", error)
+            eventLog.with(.runtimeState).logError("runtime state unreadable, set aside", error)
             do {
                 try await runtimeStateFile.setAside()
             } catch {
-                Self.log("runtime state not set aside", error)
+                eventLog.with(.runtimeState).logError("runtime state not set aside", error)
             }
             return nil
         }
@@ -92,7 +88,7 @@ extension Engine {
                 return true
             } catch {
                 // Writing goes on with the next change; koko keeps running (SW-27).
-                Self.log("runtime state not written", error)
+                eventLog.with(.runtimeState).logError("runtime state not written", error)
                 return false
             }
         }
@@ -120,7 +116,7 @@ extension Engine {
                 try await barSnapshotFile.write(Self.encode(snapshot))
             } catch {
                 // The next change tries again; koko keeps running (SW-27).
-                Self.log("bar snapshot not written", error, to: Self.barSnapshotLogger)
+                eventLog.with(.barSnapshot).logError("bar snapshot not written", error)
                 return
             }
             lastSnapshot = snapshot
@@ -131,16 +127,6 @@ extension Engine {
     func cancelTitleWrite() {
         titleWrite?.cancel()
         titleWrite = nil
-    }
-
-    /// SW-28: a file error's description holds the path, user name included,
-    /// so only the error's type and code are public.
-    private static func log(_ message: String, _ error: any Error, to logger: Logger = runtimeStateLogger) {
-        let type = String(describing: Swift.type(of: error))
-        let code = (error as NSError).code
-        logger.error(
-            "\(message, privacy: .public): \(type, privacy: .public) \(code, privacy: .public) \(error, privacy: .private)"
-        )
     }
 
     /// JSON coding is CPU work, so it runs off the main actor (SW-45).

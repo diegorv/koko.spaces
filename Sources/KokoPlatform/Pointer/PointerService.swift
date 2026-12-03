@@ -1,6 +1,5 @@
 import CoreGraphics
 import KokoCore
-import os
 
 /// Pointer input for the drag tracker (SW-8). A service, so the mouse tap
 /// listens only while koko is trusted.
@@ -31,8 +30,6 @@ package final class PointerService: Service {
         case shift(isDown: Bool)
     }
 
-    private static let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "pointer")
-
     /// Gets every pointer event, in the order the mouse tap and the flags
     /// timer produced them.
     package var onPointer: (@MainActor (PointerEvent) -> Void)?
@@ -50,6 +47,8 @@ package final class PointerService: Service {
     private let windowSystem: any WindowSystem
     private let scheduler: any Scheduler
     private let isShiftDown: @MainActor () -> Bool
+    /// Where the `pointer` lines go; the default writes the unified log only.
+    private let eventLog: EventLog
     /// Bumped by `stop()`, so an input queued before it is dropped.
     private var session = 0
     /// Mouse events queued and not yet handled. A drag with a newer mouse
@@ -76,12 +75,13 @@ package final class PointerService: Service {
     /// - Parameter isShiftDown: reads ⇧ from the combined session state.
     package init(
         mouseTap: any MouseTap, windowSystem: any WindowSystem, scheduler: any Scheduler,
-        isShiftDown: @escaping @MainActor () -> Bool
+        isShiftDown: @escaping @MainActor () -> Bool, eventLog: EventLog = EventLog(.pointer)
     ) {
         self.mouseTap = mouseTap
         self.windowSystem = windowSystem
         self.scheduler = scheduler
         self.isShiftDown = isShiftDown
+        self.eventLog = eventLog
     }
 
     /// Sends the pointer events to the Engine and asks it for an observation
@@ -96,7 +96,7 @@ package final class PointerService: Service {
         do {
             try mouseTap.start { [weak self] in self?.received($0) }
         } catch {
-            Self.logger.error("The mouse tap did not start; drags show no zones")
+            eventLog.log(level: .error, "The mouse tap did not start; drags show no zones")
         }
     }
 

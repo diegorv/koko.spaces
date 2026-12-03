@@ -46,8 +46,10 @@ package enum KokoCommand {
                 appName: appName)
         case .offline(.version):
             return Outcome(output: "koko \(version.wireText ?? "unknown")\n", error: "", status: 0)
-        case .offline(.log(let last, let category, let json)):
-            return log(last: last, category: category, json: json, path: eventLogPath, read: readEventLog)
+        case .offline(.log(let last, let category, let json, let showsPrivate)):
+            return log(
+                last: last, category: category, json: json, showsPrivate: showsPrivate, path: eventLogPath,
+                read: readEventLog)
         case .socket(.state, _):
             return liveState(
                 ask(.state), path: stateFilePath, readStateFile: readStateFile, readSettingsFile: readSettingsFile,
@@ -189,12 +191,15 @@ package enum KokoCommand {
         }
     }
 
-    /// The last `last` records of `category` (every record and both
-    /// categories when nil), oldest first: one `<time> <category> <level>
-    /// <text>` line each, or with `json` the record's own line. A failure
-    /// with `json` also prints its client error object on standard output.
+    /// The last `last` records of `category` (every record and every
+    /// category when nil), oldest first: one `<time> <category> <level>
+    /// <text>` line each, or with `json` the record's own line. Only with
+    /// `showsPrivate` does a record's private part show: after ` | `, or as
+    /// the `private` key. A failure with `json` also prints its client error
+    /// object on standard output.
     private static func log(
-        last: Int?, category: EventLogRecord.Category?, json: Bool, path: String, read: () throws -> Data?
+        last: Int?, category: EventLogRecord.Category?, json: Bool, showsPrivate: Bool, path: String,
+        read: () throws -> Data?
     ) -> Outcome {
         func failed(code: String, message: String) -> Outcome {
             Outcome(
@@ -212,11 +217,17 @@ package enum KokoCommand {
         let kept = EventLogRecord.records(in: data).filter { category == nil || $0.category == category }
         var output = ""
         for record in kept.suffix(last ?? kept.count) {
+            let printed =
+                showsPrivate
+                ? record
+                : EventLogRecord(time: record.time, category: record.category, level: record.level, text: record.text)
             if json {
-                output += (try? record.line()).map { String(decoding: $0, as: UTF8.self) } ?? ""
+                output += (try? printed.line()).map { String(decoding: $0, as: UTF8.self) } ?? ""
             } else {
-                let time = record.time.formatted(.iso8601)
-                output += "\(time) \(record.category.rawValue) \(record.level.rawValue) \(record.text)\n"
+                let time = printed.time.formatted(.iso8601)
+                let privatePart = printed.privatePart.map { " | \($0)" } ?? ""
+                output += "\(time) \(printed.category.rawValue) \(printed.level.rawValue) \(printed.text)"
+                output += privatePart + "\n"
             }
         }
         return Outcome(output: output, error: "", status: 0)

@@ -1,8 +1,9 @@
 import Foundation
 
 /// One line of koko's own event log, one of its day files: when it was written,
-/// its log category and level, and the public text of an `events` or
-/// `socket` line. The file is JSON Lines, one record per line, so a torn
+/// its log category and level, the line's public text and, when it has one,
+/// its private part, kept apart under the `private` key so `koko log` prints
+/// it only when asked (`--private`). The file is JSON Lines, one record per line, so a torn
 /// line costs only itself; it has no `schemaVersion` (SW-35), since each
 /// record stands alone and the files are only appended and pruned.
 package struct EventLogRecord: Codable, Equatable, Sendable {
@@ -10,6 +11,19 @@ package struct EventLogRecord: Codable, Equatable, Sendable {
     package enum Category: String, Codable, CaseIterable, Sendable {
         case events
         case socket
+        case effects
+        case trust
+        case termination
+        case runtimeState = "runtime-state"
+        case barSnapshot = "bar-snapshot"
+        case variantRecovery = "variant-recovery"
+        case observing
+        case app
+        case url
+        case settings
+        case hotkeys
+        case mouseTap = "mouse-tap"
+        case pointer
     }
 
     /// The unified-log level of the line. Only the levels that persist are
@@ -25,12 +39,21 @@ package struct EventLogRecord: Codable, Equatable, Sendable {
     package let level: Level
     /// The line's public part only, never its private part.
     package let text: String
+    /// The line's private part, the part the unified log writes private; nil
+    /// when the line has none, and then the record has no `private` key.
+    package let privatePart: String?
 
-    package init(time: Date, category: Category, level: Level, text: String) {
+    private enum CodingKeys: String, CodingKey {
+        case time, category, level, text
+        case privatePart = "private"
+    }
+
+    package init(time: Date, category: Category, level: Level, text: String, privatePart: String? = nil) {
         self.time = time
         self.category = category
         self.level = level
         self.text = text
+        self.privatePart = privatePart
     }
 
     /// The record as one line of JSON with sorted keys, ending in a newline.

@@ -1,7 +1,6 @@
 // Copied from Plonk (MIT, Copyright (c) 2026 ostapondo), App/Sources/plonk/HotkeyManager.swift;
 // trimmed to one hotkey per registration, with the signature checked and presses handled synchronously.
 import Carbon.HIToolbox
-import os
 
 /// System-wide hotkeys through Carbon `RegisterEventHotKey`, which needs no
 /// permission and swallows the key, so it never reaches the focused app. The
@@ -12,7 +11,6 @@ package final class CarbonHotkeyRegistry: HotkeyRegistry {
     /// 'KOKO': every hotkey koko registers carries it, and a press with any
     /// other signature is passed on untouched.
     private nonisolated static let signature = OSType(0x4B4F_4B4F)
-    private static let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "hotkeys")
 
     private final class Registration: HotkeyRegistration {
         private let id: UInt32
@@ -36,8 +34,12 @@ package final class CarbonHotkeyRegistry: HotkeyRegistry {
     private var handlers: [UInt32: @MainActor () -> Void] = [:]
     private var nextID: UInt32 = 1
     private var pressHandler: EventHandlerRef?
+    /// Where the `hotkeys` lines go; the default writes the unified log only.
+    private let eventLog: EventLog
 
-    package init() {}
+    package init(eventLog: EventLog = EventLog(.hotkeys)) {
+        self.eventLog = eventLog
+    }
 
     isolated deinit {
         if let pressHandler { RemoveEventHandler(pressHandler) }
@@ -54,8 +56,7 @@ package final class CarbonHotkeyRegistry: HotkeyRegistry {
             hotkey.keyCode, hotkey.modifiers.rawValue, EventHotKeyID(signature: Self.signature, id: id),
             GetApplicationEventTarget(), 0, &ref)
         guard status == noErr, let ref else {
-            Self.logger.error(
-                "Hotkey \(hotkey.keyCode, privacy: .public) not registered: status \(status, privacy: .public)")
+            eventLog.log(level: .error, "Hotkey \(hotkey.keyCode) not registered: status \(status)")
             throw .registrationFailed(status: status)
         }
         handlers[id] = onPress
@@ -87,7 +88,7 @@ package final class CarbonHotkeyRegistry: HotkeyRegistry {
                 }
             }, 1, &pressed, context, &pressHandler)
         guard status == noErr else {
-            Self.logger.error("The hotkey handler was not installed: status \(status, privacy: .public)")
+            eventLog.log(level: .error, "The hotkey handler was not installed: status \(status)")
             throw .registrationFailed(status: status)
         }
     }

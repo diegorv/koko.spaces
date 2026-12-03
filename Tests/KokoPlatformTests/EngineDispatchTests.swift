@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import KokoCore
 import KokoPlatform
 import Testing
@@ -56,6 +57,32 @@ struct EngineDispatchTests {
             answer: .answered([
                 WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: 21, frame: notesFrame)
             ]))
+    }
+
+    /// A day-file folder of this test's own, removed by `records(in:)`.
+    private let logFolder = FileManager.default.temporaryDirectory
+        .appending(path: "koko-dispatch-log-\(UUID().uuidString)", directoryHint: .isDirectory)
+
+    /// A launched Engine, as `launchedEngine()`, whose lines go to `logFile`,
+    /// with the default re-park-cap and park-point lines.
+    private func launchedEngine(loggingTo logFile: EventLogFile) async -> Engine {
+        let engine = Engine(
+            displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: windowSystem,
+            runtimeStateFile: file, bootSession: BootSessionID(rawValue: 1),
+            trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
+            services: [], hud: FakeHUD(), scheduler: scheduler, eventLog: EventLog(.events, file: logFile))
+        engine.watchTrustAndTiling()
+        await engine.launching?.value
+        await engine.process(
+            .launched(persisted: nil, observation: await observation(), bootSession: BootSessionID(rawValue: 1)))
+        return engine
+    }
+
+    /// Every record `logFile` wrote, once its queue is on disk; removes the folder.
+    private func records(in logFile: EventLogFile) async -> [EventLogRecord] {
+        await logFile.finish()
+        defer { try? FileManager.default.removeItem(at: logFolder) }
+        return EventLogRecord.records(in: (try? EventLogFile.read(folder: logFolder)) ?? Data())
     }
 
     /// A trusted Engine whose launch has been sent but not handled.
@@ -615,6 +642,66 @@ struct EngineDispatchTests {
         #expect(windowSystem.calls == [.park(terminal11, parkPoint), .park(terminal12, parkPoint)])
     }
 
+    @Test
+    func `a window past the re-park cap is reported once while capped, and again once the cap has lifted`() async {
+        let engine = await launchedEngine()
+        await engine.process(.newWorkspace)
+        await engine.waitForEffects()
+        func escape(after seconds: Int) async {
+            scheduler.advance(by: .seconds(seconds))
+            windowSystem.move(terminal11) { $0 = terminalFrame }
+            await engine.process(.observed(await observation()))
+            await engine.waitForEffects()
+        }
+        let terminal11Key = engine.state.windows.values.first { $0.binding == terminal11 }?.key
+
+        for _ in 1...3 { await escape(after: 1) }
+        for _ in 1...3 { await escape(after: 1) }
+        #expect(cappedReparks.windows == [terminal11Key])
+
+        await escape(after: 60)
+        for _ in 1...3 { await escape(after: 1) }
+        #expect(cappedReparks.windows == [terminal11Key, terminal11Key])
+    }
+
+    @Test func `the re-park cap line reaches the day file once in category effects`() async {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        await engine.process(.newWorkspace)
+        await engine.waitForEffects()
+        for _ in 1...6 {
+            scheduler.advance(by: .seconds(1))
+            windowSystem.move(terminal11) { $0 = terminalFrame }
+            await engine.process(.observed(await observation()))
+            await engine.waitForEffects()
+        }
+        let key = engine.state.windows.values.first { $0.binding == terminal11 }?.key.rawValue ?? -1
+
+        let capped = await records(in: logFile).filter { $0.text.contains("re-park cap") }
+        #expect(capped.map(\.text) == ["window \(key) escaped again past the re-park cap; left alone"])
+        #expect(capped.map(\.category) == [.effects])
+        #expect(capped.map(\.level) == [.notice])
+    }
+
+    @Test func `a failed restore writes one effects error record with the failure prefix and its summary`() async {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        await engine.process(.newWorkspace)
+        await engine.waitForEffects()
+        windowSystem.failingCalls = [.restore(terminal11, terminalFrame)]
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
+        await engine.waitForEffects()
+        let key = engine.state.windows.values.first { $0.binding == terminal11 }?.key.rawValue ?? -1
+
+        let failures = await records(in: logFile).filter { $0.category == .effects }
+        #expect(failures.map(\.level) == [.error])
+        // pid 501 may be a real app on this Mac, so the bundle id is not pinned.
+        let text = failures.first?.text ?? ""
+        #expect(text.hasPrefix("effect not carried out: restore of window \(key) ("))
+        #expect(text.contains("): AccessibilityError "))
+        #expect(failures.first?.privatePart == String(describing: AccessibilityError.cannotComplete))
+    }
+
     // MARK: Moves under way
 
     /// The right half of the laptop's visible frame, a Halves zone.
@@ -718,6 +805,90 @@ struct EngineDispatchTests {
 
         let terminal11Key = engine.state.windows.values.first { $0.binding == terminal11 }?.key
         #expect(leftAtParkPoint.windows == [terminal11Key])
+    }
+
+    @Test
+    func `a window left at its park point is reported once, and again only after a scan that did not see it there`()
+        async throws
+    {
+        let engine = await launchedEngine()
+        await engine.process(.newWorkspace)
+        await engine.waitForEffects()
+        let second = try #require(engine.state.desk.shown[laptop.id])
+        windowSystem.failingCalls = [.restore(terminal11, terminalFrame)]
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
+        await engine.waitForEffects()
+        let parked = Frame(x: 1511, y: 941, width: 800, height: 500)
+        #expect(windowSystem.frame(of: 11) == parked)
+        func scan() async {
+            scheduler.advance(by: .seconds(1))
+            await engine.process(.observed(await observation()))
+            await engine.waitForEffects()
+        }
+        let terminal11Key = engine.state.windows.values.first { $0.binding == terminal11 }?.key
+
+        for _ in 1...3 { await scan() }
+        #expect(leftAtParkPoint.windows == [terminal11Key])
+
+        // Parked again by the switch away, the window is not shown, so no
+        // scan sees it left behind; the switch back fails again.
+        await engine.process(.switchTo(second))
+        await engine.waitForEffects()
+        await scan()
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
+        await engine.waitForEffects()
+        await scan()
+        await scan()
+        #expect(leftAtParkPoint.windows == [terminal11Key, terminal11Key])
+    }
+
+    @Test func `a scan in which the window's app does not answer does not report the window again`() async {
+        let engine = await launchedEngine()
+        await engine.process(.newWorkspace)
+        await engine.waitForEffects()
+        windowSystem.failingCalls = [.restore(terminal11, terminalFrame)]
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
+        await engine.waitForEffects()
+        func scan(answering: Bool) async {
+            scheduler.advance(by: .seconds(1))
+            var observed = await observation()
+            if !answering {
+                observed.apps = observed.apps.map {
+                    var app = $0
+                    if app.pid == terminal11.pid { app.answer = .notAnswering }
+                    return app
+                }
+            }
+            await engine.process(.observed(observed))
+            await engine.waitForEffects()
+        }
+        let terminal11Key = engine.state.windows.values.first { $0.binding == terminal11 }?.key
+
+        await scan(answering: true)
+        await scan(answering: false)
+        await scan(answering: true)
+
+        #expect(leftAtParkPoint.windows == [terminal11Key])
+    }
+
+    @Test func `the park-point line reaches the day file once in category observing`() async {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        await engine.process(.newWorkspace)
+        await engine.waitForEffects()
+        windowSystem.failingCalls = [.restore(terminal11, terminalFrame)]
+        await engine.process(.switchTo(WorkspaceID(rawValue: 1)))
+        await engine.waitForEffects()
+        for _ in 1...3 {
+            scheduler.advance(by: .seconds(1))
+            await engine.process(.observed(await observation()))
+            await engine.waitForEffects()
+        }
+        let key = engine.state.windows.values.first { $0.binding == terminal11 }?.key.rawValue ?? -1
+
+        let observing = await records(in: logFile).filter { $0.category == .observing }
+        #expect(observing.map(\.text) == ["window \(key) is shown in the state but seen at its park point"])
+        #expect(observing.map(\.level) == [.notice])
     }
 
     @Test(.timeLimit(.minutes(1)))

@@ -186,9 +186,13 @@ package final class Engine {
         case request(@MainActor @Sendable () async -> Void)
     }
 
-    private static let observingLogger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "observing")
+    /// The windows an observation saw left at their park point, each reported
+    /// once until an observation sees it anywhere else or koko no longer
+    /// tracks it.
+    @ObservationIgnored private var windowsReportedAtParkPoint: Set<WindowKey> = []
 
-    /// `reparkCapped` and `leftAtParkPoint` default to a log line. With no
+    /// `reparkCapped` and `leftAtParkPoint` default to a line in category
+    /// `effects` and `observing`, on `eventLog`'s file. With no
     /// `barSnapshotFile` no snapshot is built or written. `saveSettings`
     /// defaults to writing nothing, and `displayNames` to no names. The
     /// default `eventLog` writes the unified log only, and `wallClock` is
@@ -213,10 +217,10 @@ package final class Engine {
         self.settings = settings
         mirrors = VariantMirrorPersistence(settings: settings, files: variantRecoveryFiles)
         self.saveSettings = saveSettings
+        let observingLog = eventLog.with(.observing)
         self.leftAtParkPoint =
             leftAtParkPoint ?? { window in
-                Self.observingLogger.notice(
-                    "window \(window.rawValue, privacy: .public) is shown in the state but seen at its park point")
+                observingLog.log("window \(window.rawValue) is shown in the state but seen at its park point")
             }
         self.displayProvider = displayProvider
         self.windowSystem = windowSystem
@@ -506,7 +510,13 @@ package final class Engine {
             }
             effectDispatcher.dispatchReparks(
                 effects, observedAt: observation.time, wereParked: Set(wereParked.map(\.key)))
-            for window in before.windowsLeftAtParkPoint(in: observation) { leftAtParkPoint(window) }
+            let atParkPoint = before.windowsLeftAtParkPoint(in: observation)
+            for window in atParkPoint where !windowsReportedAtParkPoint.contains(window) { leftAtParkPoint(window) }
+            // A scan that does not see the window (its app did not answer, the
+            // session is locked, koko is moving it) keeps its mark.
+            let seenElsewhere = before.windowsSeen(in: observation).subtracting(atParkPoint)
+            windowsReportedAtParkPoint = windowsReportedAtParkPoint.subtracting(seenElsewhere)
+                .union(atParkPoint).filter { state.windows[$0] != nil }
         } else {
             effectDispatcher.dispatch(effects)
         }

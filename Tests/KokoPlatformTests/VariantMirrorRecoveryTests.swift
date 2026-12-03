@@ -48,7 +48,7 @@ struct VariantMirrorRecoveryTests {
 
     private func launch(
         scheduler: FakeScheduler = FakeScheduler(), writeBeforeStart: Bool = false,
-        runtimeStore: (any RuntimeStateFile)? = nil,
+        runtimeStore: (any RuntimeStateFile)? = nil, logFile: EventLogFile? = nil,
         writer: (@MainActor (UserSettings, Set<SettingsField>) async throws -> Void)? = nil
     ) async throws -> Engine {
         let settings = try SettingsCodec.decode(Data(contentsOf: preferences.url))
@@ -58,7 +58,8 @@ struct VariantMirrorRecoveryTests {
             trustSource: FakeTrustSource(initial: true),
             nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: hud,
             scheduler: scheduler, settings: settings, variantRecoveryFiles: preferences,
-            saveSettings: writer ?? { try await preferences.save($0, fields: $1) })
+            saveSettings: writer ?? { try await preferences.save($0, fields: $1) },
+            eventLog: EventLog(.events, file: logFile))
         if writeBeforeStart { engine.setFocusBorderWidth(6) }
         engine.start()
         await engine.launching?.value
@@ -194,8 +195,16 @@ struct VariantMirrorRecoveryTests {
         var edit = try settings()
         edit.variants[1]?[0].name = "Uncertain"
         try SettingsCodec.encode(edit).write(to: preferences.url)
-        let restarted = try await launch()
+        let logFolder = folder.appending(path: "log", directoryHint: .isDirectory)
+        let logFile = EventLogFile(folder: logFolder)
+        let restarted = try await launch(logFile: logFile)
         await restarted.quit()
+        await logFile.finish()
+        let recovery = EventLogRecord.records(in: try #require(try EventLogFile.read(folder: logFolder)))
+            .filter { $0.category == .variantRecovery }
+        // The archive's path is private; the workspace numbers are ids and stay public.
+        #expect(recovery.contains { $0.text.hasPrefix("Reapply independent edits for workspace numbers 1") })
+        #expect(recovery.allSatisfy { !$0.text.contains(folder.path) })
         let state = try persisted()
         let originalOwner = try #require(state.workspaces.first { $0.id == one })
         #expect(originalOwner.number == (other == 2 ? 2 : nil))

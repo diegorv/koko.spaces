@@ -16,6 +16,15 @@ package enum EventLogLine {
         case landedAfterObservation
     }
 
+    /// The first line of a run, in category `app`: which build ran, where and
+    /// in which boot. A value the bundle does not state is `unknown`; a
+    /// `swift run` build states none, and is `bundled n`.
+    package static func launch(pid: Int32, version: AppVersion, macOS: String, boot: BootSessionID) -> String {
+        let bundled = version.wireText == nil ? "n" : "y"
+        return "launch pid \(pid) version \(version.shortVersion ?? "unknown") build \(version.build ?? "unknown")"
+            + " commit \(version.gitCommit ?? "unknown") bundled \(bundled) macOS \(macOS) boot \(boot.rawValue)"
+    }
+
     /// A switch URL's event, sent to the Engine.
     package static func url(_ event: Event) -> String {
         "url \(kind(event))"

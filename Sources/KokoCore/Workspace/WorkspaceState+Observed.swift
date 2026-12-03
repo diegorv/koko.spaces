@@ -768,6 +768,28 @@ extension WorkspaceState {
         return abs(frame.x - point.x) <= Self.parkPointTolerance
     }
 
+    /// The tracked windows an app answered with in `observation`, under the
+    /// same conditions as `windowsLeftAtParkPoint`: none while the session is
+    /// locked or with no display, and not those koko is still moving. A window
+    /// of an app that did not answer is not seen anywhere.
+    package func windowsSeen(in observation: Observation) -> Set<WindowKey> {
+        guard !observation.isSessionLocked, !observation.displays.isEmpty, mainDisplay != nil else { return [] }
+        let tracked = Dictionary(
+            windows.values.map { (Sighting(pid: $0.binding.pid, windowID: $0.binding.windowID), $0.key) },
+            uniquingKeysWith: { first, _ in first })
+        var keys: Set<WindowKey> = []
+        for app in observation.apps {
+            guard case .answered(let candidates) = app.answer else { continue }
+            for candidate in candidates {
+                guard let key = tracked[Sighting(pid: app.pid, windowID: candidate.windowID)],
+                    !observation.windowsBeingMoved.contains(key)
+                else { continue }
+                keys.insert(key)
+            }
+        }
+        return keys
+    }
+
     /// The windows this state holds as shown that `observation` sees at
     /// their own park point: a restore that failed or that the app ignored
     /// left them there. Not those left alone in the observation, nor those

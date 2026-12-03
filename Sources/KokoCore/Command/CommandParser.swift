@@ -35,8 +35,9 @@ package enum CommandParser {
         /// `koko --version`: the client's own build.
         case version
         /// `koko log`: the last `last` records of the event log (all of them
-        /// when nil), of one `category` or both; `json` prints each as its line.
-        case log(last: Int?, category: EventLogRecord.Category?, json: Bool)
+        /// when nil), of one `category` or every one; `json` prints each as its
+        /// line; `showsPrivate` prints each record's private part too.
+        case log(last: Int?, category: EventLogRecord.Category?, json: Bool, showsPrivate: Bool)
     }
 
     package static func parse(_ arguments: [String]) -> Parsed {
@@ -477,12 +478,14 @@ package enum CommandParser {
         return .socket(.rules, json: false)
     }
 
-    /// `log [--last <n>] [--category events|socket] [--json]`, the flags in
-    /// any order. It reads the file and never asks koko.
+    /// `log [--last <n>] [--category <name>] [--private] [--json]`, the flags
+    /// in any order. It reads the file and never asks koko.
     private static func parseLog(_ arguments: [String]) -> Parsed {
         if arguments.contains("--help") || arguments.contains("-h") { return .help }
         let flags: MutationFlags
-        switch MutationFlags.read(arguments, command: "log", valueFlags: ["--last", "--category"]) {
+        switch MutationFlags.read(
+            arguments, command: "log", valueFlags: ["--last", "--category"], acceptsPrivate: true)
+        {
         case .success(let read): flags = read
         case .failure(let problem): return .usage(problem: problem.text)
         }
@@ -500,11 +503,11 @@ package enum CommandParser {
         var category: EventLogRecord.Category?
         if let text = flags.values["--category"] {
             guard let named = EventLogRecord.Category(rawValue: text) else {
-                return .usage(problem: "log --category needs events or socket: \(text)")
+                return .usage(problem: "log --category needs a category koko writes: \(text)")
             }
             category = named
         }
-        return .offline(.log(last: last, category: category, json: flags.json))
+        return .offline(.log(last: last, category: category, json: flags.json, showsPrivate: flags.showsPrivate))
     }
 
     /// `rule-set <bundle-id> <workspace> [--switch] [--dry-run] [--if-rev <revision>] [--json]`.
@@ -955,6 +958,8 @@ package enum CommandParser {
         var isOff = false
         /// `--switch`, which only a command that `acceptsSwitch` reads.
         var isSwitching = false
+        /// `--private`, which only a command that `acceptsPrivate` reads.
+        var showsPrivate = false
         /// The value given to each flag that takes one; the last wins.
         var values: [String: String] = [:]
         /// The arguments that are not flags, in order.
@@ -966,7 +971,8 @@ package enum CommandParser {
         static func read(
             _ arguments: [String], command: String, valueFlags: Set<String>, acceptsYes: Bool = false,
             acceptsOverwrite: Bool = false, acceptsClear: Bool = false, acceptsSeat: Bool = false,
-            acceptsGather: Bool = false, acceptsOff: Bool = false, acceptsSwitch: Bool = false
+            acceptsGather: Bool = false, acceptsOff: Bool = false, acceptsSwitch: Bool = false,
+            acceptsPrivate: Bool = false
         ) -> Result<Self, Problem> {
             var flags = MutationFlags()
             var remaining = arguments[...]
@@ -981,6 +987,7 @@ package enum CommandParser {
                 case "--gather" where acceptsGather: flags.isGathering = true
                 case "--off" where acceptsOff: flags.isOff = true
                 case "--switch" where acceptsSwitch: flags.isSwitching = true
+                case "--private" where acceptsPrivate: flags.showsPrivate = true
                 case "--":
                     flags.operands.append(contentsOf: remaining)
                     return .success(flags)

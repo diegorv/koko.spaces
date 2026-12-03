@@ -77,7 +77,7 @@ The package targets macOS 26 with the Swift 6.4 toolchain, Swift 6 language mode
   _Why:_ it is an app, not a library; small surfaces are easier to change.
 - **SW-27** Errors: untyped `throws` with a per-area `enum …Error: Error`; typed throws only inside a module for a closed set the caller switches over. No `try!`; `precondition` only for programmer errors.
   _Why:_ typed throws spread rigidly across APIs ([SE-0413](https://github.com/swiftlang/swift-evolution/blob/main/proposals/0413-typed-throws.md)); crashing a window manager strands windows.
-- **SW-28** Log with `Logger(subsystem: "dev.diegorv.koko-spaces", category:)`, one category per area. Mark interpolations `privacy: .public` only for non-sensitive ids. No `print` or `NSLog`.
+- **SW-28** Log through `EventLog`, which writes `Logger(subsystem: "dev.diegorv.koko-spaces", category:)`, one category per area, and koko's own day files; each class gets its `EventLog` by injection, from the composition root or the Engine's `eventLog`. A line's public part holds only non-sensitive ids, counts, codes and type names; a path, a URL, an error's description, a title or a workspace, profile or slot name goes in its private part, private in the unified log and kept in the 0600 day files under the record's `private` key, printed only by `koko log --private`. No `print` or `NSLog`.
   _Why:_ window titles are private by default; read logs with `log stream --predicate 'subsystem == "dev.diegorv.koko-spaces"'`.
 - **SW-29** `///` doc comments on every non-private type and on every function whose contract is not obvious.
   _Why:_ the codebase is also the learning material; Xcode shows these on hover.

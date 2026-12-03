@@ -1,6 +1,5 @@
 import AppKit
 import KokoCore
-import os
 
 /// Carries out the core's effects through the window system. A service: it
 /// runs only while koko is trusted, so after a revocation no window is
@@ -23,8 +22,6 @@ final class EffectDispatcher: Service {
     static let reparkLimit = 3
     static let reparkPeriod = Duration.seconds(60)
 
-    private static let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "effects")
-
     /// One app's effects: the one being carried out, and the ones waiting.
     private final class Lane {
         var current: Effect?
@@ -41,6 +38,8 @@ final class EffectDispatcher: Service {
     private let hud: any HUD
     /// Where the dropped-park and pointer-move lines go, in category `events`.
     private let eventLog: EventLog
+    /// Where the failed-effect and re-park-cap lines go, on the same file.
+    private let effectsLog: EventLog
     /// The clock move landings are timed with, the one observations are timed with.
     private let scheduler: any Scheduler
     private var isRunning = false
@@ -56,6 +55,9 @@ final class EffectDispatcher: Service {
     nonisolated fileprivate static let kokoLane: Int32 = -1
     /// When each window's recent re-parks were dispatched.
     private var reparkTimes: [WindowKey: [Duration]] = [:]
+    /// The windows reported past the re-park cap while it holds them, so
+    /// each is reported once until its cap lifts.
+    private var cappedWindows: Set<WindowKey> = []
     /// When the latest move landed, including a free placement that superseded a queued move.
     private var landings: [WindowKey: Duration] = [:]
     /// The `parkLanded` events of the parks carried out since the Engine
@@ -64,7 +66,7 @@ final class EffectDispatcher: Service {
     /// Told of each window that escaped past the re-park cap.
     private let reparkCapped: @MainActor (WindowKey) -> Void
 
-    /// `reparkCapped` defaults to a log line.
+    /// `reparkCapped` defaults to a line in category `effects`.
     init(
         windowSystem: any WindowSystem, hud: any HUD, scheduler: any Scheduler, eventLog: EventLog,
         reparkCapped: (@MainActor (WindowKey) -> Void)? = nil
@@ -72,11 +74,12 @@ final class EffectDispatcher: Service {
         self.windowSystem = windowSystem
         self.hud = hud
         self.eventLog = eventLog
+        let effectsLog = eventLog.with(.effects)
+        self.effectsLog = effectsLog
         self.scheduler = scheduler
         self.reparkCapped =
             reparkCapped ?? { window in
-                Self.logger.notice(
-                    "window \(window.rawValue, privacy: .public) escaped again past the re-park cap; left alone")
+                effectsLog.log("window \(window.rawValue) escaped again past the re-park cap; left alone")
             }
     }
 
@@ -103,7 +106,8 @@ final class EffectDispatcher: Service {
 
     /// Queues the re-parks of escaped windows seen by an observation taken
     /// at `observed`, at most `reparkLimit` per window within `reparkPeriod`;
-    /// past that the window is reported and left alone.
+    /// past that the window is left alone, and reported once until the
+    /// period has dropped enough of its re-parks to lift the cap.
     ///
     /// A re-park of a window whose move is pending or under way, or landed
     /// after the observation was taken, adds nothing and is not counted: the
@@ -120,6 +124,7 @@ final class EffectDispatcher: Service {
             let recent = times.filter { now - $0 < Self.reparkPeriod }
             return recent.isEmpty ? nil : recent
         }
+        cappedWindows = cappedWindows.filter { reparkTimes[$0, default: []].count >= Self.reparkLimit }
         // An observation is never that old, so older landings tell nothing.
         landings = landings.filter { now - $0.value < Self.reparkPeriod }
         for effect in effects {
@@ -137,7 +142,7 @@ final class EffectDispatcher: Service {
             }
             let times = reparkTimes[window, default: []]
             guard times.count < Self.reparkLimit else {
-                reparkCapped(window)
+                if cappedWindows.insert(window).inserted { reparkCapped(window) }
                 continue
             }
             reparkTimes[window] = times + [now]
@@ -230,7 +235,8 @@ final class EffectDispatcher: Service {
         }
         windowSystem.warpPointer(to: point)
         eventLog.log(EventLogLine.movePointer(skipped: false))
-        Self.logger.debug("pointer moved to \(point.x, privacy: .public), \(point.y, privacy: .public)")
+        // `%f` is OSLog's own format for an interpolated float.
+        effectsLog.log(level: .debug, String(format: "pointer moved to %f, %f", point.x, point.y))
     }
 
     private func drain(_ lane: Lane, of pid: Int32) async {
@@ -272,8 +278,8 @@ final class EffectDispatcher: Service {
                 break
             }
         } catch {
-            // SW-28: the effect's summary and the error's type and code are
-            // public; the error itself stays private.
+            // SW-28: the effect's summary, the bundle id included, and the
+            // error's type and code are public; the error itself stays private.
             // Only a window effect's lane pid is an app's.
             let app =
                 effect.window == nil
@@ -281,12 +287,7 @@ final class EffectDispatcher: Service {
                 : effect.lanePID.flatMap { pid in
                     NSRunningApplication(processIdentifier: pid)?.bundleIdentifier.map(BundleID.init(rawValue:))
                 }
-            let summary = effect.failureSummary(app: app)
-            let type = String(describing: Swift.type(of: error))
-            let code = (error as NSError).code
-            Self.logger.error(
-                "effect not carried out: \(summary, privacy: .public): \(type, privacy: .public) \(code, privacy: .public) \(error, privacy: .private)"
-            )
+            effectsLog.logError("effect not carried out: \(effect.failureSummary(app: app))", error)
         }
     }
 }

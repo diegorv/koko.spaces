@@ -1,3 +1,4 @@
+import Foundation
 import KokoCore
 import KokoPlatform
 import Testing
@@ -10,14 +11,33 @@ struct EngineTrustTests {
     private let hotkeys = FakeService()
     private let hud = FakeHUD()
 
-    private func makeEngine() -> Engine {
+    private func makeEngine(eventLog: EventLog = EventLog(.events)) -> Engine {
         let engine = Engine(
             displayProvider: FakeDisplayProvider(displays: []), windowSystem: FakeWindowSystem(),
             runtimeStateFile: FakeRuntimeStateFile(),
             bootSession: BootSessionID(rawValue: 1), trustSource: trustSource, nativeTilingDetector: tilingDetector,
-            services: [observers, hotkeys], hud: hud, scheduler: FakeScheduler())
+            services: [observers, hotkeys], hud: hud, scheduler: FakeScheduler(), eventLog: eventLog)
         engine.watchTrustAndTiling()
         return engine
+    }
+
+    @Test func `a grant and a revocation each reach the day file in category trust`() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appending(path: "koko-trust-log-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = EventLogFile(folder: folder)
+        let engine = makeEngine(eventLog: EventLog(.events, file: file))
+
+        trustSource.report(true)
+        trustSource.report(false)
+        #expect(engine.trust == .revoked)
+        await file.finish()
+
+        let records = EventLogRecord.records(in: try #require(try EventLogFile.read(folder: folder)))
+        #expect(
+            records.map(\.text) == ["Accessibility granted; services start", "Accessibility revoked; services stop"])
+        #expect(records.map(\.category) == [.trust, .trust])
+        #expect(records.map(\.level) == [.notice, .notice])
     }
 
     @Test func `no service starts while untrusted`() {
