@@ -32,10 +32,13 @@ on:
       - "LICENSE"
   workflow_dispatch:
 
-# Only the newest commit of a branch or PR is worth analyzing.
+# A new push to a PR cancels its older run. On main a running analysis is
+# never cancelled: pushes land faster than this macOS job finishes, so
+# cancelling would leave main with no analysis at all. GitHub keeps only the
+# newest pending run, so the commits in between are skipped, not queued.
 concurrency:
   group: sonar-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   analyze:
