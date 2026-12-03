@@ -45,7 +45,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 08 | [The Engine writes what an event changed in membership, profiles, rules, displays and focus, by comparing the state before and after](issues/08-engine-state-diffs.md) | 03 | wontfix | | |
 | 09 | [A broken state invariant is written once as a fault, naming the event that broke it](issues/09-invariant-check-in-production.md) | none | done | issue/09-invariant-check-in-production (b5214e59) | 2026-12-03 |
 | 10 | [A refused or no-op command, and a refused switch or focus inside the core, says why in the log](issues/10-decision-notes-and-command-refusal-reasons.md) | 03 | wontfix | | |
-| 11 | [A switch says what it did, and a send or zone hotkey that did nothing says why](issues/11-core-refusal-notes-for-user-actions.md) | none | todo | | |
+| 11 | [A switch says what it did, and a send or zone hotkey that did nothing says why](issues/11-core-refusal-notes-for-user-actions.md) | none | in-progress | | |
 | 12 | [A launch says whether it resumed the saved state, and what became of each saved window](issues/12-launch-relaunch-quit-and-trust-decisions.md) | 28 | done | issue/12-launch-relaunch-quit-and-trust-decisions (7581987e) | 2026-12-03 |
 | 13 | [A window koko does not manage says why, and a window whose CoreGraphics id changed says so](issues/13-observation-fill-and-display-change-decisions.md) | none | done | issue/13-observation-fill-and-display-change-decisions (41c9dbec) | 2026-12-03 |
 | 14 | [Loading, saving and dropping settings, state.json and variant-mirror data leaves a line in the day file](issues/14-settings-state-json-and-the-variant-mirror.md) | 04, 05, 10 | wontfix | | |
@@ -105,3 +105,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-03 16:17 — 15 — deliver — Review round 1 (claude): APPROVED, with 1 minor finding and 1 nit. Fixed, finding 1 (minor): the once-per-app report state was kept per worker. An app whose activation policy changed from regular to accessory and back kept its pid but got a new worker, so it could write a second registration-failur… — e02d61f0
 - 2026-12-03 16:17 — 29 — start — launched by /relay-lite:run — e02d61f0
 - 2026-12-03 16:32 — 29 — deliver — Review round 1 (claude): APPROVED, with 1 minor finding and 2 nits; a fix round ran. - Finding 1 (minor), fixed: Engine+VariantRecovery.swift `reportMirrorProblem` now drops the final period of the HUD sentence before `logError`, so a mirror line reads `...and retry: NSError 513` like the other log… — 80cca3ff
+- 2026-12-03 16:43 — 11 — start — launched by /relay-lite:run — 80cca3ff
