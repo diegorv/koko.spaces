@@ -147,7 +147,10 @@ package final class EventLogFile: Sendable {
             try FileHandle(fileDescriptor: fd, closeOnDealloc: true).write(contentsOf: line)
             if isNewDay { prune(folder: folder, maxTotalBytes: maxTotalBytes, now: now()) }
         } catch {
-            logger.error("cannot append to the event log: \(error, privacy: .public)")
+            // The unified log only, since the day file is what failed. The
+            // error's description holds the file's path, so it stays private.
+            let typeAndCode = "\(Swift.type(of: error)) \((error as NSError).code)"
+            logger.error("cannot append to the event log: \(typeAndCode, privacy: .public) \(error, privacy: .private)")
         }
     }
 

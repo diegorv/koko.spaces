@@ -40,9 +40,11 @@ final class VariantMirrorPersistence {
 }
 
 extension Engine {
+    /// `action` is the HUD sentence; its final period is dropped so the line
+    /// reads `<action>: <Type> <code>` like the other `logError` lines.
     func reportMirrorProblem(_ action: String, _ error: any Error) {
-        let code = (error as NSError).code
-        eventLog.with(.variantRecovery).log(level: .error, "\(action) (error \(code))")
+        let action = action.hasSuffix(".") ? String(action.dropLast()) : action
+        eventLog.with(.variantRecovery).logError(action, error)
     }
 
     /// Writes, at error, that a write of `file` was skipped because the

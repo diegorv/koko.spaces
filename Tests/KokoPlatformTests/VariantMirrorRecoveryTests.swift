@@ -223,6 +223,71 @@ struct VariantMirrorRecoveryTests {
     }
 
     @Test(.timeLimit(.minutes(1)))
+    func `a failed archive writes its action with the error's type and code, and the error private`() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        _ = try await seed()
+        var edit = try settings()
+        edit.variants[1]?[0].name = "Design"
+        try SettingsCodec.encode(edit).write(to: preferences.url)
+        try Data().write(to: folder.appending(path: "variant-recovery"))
+        let logFolder = folder.appending(path: "log", directoryHint: .isDirectory)
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = try await launch(logFile: logFile)
+        engine.finish()
+
+        let problems = try await records(in: logFile, folder: logFolder).filter { $0.category == .variantRecovery }
+        let action =
+            "Could not archive state.json and settings.json. Check the application support folder and relaunch"
+        #expect(problems.count == 1)
+        let problem = try #require(problems.first)
+        #expect(problem.text.hasPrefix("\(action): NSError "))
+        #expect(Int(problem.text.dropFirst("\(action): NSError ".count)) != nil)
+        #expect(problem.level == .error)
+        #expect(problem.privatePart?.contains("variant-recovery") == true)
+        #expect(!problem.text.contains(folder.path))
+    }
+
+    /// The `variant-recovery` records of one failed border-width save, whose
+    /// writer `fail` makes fail.
+    private func settingsWriteProblems(
+        _ fail: @escaping @MainActor (UserSettings, Set<SettingsField>) async throws -> Void
+    ) async throws -> [EventLogRecord] {
+        _ = try await seed()
+        let logFolder = folder.appending(path: "log", directoryHint: .isDirectory)
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = try await launch(logFile: logFile, writer: fail)
+        engine.setFocusBorderWidth(6)
+        await engine.settingsWriting?.value
+        engine.finish()
+        return try await records(in: logFile, folder: logFolder).filter { $0.category == .variantRecovery }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a settings save that failed before writing and one that failed in the write say which`() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let before = try await settingsWriteProblems { value, fields in
+            // A directory in the file's place: reading it fails before any write.
+            try FileManager.default.removeItem(at: preferences.url)
+            try FileManager.default.createDirectory(at: preferences.url, withIntermediateDirectories: false)
+            try await preferences.save(value, fields: fields)
+        }
+        try? FileManager.default.removeItem(at: folder)
+        let during = try await settingsWriteProblems { _, _ in throw CocoaError(.fileWriteNoPermission) }
+
+        #expect(before.count == 1)
+        #expect(during.count == 1)
+        #expect(
+            before.first?.text.hasPrefix(
+                "Settings write failed before writing. Check settings.json access and retry: NSError ") == true)
+        #expect(
+            during.first?.text
+                == "Settings write failed while writing. Check settings.json access and retry: NSError 513")
+        #expect(before.map(\.level) == [.error])
+        #expect(during.map(\.level) == [.error])
+        #expect(before.first?.privatePart?.contains("settings.json") == true)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func `an unsettled mirror writes its skip once, and again after a write of the file succeeded`() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         _ = try await seed()

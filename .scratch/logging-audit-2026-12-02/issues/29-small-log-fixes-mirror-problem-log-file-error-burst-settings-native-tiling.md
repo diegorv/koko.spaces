@@ -1,6 +1,6 @@
 # 29: Small log fixes: the variant mirror's problem line, the day file's own error, the burst settings and native tiling
 
-**Status:** ready-for-agent
+**Status:** resolved
 **Blocked by:** none
 
 **What to build:** Four small changes.
@@ -28,15 +28,15 @@ Multiple displays: none of the four depends on the display count. Native tiling 
 
 ## Acceptance criteria
 
-- [ ] **The mirror problem:**
+- [x] **The mirror problem:**
   - each caller of `reportMirrorProblem` (the archive failure, the unverifiable mirror, the failed settings write) writes `<action>: <Type> <code>` at .error in `variant-recovery`, with the error's description private;
   - a settings write that failed before writing and one that failed in the write give different action texts.
-- [ ] **The day file's error:** the unified-log line for a failed append holds no path in its public part. This is checked by reading the code, since a test cannot read the unified log.
-- [ ] **The burst settings:**
+- [x] **The day file's error:** the unified-log line for a failed append holds no path in its public part. This is checked by reading the code, since a test cannot read the unified log.
+- [x] **The burst settings:**
   - the `settings.json loaded:` line carries the four values;
   - the `setWaitingPlaceSettings` `processed` line is unchanged (`Tests/KokoPlatformTests/EventLogLineTests.swift` still passes as it is).
-- [ ] **Native tiling:** the first reading and each change write one `native tiling on|off` line, and an unchanged reading writes none.
-- [ ] **Tests, written first and seen failing:**
+- [x] **Native tiling:** the first reading and each change write one `native tiling on|off` line, and an unchanged reading writes none.
+- [x] **Tests, written first and seen failing:**
   - an archive-failure test through a temp-folder `EventLogFile`, checking the type in the text and the description in the private part;
   - the two settings-write action texts;
   - a `LiveSettingsFile` load test with a non-default tolerance;
@@ -46,3 +46,5 @@ Multiple displays: none of the four depends on the display count. Native tiling 
 
 - 2026-12-03: Filed on the owner's choice from the review of the remaining Issues, at 4d1f67b2. Line numbers are at that commit. It gathers what was left of Issues 04, 14 and 19, all three closed `wontfix`.
 - 2026-12-03: Issue 14's P1-41 asked for `<action> failed: <Type> <domain> <code> errno <e> stage <s>`. `logError` gives the type and code, the description carries the domain and errno in the private part, and the stage is in the action text.
+
+- 2026-12-03, branch `issue/29-small-log-fixes-mirror-problem-log-file-error-burst-settings-native-tiling`: docs: discovery for the small log fixes; feat: the variant mirror's problem line names the error and the save's stage; feat: the settings.json loaded line carries the fill tolerance and burst times; feat: write native tiling's first reading and each change to the log; feat: the day file's own append error keeps its path private; document the new lines; docs: discovery names the bridged NSError type; docs: review of the small log fixes; fix: mirror problem lines drop the HUD sentence's final period; docs: re-review of the small log fixes. Deliver: Review round 1 (claude): APPROVED, with 1 minor finding and 2 nits; a fix round ran. - Finding 1 (minor), fixed: Engine+VariantRecovery.swift `reportMirrorProblem` now drops the final period of the HUD sentence before `logError`, so a mirror line reads `...and retry: NSError 513` like the other logError lines. The three expected texts in VariantMirrorRecoveryTests and the example in docs/spec/persistence-and-recovery.md were updated to match. The test file failed with the new texts before the code change and passed after it (commit ea4b49a0). - Finding 2 (nit, docs), fixed: the evidence in docs/spec/permissions-and-setup.md now names the `native tiling` log line and points to persistence-and-recovery.md. - not fixed (nit): `Tests/KokoPlatformTests/VariantMirrorRecoveryTests.swift:280-281`. The before-writing case checks only the prefix `…: NSError `, so the code that the directory-for-a-file failure reads with is unpinned. That is acceptable, since the code comes from Foundation. No change needed unless the owner wants the code pinned. These nits are not tracked further. Checks: typecheck (swift build --build-tests && scripts/lint.sh) exit 0; scripts/test-file.sh Tests/KokoPlatformTests/VariantMirrorRecoveryTests.swift exit 0, 18 tests passing. No other test file asserts the variant-recovery text. Tests: exit=0 at cb38e3b2 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/logging-audit-2026-12-02/29-deliver.log). Reviews: round 1: APPROVED (.scratch/logging-audit-2026-12-02/work/29/review.md, by claude); round 2: APPROVED (.scratch/logging-audit-2026-12-02/work/29/review-2.md, by claude). not fixed (nit): nit, docs/spec/persistence-and-recovery.md:253: two parentheticals now sit side by side, '(the HUD sentence without its final period) (`before writing` when ...)'. Fix: merge them into one parenthetical or move the first one before the example (optional).. These nits are not tracked further.

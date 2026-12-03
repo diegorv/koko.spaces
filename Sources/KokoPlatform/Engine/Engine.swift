@@ -283,10 +283,15 @@ package final class Engine {
     }
 
     /// Starts the trust source and the native-tiling detector; their readings
-    /// update `trust` and `isNativeTilingOn` from then on.
+    /// update `trust` and `isNativeTilingOn` from then on. Each tiling reading
+    /// is written to the log: the detector reports only its first reading and
+    /// a change.
     package func watchTrustAndTiling() {
         trustSource.start { [weak self] in self?.trustRead($0) }
-        nativeTilingDetector.start { [weak self] in self?.isNativeTilingOn = $0 }
+        nativeTilingDetector.start { [weak self] isOn in
+            self?.isNativeTilingOn = isOn
+            self?.eventLog.with(.app).log("native tiling \(isOn ? "on" : "off")")
+        }
     }
 
     /// Queues an event behind every event sent before it.

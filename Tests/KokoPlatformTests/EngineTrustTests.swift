@@ -34,9 +34,28 @@ struct EngineTrustTests {
         await file.finish()
 
         let records = EventLogRecord.records(in: try #require(try EventLogFile.read(folder: folder)))
+            .filter { $0.category != .app }
         #expect(
             records.map(\.text) == ["Accessibility granted; services start", "Accessibility revoked; services stop"])
         #expect(records.map(\.category) == [.trust, .trust])
+        #expect(records.map(\.level) == [.notice, .notice])
+    }
+
+    @Test func `the first native tiling reading and each change reach the day file in category app`() async throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appending(path: "koko-tiling-log-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = EventLogFile(folder: folder)
+        let engine = makeEngine(eventLog: EventLog(.events, file: file))
+
+        tilingDetector.report(true)
+        #expect(engine.isNativeTilingOn)
+        await file.finish()
+
+        let records = EventLogRecord.records(in: try #require(try EventLogFile.read(folder: folder)))
+            .filter { $0.category != .trust }
+        #expect(records.map(\.text) == ["native tiling off", "native tiling on"])
+        #expect(records.map(\.category) == [.app, .app])
         #expect(records.map(\.level) == [.notice, .notice])
     }
 

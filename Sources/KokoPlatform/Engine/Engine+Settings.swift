@@ -311,8 +311,12 @@ extension Engine {
                 }
             } catch {
                 let preparationFailure = error as? SettingsWritePreparationFailure
+                // The stage matters: a failure in the write itself may have
+                // replaced the file, which leaves the mirror uncertain.
+                let stage = preparationFailure == nil ? "while writing" : "before writing"
                 reportMirrorProblem(
-                    "Settings write failed. Check settings.json access and retry.", preparationFailure?.cause ?? error)
+                    "Settings write failed \(stage). Check settings.json access and retry.",
+                    preparationFailure?.cause ?? error)
                 if fields.contains(.variants) {
                     mirrors.needsRetry = true
                     mirrors.uncertain = preparationFailure == nil

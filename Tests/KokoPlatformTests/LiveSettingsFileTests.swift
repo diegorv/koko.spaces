@@ -46,12 +46,16 @@ struct LiveSettingsFileTests {
                         2: [VariantDefinition(name: "Mail", zones: [])],
                     ],
                     appRules: [AppRule(app: BundleID(rawValue: "com.apple.Notes"), workspace: 2)],
-                    profiles: [DisplayProfile(name: "casa"), DisplayProfile(name: "trabalho")])))
+                    profiles: [DisplayProfile(name: "casa"), DisplayProfile(name: "trabalho")],
+                    fillFrameTolerance: 4, restoreBurstSeconds: 90, restoreBurstGapSeconds: 5,
+                    restoreBurstStartSeconds: 240)))
 
         let held = await loadLogged().records
         #expect(
             held.map(\.text) == [
-                "settings.json loaded: profiles 2, app rules 1, variant definitions 3, templates 1, hotkeys custom"
+                "settings.json loaded: profiles 2, app rules 1, variant definitions 3, templates 1, hotkeys custom,"
+                    + " fillFrameTolerance 4.0, restoreBurstSeconds 90.0, restoreBurstGapSeconds 5.0,"
+                    + " restoreBurstStartSeconds 240.0"
             ])
         #expect(held.map(\.category) == [.settings])
         #expect(held.map(\.level) == [.notice])
@@ -59,7 +63,9 @@ struct LiveSettingsFileTests {
         try writeFile(SettingsCodec.encode(UserSettings()))
         #expect(
             await loadLogged().records.map(\.text) == [
-                "settings.json loaded: profiles 0, app rules 0, variant definitions 0, templates 0, hotkeys default"
+                "settings.json loaded: profiles 0, app rules 0, variant definitions 0, templates 0, hotkeys default,"
+                    + " fillFrameTolerance 8.0, restoreBurstSeconds 60.0, restoreBurstGapSeconds 10.0,"
+                    + " restoreBurstStartSeconds 180.0"
             ])
     }
 

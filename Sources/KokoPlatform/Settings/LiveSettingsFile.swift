@@ -92,7 +92,11 @@ package struct LiveSettingsFile: Sendable {
             "settings.json loaded: profiles \(settings.profiles.count), app rules \(settings.appRules.count),"
                 + " variant definitions \(settings.variants.values.map(\.count).reduce(0, +)),"
                 + " templates \(settings.templates.count),"
-                + " hotkeys \(settings.hotkeys == HotkeySettings() ? "default" : "custom")")
+                + " hotkeys \(settings.hotkeys == HotkeySettings() ? "default" : "custom"),"
+                + " fillFrameTolerance \(settings.fillFrameTolerance),"
+                + " restoreBurstSeconds \(settings.restoreBurstSeconds),"
+                + " restoreBurstGapSeconds \(settings.restoreBurstGapSeconds),"
+                + " restoreBurstStartSeconds \(settings.restoreBurstStartSeconds)")
         return settings
     }
 
