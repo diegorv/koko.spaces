@@ -52,7 +52,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 15 | [A failed window move or focus names where it broke, and a failed Accessibility registration is written](issues/15-accessibility-and-window-system-failure-lines.md) | none | done | issue/15-accessibility-and-window-system-failure-lines (e02d61f0) | 2026-12-03 |
 | 16 | [Every failure of the command socket and every `koko` CLI outcome is written to the day file](issues/16-socket-server-and-cli-lines.md) | 01, 05 | wontfix | | |
 | 17 | [Every alert, prompt and panel path in the app shell writes a line saying what it did, and events say where they came from](issues/17-app-shell-lines.md) | 05 | wontfix | | |
-| 18 | [The mouse tap's re-enable, hotkey recording, a refused combination and the zone a drop highlighted are written](issues/18-hotkeys-mouse-tap-pointer-and-drag-outcomes.md) | none | todo | | |
+| 18 | [The mouse tap's re-enable, hotkey recording, a refused combination and the zone a drop highlighted are written](issues/18-hotkeys-mouse-tap-pointer-and-drag-outcomes.md) | none | in-progress | | |
 | 19 | [The overlay, focus border, HUD, bar snapshot, debug probes and every service write why they hid, failed, started or stopped](issues/19-overlay-hud-snapshot-probes-and-service-lifecycle.md) | 05, 06 | wontfix | | |
 | 20 | [The docs read koko's own process, name SW-28's two public exceptions and state the log's multi-display status](issues/20-docs-and-specs.md) | none | todo | | |
 | 21 | [The day files keep a line's private part in its own field, and only `koko log --private` prints it](issues/21-the-day-files-keep-the-private-part.md) | 01 | wontfix | | |
@@ -107,3 +107,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-03 16:32 — 29 — deliver — Review round 1 (claude): APPROVED, with 1 minor finding and 2 nits; a fix round ran. - Finding 1 (minor), fixed: Engine+VariantRecovery.swift `reportMirrorProblem` now drops the final period of the HUD sentence before `logError`, so a mirror line reads `...and retry: NSError 513` like the other log… — 80cca3ff
 - 2026-12-03 16:43 — 11 — start — launched by /relay-lite:run — 80cca3ff
 - 2026-12-03 17:15 — 11 — deliver — no findings to fix Reviews: round 1: CHANGES_REQUESTED (.scratch/logging-audit-2026-12-02/work/11/review.md, by claude); round 2: APPROVED (.scratch/logging-audit-2026-12-02/work/11/review-2.md, by claude) ticked 7 of 7 criteria sync rebased, merge merged subject: feat: a switch says what it did, a… — f069ca3b
+- 2026-12-03 17:15 — 18 — start — launched by /relay-lite:run — eb97bf0a
