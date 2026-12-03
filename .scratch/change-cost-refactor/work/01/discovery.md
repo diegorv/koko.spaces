@@ -26,7 +26,7 @@ Lines at eb97bf0a (spec baseline d89ec751; no Source file of this ticket changed
 
 ## Defaults taken (open questions)
 
-- Decode helper returns a small tuple `(isDryRun: Bool, ifRevision: String?)` from the container; encode helper takes the two values and `inout` container. Both are `private static` in the same extension (they use the private `CodingKeys`), no new type (SW-30, SW-36).
+- Decode helper returns a small tuple `(isDryRun: Bool, ifRevision: String?)` from the container; encode helper takes the two values and `inout` container. Both are `private static` in the same extension (they use the private `CodingKeys`), no new type (SW-30).
 - The two existing helpers keep their names and call the new decode helper.
 - No test of "ifRevision: null": `decodeIfPresent` and `encodeIfPresent` behavior is unchanged.
 
@@ -34,4 +34,4 @@ Lines at eb97bf0a (spec baseline d89ec751; no Source file of this ticket changed
 
 - The one real way to change the wire is to make `isDryRun` optional or default in the helper; step 2 guards the decode side. The encode side is pinned by a literal line per case at `CommandRequestTests.swift:20-385`. Seven plain cases (switch, focus-display, zone, delete, new, rule-set, seat), the profile family and the arrangement family have a literal line both with and without `ifRevision`; the rest have one of the two. This is enough, since all 25 sites then go through the same helper.
 - Pending Issues: none edits `CommandRequest.swift`, `CommandParser.swift` or `CommandProtocol.swift`. Checked the ready-for-agent Issues of `bug-audit-*`, `log-architecture-2026-12-03` 01-04 and `logging-audit-2026-12-02` 18 by grep; logging-audit 11 is resolved and 30 is needs-triage. `bug-audit-2026-11-30` Issue 05 names `CommandResolver.swift` (not these files). `bug-audit-2026-12-01` Issue 08 carries "expected profile and combination through the replacement request" for Settings; if it widens `ArrangementAction` (`ArrangementAction.swift`), the `arrangement` coding at `:103, :371, :583` could change, so re-read it before building. That Issue does not name the CLI request.
-- The parser repeats the same pair in about 25 request constructions (`CommandParser.swift`, e.g. `:114-115`); that is ticket 02, not this one.
+- The parser repeats the same pair in about 25 request constructions (`CommandParser.swift`, e.g. `:114-115`); Issue 02 leaves them as they are (its decisions).

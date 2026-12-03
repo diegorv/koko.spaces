@@ -19,11 +19,11 @@ The spec said the `arrangement` request had no literal wire test. It has one (sa
 
 ## Acceptance criteria
 
-- [ ] **Pinning test first:** a table test gives each of the 25 requests as a literal line without `dryRun` and expects the decode to fail. It passes at the base and is committed as `test:` before any change to `Sources/`.
-- [ ] **The existing wire tests are seen to guard the change:** one deliberate wrong edit (the pair decoded as optional, or a key renamed) is shown to fail the existing literal tests, then reverted. The Issue's notes say which test failed.
-- [ ] **One place:** the request type has one decode helper and one encode helper for the pair, and no request case decodes or encodes `dryRun` or `ifRevision` itself. The two existing helpers use the new ones.
-- [ ] **Nothing changes:** every existing test is unchanged and green, and no file outside the request type and its tests changes.
+- [ ] **Pinning test first:** a table test has one literal line per request that carries the pair, without `dryRun`: the 23 plain commands, one profile request and one arrangement request (each of those two families decodes through one helper). Each line is refused, and the same line with `"dryRun":false` put back decodes as a request, so a row cannot pass because of a typo elsewhere in it. The table passes at the base, is seen failing when one decode site reads `dryRun` as optional with a default, and is committed as `test:` before any change to `Sources/`.
+- [ ] **The existing wire tests are seen to guard the encode side:** one deliberate wrong edit (`dryRun` written only when true, or under another key) fails the existing literal tests and is then reverted. The Issue's notes name the failing test. The existing tests cannot catch a decode that became optional, since every literal they hold has `dryRun`; only the new table does.
+- [ ] **One place:** the request type has one decode helper and one encode helper for the pair, and no request case decodes or encodes `dryRun` or `ifRevision` itself. The two existing helpers use the new ones. A search of the request file finds each of the two keys used twice, once in each helper (50 times today).
+- [ ] **Nothing changes:** every existing test is unchanged and green, and no file changes outside the request type, its tests and this Issue's `work/01/` notes.
 
 ## Comments
 
-- 2026-12-03: Filed from the spec. No `E2E:` line: nothing changes on the desk or on the wire. `bug-audit-2026-12-01` Issue 08 may widen the arrangement request; if it has landed, read the request again before starting.
+- 2026-12-03: Filed from the spec. No `E2E:` line: nothing changes on the desk or on the wire. `bug-audit-2026-12-01` Issue 08 may widen the arrangement request; if it has landed, read the request again before starting. Whichever of Issues 01 and 02 merges second runs `scripts/health.sh` and fills the parser and request rows of the README's measures.
