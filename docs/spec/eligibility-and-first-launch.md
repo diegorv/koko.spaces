@@ -60,7 +60,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Membership.swift:6-20` (the
 
 With a dialog or panel in front, ⌃⌥⌘⇧ + digit can send the most recently focused managed member of the workspace shown on the focused display. During Show All the shortcut uses the window with the keyboard. When that window is ignored, the HUD says “No koko window has the keyboard” and nothing moves. See [Send and hotkeys](send-and-hotkeys.md).
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift` (`activate`), `Sources/KokoCore/Workspace/WorkspaceState+Send.swift` (`sendFrontWindow`, `sendKeyboardWindowDuringShowAll`), `ShowAllTests.during show all the send hotkey with the keyboard on a window koko does not track only says so`.
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift` (`activate`), `Sources/KokoCore/Workspace/WorkspaceState+Send.swift` (`sendFrontWindow`, `sendStep(toNumber:)`), `ShowAllTests.during show all the send hotkey with the keyboard on a window koko does not track only says so`.
 
 ### First launch: Workspace 1 with the managed windows, nothing moves
 

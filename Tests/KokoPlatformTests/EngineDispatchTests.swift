@@ -980,7 +980,10 @@ struct EngineDispatchTests {
     /// The lines of what the `index`th event changed (`EventChangeLines`).
     /// An observation's stacking lines share the number and are not changes of the state.
     private func changes(of index: Int, in events: [EventLogRecord]) -> [EventLogRecord] {
-        events.filter { $0.text.hasPrefix("\(index) ") && !$0.text.contains(" stacking display ") }
+        events.filter {
+            $0.text.hasPrefix("\(index) ") && !$0.text.contains(" stacking display ")
+                && !$0.text.hasPrefix("\(index) switch ")
+        }
     }
 
     @Test func `a reorder's change lines come once, after the re-handle that renumbered the rules`() async {
@@ -1168,6 +1171,92 @@ struct EngineDispatchTests {
             stacking.compactMap { $0.text.split(separator: " ").first.flatMap { Int($0) } },
             stacking.map(\.level)
         )
+    }
+
+    // MARK: Switch and did-nothing lines
+
+    /// For each `processed` line of a kind in `kinds`, the lines numbered
+    /// with its event that start with `prefix` after the number, with their
+    /// positions and the position of that `processed` line and the next one.
+    private func numbered(
+        _ prefix: String, after kinds: Set<String>, in events: [EventLogRecord]
+    ) -> [(index: Int, lines: [EventLogRecord], isBetween: Bool)] {
+        let texts = events.map(\.text)
+        let marks = texts.enumerated().compactMap { position, text in processed(text).map { (position, $0) } }
+        return marks.enumerated().compactMap { order, mark in
+            guard kinds.contains(mark.1.kind) else { return nil }
+            let next = order + 1 < marks.count ? marks[order + 1].0 : texts.count
+            let positions = texts.indices.filter { texts[$0].hasPrefix("\(mark.1.index) \(prefix)") }
+            return (
+                mark.1.index, positions.map { events[$0] },
+                positions.allSatisfy { $0 > mark.0 && $0 < next }
+            )
+        }
+    }
+
+    @Test func `each switch writes one switch line at notice, after its processed line`() async throws {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        let first = try #require(engine.state.desk.shown[laptop.id])
+        await engine.process(.switchToPrevious)
+        await engine.process(.createWorkspace(name: nil, display: nil))
+        await engine.process(.switchToPrevious)
+        await engine.process(.switchTo(first))
+        await engine.process(.switchToNumber(9, display: nil))
+        await engine.waitForEffects()
+
+        let events = await records(in: logFile).filter { $0.category == .events }
+        let switches = numbered(
+            "switch ", after: ["switchToPrevious", "switchTo", "switchToNumber", "createWorkspace"], in: events)
+        let key = laptop.id.key
+        try #require(switches.count == 5, "\(events.map(\.text))")
+        #expect(
+            switches.map { $0.lines.map(\.text) } == [
+                ["\(switches[0].index) switch refused: no previous"], [],
+                ["\(switches[2].index) switch ws \(first.rawValue) number 1 switched on \(key)"],
+                ["\(switches[3].index) switch ws \(first.rawValue) number 1 already shown on \(key): re-assert"],
+                ["\(switches[4].index) switch refused: no workspace"],
+            ], "\(events.map(\.text))")
+        #expect(switches.allSatisfy { $0.isBetween }, "\(events.map(\.text))")
+        #expect(switches.flatMap(\.lines).allSatisfy { $0.level == .notice })
+    }
+
+    @Test func `a send that did nothing says why, and one with effects writes no line`() async throws {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        await engine.process(.createWorkspace(name: nil, display: nil))
+        await engine.process(.switchToPrevious)
+        await engine.process(.sendFrontWindow(toNumber: 1))
+        await engine.process(.sendFrontWindow(toNumber: 2))
+        await engine.waitForEffects()
+
+        let events = await records(in: logFile).filter { $0.category == .events }
+        let sends = numbered("send ", after: ["sendFrontWindow"], in: events)
+        try #require(sends.count == 2, "\(events.map(\.text))")
+        #expect(
+            sends.map { $0.lines.map(\.text) } == [["\(sends[0].index) send did nothing: same workspace"], []],
+            "\(events.map(\.text))")
+        #expect(sends.allSatisfy { $0.isBetween })
+        #expect(sends.flatMap(\.lines).allSatisfy { $0.level == .notice })
+    }
+
+    @Test func `a zone hotkey that did nothing says why, and one with effects writes no line`() async throws {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        await engine.process(.activated(pid: 501, focusedWindow: 11))
+        await engine.process(.putFrontWindowInZone(1))
+        await engine.process(.showAll)
+        await engine.process(.putFrontWindowInZone(1))
+        await engine.waitForEffects()
+
+        let events = await records(in: logFile).filter { $0.category == .events }
+        let zones = numbered("zone ", after: ["putFrontWindowInZone"], in: events)
+        try #require(zones.count == 2, "\(events.map(\.text))")
+        #expect(
+            zones.map { $0.lines.map(\.text) } == [[], ["\(zones[1].index) zone did nothing: showing all"]],
+            "\(events.map(\.text))")
+        #expect(zones.allSatisfy { $0.isBetween })
+        #expect(zones.flatMap(\.lines).allSatisfy { $0.level == .notice })
     }
 
     @Test func `a focus change that reorders the display writes one stacking line, and a quiet desk reads nothing`()

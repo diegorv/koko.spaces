@@ -92,18 +92,17 @@ extension WorkspaceState {
             return []
         case .activated(let pid, let focusedWindow):
             return activate(pid: pid, focusedWindow: focusedWindow)
-        case .switchTo(let workspace, let display):
-            return displayActedOn(naming: display).map { switchTo(workspace, on: $0) } ?? []
-        case .switchToNumber(let number, let display):
-            guard let display else { return switchToOwnDisplay(number: number) }
-            // A display that is gone gets no "No workspace N" either.
-            guard let display = connected(display) else { return [] }
-            return switchTo(number: number, on: display)
-        case .switchToOwnDisplay(let id):
-            guard let workspace = workspaces.first(where: { $0.id == id }) else { return [] }
-            return switchToOwnDisplay(workspace, movesPointer: false)
-        case .switchToPrevious:
-            return targetDisplay.map { switchToPrevious(on: $0) } ?? []
+        case .switchTo, .switchToNumber, .switchToOwnDisplay, .switchToPrevious:
+            switch switchRoute(of: event) {
+            case .success(.on(let display, let workspace))?: return switchTo(workspace, on: display)
+            case .success(.ownDisplay(let workspace, let movesPointer))?:
+                return switchToOwnDisplay(workspace, movesPointer: movesPointer)
+            case .success(.previous(let display))?: return switchToPrevious(on: display)
+            case .failure(.noWorkspace)?:
+                guard case .switchToNumber(let number, _) = event else { return [] }
+                return [Self.noWorkspace(number)]
+            case .failure?, nil: return []
+            }
         case .cycleZone:
             return cycleZone()
         case .putFrontWindowInZone(let number, let seats):
@@ -121,7 +120,8 @@ extension WorkspaceState {
         case .newWorkspace:
             return newWorkspace()
         case .createWorkspace(let name, let display):
-            return displayActedOn(naming: display).map { createWorkspace(named: name, on: $0) } ?? []
+            guard case .success(let display) = displayActedOn(naming: display) else { return [] }
+            return createWorkspace(named: name, on: display)
         case .cancelNewWorkspace:
             return cancelNewWorkspace()
         case .setBuildMode(let isOn):
@@ -257,19 +257,20 @@ extension WorkspaceState {
 
     /// `display` when it is connected; nil for a display that is gone, which
     /// is no display to write `shown` for.
-    private func connected(_ display: DisplayID?) -> DisplayID? {
+    func connected(_ display: DisplayID?) -> DisplayID? {
         display.flatMap { id in displays.contains { $0.id == id } ? id : nil }
     }
 
     /// The display a switch by workspace or `koko new` acts on: the one it
     /// names, or the target display when it names none (a menu row). A
     /// switch by number that names none goes to the workspace's own display
-    /// instead (`switchToOwnDisplay(number:)`). Nil for a named display that
-    /// is not connected: the event then changes nothing, never the focused
-    /// display instead.
-    private func displayActedOn(naming display: DisplayID?) -> DisplayID? {
-        guard let display else { return targetDisplay }
-        return connected(display)
+    /// instead (`switchRoute(of:)`). A named display that is not connected
+    /// is `displayGone`: the event then changes nothing, never the focused
+    /// display instead; no display named and no target display is
+    /// `noTargetDisplay`.
+    func displayActedOn(naming display: DisplayID?) -> Result<DisplayID, SwitchRefusal> {
+        guard let display else { return targetDisplay.map { .success($0) } ?? .failure(.noTargetDisplay) }
+        return connected(display).map { .success($0) } ?? .failure(.displayGone)
     }
 
     /// Workspace 1, shown on the main display in the normal view, with a

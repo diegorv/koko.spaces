@@ -32,9 +32,8 @@ extension WorkspaceState {
     /// A workspace that does not exist, or a switch before the first launch
     /// or on a display that shows nothing, changes nothing.
     mutating func switchTo(_ target: WorkspaceID, on display: DisplayID) -> [Effect] {
-        // The same guard as `switchDesk`'s: a display that shows nothing
-        // switches nothing.
-        let other = desk.shown[display] == nil ? nil : self.display(otherThan: display, showing: target)
+        guard case .success = deskSwitchCheck(to: target, on: display) else { return [] }
+        let other = self.display(otherThan: display, showing: target)
         let (moves, focus) = switchDesk(to: target, on: display)
         return moves + focus + (other.map { pointerMove(onto: $0, after: focus) } ?? [])
     }
@@ -49,8 +48,9 @@ extension WorkspaceState {
     /// `koko switch` with no `--display` places the same way with
     /// `movesPointer` false, and then no pointer move is made.
     mutating func switchToOwnDisplay(_ workspace: Workspace, movesPointer: Bool = true) -> [Effect] {
-        if let shownOn = desk.shown.first(where: { $0.value == workspace.id })?.key {
-            guard let target = targetDisplay else { return [] }
+        guard case .success(let route) = ownDisplayCheck(of: workspace) else { return [] }
+        if let shownOn = route.shownOn {
+            let target = route.display
             guard movesPointer else {
                 let (moves, focus) = switchDesk(to: workspace.id, on: target)
                 return moves + focus
@@ -60,7 +60,8 @@ extension WorkspaceState {
             let keyboard = focusedWindow.flatMap { key in windows[key]?.display == target ? key : nil }
             return effects + pointerMove(onto: target, aimingAt: keyboard)
         }
-        guard let own = ownDisplay(of: workspace), desk.shown[own] != nil else { return [] }
+        let own = route.display
+        guard case .success = deskSwitchCheck(to: workspace.id, on: own) else { return [] }
         let (moves, focus) = switchDesk(to: workspace.id, on: own)
         return moves + focus + (movesPointer ? pointerMove(onto: own, after: focus) : [])
     }
@@ -112,8 +113,7 @@ extension WorkspaceState {
     /// `switchTo(_:on:)`, with its restores and parks apart from its focus,
     /// so a caller can add parks of its own before the focus.
     mutating func switchDesk(to target: WorkspaceID, on display: DisplayID) -> (moves: [Effect], focus: [Effect]) {
-        guard let active = desk.shown[display], workspaces.contains(where: { $0.id == target })
-        else { return ([], []) }
+        guard case .success(let active) = deskSwitchCheck(to: target, on: display) else { return ([], []) }
         let endsAMode = endModes(changing: [display])
         desktopClickDisplay = nil
         if let other = self.display(otherThan: display, showing: target) {
@@ -167,7 +167,7 @@ extension WorkspaceState {
     /// second press comes back; only one step is remembered. With no
     /// `previous`, nothing changes.
     mutating func switchToPrevious(on display: DisplayID) -> [Effect] {
-        guard let previous = desk.previous[display] else { return [] }
+        guard case .success(let previous) = previousCheck(on: display) else { return [] }
         return switchTo(previous, on: display)
     }
 

@@ -1,6 +1,6 @@
 # 11: A switch says what it did, and a send or zone hotkey that did nothing says why
 
-**Status:** ready-for-agent
+**Status:** resolved
 **Blocked by:** none
 
 **What to build:**
@@ -49,19 +49,19 @@ Multiple displays:
 
 ## Acceptance criteria
 
-- [ ] **One line per switch:** every `switchTo`, `switchToNumber`, `switchToOwnDisplay` and `switchToPrevious` event writes exactly one `switch` line at notice, after its `processed` line, with the same index.
-- [ ] **The outcome matches the state:**
+- [x] **One line per switch:** every `switchTo`, `switchToNumber`, `switchToOwnDisplay` and `switchToPrevious` event writes exactly one `switch` line at notice, after its `processed` line, with the same index.
+- [x] **The outcome matches the state:**
   - `switched` is written exactly when the target display's shown workspace changed;
   - `re-assert` when the workspace was already shown there;
   - `focus only` when it was shown on another display;
   - `refused: <reason>` otherwise, with the reason of the guard that stopped it, taken from the shared switch query.
-- [ ] **Preferred display:** a hidden workspace opened by `switchToNumber` or `switchToOwnDisplay` says `via preferred` when it opened on its preferred display and `via other` when it did not.
-- [ ] **Front window:**
+- [x] **Preferred display:** a hidden workspace opened by `switchToNumber` or `switchToOwnDisplay` says `via preferred` when it opened on its preferred display and `via other` when it did not.
+- [x] **Front window:**
   - a `sendFrontWindow` or `putFrontWindowInZone` with no effects writes one `did nothing` line, with the reason from the shared query;
   - one with effects writes none.
-- [ ] **Out of scope:** an activation and a cycle zone write no switch or `did nothing` line, and the CLI's replies are unchanged.
-- [ ] **No oracle prefix:** the lines start with none of the oracle's prefixes.
-- [ ] **Tests, written first and seen failing:**
+- [x] **Out of scope:** an activation and a cycle zone write no switch or `did nothing` line, and the CLI's replies are unchanged.
+- [x] **No oracle prefix:** the lines start with none of the oracle's prefixes.
+- [x] **Tests, written first and seen failing:**
   - pure line tests on built before and after states, one per outcome and per refusal reason;
   - a test that `switched` holds exactly when the shown workspace changed;
   - a KokoCore test per case of the switch query, and one that each switch rule returns no effects exactly when the query gives a reason;
@@ -76,3 +76,5 @@ Multiple displays:
 - 2026-12-03: Triaged to `ready-for-agent` on the owner's choice, cut to the switch line and the front-window reason after the review of the remaining Issues, at 4d1f67b2. Line numbers are at that commit. Issue 10's two cases moved here: ⌃⌥⌘B with no previous told apart from a previous that is already shown, and why a send or zone hotkey did nothing. The block on 10 is gone. Cut, kept in the report (section 8, Issue 11) if a bug asks for one: every other row (variants, seats, gather, delete, move and swap, reorder, accordion, templates, build mode, rename, show all, cycle zone), the `note <n> <slug>` lines and every `.debug` row (Issue 06 is `wontfix`). Corrections from the review: P1-145's `cycleVariant` is a global hotkey (hyper-L), refused silently on a workspace with one variant, which now reads as no `variants` line after it; P1-150's seats live in each workspace's arrangements, so a seat change shows only as `settings.json written: variants`; P1-138's cancel refusal is also `bug-audit-2026-11-30` Issue 09, readable as a `cancelNewWorkspace` with no `view building -> normal` line.
 - 2026-12-03: No `E2E:` line: the lines change nothing on the desk, and the oracle fixtures show they parse.
 - 2026-12-03: On the owner's choice, the switch refusal reasons come from a shared KokoCore query that the switch rules use, as the front-window reasons already did. A review of the log architecture found that log lines which test the core's guards again can give a stale reason once a rule changes: `DragLines.drop` (`DragLines.swift:65-72`, against `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:86-90`) and `EventChangeLines.Transitions` do. The four listed reasons were not compared with the guards: `switchToPrevious` returns `[]` only with no previous (`WorkspaceState+Switch.swift:170`), and a previous that is already shown runs `switchTo`, which may make `previous is the shown workspace` a re-assert outcome.
+
+- 2026-12-03, branch `issue/11-core-refusal-notes-for-user-actions`: docs(scratch): Issue 11 discovery; feat(core): a switch query that names why a switch stops, used by the switch rules' guards; feat(core): a front-window query that names why a send or zone hotkey did nothing; feat(engine): pure switch and did-nothing lines from the core's queries; feat(engine): write the switch and did-nothing lines after each event's processed line; test(e2e): the switch and did-nothing lines parse as other; docs(spec): the switch and did-nothing lines, and the renamed send guards; style: format the switch and front-window checks; docs(scratch): Issue 11 review; fix(engine): say via preferred or via other for every switch by number; docs(scratch): Issue 11 review resolution; docs(scratch): Issue 11 re-review, round 2. Deliver: no findings to fix. Tests: exit=0 at 9597fa13 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/logging-audit-2026-12-02/11-deliver.log). Reviews: round 1: CHANGES_REQUESTED (.scratch/logging-audit-2026-12-02/work/11/review.md, by claude); round 2: APPROVED (.scratch/logging-audit-2026-12-02/work/11/review-2.md, by claude).

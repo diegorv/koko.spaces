@@ -212,6 +212,22 @@ export const dragged = {
   ),
 };
 
+/** Tests/KokoPlatformTests/ActionLinesTests.swift: what a switch did and why a send or zone hotkey did nothing, each `<n> …` with no `#`. */
+const actionTests = "Tests/KokoPlatformTests/ActionLinesTests.swift";
+const action = (test: string, text: string): SwiftFixture => ({ file: actionTests, test, literal: true, text });
+
+export const acted = {
+  switched: action("a switch that changed the target display's workspace switched", "12 switch ws 3 number 3 switched on 37D8832A#0"),
+  viaPreferred: action("a hidden workspace opened by number says whether that was its preferred display", "12 switch ws 3 number 3 switched on 9C1F04B2#0 via preferred"),
+  viaOther: action("a hidden workspace opened by number says whether that was its preferred display", "12 switch ws 3 number 3 switched on 37D8832A#0 via other"),
+  reassert: action("a switch to the workspace the target display shows re-asserts", "12 switch ws 1 number 1 already shown on 37D8832A#0: re-assert"),
+  focusOnly: action("a switch to the workspace another display shows only moves the focus", "12 switch ws 2 number 2 shown on 9C1F04B2#0: focus only"),
+  refusedNoPrevious: action("a refused switch names the guard that stopped it", "12 switch refused: no previous"),
+  refusedNoTarget: action("a refused switch names the guard that stopped it", "12 switch refused: no target display"),
+  sendDidNothing: action("a send or zone hotkey with no effects names why", "12 send did nothing: same workspace"),
+  zoneDidNothing: action("a send or zone hotkey with no effects names why", "12 zone did nothing: showing all"),
+};
+
 /** Tests/KokoPlatformTests/StackingLinesTests.swift: a display's front-to-back order, `<n> stacking …` with no `#`. */
 const stackingTests = "Tests/KokoPlatformTests/StackingLinesTests.swift";
 const stacking = (text: string): SwiftFixture => ({
@@ -293,6 +309,7 @@ export const eventFixtures = [
   ...Object.values(changed),
   quitTimeout,
   ...Object.values(dragged),
+  ...Object.values(acted),
   ...Object.values(stacked),
   ...Object.values(accessibility),
 ];

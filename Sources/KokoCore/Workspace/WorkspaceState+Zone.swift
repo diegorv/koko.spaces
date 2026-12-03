@@ -9,16 +9,36 @@ extension WorkspaceState {
     /// not a shown window that is not left alone, nothing changes. Otherwise
     /// it is snapped to the zone, joining any windows stacked there, and
     /// focused, so it comes in front of them. Its app is seated there only
-    /// with `seats` or while building on that display (`seatsOnSnap`).
+    /// with `seats` or while building on that display (`seatsOnSnap`). The
+    /// guards run in `zoneStep(_:)`, which also gives the reason for the
+    /// `did nothing` line (`frontWindowRefusal(of:)`).
     mutating func putFrontWindowInZone(_ number: Int, seats: Bool = false) -> [Effect] {
-        guard let display = targetDisplay, desk.view != .showingAll else { return [] }
-        guard let zone = zone(number, on: display) else { return [Self.noZone(number)] }
-        guard let front = frontWindow(on: display) else { return [] }
-        let (index, member) = (front.workspace, front.member.id)
+        let plan: (display: DisplayID, zone: (id: ZoneID, frame: Frame), key: WindowKey, member: MemberID, index: Int)
+        switch zoneStep(number) {
+        case .go(let step): plan = step
+        case .announce(let line): return [line]
+        case .refused: return []
+        }
         let restore = snap(
-            front.window.key, member: member, ofWorkspaceAt: index, to: zone, on: display,
-            seatsApp: seats || seatsOnSnap(on: display))
-        return restore + focusShownMember(ofWorkspaceAt: index, preferring: [member])
+            plan.key, member: plan.member, ofWorkspaceAt: plan.index, to: plan.zone, on: plan.display,
+            seatsApp: seats || seatsOnSnap(on: plan.display))
+        return restore + focusShownMember(ofWorkspaceAt: plan.index, preferring: [plan.member])
+    }
+
+    /// `putFrontWindowInZone`'s guards, in order: the target display, show
+    /// all, zone `number` there, then its front window (`frontWindowCheck(on:)`).
+    func zoneStep(
+        _ number: Int
+    ) -> FrontWindowStep<
+        (display: DisplayID, zone: (id: ZoneID, frame: Frame), key: WindowKey, member: MemberID, index: Int)
+    > {
+        guard let display = targetDisplay else { return .refused(.noTargetDisplay) }
+        guard desk.view != .showingAll else { return .refused(.showingAll) }
+        guard let zone = zone(number, on: display) else { return .announce(Self.noZone(number)) }
+        switch frontWindowCheck(on: display) {
+        case .failure(let refusal): return .refused(refusal)
+        case .success(let front): return .go((display, zone, front.window.key, front.member.id, front.workspace))
+        }
     }
 
     /// The `putWindowInZone` rule, from `koko zone --window`: the window

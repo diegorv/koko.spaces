@@ -434,7 +434,8 @@ package final class Engine {
     /// once the core has handled it, then the effects it gave
     /// (`EventLogLine.effects`) when it gave any, and an activation the
     /// window it named (`EventLogLine.activation`). What the event changed
-    /// (`EventChangeLines`) is written after a renumber's re-handle, so the
+    /// (`EventChangeLines`), after what a switch did and why a send or zone
+    /// hotkey did nothing (`ActionLines`), is written after a renumber's re-handle, so the
     /// rules it moved are in it, and before the `quit` branch returns; a drag's
     /// moves and ⇧ changes are not compared. An observation of the launched
     /// desk whose frontmost app or window changed since the last read, or
@@ -534,7 +535,7 @@ package final class Engine {
             }
         default: break
         }
-        logChanges(of: event, index: index, from: before)
+        logChanges(of: event, index: index, from: before, hadEffects: !effects.isEmpty)
         logBrokenInvariants(after: event, index: index)
         didHandle?(event, effects)
         if case .quit = event {
@@ -619,14 +620,20 @@ package final class Engine {
         for line in stacking.lines(for: orders, index: index) { eventLog.log(line) }
     }
 
-    /// Writes what the `index`th event changed from `before` to the state
-    /// now, at notice, then, for an observation of the launched desk, the
+    /// Writes, at notice, what a switch did and why a send or zone hotkey
+    /// with no effects did nothing (`ActionLines`), then what the `index`th
+    /// event changed from `before` to the state
+    /// now, then, for an observation of the launched desk, the
     /// observation's transitions, and for any observation each window it
     /// saw that eligibility refuses for good, once while listed. A drag's moves and ⇧ changes, many a
     /// second, are not compared: a move compares only the case of the
     /// drag, and the drop writes what it did before what it changed, with the
     /// armed line first when the mouse-up itself made the move or resize.
-    private func logChanges(of event: Event, index: Int, from before: WorkspaceState) {
+    private func logChanges(of event: Event, index: Int, from before: WorkspaceState, hadEffects: Bool) {
+        if let line = ActionLines.switchLine(event, before: before, after: state, index: index) { eventLog.log(line) }
+        if let line = ActionLines.frontWindowLine(event, before: before, hadEffects: hadEffects, index: index) {
+            eventLog.log(line)
+        }
         if case .pointer(let pointer) = event {
             switch pointer {
             case .dragged:
