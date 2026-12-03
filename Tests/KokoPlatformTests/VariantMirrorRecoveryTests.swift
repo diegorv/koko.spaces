@@ -181,6 +181,111 @@ struct VariantMirrorRecoveryTests {
         }
     }
 
+    /// The day-file records `logFile`, whose folder is `logFolder`, wrote.
+    private func records(in logFile: EventLogFile, folder logFolder: URL) async throws -> [EventLogRecord] {
+        await logFile.finish()
+        return EventLogRecord.records(in: try EventLogFile.read(folder: logFolder) ?? Data())
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a blocked mirror writes each file's first skipped write at error, and the next skips write none`()
+        async throws
+    {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        _ = try await seed()
+        var edit = try settings()
+        edit.variants[1]?[0].name = "Design"
+        try SettingsCodec.encode(edit).write(to: preferences.url)
+        try Data().write(to: folder.appending(path: "variant-recovery"))
+        let logFolder = folder.appending(path: "log", directoryHint: .isDirectory)
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = try await launch(logFile: logFile)
+        #expect(!engine.state.isLaunched)
+        for width in [6.0, 7.0] {
+            engine.setFocusBorderWidth(width)
+            await engine.settingsWriting?.value
+        }
+        let observation = await windows.observe(displays: displays, time: .zero)
+        await engine.process(
+            .launched(persisted: nil, observation: observation, bootSession: BootSessionID(rawValue: 1)))
+        await engine.process(.createWorkspace(name: "Notes", display: main))
+        await engine.writing?.value
+        engine.finish()
+
+        let skipped = try await records(in: logFile, folder: logFolder).filter { $0.text.contains("write skipped") }
+        #expect(
+            skipped.map(\.text) == [
+                "settings.json write skipped: variant mirror blocked",
+                "state.json write skipped: variant mirror blocked",
+            ])
+        #expect(skipped.map(\.category) == [.settings, .runtimeState])
+        #expect(skipped.map(\.level) == [.error, .error])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `an unsettled mirror writes its skip once, and again after a write of the file succeeded`() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        _ = try await seed()
+        let logFolder = folder.appending(path: "log", directoryHint: .isDirectory)
+        let logFile = EventLogFile(folder: logFolder)
+        let fault = WriteFault()
+        let engine = try await launch(logFile: logFile) { value, fields in
+            if fault.fails { throw CocoaError(.fileWriteUnknown) }
+            try await preferences.save(value, fields: fields)
+        }
+        func diskVariant(_ name: String) throws {
+            var disk = try settings()
+            disk.variants[1]?[0].name = name
+            try SettingsCodec.encode(disk).write(to: preferences.url)
+        }
+        // A failed mirror write leaves the mirror uncertain; a disk copy that
+        // matches neither side keeps it unsettled.
+        engine.send(.nameVariant(0, to: "Code", in: one))
+        await settle(engine)
+        try diskVariant("Design")
+        for width in [6.0, 7.0] {
+            engine.setFocusBorderWidth(width)
+            await settle(engine)
+        }
+        try diskVariant("Dev")
+        fault.fails = false
+        engine.setFocusBorderWidth(8)
+        await settle(engine)
+        fault.fails = true
+        engine.send(.nameVariant(0, to: "Next", in: one))
+        await settle(engine)
+        try diskVariant("Design")
+        engine.setFocusBorderWidth(9)
+        await settle(engine)
+        engine.finish()
+
+        let lines = try await records(in: logFile, folder: logFolder)
+            .filter { $0.category == .settings }
+        #expect(
+            lines.map(\.text) == [
+                "settings.json write skipped: variant mirror unsettled",
+                "settings.json written: focusBorderWidth=8.0 variants",
+                "settings.json write skipped: variant mirror unsettled",
+            ])
+        #expect(lines.map(\.level) == [.error, .notice, .error])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a variant change saved through the mirror names variants in its written line`() async throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        _ = try await seed()
+        let logFolder = folder.appending(path: "log", directoryHint: .isDirectory)
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = try await launch(logFile: logFile)
+        engine.send(.nameVariant(0, to: "Code", in: one))
+        await settle(engine)
+        engine.finish()
+
+        let written = try await records(in: logFile, folder: logFolder).filter { $0.category == .settings }
+        #expect(written.map(\.text).contains("settings.json written: variants"), "\(written.map(\.text))")
+        #expect(try settings().variants[1]?.first?.name == "Code")
+    }
+
     @Test(.timeLimit(.minutes(1)), arguments: [2, 10])
     func `an independent edit after a number exchange stays archived with its original number`(
         other: Int

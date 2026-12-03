@@ -39,7 +39,8 @@ package struct LiveSettingsFile: Sendable {
     /// used, are replaced by the default hotkeys as a whole, with a log line
     /// saying why; the rest of the file is read, and the file keeps them, so
     /// the hand edit can be fixed. Variants that do not decode are ignored
-    /// with a log line; koko's next variant write replaces them.
+    /// with a log line; koko's next variant write replaces them. A file read
+    /// writes a line with what it held, and a missing one a line saying so.
     /// Synchronous: the composition root needs the values before it builds
     /// anything, and the file is small.
     package func load(readingDefaults defaultsValue: (String) -> Any?) -> UserSettings {
@@ -51,6 +52,7 @@ package struct LiveSettingsFile: Sendable {
                 defaultsFocusBorderColor: defaultsValue("focusBorderColor"),
                 defaultsFocusBorderWidth: defaultsValue("focusBorderWidth"),
                 defaultsBarTopInset: defaultsValue("barTopInset"))
+            eventLog.log("settings.json missing; created from the defaults")
             write(settings)
             return settings
         } catch {
@@ -86,6 +88,11 @@ package struct LiveSettingsFile: Sendable {
             eventLog.log(level: .error, "hotkeys in settings unusable, using the defaults: \(reason)")
             settings.hotkeys = HotkeySettings()
         }
+        eventLog.log(
+            "settings.json loaded: profiles \(settings.profiles.count), app rules \(settings.appRules.count),"
+                + " variant definitions \(settings.variants.values.map(\.count).reduce(0, +)),"
+                + " templates \(settings.templates.count),"
+                + " hotkeys \(settings.hotkeys == HotkeySettings() ? "default" : "custom")")
         return settings
     }
 

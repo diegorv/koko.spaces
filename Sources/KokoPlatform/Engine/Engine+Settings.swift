@@ -278,7 +278,10 @@ extension Engine {
             await runtime?.value
             // Settings may be edited before Accessibility is granted. Protect any startup conflict first.
             if mirrors.files != nil, !mirrors.prepared { _ = await prepareVariantLaunch() }
-            guard !mirrors.blocked, await settleUncertainMirror() else { return }
+            guard !mirrors.blocked, await settleUncertainMirror() else {
+                logSkippedWrite(of: .settings)
+                return
+            }
             var output = value
             let durable = mirrors.durable
             // The preceding runtime write may have made a rename durable after its original
@@ -300,6 +303,8 @@ extension Engine {
             guard !fields.isEmpty else { return }
             do {
                 try await saveSettings(output, fields)
+                writeSucceeded(.settings)
+                eventLog.with(.settings).log(Self.settingsWrittenLine(fields, output))
                 if fields.contains(.variants), let durable {
                     confirmVariantMirror(durable, receipt: output.variantMirrorReceipt)
                     mirrors.needsRetry = false
@@ -315,5 +320,20 @@ extension Engine {
                 }
             }
         }
+    }
+
+    /// The line of a save that wrote `fields` of `settings`, in the order
+    /// `SettingsField` lists them: a number carries its value, the rest,
+    /// which may hold names, are named only.
+    static func settingsWrittenLine(_ fields: Set<SettingsField>, _ settings: UserSettings) -> String {
+        let written = SettingsField.allCases.filter(fields.contains).map { field in
+            switch field {
+            case .focusBorderWidth: "focusBorderWidth=\(settings.focusBorderWidth)"
+            case .barTopInset: "barTopInset=\(settings.barTopInset)"
+            case .accordionPadding: "accordionPadding=\(settings.accordionPadding)"
+            case .focusBorderColor, .templates, .hotkeys, .variants, .appRules, .profiles, .activeProfile: "\(field)"
+            }
+        }
+        return "settings.json written: \(written.joined(separator: " "))"
     }
 }

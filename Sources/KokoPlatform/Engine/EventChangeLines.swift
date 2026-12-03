@@ -3,8 +3,8 @@ import KokoCore
 /// The `events` lines that say what an event changed in the state, read from
 /// the state before and after it: each starts with the event's number, as its
 /// `processed` line does, without its `#`, so the e2e oracle reads it as
-/// `other`. Ids, keys, pids and indexes are public; a bundle id, a workspace
-/// or profile name, a slot and the combination go in the private part.
+/// `other`. Ids, keys, pids and indexes are public; a bundle id, a workspace,
+/// variant or profile name, a slot and the combination go in the private part.
 package enum EventChangeLines {
     package struct Line: Equatable, Sendable {
         package var text: String
@@ -18,8 +18,9 @@ package enum EventChangeLines {
 
     /// The lines of the `index`th event, `event`, which turned `before` into
     /// `after`. The launch starts from the unlaunched state, so it writes no
-    /// line per window (each restored one would read as a join) and no
-    /// display line.
+    /// line per window (each restored one would read as a join), no workspace
+    /// or saved arrangement line (the `state.json loaded` line counts them)
+    /// and no display line.
     package static func lines(before: WorkspaceState, after: WorkspaceState, event: Event, index: Int) -> [Line] {
         let isLaunch = if case .launched = event { true } else { false }
         let displaysChanged = before.displays.map(\.id) != after.displays.map(\.id)
@@ -54,7 +55,100 @@ package enum EventChangeLines {
                     "profile \(index(before)) -> \(index(after))",
                     private: "\(before.activeProfile ?? "none") -> \(after.activeProfile ?? "none")"))
         }
+        if !isLaunch { lines += workspaceLines(before, after) }
+        lines += variantLines(before, after)
+        if !isLaunch { lines += arrangementLines(before, after) }
+        lines += profileListLines(before, after)
+        if before.desk.view != after.desk.view {
+            lines.append(Line("view \(before.desk.view.rawValue) -> \(after.desk.view.rawValue)"))
+        }
+        if before.desk.buildDisplay != after.desk.buildDisplay {
+            lines.append(
+                Line("build display \(describe(before.desk.buildDisplay)) -> \(describe(after.desk.buildDisplay))"))
+        }
         return lines.map { Line("\(index) \($0.text)", private: $0.privatePart) }
+    }
+
+    /// Each workspace made, deleted, or kept under another name.
+    private static func workspaceLines(_ before: WorkspaceState, _ after: WorkspaceState) -> [Line] {
+        var lines: [Line] = []
+        for workspace in after.workspaces {
+            if let old = before.workspaces.first(where: { $0.id == workspace.id }) {
+                if old.name != workspace.name {
+                    lines.append(
+                        Line("workspace \(workspace.id.rawValue) renamed", private: "\(old.name) -> \(workspace.name)"))
+                }
+            } else {
+                lines.append(Line("workspace \(workspace.id.rawValue) created", private: workspace.name))
+            }
+        }
+        for workspace in before.workspaces where !after.workspaces.contains(where: { $0.id == workspace.id }) {
+            lines.append(Line("workspace \(workspace.id.rawValue) deleted", private: workspace.name))
+        }
+        return lines
+    }
+
+    /// Each workspace kept whose variant count, active variant or variant
+    /// names changed; a change inside a variant's arrangements is not one.
+    private static func variantLines(_ before: WorkspaceState, _ after: WorkspaceState) -> [Line] {
+        after.workspaces.compactMap { workspace in
+            guard let old = before.workspaces.first(where: { $0.id == workspace.id }) else { return nil }
+            let was = old.variants.map(\.name)
+            let now = workspace.variants.map(\.name)
+            guard was != now || old.activeVariant != workspace.activeVariant else { return nil }
+            return Line(
+                "variants ws \(workspace.id.rawValue) \(was.count) active \(old.activeVariant)"
+                    + " -> \(now.count) active \(workspace.activeVariant)",
+                private: "\(was.joined(separator: ", ")) -> \(now.joined(separator: ", "))")
+        }
+    }
+
+    /// Each saved arrangement that appeared, changed or went, by profile
+    /// name: in each profile the removed ones first, then those saved or
+    /// replaced, so a slot rename that re-keys them reads as both. The
+    /// profile's index is read after the event, before it for a removal.
+    private static func arrangementLines(_ before: WorkspaceState, _ after: WorkspaceState) -> [Line] {
+        guard before.savedArrangements != after.savedArrangements else { return [] }
+        func line(
+            _ kind: String, _ profile: String, _ combination: String, _ saved: SavedArrangement,
+            in state: WorkspaceState
+        ) -> Line {
+            let index = state.displayProfiles.firstIndex { $0.name == profile }.map(String.init) ?? "none"
+            return Line(
+                "arrangement \(kind) profile \(index) workspaces \(saved.workspaces.count)",
+                private: "\(profile): \(combination)")
+        }
+        var lines: [Line] = []
+        for profile in Set(before.savedArrangements.keys).union(after.savedArrangements.keys).sorted() {
+            let was = before.savedArrangements[profile] ?? [:]
+            let now = after.savedArrangements[profile] ?? [:]
+            for (combination, saved) in was.sorted(by: { $0.key < $1.key }) where now[combination] == nil {
+                lines.append(line("removed", profile, combination, saved, in: before))
+            }
+            for (combination, saved) in now.sorted(by: { $0.key < $1.key }) where was[combination] != saved {
+                let kind = was[combination] == nil ? "saved" : "replaced"
+                lines.append(line(kind, profile, combination, saved, in: after))
+            }
+        }
+        return lines
+    }
+
+    /// The profile list's count before and after, and how many profiles
+    /// were added, removed, or kept by name with other rules or preferences.
+    private static func profileListLines(_ before: WorkspaceState, _ after: WorkspaceState) -> [Line] {
+        let was = before.displayProfiles
+        let now = after.displayProfiles
+        guard was != now else { return [] }
+        let added = now.filter { profile in !was.contains { $0.name == profile.name } }.map(\.name)
+        let removed = was.filter { profile in !now.contains { $0.name == profile.name } }.map(\.name)
+        let changed = now.filter { profile in was.contains { $0.name == profile.name && $0 != profile } }.map(\.name)
+        func names(_ group: [String]) -> String { group.isEmpty ? "none" : group.joined(separator: ", ") }
+        return [
+            Line(
+                "profiles \(was.count) -> \(now.count): added \(added.count) removed \(removed.count)"
+                    + " changed \(changed.count)",
+                private: "added \(names(added)); removed \(names(removed)); changed \(names(changed))")
+        ]
     }
 
     /// The workspace and member each tracked window is a member of, the

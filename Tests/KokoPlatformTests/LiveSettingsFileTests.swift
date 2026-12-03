@@ -22,6 +22,62 @@ struct LiveSettingsFileTests {
         try data.write(to: settingsURL)
     }
 
+    /// What `load` returned and the day-file records it wrote, read back
+    /// from a log in a folder beside the settings folder.
+    private func loadLogged() async -> (settings: UserSettings, records: [EventLogRecord]) {
+        let logFolder = folder.deletingLastPathComponent().appending(path: "log", directoryHint: .isDirectory)
+        let logFile = EventLogFile(folder: logFolder)
+        let settings = LiveSettingsFile(folder: folder, eventLog: EventLog(.settings, file: logFile)).load { _ in nil }
+        await logFile.finish()
+        let records = EventLogRecord.records(in: (try? EventLogFile.read(folder: logFolder)) ?? Data())
+        try? FileManager.default.removeItem(at: logFolder)
+        return (settings, records)
+    }
+
+    @Test func `a launch from the file writes what it held`() async throws {
+        defer { removeFolder() }
+        try writeFile(
+            SettingsCodec.encode(
+                UserSettings(
+                    templates: [Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)])],
+                    hotkeys: HotkeySettings(switchModifiers: [.control, .option]),
+                    variants: [
+                        1: [VariantDefinition(name: "Dev", zones: []), VariantDefinition(name: "Talk", zones: [])],
+                        2: [VariantDefinition(name: "Mail", zones: [])],
+                    ],
+                    appRules: [AppRule(app: BundleID(rawValue: "com.apple.Notes"), workspace: 2)],
+                    profiles: [DisplayProfile(name: "casa"), DisplayProfile(name: "trabalho")])))
+
+        let held = await loadLogged().records
+        #expect(
+            held.map(\.text) == [
+                "settings.json loaded: profiles 2, app rules 1, variant definitions 3, templates 1, hotkeys custom"
+            ])
+        #expect(held.map(\.category) == [.settings])
+        #expect(held.map(\.level) == [.notice])
+
+        try writeFile(SettingsCodec.encode(UserSettings()))
+        #expect(
+            await loadLogged().records.map(\.text) == [
+                "settings.json loaded: profiles 0, app rules 0, variant definitions 0, templates 0, hotkeys default"
+            ])
+    }
+
+    @Test func `a launch with no file writes that it was created from the defaults`() async {
+        defer { removeFolder() }
+        let records = await loadLogged().records
+        #expect(records.map(\.text) == ["settings.json missing; created from the defaults"])
+        #expect(records.map(\.level) == [.notice])
+    }
+
+    @Test func `a launch from a corrupt file writes its set-aside line and no loaded line`() async throws {
+        defer { removeFolder() }
+        try writeFile(Data("not json".utf8))
+        let texts = await loadLogged().records.map(\.text)
+        #expect(texts.count == 1)
+        #expect(texts.first?.hasPrefix("settings unreadable, set aside: ") == true)
+    }
+
     @Test func `the file is settings.json next to state.json`() {
         let file = LiveSettingsFile(bundleID: "dev.diegorv.koko-spaces")
 

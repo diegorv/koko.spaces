@@ -21,6 +21,15 @@ final class VariantMirrorPersistence {
     var preparation: Task<Launch, Never>?
     var retry: (any ScheduledCall)?
     var retryForID: UUID?
+    /// The files whose skipped write has been written to the log since
+    /// their last write that succeeded.
+    var skipsLogged: Set<MirroredFile> = []
+
+    /// The two files the mirror guards.
+    enum MirroredFile: String {
+        case runtimeState = "state.json"
+        case settings = "settings.json"
+    }
 
     init(settings: UserSettings, files: LiveSettingsFile?) {
         initialSettings = settings
@@ -34,6 +43,21 @@ extension Engine {
     func reportMirrorProblem(_ action: String, _ error: any Error) {
         let code = (error as NSError).code
         eventLog.with(.variantRecovery).log(level: .error, "\(action) (error \(code))")
+    }
+
+    /// Writes, at error, that a write of `file` was skipped because the
+    /// mirror is blocked or could not be settled: once, until a write of
+    /// that file succeeds (`writeSucceeded(_:)`), since every later write of
+    /// a blocked run is skipped too.
+    func logSkippedWrite(of file: VariantMirrorPersistence.MirroredFile) {
+        guard mirrors.skipsLogged.insert(file).inserted else { return }
+        let category: EventLogRecord.Category = file == .runtimeState ? .runtimeState : .settings
+        let reason = mirrors.blocked ? "blocked" : "unsettled"
+        eventLog.with(category).log(level: .error, "\(file.rawValue) write skipped: variant mirror \(reason)")
+    }
+
+    func writeSucceeded(_ file: VariantMirrorPersistence.MirroredFile) {
+        mirrors.skipsLogged.remove(file)
     }
 
     /// The first settings write or trusted launch prepares reconciliation once. A failure to protect the

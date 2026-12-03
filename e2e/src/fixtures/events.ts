@@ -147,6 +147,17 @@ export const changed = {
   deferred: change("a stretch of deferred observations writes one line on entering and one on leaving", "1 observation deferred: mouse down"),
   noLongerDeferred: change("a stretch of deferred observations writes one line on entering and one on leaving", "3 observation no longer deferred"),
   deferredUnsettled: change("an observation after a display change or with a re-assert pending is deferred for that reason", "1 observation deferred: displays unsettled"),
+  workspaceCreated: change("a workspace created, deleted or renamed writes its line, the name private", "12 workspace 3 created"),
+  workspaceDeleted: change("a workspace created, deleted or renamed writes its line, the name private", "12 workspace 3 deleted"),
+  workspaceRenamed: change("a workspace created, deleted or renamed writes its line, the name private", "12 workspace 2 renamed"),
+  variants: change("a variant added, chosen, renamed or removed gives the counts and active index, the names private", "12 variants ws 1 1 active 0 -> 2 active 0"),
+  arrangementSaved: change("an arrangement saved, replaced or removed gives the profile's index, its names private", "12 arrangement saved profile 1 workspaces 2"),
+  arrangementReplaced: change("an arrangement saved, replaced or removed gives the profile's index, its names private", "12 arrangement replaced profile 1 workspaces 1"),
+  arrangementRemoved: change("an arrangement saved, replaced or removed gives the profile's index, its names private", "12 arrangement removed profile 1 workspaces 2"),
+  arrangementNoProfile: change("an arrangement saved, replaced or removed gives the profile's index, its names private", "12 arrangement saved profile none workspaces 1"),
+  profiles: change("profiles added, removed and edited give the counts, the names private", "12 profiles 0 -> 2: added 2 removed 0 changed 0"),
+  view: change("build mode and show all write the view line, and the build display line when it changes", "12 view normal -> building"),
+  buildDisplay: change("build mode and show all write the view line, and the build display line when it changes", "12 build display none -> 9C1F04B2#0"),
 };
 
 /** Tests/KokoPlatformTests/DragLinesTests.swift: one line per shape of a drag and its drop, each `<n> …` with no `#`. */

@@ -1,6 +1,6 @@
 # 27: The day file records changes to variants, saved arrangements, profiles and the desk view, and what state.json and settings.json load and write
 
-**Status:** ready-for-agent
+**Status:** resolved
 **Blocked by:** none
 
 **What to build:**
@@ -49,17 +49,17 @@ Multiple displays: saved arrangements are keyed by display combination and the b
 
 ## Acceptance criteria
 
-- [ ] **Workspaces and variants:** creating, deleting and renaming a workspace, and adding, renaming, removing or choosing a variant, each write the line above with the right counts, active index and private names. An event that changes none of these writes none.
-- [ ] **Saved arrangements:** saving a new arrangement, saving over one, removing one, and removing a profile that held one each write the line above. When a slot rename re-keys arrangements, the line says which entries were removed and which saved.
-- [ ] **Profiles:** adding, removing and editing a profile write the profiles line with the right counts.
-- [ ] **View:** entering and leaving build mode and show all write the view line, and the build display line when the build display changes.
-- [ ] **state.json at launch:** a launch from a state.json writes the loaded line with its counts; a launch with none writes `state.json missing`. A set-aside file keeps its line.
-- [ ] **settings.json at launch:** each of the three outcomes writes its line, with the counts.
-- [ ] **settings.json written:** a change of border width writes `settings.json written: focusBorderWidth=<w>`; a variant change saved through the mirror names `variants`. A failed save writes no `written` line.
-- [ ] **Skipped:** with the variant mirror blocked, the first skipped write of each file writes its line at `.error` and the next skips write none.
-- [ ] **Private:** no workspace, variant or profile name, and no combination, is in a line's public text.
-- [ ] **No oracle prefix:** no new line starts with an oracle prefix.
-- [ ] **Tests, written first and seen failing:**
+- [x] **Workspaces and variants:** creating, deleting and renaming a workspace, and adding, renaming, removing or choosing a variant, each write the line above with the right counts, active index and private names. An event that changes none of these writes none.
+- [x] **Saved arrangements:** saving a new arrangement, saving over one, removing one, and removing a profile that held one each write the line above. When a slot rename re-keys arrangements, the line says which entries were removed and which saved.
+- [x] **Profiles:** adding, removing and editing a profile write the profiles line with the right counts.
+- [x] **View:** entering and leaving build mode and show all write the view line, and the build display line when the build display changes.
+- [x] **state.json at launch:** a launch from a state.json writes the loaded line with its counts; a launch with none writes `state.json missing`. A set-aside file keeps its line.
+- [x] **settings.json at launch:** each of the three outcomes writes its line, with the counts.
+- [x] **settings.json written:** a change of border width writes `settings.json written: focusBorderWidth=<w>`; a variant change saved through the mirror names `variants`. A failed save writes no `written` line.
+- [x] **Skipped:** with the variant mirror blocked, the first skipped write of each file writes its line at `.error` and the next skips write none.
+- [x] **Private:** no workspace, variant or profile name, and no combination, is in a line's public text.
+- [x] **No oracle prefix:** no new line starts with an oracle prefix.
+- [x] **Tests, written first and seen failing:**
   - `EventChangeLinesTests`: one pure test for each change line on constructed states, and one where nothing of these changed;
   - `LiveSettingsFileTests`: the three load outcomes in a temp folder, read back from the log;
   - an Engine wiring test through a temp-folder `EventLogFile` (`Tests/KokoPlatformTests/EventLogTests.swift:8-20`): the state.json loaded or missing line at launch, and `settings.json written` after a setting change;
@@ -76,3 +76,5 @@ Multiple displays: saved arrangements are keyed by display combination and the b
 - 2026-12-03: The landed parks applied at `Engine.swift:444` change the state before `before` is taken (`:450`), so the diff never shows them. This Issue does not change that; the landing is the parked window's position, not a change in what the user sees.
 - 2026-12-03: Land after Issue 09: both touch the Engine, 09 in `process` and this one in `EventChangeLines`, `Engine+RuntimeState`, `Engine+Settings` and `LiveSettingsFile`.
 - 2026-12-03: No `E2E:` line: the lines change nothing on the desk, and the oracle parses them as `other` (a fixture test covers that).
+
+- 2026-12-03, branch `issue/27-the-day-file-keeps-variants-arrangements-profiles-and-what-the-json-files-hold`: docs(scratch): discovery for the day file's state and JSON lines; feat: write workspace, variant, arrangement, profile and view changes; test(e2e): the new change lines parse as other; feat: write what settings.json held at launch, or that it was missing; feat: write what state.json held at launch and each settings.json save; feat: write the first skipped state.json or settings.json write of a blocked mirror; docs(spec): the day file's state, load, save and skip lines; style: format the new lines and shorten a test name; docs(scratch): review of the day file's state and JSON lines; test: an unsettled mirror's skip line and its re-arm after a successful save; docs(scratch): re-review of the day file's state and JSON lines. Deliver: Review round 1 (claude): APPROVED, with 1 minor finding and 1 nit. I fixed both. - Minor 1, fixed: added the test `an unsettled mirror writes its skip once, and again after a write of the file succeeded` in Tests/KokoPlatformTests/VariantMirrorRecoveryTests.swift. A failed variants save leaves the mirror uncertain, and the copy on disk matches neither side. The test then expects one `settings.json write skipped: variant mirror unsettled` line for two skipped saves. Next comes `settings.json written: focusBorderWidth=8.0 variants` once the disk matches the confirmed copy. After another failed variants save comes a second skip line. The levels are error, notice, error. Mutation check: when `writeSucceeded` no longer clears `skipsLogged`, the test fails. - Nit 2, fixed (docs): in docs/spec/persistence-and-recovery.md, the profiles clause now says display profiles are not saved in state.json, so the profiles event at each launch writes `profiles 0 -> 2: added 2 removed 0 changed 0`. The test list in the Evidence line now names the unsettled skip test too. Checks: scripts/test-file.sh VariantMirrorRecoveryTests.swift passed (exit 0, 16 tests). The typecheck and lint passed (exit 0). The mutation probe failed as expected, and the source was restored. Tests: exit=0 at ee2f3415 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/logging-audit-2026-12-02/27-deliver.log). Reviews: round 1: APPROVED (.scratch/logging-audit-2026-12-02/work/27/review.md, by claude); round 2: APPROVED (.scratch/logging-audit-2026-12-02/work/27/review-2.md, by claude).

@@ -71,6 +71,17 @@ private func withoutWindow7(_ state: WorkspaceState) -> WorkspaceState {
     return state
 }
 
+/// A saved arrangement holding `workspaces`, each with an empty arrangement.
+private func saved(_ workspaces: [WorkspaceID]) -> SavedArrangement {
+    SavedArrangement(
+        shown: [:], displays: [:],
+        workspaces: workspaces.map {
+            SavedWorkspace(
+                id: $0, name: "Mail", variant: 0, variantName: "Variant 1",
+                arrangement: Arrangement(zoneLayout: nil, placements: [:]))
+        })
+}
+
 /// An event that changes nothing by itself: the lines come from the states alone.
 private let anEvent = Event.switchToPrevious
 
@@ -218,8 +229,10 @@ struct EventChangeLinesTests {
         var after = before
         after.displayProfiles = [DisplayProfile(name: "trabalho", preferredDisplays: [1: "aw", 2: "mac"])]
         let lines = EventChangeLines.lines(before: before, after: after, event: anEvent, index: 12)
-        #expect(lines.map(\.text) == ["12 preferred displays changed"])
-        #expect(lines.map(\.privatePart) == ["1:mac, 2:aw -> 1:aw, 2:mac"])
+        // The preference is the profile's, so the profile list changed too.
+        #expect(
+            lines.map(\.text) == ["12 preferred displays changed", "12 profiles 1 -> 1: added 0 removed 0 changed 1"])
+        #expect(lines.first?.privatePart == "1:mac, 2:aw -> 1:aw, 2:mac")
     }
 
     // MARK: The focused display
@@ -378,6 +391,139 @@ struct EventChangeLinesTests {
         var none = before
         none.activeProfile = nil
         #expect(texts(before, none) == ["12 profile 0 -> none"])
+    }
+
+    // MARK: Workspaces, variants, saved arrangements, profiles and the view
+
+    @Test func `a workspace created, deleted or renamed writes its line, the name private`() {
+        var created = desk()
+        created.workspaces.append(Workspace(id: three, number: 3, name: "Chat", arrangements: [:]))
+        let made = EventChangeLines.lines(before: desk(), after: created, event: anEvent, index: 12)
+        #expect(made.map(\.text) == ["12 workspace 3 created"])
+        #expect(made.map(\.privatePart) == ["Chat"])
+        let gone = EventChangeLines.lines(before: created, after: desk(), event: anEvent, index: 12)
+        #expect(gone.map(\.text) == ["12 workspace 3 deleted"])
+        #expect(gone.map(\.privatePart) == ["Chat"])
+        var renamed = desk()
+        renamed.workspaces[1].name = "Docs"
+        let rename = EventChangeLines.lines(before: desk(), after: renamed, event: anEvent, index: 12)
+        #expect(rename.map(\.text) == ["12 workspace 2 renamed"])
+        #expect(rename.map(\.privatePart) == ["Web -> Docs"])
+    }
+
+    @Test func `a variant added, chosen, renamed or removed gives the counts and active index, the names private`() {
+        var added = desk()
+        added.workspaces[0].variants.append(Variant(name: "Focus", arrangements: [:]))
+        let add = EventChangeLines.lines(before: desk(), after: added, event: anEvent, index: 12)
+        #expect(add.map(\.text) == ["12 variants ws 1 1 active 0 -> 2 active 0"])
+        #expect(add.map(\.privatePart) == ["Variant 1 -> Variant 1, Focus"])
+        var chosen = added
+        chosen.workspaces[0].activeVariant = 1
+        #expect(texts(added, chosen) == ["12 variants ws 1 2 active 0 -> 2 active 1"])
+        var renamed = chosen
+        renamed.workspaces[0].variants[1].name = "Deep"
+        let rename = EventChangeLines.lines(before: chosen, after: renamed, event: anEvent, index: 12)
+        #expect(rename.map(\.text) == ["12 variants ws 1 2 active 1 -> 2 active 1"])
+        #expect(rename.map(\.privatePart) == ["Variant 1, Focus -> Variant 1, Deep"])
+        #expect(texts(added, desk()) == ["12 variants ws 1 2 active 0 -> 1 active 0"])
+    }
+
+    @Test func `a variant's arrangement changing, with its count, active index and names kept, writes no line`() {
+        var added = desk()
+        added.workspaces[0].variants.append(Variant(name: "Focus", arrangements: [:]))
+        var seated = added
+        seated.workspaces[0].variants[1].arrangements[both] = Arrangement(
+            zoneLayout: nil, placements: [member4: .free(frame: frame7, display: laptopID)])
+        #expect(texts(added, seated).isEmpty)
+    }
+
+    @Test func `an arrangement saved, replaced or removed gives the profile's index, its names private`() {
+        var profiled = desk()
+        profiled.displayProfiles = [DisplayProfile(name: "casa"), DisplayProfile(name: "trabalho")]
+        profiled.activeProfile = "casa"
+        var held = profiled
+        held.savedArrangements = ["trabalho": ["left,right": saved([one, two])]]
+        let save = EventChangeLines.lines(before: profiled, after: held, event: anEvent, index: 12)
+        #expect(save.map(\.text) == ["12 arrangement saved profile 1 workspaces 2"])
+        #expect(save.map(\.privatePart) == ["trabalho: left,right"])
+        var replaced = held
+        replaced.savedArrangements = ["trabalho": ["left,right": saved([one])]]
+        #expect(texts(held, replaced) == ["12 arrangement replaced profile 1 workspaces 1"])
+        #expect(texts(held, profiled) == ["12 arrangement removed profile 1 workspaces 2"])
+        var unknown = profiled
+        unknown.savedArrangements = ["escola": ["left": saved([one])]]
+        #expect(texts(profiled, unknown) == ["12 arrangement saved profile none workspaces 1"])
+    }
+
+    @Test func `a profile removed with an arrangement removes it, indexed in the list before`() {
+        var before = desk()
+        before.displayProfiles = [DisplayProfile(name: "casa"), DisplayProfile(name: "trabalho")]
+        before.savedArrangements = ["trabalho": ["left,right": saved([one, two])]]
+        var after = desk()
+        after.displayProfiles = [DisplayProfile(name: "casa")]
+        #expect(
+            texts(before, after) == [
+                "12 arrangement removed profile 1 workspaces 2", "12 profiles 2 -> 1: added 0 removed 1 changed 0",
+            ])
+    }
+
+    @Test func `a slot rename that re-keys arrangements writes the entries removed, then those saved`() {
+        var before = desk()
+        before.displayProfiles = [DisplayProfile(name: "casa", rules: [SlotRule(slot: "left")])]
+        before.savedArrangements = ["casa": ["left,right": saved([one, two]), "desk,right": saved([one])]]
+        var after = before
+        after.displayProfiles = [DisplayProfile(name: "casa", rules: [SlotRule(slot: "desk")])]
+        after.savedArrangements = ["casa": ["desk,right": saved([one, two])]]
+        let lines = EventChangeLines.lines(before: before, after: after, event: anEvent, index: 12)
+        #expect(
+            lines.map(\.text) == [
+                "12 arrangement removed profile 0 workspaces 2", "12 arrangement replaced profile 0 workspaces 2",
+                "12 profiles 1 -> 1: added 0 removed 0 changed 1",
+            ])
+        #expect(
+            lines.map(\.privatePart) == [
+                "casa: left,right", "casa: desk,right", "added none; removed none; changed casa",
+            ])
+    }
+
+    @Test func `profiles added, removed and edited give the counts, the names private`() {
+        var added = desk()
+        added.displayProfiles = [DisplayProfile(name: "casa"), DisplayProfile(name: "trabalho")]
+        let add = EventChangeLines.lines(before: desk(), after: added, event: anEvent, index: 12)
+        #expect(add.map(\.text) == ["12 profiles 0 -> 2: added 2 removed 0 changed 0"])
+        #expect(add.map(\.privatePart) == ["added casa, trabalho; removed none; changed none"])
+        var edited = added
+        edited.displayProfiles[0].preferredDisplays = [1: "left"]
+        edited.displayProfiles.remove(at: 1)
+        edited.displayProfiles.append(DisplayProfile(name: "escola"))
+        let edit = EventChangeLines.lines(before: added, after: edited, event: anEvent, index: 12)
+        #expect(edit.map(\.text) == ["12 profiles 2 -> 2: added 1 removed 1 changed 1"])
+        #expect(edit.map(\.privatePart) == ["added escola; removed trabalho; changed casa"])
+    }
+
+    @Test func `build mode and show all write the view line, and the build display line when it changes`() {
+        var building = desk()
+        building.desk.view = .building
+        building.desk.buildDisplay = aboveID
+        #expect(texts(desk(), building) == ["12 view normal -> building", "12 build display none -> 9C1F04B2#0"])
+        #expect(texts(building, desk()) == ["12 view building -> normal", "12 build display 9C1F04B2#0 -> none"])
+        var moved = building
+        moved.desk.buildDisplay = laptopID
+        #expect(texts(building, moved) == ["12 build display 9C1F04B2#0 -> 37D8832A#0"])
+        var showingAll = desk()
+        showingAll.desk.view = .showingAll
+        #expect(texts(desk(), showingAll) == ["12 view normal -> showingAll"])
+    }
+
+    @Test func `the launch writes no workspace or arrangement line for what it restored`() {
+        let launch = Event.launched(
+            persisted: nil, observation: observation(), bootSession: BootSessionID(rawValue: 1))
+        var after = desk()
+        after.savedArrangements = ["casa": ["left": saved([one])]]
+        #expect(
+            !texts(WorkspaceState(), after, launch).contains {
+                $0.contains("workspace") || $0.contains("arrangement")
+            })
     }
 
     // MARK: Transitions of observations

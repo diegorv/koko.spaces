@@ -104,10 +104,12 @@ struct EngineDispatchTests {
 
     /// A trusted Engine whose launch has been sent but not handled; its lines
     /// go to `logFile` when there is one, and its quit flushes with
-    /// `flushEventLog` and writes the flush's outcome to `flushLog`.
+    /// `flushEventLog` and writes the flush's outcome to `flushLog`. Its
+    /// settings are saved with `saveSettings`.
     private func trustedEngine(
         displays: [Display]? = nil, loggingTo logFile: EventLogFile? = nil,
-        flushLog: EventLog = EventLog(.termination), flushEventLog: (@MainActor () async -> Int)? = nil
+        flushLog: EventLog = EventLog(.termination), flushEventLog: (@MainActor () async -> Int)? = nil,
+        saveSettings: @escaping @MainActor (UserSettings, Set<SettingsField>) async throws -> Void = { _, _ in }
     ) async -> Engine {
         let engine = Engine(
             displayProvider: FakeDisplayProvider(displays: displays ?? [laptop]), windowSystem: windowSystem,
@@ -116,7 +118,8 @@ struct EngineDispatchTests {
             services: [], hud: FakeHUD(), scheduler: scheduler,
             reparkCapped: { [cappedReparks] in cappedReparks.windows.append($0) },
             leftAtParkPoint: { [leftAtParkPoint] in leftAtParkPoint.windows.append($0) },
-            eventLog: EventLog(.events, file: logFile), flushEventLog: flushEventLog, flushLog: flushLog)
+            saveSettings: saveSettings, eventLog: EventLog(.events, file: logFile), flushEventLog: flushEventLog,
+            flushLog: flushLog)
         engine.watchTrustAndTiling()
         await engine.launching?.value
         return engine
@@ -865,6 +868,50 @@ struct EngineDispatchTests {
         #expect(texts[position...].contains { processed($0)?.kind == "switchToPrevious" }, "\(texts)")
     }
 
+    // MARK: What the JSON files hold
+
+    @Test func `a launch with no state.json writes that it is missing`() async {
+        let logFile = EventLogFile(folder: logFolder)
+        _ = await trustedEngine(loggingTo: logFile)
+
+        let lines = await records(in: logFile).filter { $0.category == .runtimeState }
+        #expect(lines.map(\.text) == ["state.json missing"])
+        #expect(lines.map(\.level) == [.notice])
+    }
+
+    @Test func `a launch from state.json writes what it held`() async throws {
+        var persisted = WorkspaceState()
+        _ = persisted.handle(
+            .launched(persisted: nil, observation: await observation(), bootSession: BootSessionID(rawValue: 1)))
+        persisted.savedArrangements = ["casa": ["left": SavedArrangement(shown: [:], displays: [:], workspaces: [])]]
+        file.contents = try RuntimeStateCodec.encode(persisted)
+        let logFile = EventLogFile(folder: logFolder)
+        _ = await trustedEngine(loggingTo: logFile)
+
+        #expect(
+            await records(in: logFile).filter { $0.category == .runtimeState }.map(\.text) == [
+                "state.json loaded: schema \(RuntimeStateCodec.currentSchemaVersion), workspaces 1, windows 2,"
+                    + " places 0, saved arrangements 1"
+            ])
+    }
+
+    @Test func `a border width saved writes the field and its value, and a failed save writes none`() async {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await trustedEngine(
+            loggingTo: logFile,
+            saveSettings: { settings, _ in
+                if settings.focusBorderWidth == 7 { throw CocoaError(.fileWriteUnknown) }
+            })
+        engine.setFocusBorderWidth(6)
+        await engine.settingsWriting?.value
+        engine.setFocusBorderWidth(7)
+        await engine.settingsWriting?.value
+
+        let lines = await records(in: logFile).filter { $0.category == .settings }
+        #expect(lines.map(\.text) == ["settings.json written: focusBorderWidth=6.0"])
+        #expect(lines.map(\.level) == [.notice])
+    }
+
     // MARK: What each event changed
 
     /// The lines of what the `index`th event changed (`EventChangeLines`).
@@ -889,8 +936,13 @@ struct EngineDispatchTests {
         let reorder = events.firstIndex { processed($0.text)?.kind == "reorderWorkspace" }
         let index = reorder.flatMap { processed(events[$0].text) }?.index ?? -1
         let lines = changes(of: index, in: events)
-        #expect(lines.map(\.text) == ["\(index) ws 1 number 1 -> 2", "\(index) app rules none -> 2"])
-        #expect(lines.last?.privatePart == "none -> com.apple.Terminal:2")
+        // A default name follows the number, so the workspace is renamed too.
+        #expect(
+            lines.map(\.text) == [
+                "\(index) ws 1 number 1 -> 2", "\(index) app rules none -> 2", "\(index) workspace 1 renamed",
+            ])
+        #expect(lines.dropFirst().first?.privatePart == "none -> com.apple.Terminal:2")
+        #expect(lines.last?.privatePart == "Workspace 1 -> Workspace 2")
         #expect(lines.allSatisfy { $0.level == .notice })
         // They follow the event's `processed` line.
         let first = events.firstIndex { $0.text.hasPrefix("\(index) ") }

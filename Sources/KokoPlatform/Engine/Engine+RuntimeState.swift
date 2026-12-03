@@ -9,10 +9,20 @@ extension Engine {
     /// The runtime state at launch, nil when there is none. A file that
     /// cannot be read or decoded (an unknown newer schema version included)
     /// is set aside under the `.bad` name, and koko launches fresh (story 83).
+    /// A file read writes a line with its schema version and what it held,
+    /// and a missing one a line saying so.
     func readRuntimeState() async -> (WorkspaceState, VariantMirrorIntent?)? {
         do {
-            guard let data = try await runtimeStateFile.read() else { return nil }
-            return try await Self.decode(data)
+            guard let data = try await runtimeStateFile.read() else {
+                eventLog.with(.runtimeState).log("state.json missing")
+                return nil
+            }
+            let (state, intent, version) = try await Self.decode(data)
+            eventLog.with(.runtimeState).log(
+                "state.json loaded: schema \(version), workspaces \(state.workspaces.count),"
+                    + " windows \(state.windows.count), places \(state.waitingPlaces.count),"
+                    + " saved arrangements \(state.savedArrangements.values.map(\.count).reduce(0, +))")
+            return (state, intent)
         } catch {
             eventLog.with(.runtimeState).logError("runtime state unreadable, set aside", error)
             do {
@@ -76,12 +86,16 @@ extension Engine {
         let write = Task { () -> Bool in
             await previous?.value
             await previousSettings?.value
-            guard !mirrors.blocked, await settleUncertainMirror() else { return false }
+            guard !mirrors.blocked, await settleUncertainMirror() else {
+                logSkippedWrite(of: .runtimeState)
+                return false
+            }
             let desired = VariantMirror(state)
             let id = mirrors.durable == desired ? (mirrors.intentID ?? UUID()) : UUID()
             let base = mirrors.confirmed.definitions == desired.definitions ? desired : mirrors.confirmed
             do {
                 try await runtimeStateFile.write(Self.encode(state, intent: VariantMirrorIntent(base: base, id: id)))
+                writeSucceeded(.runtimeState)
                 mirrors.durable = desired
                 mirrors.intentID = id
                 mirrors.confirmed = base
@@ -140,9 +154,17 @@ extension Engine {
         try snapshot.encoded()
     }
 
+    /// The state, its intent, and the schema version the file was written
+    /// with, which the decoded state no longer holds once migrated.
     @concurrent private nonisolated static func decode(_ data: Data) async throws -> (
-        WorkspaceState, VariantMirrorIntent?
+        WorkspaceState, VariantMirrorIntent?, Int
     ) {
-        try (RuntimeStateCodec.decode(data), RuntimeStateCodec.variantMirrorIntent(in: data))
+        struct Header: Decodable {
+            let schemaVersion: Int
+        }
+        return try (
+            RuntimeStateCodec.decode(data), RuntimeStateCodec.variantMirrorIntent(in: data),
+            JSONDecoder().decode(Header.self, from: data).schemaVersion
+        )
     }
 }
