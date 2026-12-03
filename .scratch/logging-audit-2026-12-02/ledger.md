@@ -47,7 +47,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 10 | [A refused or no-op command, and a refused switch or focus inside the core, says why in the log](issues/10-decision-notes-and-command-refusal-reasons.md) | 03 | wontfix | | |
 | 11 | [A switch says what it did, and a send or zone hotkey that did nothing says why](issues/11-core-refusal-notes-for-user-actions.md) | none | todo | | |
 | 12 | [A launch says whether it resumed the saved state, and what became of each saved window](issues/12-launch-relaunch-quit-and-trust-decisions.md) | 28 | done | issue/12-launch-relaunch-quit-and-trust-decisions (7581987e) | 2026-12-03 |
-| 13 | [A window koko does not manage says why, and a window whose CoreGraphics id changed says so](issues/13-observation-fill-and-display-change-decisions.md) | none | in-progress | | |
+| 13 | [A window koko does not manage says why, and a window whose CoreGraphics id changed says so](issues/13-observation-fill-and-display-change-decisions.md) | none | done | issue/13-observation-fill-and-display-change-decisions (41c9dbec) | 2026-12-03 |
 | 14 | [Loading, saving and dropping settings, state.json and variant-mirror data leaves a line in the day file](issues/14-settings-state-json-and-the-variant-mirror.md) | 04, 05, 10 | wontfix | | |
 | 15 | [A failed window move or focus names where it broke, and a failed Accessibility registration is written](issues/15-accessibility-and-window-system-failure-lines.md) | none | todo | | |
 | 16 | [Every failure of the command socket and every `koko` CLI outcome is written to the day file](issues/16-socket-server-and-cli-lines.md) | 01, 05 | wontfix | | |
@@ -100,3 +100,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-03 15:24 — 12 — start — launched by /relay-lite:run — 7406ae25
 - 2026-12-03 15:41 — 12 — deliver — Review round 1 (claude): APPROVED with 2 minor findings and 1 nit. All three are fixed in commit 240ad3d5. 1. minor, fixed: a re-matched window on a resumed launch writes `left alone`/`back` when its flag changed while koko was stopped. I kept the reading discovery and the spec take: the window wri… — 7581987e
 - 2026-12-03 15:41 — 13 — start — launched by /relay-lite:run — 7581987e
+- 2026-12-03 15:56 — 13 — deliver — Review round 1 (claude): APPROVED, with 2 minor findings and 1 nit. Fixed, finding 1 (minor): a resumed launch writes `window <k> cg <old> -> <new>` for each re-matched window whose CoreGraphics id changed. That line is kept, because it reports exactly that re-match. docs/spec/persistence-and-recov… — 41c9dbec
