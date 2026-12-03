@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { FakeClock } from "../core/clock";
 import type { Child, Proc } from "../core/proc";
-import { added, announceLogged, changed, envelope, tested } from "../fixtures/events";
+import { added, announceLogged, changed, dragged, envelope, tested } from "../fixtures/events";
 import { createEvents, parseEnvelope, parseMessage } from "./events";
 
 const t0 = Date.parse("2026-11-23T14:25:01.000+01:00");
@@ -102,6 +102,10 @@ describe("oracles/events", () => {
 
   test("a line of what an event changed parses as other, never as a processed event", () => {
     for (const f of Object.values(changed)) expect(parseMessage(f.text)).toEqual({ type: "other" });
+  });
+
+  test("a drag's armed line and its drop line parse as other, never as a processed event", () => {
+    for (const f of Object.values(dragged)) expect(parseMessage(f.text)).toEqual({ type: "other" });
   });
 
   test("lines that are not JSON or have no eventMessage are skipped", async () => {

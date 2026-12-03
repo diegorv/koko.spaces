@@ -135,6 +135,28 @@ export const changed = {
   deferredUnsettled: change("an observation after a display change or with a re-assert pending is deferred for that reason", "1 observation deferred: displays unsettled"),
 };
 
+/** Tests/KokoPlatformTests/DragLinesTests.swift: one line per shape of a drag and its drop, each `<n> …` with no `#`. */
+const dragTests = "Tests/KokoPlatformTests/DragLinesTests.swift";
+const drag = (test: string, text: string): SwiftFixture => ({ file: dragTests, test, literal: true, text });
+
+export const dragged = {
+  armedMoving: drag("an armed drag that becomes a move or a resize writes the change of case", "12 drag window 7 armed -> moving"),
+  armedResizing: drag("an armed drag that becomes a move or a resize writes the change of case", "12 drag window 7 armed -> resizing"),
+  snapped: drag("a move dropped on a highlighted zone snapped there", "12 drop window 7 move shift n -> snapped zone 4 display 37D8832A#0"),
+  crossed: drag("a move that changed the window's display and workspace crossed", "12 drop window 7 move shift n -> crossed display 9C1F04B2#0 ws 2"),
+  dividers: drag("a resize that changed the zone layout moved the dividers", "12 drop window 7 resize shift n -> dividers moved"),
+  free: drag("a drop recorded free on the window's own display is free", "12 drop window 7 move shift y -> free"),
+  nothing: drag("a drop that changed nothing did nothing", "12 drop window 7 move shift n -> nothing"),
+  stayedShowAll: drag("a drop the guard refused stayed, for the guard's reason", "12 drop window 7 move shift n -> stayed: show all"),
+  stayedNotShown: drag("a drop the guard refused stayed, for the guard's reason", "12 drop window 7 move shift n -> stayed: not shown"),
+  stayedNoOwner: drag("a drop the guard refused stayed, for the guard's reason", "12 drop window 7 move shift n -> stayed: no owner"),
+  stayedHidden: drag("a drop the guard refused stayed, for the guard's reason", "12 drop window 7 move shift n -> stayed: hidden workspace"),
+  notRecorded: drag(
+    "a free drop into a workspace with no arrangement for the configuration is an error",
+    "12 drop window 7 free placement not recorded: ws 1 has no arrangement for 37D8832A#0,9C1F04B2#0",
+  ),
+};
+
 /** Sources/KokoPlatform/HUD/LiveHUD.swift, built: the announce line as logged, its text private. */
 export const announceLogged: SwiftFixture = {
   file: "Sources/KokoPlatform/HUD/LiveHUD.swift",
@@ -160,7 +182,7 @@ export const added = {
   focusWindow: kind('"focusWindow \\(key.rawValue)"', "#32 focusWindow 3 queued 0 effects 1"),
 };
 
-export const eventFixtures = [...Object.values(tested), announceLogged, ...Object.values(added), ...Object.values(changed)];
+export const eventFixtures = [...Object.values(tested), announceLogged, ...Object.values(added), ...Object.values(changed), ...Object.values(dragged)];
 
 export const defaultTimestamp = "2026-11-23 14:25:01.123456+0100";
 

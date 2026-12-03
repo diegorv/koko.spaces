@@ -848,6 +848,69 @@ struct EngineDispatchTests {
         }
     }
 
+    @Test func `a drag writes one armed line and one drop line, and a click on a window writes neither`() async {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        let titleBar = CGPoint(x: 400, y: 70)
+        await engine.process(
+            .pointer(
+                .down(
+                    location: titleBar,
+                    window: WindowListEntry(windowID: 11, pid: 501, layer: 0, bounds: terminalFrame))))
+        await engine.process(.pointer(.up(location: titleBar, frame: terminalFrame)))
+        await dropTerminal11OnTheRightHalf(engine)
+        await engine.waitForEffects()
+
+        let key = engine.state.windows.values.first { $0.binding == terminal11 }?.key
+        let placement = engine.state.workspaces.lazy.compactMap { workspace in
+            workspace.members.values.first { $0.window == key }.flatMap {
+                workspace.arrangements[engine.state.currentConfiguration]?.placements[$0.id]
+            }
+        }.first
+        guard let key, case .zone(let zone, let display)? = placement else {
+            Issue.record("window 11 is not in a zone: \(String(describing: placement))")
+            return
+        }
+        let events = await records(in: logFile).filter { $0.category == .events }
+        let drags = events.filter { $0.text.contains(" drag window ") || $0.text.contains(" drop window ") }
+        let indexes = drags.compactMap { $0.text.split(separator: " ").first.flatMap { Int($0) } }
+        #expect(
+            drags.map { $0.text.split(separator: " ").dropFirst().joined(separator: " ") } == [
+                "drag window \(key.rawValue) armed -> moving",
+                "drop window \(key.rawValue) move shift n -> snapped zone \(zone.rawValue) display \(display.key)",
+            ])
+        #expect(drags.map(\.level) == [.notice, .notice])
+        // The drop line carries the mouse-up's number, the one after the drag's.
+        let up = events.compactMap { processed($0.text) }.last { $0.kind == "pointer" }?.index
+        #expect(indexes.count == 2 && indexes.last == up && indexes.first.map { $0 + 1 } == up)
+    }
+
+    @Test func `a drag that becomes a move only on its mouse-up writes the armed line and the drop line`() async {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        let cursor = CGPoint(x: 1_000, y: 300)
+        await engine.process(
+            .pointer(
+                .down(
+                    location: CGPoint(x: 400, y: 70),
+                    window: WindowListEntry(windowID: 11, pid: 501, layer: 0, bounds: terminalFrame))))
+        await engine.process(.pointer(.up(location: cursor, frame: Frame(x: 640, y: 290, width: 800, height: 500))))
+        await engine.waitForEffects()
+
+        let key = engine.state.windows.values.first { $0.binding == terminal11 }?.key
+        let events = await records(in: logFile).filter { $0.category == .events }
+        let drags = events.filter { $0.text.contains(" drag window ") || $0.text.contains(" drop window ") }
+        guard let key else {
+            Issue.record("window 11 is not tracked")
+            return
+        }
+        #expect(
+            drags.map { $0.text.split(separator: " ").dropFirst().joined(separator: " ") }.first
+                == "drag window \(key.rawValue) armed -> moving")
+        #expect(drags.count == 2)
+        #expect(drags.last?.text.contains("drop window \(key.rawValue) move shift n -> snapped zone") == true)
+    }
+
     // MARK: Moves under way
 
     /// The right half of the laptop's visible frame, a Halves zone.

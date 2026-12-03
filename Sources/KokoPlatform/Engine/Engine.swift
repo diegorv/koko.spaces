@@ -548,12 +548,24 @@ package final class Engine {
     /// Writes what the `index`th event changed from `before` to the state
     /// now, at notice, then, for an observation of the launched desk, the
     /// observation's transitions. A drag's moves and ⇧ changes, many a
-    /// second, are not compared: the drop is.
+    /// second, are not compared: a move compares only the case of the
+    /// drag, and the drop writes what it did before what it changed, with the
+    /// armed line first when the mouse-up itself made the move or resize.
     private func logChanges(of event: Event, index: Int, from before: WorkspaceState) {
         if case .pointer(let pointer) = event {
             switch pointer {
-            case .dragged, .shiftChanged: return
-            case .down, .up: break
+            case .dragged:
+                if let line = DragLines.armed(before: before.drag, after: state.drag, index: index) {
+                    eventLog.log(line)
+                }
+                return
+            case .shiftChanged: return
+            case .up(let location, let frame):
+                let lines = DragLines.mouseUp(
+                    before: before, location: location, frame: frame, after: state, index: index)
+                if let armed = lines.armed { eventLog.log(armed) }
+                if let drop = lines.drop { eventLog.log(level: drop.level, drop.text) }
+            case .down: break
             }
         }
         var lines = EventChangeLines.lines(before: before, after: state, event: event, index: index)

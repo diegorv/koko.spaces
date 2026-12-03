@@ -1,6 +1,6 @@
 # 25: The Engine writes what each drag did: move or resize, and where the drop ended
 
-**Status:** ready-for-agent
+**Status:** resolved
 **Blocked by:** none
 
 **What to build:**
@@ -41,12 +41,12 @@ The `<outcome>` of a drop:
 
 ## Acceptance criteria
 
-- [ ] **One line each:** a move or resize drag writes one `drag … armed -> …` line and one `drop` line. A click with no drag writes neither.
-- [ ] **Every outcome:** each `<outcome>` above is written for the drop that made it, with the window key from the drag's grab.
-- [ ] **The `.error` line:** a free drop into a workspace with no arrangement for the configuration writes the P1-100 line at `.error`.
-- [ ] **Cheap on drags:** `pointer .dragged` events compare only the case of `drag`, so a drag does not run Issue 24's full diff on every mouse move.
-- [ ] **No oracle prefix:** no line starts with `#<digits> `, `hotkey `, `url `, `announce on` or `dropped park of window`.
-- [ ] **Tests, written first and seen failing:**
+- [x] **One line each:** a move or resize drag writes one `drag … armed -> …` line and one `drop` line. A click with no drag writes neither.
+- [x] **Every outcome:** each `<outcome>` above is written for the drop that made it, with the window key from the drag's grab.
+- [x] **The `.error` line:** a free drop into a workspace with no arrangement for the configuration writes the P1-100 line at `.error`.
+- [x] **Cheap on drags:** `pointer .dragged` events compare only the case of `drag`, so a drag does not run Issue 24's full diff on every mouse move.
+- [x] **No oracle prefix:** no line starts with `#<digits> `, `hotkey `, `url `, `announce on` or `dropped park of window`.
+- [x] **Tests, written first and seen failing:**
   - pure tests on constructed states, one per outcome;
   - an Engine wiring test through a temp-folder `EventLogFile` (`Tests/KokoPlatformTests/EventLogTests.swift:8-20`) that drives `down`, `dragged` and `up`;
   - `e2e/src/oracles/events.test.ts`: a fixture for each new line shape, parsed as `other`.
@@ -62,3 +62,5 @@ E2E: zones-01, zones-02
   - P1-102, a mouse-down that arms nothing, which the reviewer found writes noise on ordinary clicks unless gated.
 - 2026-12-02: Land after Issue 24: both add lines in `Engine.process` after the handle.
 - 2026-12-02: Multiple displays: `crossed display` and the snap's `display <d>` concern several displays. Neither was read on two. zones-01 and zones-02 run on the laptop alone.
+
+- 2026-12-02, branch `issue/25-the-engine-writes-what-each-drag-did`: docs(scratch): discovery for logging-audit Issue 25; feat: the lines of a drag, armed to move or resize, and what its drop did; feat: the Engine writes each drag's armed line and its drop's outcome; test(e2e): a drag's armed and drop lines parse as other; docs(spec): the lines of what a drag did; style: format the drag lines tests; docs(scratch): review of logging-audit Issue 25; fix: read a drag's lines after the mouse-up's own follow; test: drag lines on states the core's own mouse-up produced; document the up-only drag; docs(scratch): resolution of the review of Issue 25; docs(scratch): re-review of logging-audit Issue 25. Deliver: no findings to fix. Tests: exit=0 at a6914600 (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/logging-audit-2026-12-02/25-deliver.log). Reviews: round 1: CHANGES_REQUESTED (.scratch/logging-audit-2026-12-02/work/25/review.md, by claude); round 2: APPROVED (.scratch/logging-audit-2026-12-02/work/25/review-2.md, by claude).
