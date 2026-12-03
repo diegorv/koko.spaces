@@ -60,7 +60,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 23 | [The day file names what koko asked for on each event, and which window each activation named](issues/23-the-day-file-names-the-effects-of-each-event-and-each-activation.md) | none | done | issue/23-the-day-file-names-the-effects-of-each-event-and-each-activation (e09eeed2) | 2026-12-02 |
 | 24 | [The Engine writes what each event changed: windows joining, going and moving, zone placements, workspace numbers, places, the focused display, display changes, restore bursts and apps that stop answering](issues/24-the-engine-writes-what-each-event-changed.md) | none | done | issue/24-the-engine-writes-what-each-event-changed (80bcd501) | 2026-12-02 |
 | 25 | [The Engine writes what each drag did: move or resize, and where the drop ended](issues/25-the-engine-writes-what-each-drag-did.md) | none | done | issue/25-the-engine-writes-what-each-drag-did (e8817eb8) | 2026-12-02 |
-| 26 | [The Engine writes the front-to-back order of the windows on each display when it changes](issues/26-the-engine-writes-the-window-stacking-order.md) | none | in-progress | | |
+| 26 | [The Engine writes the front-to-back order of the windows on each display when it changes](issues/26-the-engine-writes-the-window-stacking-order.md) | none | done | issue/26-the-engine-writes-the-window-stacking-order (d619a392) | 2026-12-02 |
 
 ## Log
 
@@ -75,3 +75,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-02 23:01 — 25 — start — launched by /relay-lite:run — 80bcd501
 - 2026-12-02 23:18 — 25 — deliver — no findings to fix Reviews: round 1: CHANGES_REQUESTED (.scratch/logging-audit-2026-12-02/work/25/review.md, by claude); round 2: APPROVED (.scratch/logging-audit-2026-12-02/work/25/review-2.md, by claude) ticked 6 of 6 criteria sync clean, merge merged subject: feat: the engine writes what each dr… — e8817eb8
 - 2026-12-02 23:18 — 26 — start — launched by /relay-lite:run — e8817eb8
+- 2026-12-02 23:34 — 26 — deliver — shipped without a re-review: docs/spec/persistence-and-recovery.md. Review round 1 (claude): APPROVED with one minor finding. Fixed minor 1 (Engine.swift:550 / persistence-and-recovery.md:251): the spec's stacking bullet now says the list is read in the same step as the observation that changed the… — d619a392
