@@ -1,26 +1,109 @@
 # Log architecture 2026-12-03
 
-The logging audit (`.scratch/logging-audit-2026-12-02/`) added many log lines in two days. The owner asked whether that left a bad log architecture, with log code spread across the app. An independent review answered no: the sink is one injected `EventLog`, and most new code sits in pure line builders. It found three real costs: log lines that test the core's rules again and can give a stale reason, log steps mixed into `Engine.process`, and each line's text held in up to four places. Its report (in Portuguese) is [work/evaluation.md](work/evaluation.md). The fact files it was built from were written by smaller models and are not kept.
+The logging audit (`.scratch/logging-audit-2026-12-02/`) added many log lines in two days. The owner asked whether that left a bad log architecture, with log code spread across the app. An independent review answered no: the sink is one injected `EventLog`, and most new code sits in pure line builders. It found three real costs: log lines that test the core's rules again and can give a stale reason (C2), log steps mixed into `Engine.process` (C1), and each line's text held in up to four places (C3). Its report (in Portuguese) is [work/evaluation.md](work/evaluation.md), with an errata section from the audit below. The fact files it was built from were written by smaller models and are not kept.
 
-These Issues clean up the first two costs without changing what koko does. Each has a pre-written discovery in `work/NN/discovery.md`, the options it weighed in `work/NN/notes.md`, and an independent review of the ticket against the code in `work/NN/ticket-review.md`, whose findings are applied. Nothing was built or run to write them.
+Issues 02 and 03 remove the two known copies of core rules, and Issue 04 moves the step's log lines out of `Engine.process`. Issue 01 removes a smaller cost the review also found, a quit that writes its saved arrangement twice (C6). Issue 05 writes the rule down where agents read it. No desk behavior changes. What koko writes to its log does change: Issue 01 drops one `termination` line (D4) and Issue 02 corrects four drop-line cases and adds one reason (D2). Issues 03 and 04 change no text.
+
+Each of 01-04 has a discovery in `work/NN/discovery.md`, the options it weighed in `work/NN/notes.md`, and the first review of the ticket in `work/NN/ticket-review.md`. Lines are at b1b32487; main has moved since only in docs and `.scratch` (Issue 20 at bed2862e).
+
+## Audit of 2026-12-03
+
+After the Issues were filed, 44 agents audited this folder against the code: readers checked every reference, criterion and cross-reference of each Issue; a sweep read every log line of the app for other copies of core rules; verifiers tried to refute each finding; four design reviews and three independent architecture verdicts judged the plan; and one agent built and ran throwaway tests for the claims that had only been read. While it ran, `logging-audit-2026-12-02` Issues 11 (f069ca3b) and 18 (b1b32487) landed, and the Issues were re-based on that code.
+
+What it found, in short:
+
+- **The plan's facts hold.** The run confirmed the quit's duplicate line and all four drop lines that Issue 02 calls wrong today (at 0adecdf6; outputs in Issues 01 and 02).
+- **The rule was not written where agents read it** (every reviewer said so). Issue 05 files it as SW-48.
+- **D1 named two mechanisms and no rule for choosing.** Issues 02 and 03 justified opposite ones. D1 below now says when each applies.
+- **There are more sites than the two the review named.** The ledger below lists each one with what happens to it.
+- **Three decisions were presented as settled that no owner decision covered.** They are marked "owner to confirm" below (D4, D5, D6).
+- **Costs C4 and C5 were left with no ticket.** Issues 06 and 07 file them as `needs-triage`.
 
 ## Decisions
 
 | # | Question | Answer |
 |---|---|---|
-| D1 | Where does a reason or outcome that the core decided come from? | From a value or query that the core's own rule uses, never from a log line that tests the rule again. Decided by the owner on 2026-12-03, and applied to `logging-audit-2026-12-02` Issue 11 at 8d6059ad |
-| D2 | May a drop line's text change where it disagrees with the core today? | Yes: four cases move to the text of the branch the core really took, and one reason is new (Issue 02). Decided by the owner. A cross that `cross` itself refuses keeps `nothing`, so no fifth text changes; taken at the ticket review |
-| D3 | When do these run? | After `logging-audit-2026-12-02` Issues 11 and 18. Relay's `Blocked by` takes numbers from this folder only, so that order is written in Issues 02 and 04 and here: start `/relay-lite:run log-architecture-2026-12-03` only once those two are done. Decided by the owner |
+| D1 | Where does a log line take a reason from? | **What changed is a fact:** a pure line builder reads it from the states before and after. **Why the core did or refused something, or which branch of a rule ran where the states do not show it, is a decision, and it comes from the core:** from a pure `package` query that the rule's own guard reads, asked of the state the rule asked it of, when it depends only on the state before the event and the event (Issue 03; `logging-audit-2026-12-02` Issue 11's refusals; `Eligibility.decision`); or from a value the rule hands out through `handle`'s inout overload, when it exists only while the rule runs (Issue 02: the drop decides on the drag after the up's follow, and on what `cross` and `moveDividers` return). Never from a field of `WorkspaceState`, and never from a line builder that tests a guard again, copies a core helper or runs the reducer a second time. A reason enum with no payload carries its log word as its raw value; the builder formats an outcome that has a payload. A third out-value of `handle` folds the out-values into one struct. Decided by the owner on 2026-12-03 as "a value or query that the core's own rule uses, never a log line that tests the rule again"; the audit added when each mechanism applies. Applied to `logging-audit-2026-12-02` Issue 11's refusal reasons at 8d6059ad; its outcomes are in the ledger. To be written as SW-48 (Issue 05) |
+| D2 | May a drop line's text change where it disagrees with the core today? | Yes: four cases move to the text of the branch the core really took, and one reason is new (Issue 02). Decided by the owner. A cross that `cross` itself refuses keeps `nothing`: the ticket review's first proposal was a fifth text, `crossed display <d> ws none`, and the filing session took its alternative; **owner to confirm** |
+| D2a | What does a divider drop that left the layout as it was write? | Open, owner to answer before Issue 02 runs. As approved in D2 it writes `dividers moved layout X -> X` (the layouts are `logging-audit-2026-12-02` Issue 18's, and they are equal). The design review calls that false, since no divider moved, and proposes a second new text, `dividers kept`, from the rule's own `changed` set. Issue 02 is written so that either answer is a small change; its default is the approved text |
+| D3 | When do these run? | Both waits are over: `logging-audit-2026-12-02` Issue 11 landed at f069ca3b and Issue 18 at b1b32487. Order with other folders is under "Other folders" below. Decided by the owner |
+| D4 | Which line stays for a quit's saved-arrangement replacement? | The `events` change line `<n> arrangement replaced profile <i> workspaces <w>`; the `termination` line `quit saved the arrangement` goes (Issue 01). Cost: `koko log --category termination` no longer shows the save, and the change line itself does not say "quit" (the `#<n> quit` line its number points to does). Alternative: keep both and add a test for the `termination` line. Taken by the filing session; **owner to confirm**. Issue 04 counts on it |
+| D5 | Does the drop report travel through `handle`'s inout overload? | Yes (Issue 02). The drop's decision exists only while the rule runs, which is D1's second mechanism. Downside: `handle` hands out a second value, and this one only the log reads. Alternative with no core change: make `owner(of:)` and `isHidden` `package` and delete the copies, which leaves the line inferring every outcome and running the reducer twice. Taken by the filing session; three independent reviews agreed; **owner to confirm** |
+| D6 | Does `process` ask Issue 03's gate once and also use it for the re-parks? | Yes: the Engine's own copy of `isSettled` (behavior, not a log line) reads the gate, which gives the same value by construction, so the last copy of the gate outside the core goes. Added by the audit; **owner to confirm**, since it touches a behavior path. Without it, Issue 03's "computed only in the gate" is not true |
+| D7 | Do Issue 04's pinning tests stay after the move? | Yes, as the step's order test, with full texts. Two reviewers proposed pinning only the order and a line kind; the coordinator of the audit kept full texts for the move, because the move's main risk is a builder handed the wrong state, which changes the text and not the kind. Cost: one more place holds each step line's text. Reducing them later to order and kind is the owner's to choose |
 
 ## Filed
 
-| Issue | What | Blocked by |
+| Issue | What | Status | Blocked by |
+|---|---|---|---|
+| [01](issues/01-a-quit-writes-the-saved-arrangement-once.md) | A quit that replaces the saved arrangement writes one line for it, the `events` change line | ready-for-agent | none |
+| [02](issues/02-a-drop-line-says-what-the-core-drop-rule-did.md) | A drop line says which branch the core's drop rule took, as the core reports it | ready-for-agent | none |
+| [03](issues/03-an-observation-names-why-the-core-ignored-or-deferred-it.md) | An ignored or deferred observation names the reason the core's own gate decided | ready-for-agent | none |
+| [04](issues/04-the-step-log-lines-leave-engine-process.md) | The Engine's step writes its log lines through one `StepLog`, at named points | ready-for-agent | 01, 02, 03, 05 |
+| [05](issues/05-the-rule-for-where-a-log-lines-reason-comes-from-is-written-in-docs-swift-md.md) | D1 is written in `docs/swift.md` as SW-48 | needs-triage | none |
+| [06](issues/06-the-e2e-fixtures-hold-only-the-lines-the-oracle-reads.md) | The e2e fixtures hold only the lines the oracle reads (C4) | needs-triage | none |
+| [07](issues/07-log-tests-record-lines-in-memory.md) | Log tests record lines in memory (C5) | needs-triage | 04 |
+
+Issue numbers do not change: `.scratch/change-cost-refactor` names 02, 03 and 04 of this folder.
+
+## Other folders
+
+Relay's `Blocked by` takes numbers from this folder only, so these orders are prose. Check them before a run.
+
+| Other Issue | Touches | Order |
 |---|---|---|
-| [01](issues/01-a-quit-writes-the-saved-arrangement-once.md) | A quit that replaces the saved arrangement writes one line for it, the `events` change line | none |
-| [02](issues/02-a-drop-line-says-what-the-core-drop-rule-did.md) | A drop line says which branch the core's drop rule took, as the core reports it | none here; after `logging-audit-2026-12-02` 18 |
-| [03](issues/03-an-observation-names-why-the-core-ignored-or-deferred-it.md) | An ignored or deferred observation names the reason the core's own gate decided | none |
-| [04](issues/04-the-step-log-lines-leave-engine-process.md) | The Engine's step writes its log lines through one `StepLog`, at named points | 01, 02, 03; after `logging-audit-2026-12-02` 11 and 18 |
+| `bug-audit-2026-12-01` 03 (ready-for-agent) | the same `isSettled`, `decide` and `apply` lines as Issue 03 | Issue 03's Order paragraph says what to do in each landing order |
+| `bug-audit-2026-12-01` 10 (ready-for-agent) and `change-cost-refactor` 05 (needs-triage) | the renumber block of `process`, between Issue 04's `handled` and `changed` points | Issue 04 re-checks `process` if either landed first |
+| `change-cost-refactor` 08 and 12 | wait for Issues 02 and 03 of this folder | set them to `ready-for-agent` when 02 and 03 are resolved |
+| `change-cost-refactor` 10 and 11 | wait for Issue 04 of this folder | 10 closes itself if the step is already simple enough after 04 |
+| `change-cost-refactor` 03 and 04 | pin and move `namedDisplay`, the list behind the processed line's ` not connected` | see the ledger row; a decision there must be written in both folders |
+| `logging-audit-2026-12-02` 20 (landed at bed2862e) | rewrote SW-28, the rule above the new SW-48 | Issue 05 adds SW-48 after it and leaves it as it is |
+| `logging-audit-2026-12-02` 30 (needs-triage) | names a `DecisionNotes` field as its fallback | closed by D1; at its triage, take the fill reasons from a query or a report under SW-48 |
+
+## Ledger: every line that names a core decision
+
+The sweep read every log line of the app at 0adecdf6, and Issue 11's lines on main. A line that reads a plain fact is not listed. "Equal today" means the copy gives the same answer as the core on every path the reader traced.
+
+| Site | What it does | Status |
+|---|---|---|
+| `DragLines.drop` | tests the drop guard again, copies `owner(of:)` and `isHidden`, infers every outcome, runs the reducer twice | fixed by Issue 02 |
+| `EventChangeLines.Transitions` | tests the observation gate again | fixed by Issue 03 |
+| the Engine's `isSettled` for re-parks | a behavior copy of the same gate | fixed by Issue 03 (D6) |
+| the quit's `termination` line | a second writer of a fact the change line already writes, under the same state comparison | removed by Issue 01 (D4) |
+| the launch line's ` observation locked` / ` no displays` suffix | a fact of the launch observation; its doc wrongly says the core ignores that observation | doc corrected in Issue 03 |
+| `ActionLines.switchLine` outcomes `switched`, `re-assert`, `focus only`, and ` via preferred` / ` via other` | names the branch of the switch rule from `desk.shown` before and after. Equal today | **open, owner to decide:** accept by name, or file an Issue that has `switchTarget(of:)` return the branch (no text change) |
+| `EventChangeLines.lines`, the display-change lines | decides "displays changed" from the ordered ids, narrower than the core's `hasSameDisplays`. Not equal today: a resolution or Arrange change writes `displays changed` on the processed line and no `display change:` line | **open, owner to decide:** take it from Issue 03's gate, which writes a new line for a frame-only change (a text change to approve), or keep it and say so in the spec |
+| the processed line's ` not connected` (`namedDisplay`) | tests the connected-display guard from a hand-kept list of events that omits `createWorkspace`; `switch refused: display gone` now says the same for a switch | **open, owner to decide:** drop the marker, feed it from a core query, or keep it. `change-cost-refactor` 03 and 04 build on the list |
+| `EventChangeLines` place-end reasons (`workspace gone`, `window closed`, `expired`) | by elimination. Equal today | accepted: a diff with one cause per removal site; revisit if a removal site is added |
+| `EventChangeLines` shown lines, ` via returning/previous/held/new/hidden` | infers the display-assignment branch; `hidden` already covers three cases, and a saved-arrangement restore can read `via hidden` | accepted as a coarse label; the spec says what `hidden` covers |
+| `chooseProfile`'s guard, and the guards of `windowsSeen` and `windowsLeftAtParkPoint` | core-side copies of the gate's ignored test; the last two feed log lines. Equal today | accepted; Issue 03 leaves them, and says so |
+| the drop line's `zones <n>` (`logging-audit-2026-12-02` Issue 18) | counts the zones under the cursor with its own lookup, beside the core's internal `zones(on:)`. A fact, equal today | accepted; Issue 02 keeps it reading the state before. Making `zones(on:)` `package` would remove the copy |
+| the gone-window fate and the launch counts | read from the state after. Equal today | accepted: facts of the state |
+| `EventLogLine.unmanaged` on an ignored observation | asks `Eligibility.decision` although `isManaged` did not run in that observation; same text, timing only | accepted |
+| the activation line's tracked-window lookup, `EventChangeLines.memberships` | small copies of core lookups. Equal today | accepted; Issue 04 moves the first as it is |
+| the dropped-effects line (`logIfDropped`) | reads the dispatcher's `isRunning` again instead of taking the dispatcher's own verdict | accepted; Issue 04 pins the read after `persist`. Returning the verdict from `dispatch` was weighed and left out of a pure move |
+| `CommandLogLine` | its own switch of the 41 wire names and of read versus mutation | accepted; outside the Engine's step |
+
+## Review costs, closed
+
+| Cost | Outcome |
+|---|---|
+| C1, log steps mixed into `Engine.process` | Issue 04 |
+| C2, lines that test the core's rules again | Issues 02 and 03, the rule in Issue 05, the rest in the ledger |
+| C3, each line's text in the builder, the Swift test, the e2e fixture and the spec | The Swift tests and the spec stay: they are the builders' tests and the log's catalogue. The e2e copy is Issue 06. Issue 04's pinning tests add one place (D7) |
+| C4, e2e fixtures that only prove the oracle ignores a line | Issue 06 |
+| C5, test weight, no in-memory log | Issue 07 |
+| C6, the quit's duplicate line | Issue 01 |
+| C7, log work on the serial loop | Left out, below |
 
 ## Left out
 
-The review's other options stay closed: no global log sink (SW-16), no `DecisionNotes` channel in the reducer (logging audit D6), and no separate category for the change, drag and stacking lines. The cost of keeping each line's text in the builder, the Swift test, the e2e fixture and the spec stays as it is.
+- No global log sink (SW-16; `logging-audit-2026-12-02` Issues 05 and 22).
+- No `DecisionNotes` field in the reducer (`logging-audit-2026-12-02` Issues 10 and 11). Issue 02's report through the inout overload that already exists is D1's second mechanism, not a notes channel: one typed value from one rule.
+- No separate category for the change, drag and stacking lines (review option O7). Issue 06 gets the same gain in the tests alone.
+- C7: the invariant check after every non-pointer event (`logging-audit-2026-12-02` Issue 09) and the stacking read awaited in the step (Issue 26) stay. Neither was ever timed. Reopen only on a measured stall, in a release build.
+- The 11 initializer parameters defaulted to `= EventLog(.x)`: if the composition root forgot one, a category would leave the day file with no build error. The audit checked the root and found every one passed. Reopen if a category is found missing from a day file.
+- The five `Logger(subsystem:)` uses outside `EventLog` are on purpose (`logging-audit-2026-12-02` Issue 05).
+- No unit tests of `StepLog` on its own: the step's order lives in `process`, and only Engine tests see it.
+- The builders' three return shapes (`String`, `EventChangeLines.Line`, a level and a text) stay; unifying them touches every builder test for no behavior.
+- No lint for D1: none of the guards weighed would have caught the two copies that existed (Issue 05).

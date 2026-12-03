@@ -35,3 +35,4 @@ Source: logging audit 2026-12-02 ([report](../report.md), section 8, Issue 13, r
 ## Comments
 
 - 2026-12-03: Filed as `needs-triage` on the owner's choice, as Part B of the review's cut of Issue 13, at 4d1f67b2. Line numbers are at that commit. Issue 13 keeps Part A (the unmanaged-window reason and the CoreGraphics id change). Not reproduced live.
+- 2026-12-03: From the audit of `log-architecture-2026-12-03`, for the triage of this Issue: its decision D1 (to be written as SW-48 by its Issue 05) closes the `DecisionNotes` fallback above. D1 also asks that a query be asked of the state the rule asked it of: the preferred form here has the Engine call the queries on the state after, where `fillPlaces` read the state during the event, so either show that the two give the same answer or hand the reasons out through `handle`'s inout overload, as that folder's Issue 02 does for the drop.

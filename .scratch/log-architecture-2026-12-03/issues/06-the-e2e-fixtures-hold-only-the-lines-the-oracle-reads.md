@@ -1,0 +1,36 @@
+# 06: The e2e fixtures hold only the lines the oracle reads
+
+**Status:** needs-triage
+**Blocked by:** none
+
+**What to build:** `e2e/src/fixtures/events.ts` keeps a fixture for a log line only when the events oracle must classify it: a line the oracle parses (`#<n> …` processed lines, `hotkey`/`url` lines, `announce on`, `dropped park of window`), or a line that starts like one of those and must not be taken for it. The groups that exist only to assert "this line parses as `other`" go, with their tests. One structural test takes their place: a line that starts with a digit, or that belongs to a category the oracle never streams, is `other`. No Swift file, no builder, no spec and no scenario changes.
+
+Source: the log architecture review ([work/evaluation.md](../work/evaluation.md), costs C3 and C4), which called these fixtures accidental and weighed only a separate log category (O7) as the remedy. The 2026-12-03 audit measured the cost and found this cheaper cut.
+Decisions (added by the 2026-12-03 audit; the owner decides at triage, since this deletes tests):
+- The spec texts and the Swift test literals stay. They are the log's catalogue for a person and the builders' real tests.
+- O7 (a category of their own for the change, drag and stacking lines) stays closed: this cut gives the same gain without touching Swift or old day files.
+
+## Problem and evidence
+
+Measured at 0adecdf6 by importing the fixture and oracle modules; re-count at the run, since `logging-audit-2026-12-02` Issues 11 and 18 added more (`acted`, `tapAndHotkeys`).
+
+- **Most fixtures prove only that the oracle ignores a line.** 93 of the 129 event fixtures parse as `other`, and 82 of them exist only for that assertion: `changed` (62), `dragged` (12), `stacked` (3), `quitTimeout` (1) and `accessibility` (4).
+- **The oracle cannot read them by construction.** Its four shapes are anchored on `^#\d+ `, `^(hotkey|url) `, `^announce on ` and `^dropped park of window ` (`e2e/src/oracles/events.ts:38-41` on main), and the change, drag and stacking lines all start with the event number, a digit. `quitTimeout` is in category `termination` and the `accessibility` lines in `effects` and `observing`; the oracle streams only `category == "events"`.
+- **No scenario reads them.** The only importers of these groups are `e2e/src/oracles/events.test.ts` and the fixture self-test.
+- **They tax every log Issue.** `fixtures.test.ts` ties each fixture to a named Swift test and its literal, so a Swift test rename forces an e2e edit (7406ae25 edited `events.ts` only for that). `events.ts` took +203/−7 lines across 11 commits of the logging audit, every added fixture parsing as `other`. This folder's Issues 01, 02 and 03 each carry a criterion about these copies.
+
+Multiple displays: no behavior changes.
+
+## Acceptance criteria
+
+- [ ] The run first lists, for every exported group of `events.ts`, how many fixtures the oracle parses and how many are `other`, and which `other` fixtures share a prefix with a parsed shape. That list is in the PR text.
+- [ ] `changed`, `dragged`, `stacked`, `quitTimeout`, `accessibility` and any other group whose fixtures all start with a digit or belong to a category other than `events` are deleted, with the tests in `e2e/src/oracles/events.test.ts` that only loop over them.
+- [ ] A fixture that starts like a parsed shape and must stay `other` (for example a refused hotkey line beside the hotkey press shape) stays, with its test.
+- [ ] One new test in `events.test.ts` shows that a line starting with `<digits> ` is `other` whatever follows, with three literal examples (a change line, a drop line, a stacking line) written in the test itself.
+- [ ] The header comment of `events.ts` states the rule: a fixture is for a line the oracle parses, or for an `events` line that shares a prefix with one.
+- [ ] `cd e2e && bun test && bun run typecheck` passes. `bun run e2e --profile full --list` lists the same scenarios as before.
+- [ ] Nothing under `Sources/`, `Tests/` or `docs/spec/` changes.
+
+## Comments
+
+- 2026-12-03: Filed by the audit of this folder at b1b32487. No discovery file. If this lands before Issue 02, Issue 02 adds no fixture for its new reason; Issues 01 and 03 lose nothing (their "fixtures unchanged" criteria then cover fewer fixtures). No `E2E:` line: harness self-tests only.

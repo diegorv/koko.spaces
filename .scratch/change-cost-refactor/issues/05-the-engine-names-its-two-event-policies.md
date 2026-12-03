@@ -28,3 +28,4 @@ At eb97bf0a both decisions are `default:` branches of a switch inside the Engine
 ## Comments
 
 - 2026-12-03: Filed from the spec as `needs-triage` only because it waits for an Issue outside this folder, which relay's `Blocked by` cannot name. No `E2E:` line: nothing changes on the desk.
+- 2026-12-03: From the audit of `log-architecture-2026-12-03`: its Issue 04 moves the log lines of `process` into a `StepLog` called at named points, and the renumber block this Issue rewrites sits between its `handled` and `changed` points. Whichever lands second re-reads `process` first.

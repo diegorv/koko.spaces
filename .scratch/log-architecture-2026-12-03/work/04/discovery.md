@@ -1,44 +1,65 @@
 # 04 discovery: the step's log lines leave the body of `Engine.process`
 
-Lines at 80cca3ff. Issue 29 is merged there; in `Engine.swift` it touched only `watchTrustAndTiling` (`:289-295`), outside `process`. Issues 11 and 18 and the three sibling tickets (the quit's duplicate arrangement line, `DragLines.drop` from the core, `Transitions` reasons from the core) land first and touch this path, so re-check every line number below and every log statement in `process` before starting, and move what they added along with the rest. This is a pure move: no line's text, private part, order, level or category changes, and no existing test changes.
+Lines at b1b32487, re-taken by the 2026-12-03 audit (the first version was at 80cca3ff). `logging-audit-2026-12-02` Issues 11 (f069ca3b) and 18 (b1b32487) have landed: 11 put two `ActionLines` calls first in `logChanges` and gave it `hadEffects:`; 18 did not touch `Engine.swift`. Issues 01, 02, 03 and 05 of this folder land first, so re-read `process` at the run's base:
+- 01 removes `:542` and `logArrangementSavedAtQuit`;
+- 02 adds its drop report to the `handle` call (`:465-467`) and passes it to `logChanges`;
+- 03 asks its gate once in `process`, of `before`, passes it to `logChanges` and, with README D6, reads it for the re-park `isSettled` (`:567`);
+- 05 adds SW-48 to `docs/swift.md`.
+
+Re-read also after `bug-audit-2026-12-01` Issue 10 or `change-cost-refactor` Issue 05 (the Issue's Order). This is a pure move: no line's text, private part, order, level or category changes, and no existing test changes.
 
 ## Files that change
 
-- New `Sources/KokoPlatform/Engine/StepLog.swift`: an internal `@MainActor struct StepLog` that holds `eventLog`, the `leftAtParkPoint` report with its default (`Engine.swift:176-178, :249-253`), the five dedupe states (`:185-195, :213-216`) and the helpers (`:591-656`). It has one method per point of the step, and each method takes its inputs as arguments:
-  - `handled(_:index:queued:before:after:effects:)`: the processed, effects and activation lines (`:472-493`), with `displaysChanged` and `shownChanged`.
-  - `changed(by:index:from:to:drop:)`: the drag, change, transition and unmanaged lines, then the invariants (`:537-538`). `drop:` is 02's report from `handle`'s inout overload (nil when `isReadBeforeKokoParked` skips `handle`). If Issue 11 wrote its lines here, it also takes `effects:`.
-  - `dispatching(_:index:dispatcherRunning:)`: the dropped line (`:543, :570, :584`).
-  - `reparked(_:before:after:hadEffects:) -> Bool`: the park-point reports, then `isLaunched && shouldRead`, then `eventHadEffects` (`:573-581`).
-  - `stacked(_:in:kokoPID:index:)` (`:617-619`) and `dispatched(_:)` (`:586`).
+- New `Sources/KokoPlatform/Engine/StepLog.swift`: an internal `@MainActor struct StepLog` that holds `eventLog`, the `leftAtParkPoint` report with its default (`Engine.swift:176-178`, `:249-253`), the five dedupe states (`:185-195`, `:213-216`) and the helpers (`:592-663`). Its doc says it writes through the Engine's `eventLog` and is not a sink. One method per point; each takes its inputs as arguments, and its doc says what they must hold. `change-cost-refactor` `work/11/discovery.md` cites these names, so keep them:
+  - `handled(_:index:queued:before:after:effects:)`: the processed, effects and activation lines (`:473-494`), with `displaysChanged` and `shownChanged` computed inside.
+  - `changed(by:index:from:to:hadEffects:drop:gate:)`: `ActionLines.switchLine`, then `ActionLines.frontWindowLine` (`:633-636`), then the drag lines (`:637-652`; a `.down` falls through to the rows), the `EventChangeLines` rows, the transitions and the unmanaged lines (`:653-662`), then the invariants (`:605-612`). `drop:` is 02's report from `handle`'s inout overload, nil unless the launched core handled a mouse-up. `gate:` is 03's gate, asked once by `process` of `before`, nil for any other event; `changed` does not ask it, and hands `Transitions` the gate and `after.mainDisplay != nil`, as 03 defines `Transitions.lines`. Use the type names 02 and 03 landed with (their discoveries call them `DropReport` and `ObservationGate`).
+  - `dispatching(_:index:dispatcherRunning:)`: the dropped line (`:544`, `:571`, `:585`).
+  - `reparked(_:before:after:hadEffects:) -> Bool`: the park-point reports and the `windowsReportedAtParkPoint` update, then `after.isLaunched && stacking.shouldRead`, then `eventHadEffects` (`:574-582`). Its doc says it returns whether the step reads the on-screen list.
+  - `stacked(_:in:kokoPID:index:)`: the stacking lines of the list `process` read (`:619-620`).
+  - `dispatched(_:)`: `eventHadEffects` after a dispatch that is not an observation's (`:587`).
 - `Sources/KokoPlatform/Engine/Engine.swift`:
-  - `process` (`:451-589`) calls each point where the code it replaces sits now, and `init` builds the `StepLog`.
-  - The five properties, `leftAtParkPoint` and the four helpers are removed.
-  - The log sentences of the doc on `process` (`:416-417`, `:433-444`) name the points; their detail moves to `StepLog`'s docs.
+  - `process` (`:452-590`) calls each point where the code it replaces sits now, each call with a one-line comment saying why it sits there. `init` builds the `StepLog`.
+  - The five properties, the stored `leftAtParkPoint` and the four helpers go.
+  - The log sentences of the doc on `process` (`:416-417`, `:433-445`) name the points; their detail moves to `StepLog`'s docs.
   - The window-server read stays in `process` (`let entries = await windowSystem.onScreenWindowList()` before `stacked`).
-- `Tests/KokoPlatformTests/EngineDispatchTests.swift`: two pinning tests are added under `// MARK: Step order`. No existing test is edited.
+- `docs/swift.md`: one sentence appended to SW-48, which Issue 05 adds after SW-28.
+- `Tests/KokoPlatformTests/EngineDispatchTests.swift`: pinning tests under `// MARK: Step order`. No existing test or helper is edited; the `changes(of:in:)` filter that skips switch lines (`:983-986`) stays.
 
 ## Plan (tests first, each seen failing)
 
-1. At the base, list every log statement of `process` and its helpers in order, and compare the list with `work/04/notes.md`. Add what Issues 11, 18 and the sibling tickets put there.
-2. Pinning test A, stopped dispatcher (`launchedEngine(loggingTo:settings:pid:trusted:persisted:)`, `:73-89`), one or two engines: a relaunch into a repeated number (`:855`), `newWorkspace`, an observation that re-parks (`:814`), `reorderWorkspace` with an app rule (`:986`), Issue 11's switch and front-window cases, `quit`, and a scan in which a shown window of the shown workspace is seen at its park point (moved there with `windowSystem.move`) while the scan's effects are dropped (`dispatching` then `reparked` in one step).
-3. Pinning test B, running dispatcher: the failed-restore scan of `:1398` (park-point line, then stacking), the activations (`:770-772`), a drag (`:1093`), a scan in which Terminal does not answer (transitions), then a quiet scan, a changed `onScreenWindowListOverride` and a scan with effects (`eventHadEffects` after `shouldRead`), then an event whose write is held (`FakeRuntimeStateFile.holdsWrites`) while trust is revoked (`FakeTrustSource.report(false)`; `launchedEngine` builds its trust source inline at `:80`, so the test needs its own handle), then released.
-4. Each compares the full ordered list of `(category, level, text, privatePart)` for categories `events`, `observing` and `termination` with a literal list. Seen passing at the base, seen failing on each deliberate swap (invariants before changes, park point after stacking, `eventHadEffects` before `shouldRead`, the dispatcher read before `persist`), swap reverted, committed as `test:` before any Sources change.
-5. `StepLog` and the rewiring in one `refactor:` commit. Then the typecheck, and `scripts/test-file.sh` on `EngineDispatchTests`, `EngineTrustTests`, `EngineRequestTests`, `EngineRandomSequenceTests`, `EngineQuitSavesArrangementTests`, `EventLogLineTests`, `EventChangeLinesTests`, `DragLinesTests`, `StackingLinesTests`.
+1. At the base, list every log statement of `process` and its helpers in order, and compare the list with `work/04/notes.md`. Add what 01, 02 and 03 changed there.
+2. Stopped dispatcher (`launchedEngine(loggingTo:settings:pid:trusted:persisted:)` with `trusted: false`, `:73-89`), one or more engines:
+   - a relaunch into a repeated number (`:855`: the launch line, then the broken invariant);
+   - `newWorkspace`, and an observation that re-parks (`:814`);
+   - a scan in which a shown window of the shown workspace is seen at its park point (moved there with `windowSystem.move`) while the scan's effects are dropped (`dispatching`, then `reparked`);
+   - `reorderWorkspace` with an app rule (`:989`);
+   - an observation at another resolution (the `scaled` display of `:624`; `displays changed`) and a `.focusDisplay` of a display that is not connected (`not connected`);
+   - the switch, send and zone scenarios of `:1199`, `:1226` and `:1245`, and a switch during show all (the switch line, then `view showingAll -> normal`; read from the code by the audit, not run);
+   - `quit`.
+3. Running dispatcher (`launchedEngine(loggingTo:)`):
+   - the failed-restore scans of `:1489` (park-point line, then stacking), the activations (`:770-772`), and a snapped drag (`:1096`: armed, drop, then the zone row);
+   - a scan in which Terminal does not answer (transitions), then a quiet scan, a changed `onScreenWindowListOverride` and a scan with effects (`eventHadEffects` after `shouldRead`);
+   - a step that drops a re-park and reports a park point: after Terminal 11's restore fails (as at `:1407`) and the clock moves on a second, take an observation; send Terminal 12 to a hidden workspace (one made with `createWorkspace`, as at `:1226`), so its park lands at that observation's time; then hand the observation in. The dispatcher writes `dropped park of window <12>: landed after the observation` (the path of `:659`), then the step reports window 11 at its park point. The audit did not build it: if it cannot be built, say so in the PR and mark the constraint unpinned in its comment in `process`;
+   - a scan activation that `isReadBeforeKokoParked` keeps from the core, through the loop as `EngineObservingTests.swift:439` builds it (`.debug` processed line, so only the activation line is in the day file);
+   - the held write, on an Engine built inline as the test at `:1901` does, with a `FakeTrustSource(initial: true)` the test keeps (`launchedEngine` and `trustedEngine` build theirs inline at `:80` and `:117`, and `Engine.trustSource` is internal). Set `file.holdsWrites`, start `newWorkspace` in a `Task`, wait for `file.writeCount` to grow, call `report(false)`, then `file.release()`, and await the task;
+   - one two-display step: `trustedEngine(displays: [laptop, external], loggingTo:)` (`:109-126`, `external` as at `:261`), its launch processed as `launchedEngine()` does (`:130-135`), an on-screen list with windows on both displays, and an observation that reads it: two stacking lines in display-key order.
+4. Each test compares the full ordered list of `(category, level, text, privatePart)` for categories `events`, `observing` and `termination` with a literal list. Seen passing at the base, seen failing on each of the six deliberate swaps the Issue lists, each swap reverted. Committed as `test:` before any Sources change, the message naming each swap and the test that failed on it.
+5. `StepLog` and the rewiring in one `refactor:` commit, with the SW-48 sentence. Then the typecheck, and `scripts/test-file.sh` on `EngineDispatchTests`, `EngineTrustTests`, `EngineObservingTests`, `EngineRequestTests`, `EngineRandomSequenceTests`, `EngineQuitSavesArrangementTests`, `EventLogLineTests`, `EventChangeLinesTests`, `DragLinesTests`, `StackingLinesTests` and `ActionLinesTests`. `scripts/health.sh` then counts 4 fewer coordination vars in `Engine.swift` (35 at b1b32487: five go, `stepLog` comes).
 
 ## Defaults taken (open questions)
 
-- `StepLog` is a struct (SW-36), stored as `@ObservationIgnored private var stepLog`. It is `@MainActor` because it calls the park-point closure. It does no I/O, so the loop's wait on the window list (C7) stays visible in `process`.
+- `StepLog` is a struct (SW-36), stored as `@ObservationIgnored private var stepLog`. It is `@MainActor` because it calls the park-point closure. It never suspends and reads no window server; it does write, through `EventLog` (the unified log and the day file's queue), and calls the park-point closure. So the loop's wait on the window list (C7) stays visible in `process`.
 - The parameters of `Engine.init` stay the same, so no test setup changes.
-- 01 removes `logArrangementSavedAtQuit`; keeping `termination` in the pinned categories checks that `process` writes none.
-- `StepLog` gets no unit tests of its own: nothing behaves differently, and moving the wiring tests to it (C5) is another ticket.
+- After 01, `process` writes no `termination` record; keeping `termination` in the pinned categories checks that.
+- No `StepLog` unit tests: the order lives in `process`, and only Engine tests see it. A recording `EventLog` for tests is Issue 07 of this folder.
+- The dropped line keeps reading `isRunning` before each dispatch; the dispatcher reporting its own drop is not adopted (notes, Options).
 
 ## Risks
 
-- `persist` and `writeSettings` write from tasks, in categories the pinning tests leave out. The dispatcher writes some `events` lines synchronously inside the step: `dispatchReparks` writes `dropped park of window …` (`EffectDispatcher.swift:136, :140`), and `dispatch` writes `movePointer…` (`:238, :242`). They stay in `EffectDispatcher`, appear in the pinned lists, and fix `reparked` after `dispatchReparks` and `dispatching` before both dispatch calls.
-- `docs/spec/parking-and-rescue.md:131` cites `Engine.swift:216`, which moves to `StepLog.swift`; like the ADR-0005 link, it is not fixed here.
-
-- The dropped check reads `isRunning` right before each dispatch, after `await persist`: a trust revocation during the write stops the dispatcher.
+- The dispatcher writes some `events` lines synchronously inside the step: `dispatchReparks` writes `dropped park of window …` (`EffectDispatcher.swift:136`, `:140`), and `dispatch` writes `movePointer…` through `enqueue` (`:215`, `:238`, `:242`). They stay in `EffectDispatcher` and appear in the pinned lists of running steps. They are written only while the dispatcher runs (`guard isRunning`, `:103`, `:121`), and the dropped line only while it is stopped, so they never share a step with it: `dispatching` before or after the dispatch call writes the same records. The `dropped park` lines do pin `reparked` after `dispatchReparks`, in the step of plan 3.
+- The held-write step rests on a synchronous revocation, checked by reading at b1b32487. `FakeTrustSource.report(false)` calls the stored handler at once (`FakeTrustSource.swift:21`), which is `trustRead` (`Engine.swift:290`). With trust `.trusted` (the guard at `Engine+Trust.swift:14`), `trustRead(false)` calls `stop()` on every service (`:26`), the effect dispatcher among them (`Engine.swift:268`), and `stop()` sets `isRunning = false` (`EffectDispatcher.swift:92`), with no suspension on the way. For a change other than titles, the step waits at `await writing?.value` (`Engine+RuntimeState.swift:49`), so the revocation lands between `persist`'s start and the dropped check.
 - `eventHadEffects` must stay after `shouldRead`. If `dispatching` takes it over, an observation reads the list because of its own effects.
-- `handled` must get the state right after `handle`, before the renumber re-handle (`:529-536`). `changed` comes after that re-handle and before `didHandle` and the quit branch.
-- `.debug` processed lines never reach the day file, so a reviewer checks their arguments by reading the code.
-- ADR-0005's link `Engine.swift#L478-L512` is already stale; it is not fixed here.
+- `changed` comes after the re-handle (`:530-537`) and before `didHandle` and the quit branch. `handled` sits before the re-handle by code order only.
+- `.debug` processed lines never reach the day file (`EventLog.swift:53-62`), so a reviewer checks their arguments by reading the code.
+- Left stale on purpose, so the diff shows no spec change: the `Engine.swift` line citations in `docs/spec/` (`send-and-hotkeys.md:74`; `persistence-and-recovery.md:47`, `:55`; `permissions-and-setup.md:13`, `:119`, `:127`; `parking-and-rescue.md:45`, `:61`, `:69`, `:131`; `build-mode-and-templates.md:31`), ADR-0005's `Engine.swift#L478-L512`, and the `Engine.swift` (`process`) evidence at `persistence-and-recovery.md:269`. `parking-and-rescue.md:131` cites `:216`, which moves to `StepLog.swift`, and `:509`, which is already stale, as are several of the others.
+- `change-cost-refactor` Issue 04 (ready-for-agent) changes the inside of `EventLogLine.level` and keeps its inputs, so `handled`'s call keeps its shape whichever lands first; the pinning tests guard it either way.
