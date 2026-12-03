@@ -35,8 +35,8 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [Every day-file record has a sequence number and a millisecond time, each run starts with a launch record, and `koko log` reports what it could not read](issues/01-record-identity-and-an-honest-reader.md) | none | todo | | |
-| 02 | [A quit waits for the day-file writer, a failed write leaves a gap line, and one day cannot outgrow its cap](issues/02-day-file-durability.md) | none | todo | | |
+| 01 | [Every day-file record has a sequence number and a millisecond time, and `koko log` reports what it could not read](issues/01-record-identity-and-an-honest-reader.md) | 22 | todo | | |
+| 02 | [A quit waits, for at most 1 s, until the day-file writer has written what it holds](issues/02-day-file-durability.md) | 01, 22 | todo | | |
 | 03 | [A live run judges koko's own events only, and `swift test` no longer logs into them](issues/03-keep-tests-out-of-kokos-unified-log.md) | none | todo | | |
 | 04 | [No path, slot name, profile name or error text is logged public, and every error line shows type, domain and code](issues/04-privacy-fixes-and-one-failure-helper.md) | none | todo | | |
 | 05 | [Every log call goes through EventLog, so effect failures and the lifecycle, trust, settings and socket lines reach the day file](issues/05-route-every-logger-through-eventlog.md) | 01, 04 | todo | | |
@@ -66,3 +66,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 - 2026-12-02 21:55 — ledger created (26 Issues)
 - 2026-12-02 21:55 — 22 — start — launched by /relay-lite:run — 9dddfbae
+- 2026-12-02 22:19 — ledger updated (title of 01, 02; blocked by of 01, 02)
