@@ -41,7 +41,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 04 | [No path, slot name, profile name or error text is logged public, and every error line shows type, domain and code](issues/04-privacy-fixes-and-one-failure-helper.md) | none | todo | | |
 | 05 | [Every log call goes through EventLog, so effect failures and the lifecycle, trust, settings and socket lines reach the day file](issues/05-route-every-logger-through-eventlog.md) | 01, 04 | todo | | |
 | 06 | [The `.info` and `.debug` lines of every category reach an always-on debug tier that `koko log --debug` merges with the events tier](issues/06-debug-tier.md) | 01, 02 | todo | | |
-| 07 | [An event whose effects the stopped dispatcher dropped says so in the day file](issues/07-effects-line-dispatcher-outcomes-level-rule.md) | none | in-progress | | |
+| 07 | [An event whose effects the stopped dispatcher dropped says so in the day file](issues/07-effects-line-dispatcher-outcomes-level-rule.md) | none | done | issue/07-effects-line-dispatcher-outcomes-level-rule (6824f0fd) | 2026-12-03 |
 | 08 | [The Engine writes what an event changed in membership, profiles, rules, displays and focus, by comparing the state before and after](issues/08-engine-state-diffs.md) | 03 | todo | | |
 | 09 | [A broken state invariant is written once as a fault, naming the event that broke it](issues/09-invariant-check-in-production.md) | none | todo | | |
 | 10 | [A refused or no-op command, and a refused switch or focus inside the core, says why in the log](issues/10-decision-notes-and-command-refusal-reasons.md) | 03 | todo | | |
@@ -84,3 +84,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-03 08:49 — 03 — start — launched by /relay-lite:run — 62afe04b
 - 2026-12-03 08:55 — 03 — deliver — Review round 1 (claude): APPROVED. It had no blocker, major or minor findings, so nothing needed fixing. Both nits were left as they are and recorded under "## Resolution" in .scratch/logging-audit-2026-12-02/work/03/review.md: - not fixed (nit): `skills/koko/SKILL.md:127`: the added sentence "The … — 9349edf0
 - 2026-12-03 08:55 — 07 — start — launched by /relay-lite:run — 9349edf0
+- 2026-12-03 09:05 — 07 — deliver — shipped without a re-review: docs/spec/persistence-and-recovery.md. Review round 1 (claude): APPROVED, with 1 nit. Fixed the nit: at docs/spec/persistence-and-recovery.md:248 the bullet said "an observation's re-parks". It now says "an observation's effects (its re-parks among them)", because an ob… — 6824f0fd
