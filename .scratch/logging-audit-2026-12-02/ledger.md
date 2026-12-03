@@ -36,7 +36,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
 | 01 | [Every day-file record has a sequence number and a millisecond time, and `koko log` reports what it could not read](issues/01-record-identity-and-an-honest-reader.md) | 22 | done | issue/01-record-identity-and-an-honest-reader (fedc8d98) | 2026-12-02 |
-| 02 | [A quit waits, for at most 1 s, until the day-file writer has written what it holds](issues/02-day-file-durability.md) | 01, 22 | in-progress | | |
+| 02 | [A quit waits, for at most 1 s, until the day-file writer has written what it holds](issues/02-day-file-durability.md) | 01, 22 | done | issue/02-day-file-durability (a33949ee) | 2026-12-03 |
 | 03 | [A live run judges koko's own events only, and `swift test` no longer logs into them](issues/03-keep-tests-out-of-kokos-unified-log.md) | none | todo | | |
 | 04 | [No path, slot name, profile name or error text is logged public, and every error line shows type, domain and code](issues/04-privacy-fixes-and-one-failure-helper.md) | none | todo | | |
 | 05 | [Every log call goes through EventLog, so effect failures and the lifecycle, trust, settings and socket lines reach the day file](issues/05-route-every-logger-through-eventlog.md) | 01, 04 | todo | | |
@@ -79,3 +79,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-02 23:34 — 01 — start — launched by /relay-lite:run — d619a392
 - 2026-12-02 23:49 — 01 — deliver — Review round 1 (claude): APPROVED, with one minor finding. Fixed, minor: after this change, `EventLogFile.read(folder:)` (Sources/KokoPlatform/EventLogFile/EventLogFile.swift) and `EventLogRecord.records(in:)` (Sources/KokoCore/EventLog/EventLogRecord.swift) are called only by tests. I used the rev… — fedc8d98
 - 2026-12-02 23:49 — 02 — start — launched by /relay-lite:run — fedc8d98
+- 2026-12-03 00:06 — 02 — deliver — Review round 1 (claude): APPROVED, with 3 minor findings and 1 nit. A fix round followed (commits 870c03d1 and the resolution commit). Fixed: - Finding 1 (minor), EngineDispatchTests.swift:1467. Once the flush is done the day file is closed. The test then reads the file again and asserts that the r… — a33949ee
