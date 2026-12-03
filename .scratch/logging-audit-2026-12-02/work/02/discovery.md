@@ -1,5 +1,7 @@
 # 02 discovery: quit flushes the day file, a failed write leaves a gap line, a day stops at its cap
 
+> **Triage note, 2026-12-02.** Written before Issue 02 was cut to its bounded quit flush. Out of scope now: the writer seam `appendLine`, the gap line, `maxDayBytes` and the cap (plan steps 1 and 2). Still useful: the Engine side (step 3, `flushEventLog`, the 1 s bound on `scheduler`, the continuation gate). Issue 22 routes the `termination` lines through `EventLog` before this runs; re-check every line number.
+
 No spec.md; the Issue holds the evidence, report.md section 7 (D3) and work/persistence.md (D5) the background. `git diff 62443f28 HEAD -- Sources Tests` is empty, so the Issue's lines hold. Assumes Issue 01 landed (work/01): `EventLogRecord.seq: Int?`, stamped in `EventLogFile.write` from a `Mutex<Int>` next number, and a millisecond time from one shared static `ISO8601FormatStyle`. Line numbers here are at a21ede88, before Issue 01 moves `EventLogFile.swift` and `EventLogFileTests.swift`.
 
 ## Files that change

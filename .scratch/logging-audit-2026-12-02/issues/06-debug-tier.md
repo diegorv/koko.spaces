@@ -64,3 +64,4 @@ Volume: the report estimates 5-12 MB a day for the debug tier. That is an estima
 - 2026-12-02: Filed from the logging audit at 62443f28. Line numbers are at that commit. Not reproduced live.
 - 2026-12-02: The `private` field and `koko log --private` are Issue 21, which waits on 01 only. Whichever of 06 and 21 lands second makes the debug tier carry the field.
 - 2026-12-02: The two-tier docs (`persistence-and-recovery.md` Event log, `cli.md` for `koko log`, SW-28) are Issue 20.
+- 2026-12-02: Issue 02 was cut at triage to its quit flush. Its in-day cap (P1-03) left it, and the reviewer proposes building it here as an `EventLogFile` parameter both tiers share ([validate-01-02-21](../work/mvp-ranking/validate-01-02-21.md)). Its row and criteria are in Issue 02 at a21ede88.

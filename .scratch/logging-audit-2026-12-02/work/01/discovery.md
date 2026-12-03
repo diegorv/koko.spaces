@@ -1,5 +1,7 @@
 # 01 discovery: seq and millisecond time on every record, a launch record, an honest `koko log`
 
+> **Triage note, 2026-12-02.** Written before Issue 01 was cut and before Issue 22. Out of scope now: the launch line and its `EventLogLine.launch`, the `LiveSettingsFile` outcome (steps 3 and 4), and the `--json` encode-failure count. Issue 22 already adds the `private` field and new categories to `EventLogRecord` and moves the `koko log` docs; re-check every line number. Use a non-binary fixture such as `.482`, not `.125`, and round half-up at encode (see the Issue).
+
 No spec.md for this feature; the Issue holds the evidence, report.md 2.1, 4.3 and P1-05/P1-06 the background. Line numbers checked at a21ede88 (`Sources/`, `Tests/` and `e2e/` unchanged since the audit's 62443f28). First Issue of the run: no earlier Issue is assumed.
 
 ## Files that change
