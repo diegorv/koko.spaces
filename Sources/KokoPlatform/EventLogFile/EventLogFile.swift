@@ -16,8 +16,9 @@ import os
 /// Files are created with mode 0600. Each record goes to the file of its own
 /// day. When a day's file is first created, the files of days older than
 /// `retentionDays` are removed, and then the oldest are removed while the
-/// folder is over `maxTotalBytes`. Records still in the stream when koko quits
-/// are lost.
+/// folder is over `maxTotalBytes`. The quit waits for the stream, at most
+/// `Engine.flushTimeout`, through `finish()`; records still in it when the
+/// process ends are lost.
 package final class EventLogFile: Sendable {
     /// Days of records kept, counted back from the day a new file starts.
     package static let retentionDays = 30
@@ -26,9 +27,16 @@ package final class EventLogFile: Sendable {
 
     private static let logger = Logger(subsystem: "dev.diegorv.koko-spaces", category: "event-log")
 
+    /// The records queued and not yet appended or dropped. A class, so the
+    /// writer task, started before `self` exists, shares it.
+    private final class Backlog: Sendable {
+        let count = Atomic(0)
+    }
+
     private let continuation: AsyncStream<EventLogRecord>.Continuation
     /// The `seq` of the last record queued, 0 before the first.
     private let lastSeq = Mutex(0)
+    private let backlog = Backlog()
     /// Drains the stream; it ends when `continuation` finishes.
     private let writer: Task<Void, Never>
 
@@ -38,9 +46,10 @@ package final class EventLogFile: Sendable {
     ) {
         let (records, continuation) = AsyncStream.makeStream(of: EventLogRecord.self)
         self.continuation = continuation
-        writer = Task {
+        writer = Task { [backlog] in
             for await record in records {
                 await Self.append(record, to: folder, maxTotalBytes: maxTotalBytes, now: now)
+                backlog.count.subtract(1, ordering: .relaxed)
             }
         }
     }
@@ -64,6 +73,8 @@ package final class EventLogFile: Sendable {
     package func write(_ record: EventLogRecord) {
         lastSeq.withLock { last in
             last += 1
+            // Before the yield, so the writer never takes the count below 0.
+            backlog.count.add(1, ordering: .relaxed)
             continuation.yield(
                 EventLogRecord(
                     time: record.time, category: record.category, level: record.level, text: record.text,
@@ -71,10 +82,16 @@ package final class EventLogFile: Sendable {
         }
     }
 
-    /// Stops taking records and returns once every queued one is on disk.
-    package func finish() async {
-        continuation.finish()
+    /// Stops taking records and returns once every queued one is on disk,
+    /// with how many were queued and not yet appended when it was called.
+    @discardableResult package func finish() async -> Int {
+        // In the lock, so no record is queued between the count and the end.
+        let queued = lastSeq.withLock { _ in
+            continuation.finish()
+            return backlog.count.load(ordering: .relaxed)
+        }
         await writer.value
+        return queued
     }
 
     /// The bytes of every day file in `folder`, oldest day first; nil when the

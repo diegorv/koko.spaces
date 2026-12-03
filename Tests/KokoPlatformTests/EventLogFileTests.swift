@@ -1,6 +1,7 @@
 import Foundation
 import KokoCore
 import KokoPlatform
+import Synchronization
 import Testing
 
 /// The live files on a real disk, in a temporary folder of its own.
@@ -123,6 +124,47 @@ struct EventLogFileTests {
         let records = EventLogRecord.records(in: try #require(try EventLogFile.read(folder: folder)))
         #expect(records.map(\.seq) == Array(1...200).map { Optional($0) })
         #expect(Set(records.map(\.text)).count == 200)
+    }
+
+    /// Holds the writer in its second `now` read, the prune of the second
+    /// new day, until released.
+    private final class WriterHold: Sendable {
+        let reads = Atomic(0)
+        let released = Atomic(false)
+
+        func now(_ time: Date) -> Date {
+            if reads.add(1, ordering: .sequentiallyConsistent).newValue == 2 {
+                while !released.load(ordering: .sequentiallyConsistent) { usleep(1_000) }
+            }
+            return time
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `finish returns once every queued record is on disk, with how many were still queued`() async throws {
+        defer { removeFolder() }
+        let hold = WriterHold()
+        let file = EventLogFile(folder: folder, now: { [today] in hold.now(today) })
+        file.write(record(1, at: daysAgo(1)))
+        file.write(record(2))
+        // Record 1 is written; record 2 is written and its prune holds the writer.
+        while hold.reads.load(ordering: .sequentiallyConsistent) < 2 { await Task.yield() }
+        file.write(record(3))
+        // A timing margin, not a signal: `finish()` reads the count as soon as
+        // it is called, well within the 200 ms before the release. Under heavy
+        // load it could read it late and fail with `queued == 0`; it can never
+        // pass falsely.
+        let release = Task {
+            try? await Task.sleep(for: .milliseconds(200))
+            hold.released.store(true, ordering: .sequentiallyConsistent)
+        }
+
+        let queued = await file.finish()
+
+        await release.value
+        #expect(queued == 2)
+        let records = EventLogRecord.records(in: try #require(try EventLogFile.read(folder: folder)))
+        #expect(records.map(\.seq) == [1, 2, 3])
     }
 
     @Test func `reading the day files names one it cannot read and keeps the others`() async throws {

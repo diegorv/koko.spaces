@@ -82,6 +82,13 @@ package final class Engine {
     @ObservationIgnored let hud: any HUD
     /// Where the `events` lines go: the unified log and, from the app, the event log files.
     @ObservationIgnored package let eventLog: EventLog
+    /// Writes what `eventLog`'s file still holds and returns how many records
+    /// that was; the quit awaits it before it answers termination. Nil when
+    /// the lines have no file.
+    @ObservationIgnored let flushEventLog: (@MainActor () async -> Int)?
+    /// Where the lines on `flushEventLog`'s outcome go: never `eventLog`'s
+    /// file, which is closed by the time they are written.
+    @ObservationIgnored let flushLog: EventLog
     /// The clock observation times are read from.
     @ObservationIgnored let scheduler: any Scheduler
     /// The wall clock a saved arrangement is stamped from; the scheduler's
@@ -142,6 +149,11 @@ package final class Engine {
     @ObservationIgnored var terminationReply: (@MainActor () -> Void)?
     /// The termination timeout; nil once it fired or was cancelled.
     @ObservationIgnored var terminationTimeout: (any ScheduledCall)?
+    /// The `flushEventLog` call the termination reply waits for; nil until
+    /// the reply is due.
+    @ObservationIgnored package internal(set) var flushingEventLog: Task<Void, Never>?
+    /// The bound on `flushingEventLog`; nil once it fired or was cancelled.
+    @ObservationIgnored var flushTimeoutCall: (any ScheduledCall)?
     /// Events and requests sent and not yet handled by the loop. A test seam:
     /// the loop and its stream are private, so this is how a test sees the
     /// loop idle.
@@ -200,8 +212,9 @@ package final class Engine {
     /// `effects` and `observing`, on `eventLog`'s file. With no
     /// `barSnapshotFile` no snapshot is built or written. `saveSettings`
     /// defaults to writing nothing, and `displayNames` to no names. The
-    /// default `eventLog` writes the unified log only, and `wallClock` is
-    /// the system's.
+    /// default `eventLog` writes the unified log only, with no
+    /// `flushEventLog` termination is answered without a flush, the default
+    /// `flushLog` writes the unified log only, and `wallClock` is the system's.
     package init(
         displayProvider: any DisplayProvider, windowSystem: any WindowSystem, runtimeStateFile: any RuntimeStateFile,
         bootSession: BootSessionID, trustSource: any TrustSource, nativeTilingDetector: any NativeTilingDetector,
@@ -215,9 +228,13 @@ package final class Engine {
         variantRecoveryFiles: LiveSettingsFile? = nil,
         saveSettings: @escaping @MainActor (UserSettings, Set<SettingsField>) async throws -> Void = { _, _ in },
         eventLog: EventLog = EventLog(.events),
+        flushEventLog: (@MainActor () async -> Int)? = nil,
+        flushLog: EventLog = EventLog(.termination),
         wallClock: @escaping @MainActor () -> Date = { Date() }
     ) {
         self.eventLog = eventLog
+        self.flushEventLog = flushEventLog
+        self.flushLog = flushLog
         self.wallClock = wallClock
         self.settings = settings
         mirrors = VariantMirrorPersistence(settings: settings, files: variantRecoveryFiles)

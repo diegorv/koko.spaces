@@ -62,6 +62,9 @@ struct EngineDispatchTests {
     /// A day-file folder of this test's own, removed by `records(in:)`.
     private let logFolder = FileManager.default.temporaryDirectory
         .appending(path: "koko-dispatch-log-\(UUID().uuidString)", directoryHint: .isDirectory)
+    /// A day-file folder for the quit flush's own lines, removed by `flushLines(in:)`.
+    private let flushLogFolder = FileManager.default.temporaryDirectory
+        .appending(path: "koko-dispatch-flush-log-\(UUID().uuidString)", directoryHint: .isDirectory)
 
     /// A launched Engine, as `launchedEngine()`, whose lines go to `logFile`,
     /// with the default re-park-cap and park-point lines, and koko's own pid `pid`.
@@ -88,15 +91,28 @@ struct EngineDispatchTests {
         return EventLogRecord.records(in: (try? EventLogFile.read(folder: logFolder)) ?? Data())
     }
 
-    /// A trusted Engine whose launch has been sent but not handled.
-    private func trustedEngine(displays: [Display]? = nil) async -> Engine {
+    /// The text of every line `flushLogFile` wrote, once its queue is on disk; removes its folder.
+    private func flushLines(in flushLogFile: EventLogFile) async -> [String] {
+        await flushLogFile.finish()
+        defer { try? FileManager.default.removeItem(at: flushLogFolder) }
+        return EventLogRecord.records(in: (try? EventLogFile.read(folder: flushLogFolder)) ?? Data()).map(\.text)
+    }
+
+    /// A trusted Engine whose launch has been sent but not handled; its lines
+    /// go to `logFile` when there is one, and its quit flushes with
+    /// `flushEventLog` and writes the flush's outcome to `flushLog`.
+    private func trustedEngine(
+        displays: [Display]? = nil, loggingTo logFile: EventLogFile? = nil,
+        flushLog: EventLog = EventLog(.termination), flushEventLog: (@MainActor () async -> Int)? = nil
+    ) async -> Engine {
         let engine = Engine(
             displayProvider: FakeDisplayProvider(displays: displays ?? [laptop]), windowSystem: windowSystem,
             runtimeStateFile: file, bootSession: BootSessionID(rawValue: 1),
             trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
             services: [], hud: FakeHUD(), scheduler: scheduler,
             reparkCapped: { [cappedReparks] in cappedReparks.windows.append($0) },
-            leftAtParkPoint: { [leftAtParkPoint] in leftAtParkPoint.windows.append($0) })
+            leftAtParkPoint: { [leftAtParkPoint] in leftAtParkPoint.windows.append($0) },
+            eventLog: EventLog(.events, file: logFile), flushEventLog: flushEventLog, flushLog: flushLog)
         engine.watchTrustAndTiling()
         await engine.launching?.value
         return engine
@@ -1434,6 +1450,97 @@ struct EngineDispatchTests {
         #expect(!written.cleanShutdown)
         #expect(written.windows.values.allSatisfy { if case .parked = $0.visibility { true } else { false } })
         #expect(written.windows.count == 2)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `at quit the last line logged is in the day file when termination is answered`() async throws {
+        let logFile = EventLogFile(folder: logFolder)
+        defer { try? FileManager.default.removeItem(at: logFolder) }
+        let flushLogFile = EventLogFile(folder: flushLogFolder)
+        var flushed = false
+        var queued: Int?
+        let engine = await trustedEngine(loggingTo: logFile, flushLog: EventLog(.termination, file: flushLogFile)) {
+            queued = await logFile.finish()
+            flushed = true
+            return queued ?? 0
+        }
+        engine.start()
+        engine.send(.newWorkspace)
+        var flushedAtReply: Bool?
+        var recordsAtReply: [EventLogRecord] = []
+
+        engine.terminate {
+            flushedAtReply = flushed
+            recordsAtReply = EventLogRecord.records(in: (try? EventLogFile.read(folder: logFolder)) ?? Data())
+        }
+        await engine.terminating?.value
+        await engine.flushingEventLog?.value
+        scheduler.advance(by: Engine.flushTimeout)
+
+        #expect(flushedAtReply == true)
+        #expect(recordsAtReply.contains { $0.text.hasSuffix(" quit") || $0.text.contains(" quit ") })
+        // The file is closed after the flush, so a reply before the writer
+        // drained it would have seen fewer records than the file ends with.
+        let recordsAtEnd = EventLogRecord.records(in: (try? EventLogFile.read(folder: logFolder)) ?? Data())
+        #expect(!recordsAtReply.isEmpty)
+        #expect(recordsAtReply.map(\.seq) == recordsAtEnd.map(\.seq))
+        let k = try #require(queued)
+        #expect(await flushLines(in: flushLogFile) == ["quit flushed \(k) records in 0 ms"])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `a flush that never returns still lets termination be answered 1 s later`() async throws {
+        var gate: CheckedContinuation<Void, Never>?
+        let flushLogFile = EventLogFile(folder: flushLogFolder)
+        let engine = await trustedEngine(flushLog: EventLog(.termination, file: flushLogFile)) {
+            await withCheckedContinuation { gate = $0 }
+            return 0
+        }
+        engine.start()
+        engine.send(.newWorkspace)
+        var replies = 0
+
+        engine.terminate { replies += 1 }
+        await engine.terminating?.value
+        await yield { gate != nil }
+        let release = try #require(gate)
+        scheduler.advance(by: Engine.flushTimeout - .milliseconds(1))
+        #expect(replies == 0)
+
+        scheduler.advance(by: .milliseconds(1))
+        #expect(replies == 1)
+        release.resume()
+        await engine.flushingEventLog?.value
+        scheduler.advance(by: Engine.terminationTimeout)
+        #expect(replies == 1)
+        #expect(await flushLines(in: flushLogFile) == ["quit flush unfinished after 1 s; terminating"])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func `with one app hung, termination is answered 1 s after the timeout, not before`() async throws {
+        var gate: CheckedContinuation<Void, Never>?
+        let engine = await trustedEngine {
+            await withCheckedContinuation { gate = $0 }
+            return 0
+        }
+        engine.start()
+        windowSystem.hungPIDs = [501]
+        engine.send(.newWorkspace)
+        var replies = 0
+
+        engine.terminate { replies += 1 }
+        await yield { !windowSystem.calls.isEmpty }
+        scheduler.advance(by: Engine.terminationTimeout)
+        #expect(replies == 0)
+        scheduler.advance(by: Engine.flushTimeout - .milliseconds(1))
+        #expect(replies == 0)
+
+        scheduler.advance(by: .milliseconds(1))
+        #expect(replies == 1)
+        await yield { gate != nil }
+        gate?.resume()
+        await engine.flushingEventLog?.value
+        #expect(replies == 1)
     }
 
     // MARK: Two displays

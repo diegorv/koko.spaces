@@ -163,7 +163,7 @@ Evidence: `Sources/KokoSpaces/KokoSpacesMain.swift:14-17`, `Sources/KokoPlatform
 
 `core` · `tested` · `hand-checked`
 
-Quit, titled "Quit koko.spaces" (⌘Q while the menu is open), is the last item. koko requests the restores and waits up to 3 s for them to finish before exiting. If they time out, the saved parked windows can be recovered on the next launch. Logout uses the same path. The release gate (item 11) checked that every window is on screen after Quit from the menu.
+Quit, titled "Quit koko.spaces" (⌘Q while the menu is open), is the last item. koko requests the restores and waits up to 3 s for them to finish, then up to 1 s for its day file to take the queued lines, before exiting. If they time out, the saved parked windows can be recovered on the next launch. Logout uses the same path. The release gate (item 11) checked that every window is on screen after Quit from the menu.
 
 When a send or switch leaves the workspace without a shown window, koko asks macOS to activate koko itself. When activation succeeds, the menu bar shows koko's main menu. See [Send and hotkeys](send-and-hotkeys.md). That menu has no Quit item and binds no ⌘Q, so a reflex ⌘Q there does not quit koko; its other default menus (koko.spaces, Edit, View, Window, Help) stay. Whether SwiftUI leaves Quit out of the main menu is read from the code only: the app target has no tests, and the check after install is open (Issue 20). What the quit writes and how the next launch resumes is in [Persistence and recovery](persistence-and-recovery.md).
 

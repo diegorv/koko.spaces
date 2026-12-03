@@ -4,8 +4,9 @@ import KokoPlatform
 
 /// Holds termination back until every parked window is on screen again
 /// (story 80). Quit from the menu and a logout both come through here, so
-/// both wait for the quit restores, at most `Engine.terminationTimeout`.
-/// It also receives the `koko://switch` URL the bar opens (ADR-0009).
+/// both wait for the quit restores, at most `Engine.terminationTimeout`,
+/// then for the day file, at most `Engine.flushTimeout`. It also receives
+/// the `koko://switch` URL the bar opens (ADR-0009).
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Handed over by the composition root: SwiftUI creates this delegate
     /// itself, so the Engine cannot be passed to an initializer.
