@@ -1,62 +1,49 @@
-# 18: Hotkey registration, mouse-tap failures, pointer grabs and every drag drop are written with their outcome
+# 18: The mouse tap's re-enable, hotkey recording, a refused combination and the zone a drop highlighted are written
 
-**Status:** needs-triage
-**Blocked by:** 05, 10
+**Status:** ready-for-agent
+**Blocked by:** none
 
-**What to build:** The hotkey service writes which bindings registered and which the system refused, and the mouse tap writes when macOS disabled it and when it could not be created. The pointer service writes why a grab moved or a drag found no window to arm. Each drop of a dragged window writes one line saying which of its outcomes happened (snapped to a zone, crossed to another display, moved a divider, free placement, stayed, refused) and why.
+**What to build:**
+- **The mouse tap.** `LiveMouseTap.handle` (`Sources/KokoPlatform/MouseTap/LiveMouseTap.swift:85-87`) writes `mouse tap disabled by <timeout|user input>; re-enabled` at .error. It writes through the `EventLog` the tap already holds, with a `package` seam so that a test can call it.
+- **Hotkey recording.** `Engine.beginHotkeyRecording` and `endHotkeyRecording` (`Engine+Settings.swift:261-268`) write `hotkeys off: recording` and `hotkeys on: recording ended` at notice. Neither line may start with `hotkey `, an oracle prefix.
+- **The refused combination.** The refusal at `CarbonHotkeyRegistry.swift:59` names the modifiers as well as the key code.
+- **The drop.** Every drop line of `DragLines.drop` adds `highlight <zone|none> zones <n>`, and the `dividers moved` outcome adds the zone layout before and after, as fractions.
 
-Source: logging audit 2026-12-02 ([report](../report.md), section 8, Issue 18)
-Decisions: D1 (the private part reaches the day file in a separate `private` field, printed only with `koko log --private`) and D2 (two always-on tiers) are decided by the owner. D6 (the core reports reasons through engine-side diffs, reason enums on replies and transient `DecisionNotes`, in that order) and D8 (non-Engine code reaches the file through a process-wide `EventLog` sink) are recommended, open at triage.
+Source: logging audit 2026-12-02 ([report](../report.md), section 8, Issue 18, rows P1-90, P1-92, P1-101 and P2-90). Cut at triage on 2026-12-03 after the review of the remaining Issues ([review](../work/review-2026-12-03/review.md), Issue 18).
+Decisions: D4, recommended and taken at triage: no new line starts with an oracle prefix. D6 and D8 dropped: the drop fields come from the states before and after, and the tap writes through its injected `EventLog`. The key combination is public: it is not a name.
 
 ## Problem and evidence
 
-`HotkeyService` writes `hotkey <kind>` through `engine.eventLog` and nothing else (`Sources/KokoPlatform/Hotkeys/HotkeyService.swift:139`). `CarbonHotkeyRegistry`, `LiveMouseTap` and `PointerService` log only fixed error texts through bare `Logger`s (`CarbonHotkeyRegistry.swift:57-58, 90`, `Sources/KokoPlatform/MouseTap/LiveMouseTap.swift:58`, `Sources/KokoPlatform/Pointer/PointerService.swift:99`), which never reach a day file. The drag logic lives in the pure core and writes nothing: a drop's outcome is one of eight results or a refusal, and the `pointer` event line is `.debug` and says neither (`Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:81-133`).
+- **A disabled tap leaves no trace.** macOS turns an event tap off on a timeout or on user input, and koko silently turns it back on (`LiveMouseTap.swift:86-87`). That is the one cause of "zones never show when I drag" that leaves nothing in the file. It also rules "koko's tap was off" in or out for B8.
 
-Hotkeys, mouse tap and pointer service. "File" is R when the line needs the routing from Issue 05, Y when it reaches the file as soon as it is written through `EventLog`, and D when it goes to the debug tier only (D2). `LiveMouseTap` and `CarbonHotkeyRegistry` have no Engine, so they take an injected `EventLog` or the shared sink (D8).
+  It is not confirmed that macOS still sends `tapDisabledByTimeout` to a listen-only tap. Apple Developer Forums [thread 734237](https://developer.apple.com/forums/thread/734237) reports that a listen-only tap does not block delivery. The line costs about 3 lines either way.
+- **Recording turns every hotkey off.** While a Settings row records a hotkey, all hotkeys are off. The recording stops when the window resigns key, disappears or changes page (`Sources/KokoSpaces/SettingsWindowView.swift:51-56`). A bug in one of those stop paths leaves the hotkeys dead with nothing in the file.
+- **Two refused hotkeys can write the same line.** The switch family (⌃⌥⌘) and the send family (⌃⌥⌘⇧) use the same digit keys (`HotkeySettings.swift:25-26, :62-66`). So a refused "switch to 1" and a refused "send to 1" both write `Hotkey 18 not registered: status <s>`.
+- **No line writes a zone layout.**
+  - Issue 24 compares placements, not layouts. Issue 27's variants line compares counts, the active index and names.
+  - The layout on `dividers moved` is the only route to what a split became: B9's 0.115, and `bug-audit-2026-12-02` Issue 07, where an accordion's inner-edge resize moved the divider 45 pt for a 15 pt drag.
+  - The highlight and the zone count tell a drop that found no zone from one that found the wrong one (B8 and B9, in part).
+  - `DragLines` already reads `arrangements[configuration]?.zoneLayout` (`DragLines.swift:90`), and `shownWorkspace(on:)` is `package` (`WorkspaceState.swift:197`).
 
-| ID | Where | Silent today | Proposed line (public text) | File, volume |
-|---|---|---|---|---|
-| P1-90 | `LiveMouseTap.swift:83-86` | A tap disabled by timeout or user input is re-enabled silently, and the drag events in between are lost | `mouse tap disabled by <timeout/user input>; re-enabled`, rate-limited | R, rare |
-| P1-91 | `LiveMouseTap.swift:42-60`; `PointerService.swift:95-101` | A tap that cannot be created logs fixed text with no reason, in two places | `mouse tap not created (trusted <y/n>)`, `.fault` | R, rare |
-| P1-92 | `HotkeyService.swift:98-141`; `CarbonHotkeyRegistry.swift:50-62` | `try?` drops the registry's error. The refusals are kept only for the menu. `registeredBindings` is set to the whole table even when some bindings were refused (`:109`), so the same table is never retried. Carbon logs a key code only | `hotkeys registered <n> refused <k> [<combo> <event> status <s>]` | R, per change |
-| P1-93 | `HotkeyService.swift:123-131` | Build-mode bindings that fail are dropped by `compactMap` | `build mode hotkeys registered <n> of <m>` | R, per build mode |
-| P1-94 | `Sources/KokoPlatform/Engine/Engine+Settings.swift:259-267`; `HotkeyService.swift:82-111`; `Sources/KokoSpaces/HotkeyRecorder.swift:12-20`; `Sources/KokoSpaces/SettingsWindowView.swift:213-233` | Recording a hotkey unregisters all of them. The outcome and a nil key monitor are unlogged, and a recording left on keeps hotkeys off | `recording hotkey <started/accepted <combo>/refused <reason>/cancelled/ended>`; `key monitor not created` | Y, rare |
-| P1-95 | `HotkeyService.swift:137-141` | A press with a nil engine is dropped with no line | `dropped hotkey press: no engine` | R, rare |
-| P1-96 | `CarbonHotkeyRegistry.swift:68-101` | The Carbon handler returns `eventNotHandled` for an unreadable event or an unknown id | `carbon hotkey event ignored: <status/unknown id <i>>` | R, rare |
-| P1-97 | `HotkeyService.swift:59-61` | `start()` with no engine returns: no hotkeys at all | `hotkeys service not started: no engine`, `.fault` | R, rare |
-| P1-98 | `PointerService.swift:215-229` | The grab silently moves to the resized candidate window | `pointer grab moved to window <wid> (resized)` | D, per drag |
-| P2-35 | `CarbonHotkeyRegistry.swift:28-62` | Registration success and unregister | Trace | D, per change |
-| P2-36 | `PointerService.swift:151-161, 176, 189` | Queued mouse events and stale sessions | Trace | D, per drag |
-| P2-37 | `PointerService.swift:185-210` | A drag or up whose frame cannot be read | `drag frame unread window <wid>` | Y, rare |
-| P2-91 | `Sources/KokoCore/Drag/WindowUnderCursor.swift:14-31` | The grab is picked among layer-0 windows with no trace | Trace written by `PointerService` after the call, because the function is in `KokoCore` | D, per click |
-
-`P1-97` is written in the report as `hotkey service not started: no engine`. That starts with `hotkey `, which `e2e/src/drivers/kh.ts` (`anyHotkeyLine = /^hotkey \S+/`) and the oracle (`events.ts:39`) read as a press, so the text is `hotkeys service ...` here.
-
-Drag outcomes (core). Pointer events are the one place where a decision changes state with no trace: a snap, a cross, a divider move and a refusal all read `effects 0..N`. The core cannot log (ADR-0002), so these come out as decision notes from Issue 10 (`DecisionNotes`, report section 6.2, layer 3), one line per note. The table gives the public content. Frames, cursor points and display names are private.
-
-| ID | Where | Silent today | Proposed content | Volume |
-|---|---|---|---|---|
-| P1-99 | `WorkspaceState+Pointer.swift:81-133` | A drop ends in a snap, a cross, a divider move, a free placement, nothing, or a refusal by the seven-condition guard at `:86-91` | `drop <n> window <k> <move/resize> shift <y/n> -> <snapped zone <z> display <d>/crossed free display <d>/stayed: <reason>/dividers moved/free placement/refused: <reason>>` | tens/day |
-| P1-100 | `WorkspaceState+Pointer.swift:125-132` | With no arrangement for the configuration the free placement is not recorded (the optional chain at `:126` does nothing), yet the visibility and `acceptedFreePlacement` are set | `.error`: `drop <n> window <k> free placement not recorded: ws <id> has no arrangement for <config>` | rare |
-| P1-101 | `WorkspaceState+Pointer.swift:113-117, 150-196`; `Sources/KokoCore/Zones/ZoneGeometry+Divider.swift:43-89` | A divider rule skipped (seven reasons) turns a zone member free. Magnet, clamp or unchanged layout and the neighbours restored or left are unrecorded | `divider <n> <edge> zone <z> requested <f> applied <f> <snapped/clamped/unchanged>`; `divider skipped: <reason> -> free` | per resize drop |
-| P1-102 | `WorkspaceState+Pointer.swift:13-20, 213-223` | A mouse-down arms nothing (show all, untracked, left alone, parked, no owner, hidden) and the drag that follows does nothing | `drag ignored: <reason> window <k/none>`, on the gesture's first drag event | per ignored drag |
-| P1-103 | `WorkspaceState+Pointer.swift:228-255` | The move versus resize decision (resize first, 2 pt tolerance) is never recorded | `drag <n> <armed->moving/armed->resizing> window <k> dx dy dw dh` | per drag |
-| P2-90 | `WorkspaceState+Pointer.swift:203-210` | No zones on a display, which is no layout for the configuration | `zones <n> config <id>` as a field of the P1-99 line | per drop |
+Multiple displays:
+- The tap and hotkey lines do not depend on the display count.
+- The drop fields concern the display under the cursor and the window's own display. They have never been read on two displays, and neither have Issue 25's `crossed` and `snapped` outcomes.
 
 ## Acceptance criteria
 
-- [ ] After a registration pass the file holds one `hotkeys registered <n> refused <k> ...` line. A refused binding appears with its event and the system status, and a `try?` no longer drops the error. The line is `.error` when anything was refused and `.notice` otherwise. A binding with no key code is listed too.
-- [ ] Build-mode registration, recording start and end, and a press with no engine each write their line. A recording that is cancelled or refused names the reason.
-- [ ] `HotkeyService.start()` with no engine writes the `.fault` line.
-- [ ] The tap's disable and re-enable are in the file with the cause. A disable loop writes a bounded number of lines: the first disable is written at once, and more within a minute are counted and written once after it (the rate limit is assumed here, since the report says only "rate-limited"). Creation failure is one `.fault` line carrying the trust state, and the duplicate text in `PointerService.swift:99` is dropped.
-- [ ] The pointer service writes the grab switch (debug tier) and `drag frame unread` (file).
-- [ ] Every drop of a window that was moving or resizing writes exactly one drop line with one of the outcomes of P1-99 and its reason. A mouse-up after a drag that never left the armed state is not a drop and writes none. A drop with no arrangement writes the P1-100 `.error` line and not a success.
-- [ ] A divider drop names each edge, the requested and applied fractions, and whether the magnet, the clamp or the layout limit decided. A skipped divider names its reason and says the member became free.
-- [ ] A mouse-down that arms nothing writes `drag ignored` once per gesture and not once per drag event.
-- [ ] No frame, point, display name or title is in a public part.
-- [ ] The `processed` line, the `hotkey <kind>` line and the oracle's four shapes are unchanged (report section 6.3). No new line starts with `hotkey `.
-- [ ] Tests, written first and seen failing: `HotkeyService` with a refusing registry (`Tests/KokoPlatformTests/HotkeyTests.swift`, `EngineHotkeyTests.swift`); pointer reducer notes for each drop outcome (`Tests/KokoCoreTests/DragTrackerTests.swift`), each asserting the note and not the message text.
-E2E: quick, zones-01, zones-02
+- [ ] **The tap:** each disable type writes one `mouse tap disabled by …; re-enabled` line at .error, through the seam.
+- [ ] **Recording:** a recording's start and end write `hotkeys off: recording` and `hotkeys on: recording ended` at notice. Neither starts with `hotkey `.
+- [ ] **The combination:** a refused ⌃⌥⌘1 and a refused ⌃⌥⌘⇧1 write different lines.
+- [ ] **The drop:**
+  - every drop line carries `highlight <zone|none> zones <n>`;
+  - a `dividers moved` drop carries the layout before and after.
+- [ ] **No oracle prefix:** the lines start with none of the oracle's prefixes.
+- [ ] **Tests, written first and seen failing:**
+  - a `LiveMouseTap` seam test with a temp-folder `EventLogFile`;
+  - an Engine recording test;
+  - a refusal-text test with a refusing registry;
+  - `DragLines` tests on built states;
+  - `e2e/src/oracles/events.test.ts`: the drop fixtures updated, and the new lines parsed as `other`.
 
 ## Comments
 
@@ -66,3 +53,5 @@ E2E: quick, zones-01, zones-02
 - 2026-12-02: `LiveMouseTap.handle` is private, so the disable path needs a test seam. Multi-display behavior of the drop lines is not hand-tested.
 - 2026-12-02: Whether the drop lines are `drop <n> ...` or `note <n> <slug> ...` follows the line format Issue 10 settles for decision notes. The content of the table is the same either way.
 - 2026-12-02: P1-99, P1-100 and P1-103 moved to Issue 25, on the Engine side, read from the drag state before and after. The blocks on 05 and 10 are soft for them, because the Engine already holds both states. Still here: the hotkey, mouse-tap and pointer-grab rows, P1-101's divider reasons and P1-102. Review notes: [validate-17-18-19](../work/mvp-ranking/validate-17-18-19.md).
+- 2026-12-03: Triaged to `ready-for-agent` on the owner's choice, cut to the tap re-enable, the recording lines, the refused combination's modifiers and the drop fields after the review of the remaining Issues, at 4d1f67b2. Line numbers are at that commit. The blocks on 05 and 10 are gone. Cut, kept in the report (section 8, Issue 18): the HotkeyService `registered n refused k` summary (it repeats the per-binding .error lines), `hotkeys unregistered: stopped` (it repeats the trust lines), the pointer-grab rows (unreachable, or `.debug` with nowhere to go), P1-101's divider reasons beyond the layout, and P1-102. P1-102 (a press that armed and never moved) would fire on every text-selection drag in a tracked app; if B8 comes back, gate a line on a press near the window's edge. Corrections from the review: P1-92 was not fully done by Issue 22 (the refusal names no modifiers), and `bug-audit-2026-11-30` Issue 08 (Esc during a variant prompt) already shows through the `hotkey <kind>` press line plus Issue 27's view line.
+- 2026-12-03: No `E2E:` line: only the text of the lines changes, not the desk, and the fixtures show they still parse.

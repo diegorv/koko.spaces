@@ -1,6 +1,6 @@
 # 06: The `.info` and `.debug` lines of every category reach an always-on debug tier that `koko log --debug` merges with the events tier
 
-**Status:** needs-triage
+**Status:** wontfix
 **Blocked by:** 01, 02
 
 **What to build:** Add a second day file, `debug-YYYY-MM-DD.jsonl`, beside `events-*.jsonl`. Every line written at `.info` or `.debug` through `EventLog`, in any category, goes to it, with its own retention (7 days, 250 MB, 50 MB per day) and a single `log capped` marker line when a day hits its cap. `koko log --debug` reads both tiers and prints them in `seq` order. The records of both tiers have the same shape, the `private` field of Issue 21 included.
@@ -65,3 +65,4 @@ Volume: the report estimates 5-12 MB a day for the debug tier. That is an estima
 - 2026-12-02: The `private` field and `koko log --private` are Issue 21, which waits on 01 only. Whichever of 06 and 21 lands second makes the debug tier carry the field.
 - 2026-12-02: The two-tier docs (`persistence-and-recovery.md` Event log, `cli.md` for `koko log`, SW-28) are Issue 20.
 - 2026-12-02: Issue 02 was cut at triage to its quit flush. Its in-day cap (P1-03) left it, and the reviewer proposes building it here as an `EventLogFile` parameter both tiers share ([validate-01-02-21](../work/mvp-ranking/validate-01-02-21.md)). Its row and criteria are in Issue 02 at a21ede88.
+- 2026-12-03: Closed as `wontfix` on the owner's choice, after the review of the remaining Issues against the code at b5214e59 ([review](../work/review-2026-12-03/review.md)). This withdraws D2 (two always-on tiers). Three producers write below notice today: the `processed` line of an event that changed nothing (an observation or a mouse press, with its kind, queue depth and effect count only), a successful read over the socket, and the `pointer moved to` point. The `#<n>` index on the kept lines already counts the quiet events between them. The tier needs an in-day cap, a writer that keeps its file open and a reader that merges two files, about 500 lines, and answers no question of the 15 replayed bugs. It would not have answered B1's gap either: a cancelled scan never reaches the Engine (`bug-audit-2026-12-02` Issue 01). The rows other Issues sent to the tier are dropped or written at notice on change. If a gap ever needs the kinds of the quiet events, a per-kind count on the next kept line needs no second file.

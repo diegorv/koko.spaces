@@ -1,6 +1,6 @@
 # 14: Loading, saving and dropping settings, state.json and variant-mirror data leaves a line in the day file
 
-**Status:** needs-triage
+**Status:** wontfix
 **Blocked by:** 04, 05, 10
 
 **What to build:** Every lenient decode of settings.json and state.json reports where it fell back to a default or dropped an entry, through decode notes that the loaders write after decoding. The loaders write a load summary line, the save path says what it overwrote or dropped, and every accepted or refused setting change writes a line. The variant-mirror and state.json write paths write their skips and outcomes too.
@@ -87,3 +87,4 @@ E2E: quick, day-04
 - 2026-12-02: Filed from the logging audit at 62443f28. Line numbers are at that commit. Not reproduced live.
 - 2026-12-02: Re-checked at 62443f28: `Sources/` is unchanged since the audit's 1af3eea8 and every cited range exists. settings-01 would cover this area but is not written yet, so the E2E line does not name it.
 - 2026-12-03: Moved to Issue 27, cut: P1-29 (the state.json loaded or missing line; the set-aside detail and the dropped places stay here), P1-30 (the skipped writes, once per run of skips), P2-15 (the saved fields, without the byte count) and P2-44 (the settings.json load line). Everything else stays here.
+- 2026-12-03: Closed as `wontfix` on the owner's choice, after the review of the remaining Issues against the code at b5214e59 ([review](../work/review-2026-12-03/review.md)). Its remaining slice moved to Issue 29: P2-93's four waiting-place and burst values on the `settings.json loaded` line, and P1-41 (`reportMirrorProblem`, the same fix as Issue 04's). Dropped: the decode-notes collector, the per-entry drop reasons, the setting-refusal and prompt lines and the `.debug` rows. koko's files can be rebuilt, and the data-loss bug is `bug-audit-2026-12-01` Issue 05. If an offline variant edit lands on the wrong owner again (`bug-audit-2026-12-01` Issue 14), add the edited numbers to the `Variant recovery copies` line.

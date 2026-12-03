@@ -1,6 +1,6 @@
 # 04: No path, slot name, profile name or error text is logged public, and every error line shows type, domain and code
 
-**Status:** needs-triage
+**Status:** wontfix
 **Blocked by:** none
 
 **What to build:** The log lines listed below stop putting paths, slot and profile names and error descriptions in their public part. One helper formats any `Error` as `<Type> <domain> <code>` for the public part and keeps its description for the private part, and the places that build that text by hand use it. `SettingsError`, `RuntimeStateError` and `SettingsWritePreparationFailure` get stable error codes, as `AccessibilityError` has had since b78e571e.
@@ -52,3 +52,4 @@ The report's line for a failed write is `<action> failed: <Type> <domain> <code>
 
 - 2026-12-02: Filed from the logging audit at 62443f28. Line numbers are at that commit. Not reproduced live.
 - 2026-12-02: The report also gives the full shape of the settings decode line (`settings unreadable, set aside: <keyNotFound schemaVersion/typeMismatch at barTopInset/…>`, keys only). That is P1-36 in Issue 14. This Issue only stops the public echo of the error text. Nothing here depends on a display.
+- 2026-12-03: Closed as `wontfix` on the owner's choice, after the review of the remaining Issues against the code at b5214e59 ([review](../work/review-2026-12-03/review.md)). Its remaining slice moved to Issue 29. Issue 22 made every path, slot and profile name and error description private, and added `EventLog.logError` (type and code public, description private). Moved to 29: `reportMirrorProblem` through `logError`, and the day file's own append error, which still puts the home path in the public unified log. The SW-28 clause on the one public bundle id moved to Issue 20. Dropped: stable codes for `SettingsError` and `RuntimeStateError` (two cases each, and the private part names the case), the `SettingsWritePreparationFailure` code (its caller unwraps `cause`), domain and errno in the public part, the per-error-type tests, and a private pointer point (a `.debug` line that never reaches the file).

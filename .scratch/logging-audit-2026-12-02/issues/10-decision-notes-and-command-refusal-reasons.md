@@ -1,6 +1,6 @@
 # 10: A refused or no-op command, and a refused switch or focus inside the core, says why in the log
 
-**Status:** needs-triage
+**Status:** wontfix
 **Blocked by:** 03
 
 **What to build:** Add `DecisionNotes`, a transient list on `WorkspaceState` where a core rule records why it refused or what it chose, which the Engine writes out after each `handle`. Give every `CommandResolver` refusal and no-op a closed reason that the socket line prints, off the wire. Write a `settings command` line for commands that come from the Settings window or the status menu, and use the new notes for the switch, focus, new-workspace and switch-by-number refusals that read as `effects 0`. Issues 11, 13 and 18 add their notes on top of this mechanism.
@@ -85,3 +85,4 @@ E2E: quick, presets-02
 - 2026-12-02: Filed from the logging audit at 62443f28. Line numbers are at that commit. Not reproduced live. The `refused(` count is 33 sites in `CommandResolver.swift` and 9 in `ProfileChange.swift`, which the report rounds to about 45 with the `usage` failures.
 - 2026-12-02: Choices of this Issue where the report is silent: the `note <n> refused <kind> <reason>` shape for P1-17, the `req <id>` numbering for P2-86 (the report says only "`req <id>` on both"), and `req <id>` in the P2-01 line. The report's row for P2-01 reads `request refused by engine: <code>`.
 - 2026-12-02: `P1-139` (the profile choice outcome) is in Issue 08, not here, though section 6.2 lists it under layer 2.
+- 2026-12-03: Closed as `wontfix` on the owner's choice, after the review of the remaining Issues against the code at b5214e59 ([review](../work/review-2026-12-03/review.md)). Issue 22 writes the text of every CLI refusal and HUD announcement in the private part, and Issue 01 gave each record a `seq`, so the refusal and no-op enums, the `settings command` line and `req <id>` would repeat what the file holds. Moved to Issue 11: ⌃⌥⌘B with no previous told apart from a previous that is already shown, and why a send or zone hotkey did nothing. Moved to Issue 30, as a design option: the `DecisionNotes` contract and its three pitfalls. The CLI's `no front window` text stays: the spec and the tests fix it.

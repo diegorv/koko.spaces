@@ -1,6 +1,6 @@
 # 08: The Engine writes what an event changed in membership, profiles, rules, displays and focus, by comparing the state before and after
 
-**Status:** needs-triage
+**Status:** wontfix
 **Blocked by:** 03
 
 **What to build:** In `Engine.process`, which holds `before` and `state`, compare the parts of the state a bug report needs and write one line for each change: windows joining and leaving, waiting places settling or expiring, workspace renumbering, profile and saved-arrangement changes, display changes, focus display changes and left-alone flips. Ids go in the public part and names in the private part. No core change except two pure return values: `ProfileChoice` gets an outcome and `appRulesFromDesk` reports what it skipped.
@@ -73,3 +73,4 @@ E2E: quick, displays-01
 
   Still here: P1-51, P1-52, P1-53, P1-139's outcome enum, P2-59, P2-60 and P2-81.
 - 2026-12-03: Moved to Issue 27, as before-and-after lines of the Engine's diff: what P1-51 and P1-53 change in saved arrangements and the profile list, and P2-59's view and build display (without naming the event that ended a mode; the line's index names it). Still here: P1-52's skip counts, P1-53's swap partner, P1-139's outcome enum, P2-60 and P2-81.
+- 2026-12-03: Closed as `wontfix` on the owner's choice, after the review of the remaining Issues against the code at b5214e59 ([review](../work/review-2026-12-03/review.md)). Issues 24 and 27 write the diff lines. What was left adds detail no bug asked for, and each item needs a core change: P1-52's skip counts (a skipped app is missing from the `app rules a -> b` line), P1-53's swap partner (a swap writes two `ws <id> number` lines under one index), P1-139's outcome enum (no `profile` line after a display change already means kept) and P2-60's desk memory at debug. P2-81's forgets at launch moved to Issue 12, since the launch writes no window line. If a profile-choice bug shows up, file a one-row Issue then.

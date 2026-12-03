@@ -1,6 +1,6 @@
 # 17: Every alert, prompt and panel path in the app shell writes a line saying what it did, and events say where they came from
 
-**Status:** needs-triage
+**Status:** wontfix
 **Blocked by:** 05
 
 **What to build:** The delete and replace alerts, the name prompt, the build-mode panel, the display and app-rule controls of the Settings window, and Rename… write one line for each way they end, including the ways that do nothing today (an alert that never opens, a confirmed action dropped as stale, a prompt replaced by another). The view models report why they returned nil as a closed reason, so the line can print it. An event sent from the menu, the Settings window, the build panel or a prompt is preceded by a line naming that origin.
@@ -65,3 +65,4 @@ E2E: quick, presets-02
 - 2026-12-02: `VariantDeleteConfirmation.swift:17-21` is the cited range for P1-110 in the report. The workspace lookup and the guard are at `:10-14`, so that range is used here.
 - 2026-12-02: The report did not open `NamePromptView` (P1-114). Only the `confirm` call site was read for this Issue.
 - 2026-12-02: The SwiftUI view paths (alert buttons, page views) have no test target (`Package.swift` has none for `KokoSpaces`), so the criteria that need a view are checked by the model tests, by reading the code, and by the E2E run.
+- 2026-12-03: Closed as `wontfix` on the owner's choice, after the review of the remaining Issues against the code at b5214e59 ([review](../work/review-2026-12-03/review.md)). The alert, prompt and panel dead ends are rare and show on screen; P1-114 and P1-116 would mislead, and P1-112 guards nothing. P1-117 is covered by Issue 24's `focus display` line plus `#n rename`. The origin line, written in `Engine.choose`, would label the Settings window's New Workspace button as a menu click, since both call it, and it would not have helped B15. Hotkeys, URLs and the socket write their own lines, and most UI-only event kinds have one sender. If a bug needs a menu click told from a Settings click, add an origin argument at the send sites then.

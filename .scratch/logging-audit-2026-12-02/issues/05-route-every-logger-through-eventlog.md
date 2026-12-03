@@ -1,6 +1,6 @@
 # 05: Every log call goes through EventLog, so effect failures and the lifecycle, trust, settings and socket lines reach the day file
 
-**Status:** needs-triage
+**Status:** wontfix
 **Blocked by:** 01, 04
 
 **What to build:** The 19 bare `Logger`s become `EventLog` calls that keep their category and their unified-log text, so those lines reach the day file with the level they have today. The `effect not carried out` line gains its duration, and a cancelled effect says so. The two lines that repeat on every observation, the re-park cap and "shown in the state but seen at its park point", are logged once per window until their cause changes. A test run no longer logs under koko's subsystem in any category.
@@ -84,3 +84,4 @@ E2E: quick
   - P1-63's `after <ms> ms`.
 
   P1-63's `cancelled` rests on a wrong premise: a cancellation already prints `CancellationError` (`EffectDispatcher.swift:285`). The blocks on 01 and 04 are soft, because the file exists before any service starts (`KokoSpacesApp.swift:33-34`).
+- 2026-12-03: Closed as `wontfix` on the owner's choice, after the review of the remaining Issues against the code at b5214e59 ([review](../work/review-2026-12-03/review.md)). Issue 22 routed every Engine, app and service logger to the day file. Four bare `Logger`s are left, on rare paths: the Accessibility reset (`TCCAccessibilityEntryResetter`), `LaunchAtLogin`, `BootSessionReader` (its failure shows as `boot 0` in the launch record) and `SingleInstance` (a second copy exits before it could write). `EventLogFile`'s own logger has to stay. Dropped: the D8 sink (it conflicts with SW-16), `cancelled` (a cancellation already prints `CancellationError`), the test subsystem (the oracle and the skill filter on the process since Issue 03), and P1-63's `after <ms> ms`, which belongs to `slow-app-moves` Issue 01. Not taken, on the owner's word if a new service ever logs outside the day file: a fence in `scripts/lint.sh` that fails on `Logger(subsystem:` outside an allow-list.

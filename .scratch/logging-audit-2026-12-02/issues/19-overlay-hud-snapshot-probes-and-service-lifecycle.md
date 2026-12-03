@@ -1,6 +1,6 @@
 # 19: The overlay, focus border, HUD, bar snapshot, debug probes and every service write why they hid, failed, started or stopped
 
-**Status:** needs-triage
+**Status:** wontfix
 **Blocked by:** 05, 06
 
 **What to build:** The zone overlay and the focus border write why they are hidden when they should be showing, as a closed reason on a transition and not on every redraw. The HUD writes a breadcrumb before it sizes its view, so a crash in the sizing code leaves the announce that caused it, and each announce carries a reason code on a separate line. The debug probes, the bar snapshot path, the native-tiling reading and each service's start and stop are written.
@@ -58,3 +58,4 @@ E2E: quick, zones-02
 - 2026-12-02: No test file exists for `LiveHUD`, `ZoneOverlay` or `FocusBorder` as views. The breadcrumb order and the transition gating are checked through whatever seam the implementation adds, by reading the code, and by the E2E run.
 - 2026-12-02: `Effect.announce(String)` is used at many core sites. Giving it a reason code touches each of them, and the slugs should reuse the refusal reasons of Issues 10 and 11 where one exists. Triage may split P1-108 off.
 - 2026-12-02: Multi-display behavior of the overlay and border lines is not hand-tested.
+- 2026-12-03: Closed as `wontfix` on the owner's choice, after the review of the remaining Issues against the code at b5214e59 ([review](../work/review-2026-12-03/review.md)). Its one row worth keeping, P2-05 (`native tiling on` or `off`), moved to Issue 29. The HUD text is the private part of `announce on` since Issue 22; probe failures go through the HUD, and the hotkey registry and the mouse tap write their own error lines; the trust, launch, quit and bar-snapshot lines reach the file. Issue 26's stacking line shows koko's own windows with their layer, which answers B13. The HUD breadcrumb would not survive a crash: the writer is asynchronous, and the `announce on` line came before B14's crash anyway. Crash durability is outside logging. The `.debug` rows have nowhere to go without Issue 06.

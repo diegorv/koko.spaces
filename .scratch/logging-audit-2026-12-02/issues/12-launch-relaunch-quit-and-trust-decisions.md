@@ -1,60 +1,93 @@
-# 12: A launch, a relaunch, a quit and every trust change leave a line in the day file
+# 12: A launch says whether it resumed the saved state, and what became of each saved window
 
-**Status:** needs-triage
-**Blocked by:** 05, 10
+**Status:** ready-for-agent
+**Blocked by:** 28
 
-**What to build:** koko writes one launch summary line that says whether it resumed, started fresh or discarded a damaged state, one relaunch summary line with a fate for each persisted window, and a quit line that names the restores that did not finish. Launch stops and waits, trust transitions, the `tccutil` exit status and the second-instance case also reach the day file. The core-side relaunch fates use the notes of Issue 10; the platform-side lines go through the `EventLog` routing of Issue 05.
+**What to build:**
+- **The launch line.** For the `launched` event, the Engine writes:
+  - one line: `<n> launch <resumed | fresh: no state | fresh: damaged> boot <same | other | unknown> previous run <quit | crashed> displays <p> -> <m> windows rematched <r> places <q> forgotten <f>`;
+  - ` observation locked` or ` observation no displays` at its end when the launch observation was so;
+  - `boot unknown` when either boot id is 0;
+  - `previous run` from the persisted `cleanShutdown`, left out when there was no state;
+  - `places` counts the persisted windows that left a place, whether a window filled it during the launch or not.
 
-Source: logging audit 2026-12-02 ([report](../report.md), section 8, Issue 12)
-Decisions: D1 (decided by the owner: the private part reaches the day file in a separate `private` field, printed only with `koko log --private`); D2 (decided by the owner: `.info`/`.debug` rows go to the `debug-*.jsonl` tier); D4 (recommended, open at triage: new prefix-free lines in `events`, the `processed` line untouched); D6 (recommended, open at triage: reasons from `DecisionNotes`); D8 (recommended, open at triage: a process-wide sink for the services that are not injected); D11 (recommended, open at triage: indexes public, names private in the quit line)
+  Resumed or fresh comes from one `package` predicate in KokoCore that the launch guard (`WorkspaceState+Handle.swift:56-57`) also uses.
+- **Each saved window's fate.**
+  - A resumed launch runs Issue 24's window, place and returning lines with the persisted state as `before`, instead of the unlaunched state.
+  - Each persisted window that did not re-match writes `gone -> place <m> ws <id> waiting|provisional`, `gone -> filled by window <j> ws <id>` (Issue 28) or `gone -> forgotten`.
+  - Each window that joined in the launch writes `joined ws <id> member <m>`.
+  - Each persisted provisional place dropped at launch writes its place line, and each display that went away while koko was stopped writes its `display gone` line.
+  - A fresh launch keeps today's skip and writes only the launch line.
+- **The quit timeout.** The quit-timeout line adds the window keys still queued or in flight when the time ran out, and the elapsed ms, through a small dispatcher accessor.
+
+Source: logging audit 2026-12-02 ([report](../report.md), section 8, Issues 08 and 12). Cut at triage on 2026-12-03 after the review of the remaining Issues ([review](../work/review-2026-12-03/review.md), Issue 12).
+Decisions: D4, recommended and taken at triage: new lines with no oracle prefix. D6 dropped: the fates come from the persisted and after states, with no core note. D11 taken: window keys public, names private.
 
 ## Problem and evidence
 
-Today a launch that goes wrong looks the same in the day file as one that went right. The `launched` event is written as `#<n> launched queued <q> effects <k>`, and the trust, quit and mirror lines are bare `Logger` calls that never reach a file (P1-04 in the report; Issue 05 routes them). Lines below are `events` at `.notice` unless the row says otherwise; `R` rows need Issue 05 first. All rows are rare, one per run or per transition.
+- **A launch says what it loaded, not what it did with it.** Today a launch writes:
+  - `#<n> launched … effects <k>`;
+  - Issue 22's launch record (the build and the boot);
+  - Issue 27's `state.json loaded: schema, workspaces, windows, places, saved arrangements`.
 
-Engine and platform rows:
+  Nothing says whether the saved state was resumed, or which saved windows were matched again, became waiting places or were forgotten. Nothing says which new windows filled a place or joined a workspace during the launch either. `EventChangeLines.lines` skips the window, zone and display lines for `launched` (`Sources/KokoPlatform/Engine/EventChangeLines.swift:24-45`), because the launch is compared with the unlaunched state.
+- **The launch fills and joins inside one event.**
+  - `relaunch` calls `leavePlaceAtLaunch` for every record that did not re-match (`WorkspaceState+Relaunch.swift:106-108`), then `settlePlacesAtLaunch` (`:110`) and `observeFilling` (`:114`).
+  - A fill reuses the place's member id (`WorkspaceState+Fill.swift:168-171`). So a place filled in the launch never gets a later `place filled` line, and the only trace is the HUD's fill text, in the private part.
+- **This is the reboot class.** It covers:
+  - B3, B4 and B5;
+  - the four reboot hand tests of 2026-12-01 (`tmp/reboot-test-2026-12-01/`);
+  - the P5 simulation where both parked windows joined ws2 (`tmp/apps-come-back/decisions.md`).
 
-| ID | Where | Silent today | Proposed line | Level, file |
-|---|---|---|---|---|
-| P1-18 | `Sources/KokoPlatform/Engine/Engine+Launch.swift:27-28` | `guard !mirrors.blocked else { return }` ends the launch task. `launching` stays set, so no later grant launches, koko stays not ready and every CLI mutation answers `notReady`. The only trace is a HUD text | `launch stopped: variant mirror blocked` | `.fault`, Y |
-| P1-19 | `Engine+Launch.swift:16`, `:29-36`, `:55-66` | The launch waits without a line: untrusted, or the window list unreadable and retried every `windowListCheckInterval` | `launch waiting: <untrusted/window list unreadable> attempt <i>`, the first attempt and every 10th | Y |
-| P1-25 | `Engine+Termination.swift:16-35`; `Sources/KokoSpaces/AppDelegate.swift:18-24`; `WorkspaceState+Relaunch.swift:271-276` | The quit timeout says only that restores were unfinished, in the unified log. A nil engine answers `terminateNow` with no restore; the quit rule is skipped when koko never launched. The arrangement line prints the combination and the profile name as public | `quit <n> restores <r> unfinished [<k>...] in <ms> ms`; `quit skipped: <not launched/no engine>`; the arrangement line with the profile index public and the names in the private part | Y |
-| P1-26 | `Engine+Trust.swift:14-32`; `Sources/KokoPlatform/Trust/LiveTrustSource.swift:58-93` | A first untrusted reading writes nothing; a first trusted reading is called a grant; grant and revoke are unified-only; starting and stopping the poll is silent | `trust <untrusted/trusted/revoked> (<first reading/change>) polling <on/off>` | R |
-| P1-27 | `Sources/KokoPlatform/Setup/TCCAccessibilityEntryResetter.swift:15-21` | "reset" is logged before `tccutil` runs; the exit status is never read | `tcc reset started`, then `tcc reset exit <status>`; the bundle id is private | R |
-| P1-28 | `Sources/KokoPlatform/Launch/SingleInstance.swift:14-17`; `LiveInstanceDetector.swift:15-25`; `Sources/KokoSpaces/KokoSpacesApp.swift:93-97` | The second copy logs no pid and exits; the running copy handles the show request silently, and does nothing when it is already trusted | `second instance pid <p>; running pid <q> asked to show`; `show request ignored: trusted` | R |
+  A reboot cannot be replayed, so the lines have to be in the file before the next one.
+- **An incomplete launch inventory is silent.** `bug-audit-2026-12-01` Issue 07 is open: `relaunch` turns live windows into places, or forgets them, when the launch observation was locked or had no displays. The Engine's `observation ignored` transition runs only for `.observed` events (`Engine.swift:638-640`). The launch line's `observation` field covers this.
+- **A crash shows only by omission.** `cleanShutdown` is in state.json (`WorkspaceState.swift:8`) and quit sets it (`WorkspaceState+Relaunch.swift:274`). Today a crash shows only as a launch record with no quit lines before it.
+- **The quit timeout names no window.** An effect that fails within the 3 s already writes `effect not carried out` with its window and bundle id (`EffectDispatcher.swift:290`), so a hung app usually names itself. The keys add the windows still queued or in flight, which are the ones left at their park point. `windowsBeingMoved(observedAt:)` (`EffectDispatcher.swift:156-160`) also returns landings, so a dedicated accessor is cleaner.
 
-`LiveInstanceDetector.swift:15-25` was not opened by the audit. The refused copy exits without opening the day file, so the line that can reach it is the running copy's `show request from pid <p>`; the request has to carry the sender's pid.
+Lines (category `events`, notice, except the quit-timeout line, which keeps its category and level):
 
-Core rows (relaunch reducer, through the notes of Issue 10). A bare file name is under `Sources/KokoCore/Workspace/` and `Relaunch.swift` means `WorkspaceState+Relaunch.swift`:
+```
+<n> launch resumed boot same previous run quit displays 2 -> 2 windows rematched 9 places 2 forgotten 1
+<n> launch fresh: no state boot unknown displays 0 -> 1 windows rematched 0 places 0 forgotten 0
+<n> window 7 gone -> place 4 ws 1 waiting
+<n> window 8 gone -> filled by window 12 ws 2
+<n> window 12 joined ws 2 member 5 display <key> pid 502 cg 41
+```
 
-| ID | Where | Silent today | Proposed line | Level, file |
-|---|---|---|---|---|
-| P1-20 | `WorkspaceState+Handle.swift:55-60`; `Engine+Launch.swift:37-48` | Resume, fresh start and a damaged state treated as fresh (no main display, nothing shown) are decided silently; `launched` has no payload | `launch <n> <resumed/fresh: no state/fresh: damaged (no main/nothing shown)> workspaces <w> windows <k> places <p> variants <v>` | Y |
-| P1-21 | `WorkspaceState+Relaunch.swift:96-110`; `WorkspaceState+WaitingPlaces.swift:188-219` | Each persisted window is re-matched, turned into a waiting place or forgotten, unlogged. Not live has three causes (no running app with that pid, process start drifted over 0.5 s, window id not in the list); forgotten has two (no bundle id, process alive without the window) | `relaunch window <k> pid <p> -> <rematched/waiting place/forgotten: <reason>>` and one count line | Y |
-| P1-22 | `Relaunch.swift:67`, `:75-76`; `Sources/KokoPlatform/BootSession/BootSessionReader.swift:14-27` | `isSameBoot` trusts every persisted pid or none. An unreadable boot id is 0, and a persisted 0 equals it, so a real reboot reads as the same boot | `relaunch boot <same/other> state <id8> now <id8>`; `.error` when either id is 0 | Y |
-| P1-23 | `Relaunch.swift:71-94`, `:114-120`, `:172-193`; `Handle.swift:306-320` | Repairs are silent (show all or build mode forced to normal, displays given workspaces); a locked or display-less launch observation is ignored; visibilities are overwritten from CoreGraphics; windows first seen at launch are not tracked | `relaunch repaired <view normal from showAll/...>`; `launch observation ignored: <locked/no displays>`; `relaunch visibility window <k> <shown->parked/...>` | Y; the per-window visibility line is `.debug` |
-| P1-24 | `Relaunch.swift:210-238` | The rescue pass returns `[]` with no main display and skips windows without a line | `relaunch rescue skipped window <k>: <reason>` | Y |
-| P2-92 | `Sources/KokoCore/Displays/Display.swift:22-24` | `name` and `isBuiltIn` are not persisted, so the built-in panel may read as unclassified before the first observation | a field on the P1-20 line; text picked at triage | Y |
+None starts with an oracle prefix (`#<digits> `, `hotkey `, `url `, `announce on`, `dropped park of window`).
 
-P2-92 is unconfirmed: the audit did not establish that an event can reach `chooseProfile` before the first observation. The first step is to find out; if the Engine guards the path, drop the field and say so in Comments.
-
-Multi-display status. The owner has not hand-tested more than one display for these behaviors, and no real two-screen trace of any line exists.
-- Untested on two displays: P1-23 (a shown window whose centre is on no display becomes parked, a parked one on a display becomes shown), P1-24 (rescue with no main display), P2-92.
-- Independent of the display count: P1-18 to P1-22, P1-25 to P1-28.
+Multiple displays:
+- Resumed or fresh, the boot, the counts and the fates do not depend on the display count.
+- The `displays <p> -> <m>` field, and a relaunch after a display change made while koko was stopped (`adoptDisplays`), are untested on two displays. No two-display reboot trace exists.
 
 ## Acceptance criteria
 
-- [ ] One launch summary line per run with the branch it took (`resumed`, `fresh: no state`, `fresh: damaged ...`) and the counts. It is separate from the `launch pid ...` record Issue 01 writes first.
-- [ ] One relaunch summary line (counts of re-matched, waiting and forgotten windows) and a per-window fate with a closed reason, for the three not-live causes and the two forgotten causes of P1-21.
-- [ ] A blocked variant mirror writes `launch stopped: variant mirror blocked` at `.fault`; a launch that waits writes its first attempt and every 10th.
-- [ ] A quit writes `restores <r> unfinished [<k>...]` with the window keys; a timeout, a quit before launch and a missing engine each write their own line. The arrangement line has the profile index in the public part and the names in the `private` field.
-- [ ] Trust writes one line for the first reading and one for each change; `tccutil`'s exit status is written; the running copy writes the pid of a second instance's show request.
-- [ ] A boot id of 0 on either side writes the `.error` line of P1-22.
-- [ ] The `processed` line is byte-identical. No new line starts with `#<digits> `, `hotkey `, `url `, `announce on` or `dropped park of window`. The oracle fixture test shows each new line parses as `other`.
-- [ ] Tests, written first and seen failing: relaunch reducer notes (one per fate and per repair); an Engine launch with a blocked mirror that reads the line back through the recording sink; the termination timeout, with the unfinished window keys in the line.
-E2E: quick
+- [ ] **The launch line:** every `launched` event writes one launch line at notice, after its `processed` line. It carries:
+  - resumed or fresh, as the core decided, through the shared predicate;
+  - the boot field;
+  - the previous run, when there was a state;
+  - the displays;
+  - the counts;
+  - the observation field, when the launch observation was locked or had no displays.
+- [ ] **The counts add up:** rematched + places + forgotten equals the number of windows in the persisted state.
+- [ ] **The fates:**
+  - on a resumed launch, a persisted window that re-matched writes no window line, unless it changed workspace;
+  - one that did not re-match writes `gone -> place …`, `gone -> filled by window …` or `gone -> forgotten`;
+  - a window new in the launch writes `joined`;
+  - a persisted provisional place dropped at launch writes its place line;
+  - a display that went away while koko was stopped writes `display gone`.
+- [ ] **Fresh:** a fresh or damaged launch writes the launch line and no window, place or returning line.
+- [ ] **The quit timeout:** the quit-timeout line names the window keys still queued or in flight, and the elapsed ms.
+- [ ] **No oracle prefix:** the lines start with none of the oracle's prefixes.
+- [ ] **Tests, written first and seen failing:**
+  - pure line tests on built persisted and after states: a resumed launch with each fate, fresh, damaged, `boot unknown`, `previous run crashed`, a locked observation;
+  - one Engine launch test read back from a temp-folder `EventLogFile` (`Tests/KokoPlatformTests/EventLogTests.swift:8-20`);
+  - one quit-timeout test;
+  - `e2e/src/oracles/events.test.ts`: fixtures for the lines, parsed as `other`.
 
 ## Comments
 
 - 2026-12-02: Filed from the logging audit at 62443f28. Line numbers are at that commit. Not reproduced live.
 - 2026-12-02: Re-checked at 62443f28: `Sources/` is unchanged since the audit's 1af3eea8 and every cited range exists. The report gives no level for the quit timeout line; the audit's work note proposes `.error` for it.
+- 2026-12-03: Triaged to `ready-for-agent` on the owner's choice, cut to the launch line, the saved windows' fates and the quit-timeout keys after the review of the remaining Issues, at 4d1f67b2. Line numbers are at that commit. P2-81 (the windows forgotten at launch) came from Issue 08. Blocked by 28: its `gone -> filled by window` line is the fate of a saved window whose place was filled in the launch. The blocks on 05 and 10 are gone. Cut, kept in the report (section 8, Issue 12): P1-18's separate line, P1-19's untrusted half, P1-22's separate .error line (a failed boot read already shows as `boot 0` in the launch record), P1-23's repairs and per-window visibility, P1-24, P1-27, P1-28 and P2-92. Not taken, 2 to 3 lines each if a launch ever hangs: `launch waiting: window list unreadable` on the first failed read in `launchObservation` (`Engine+Launch.swift:55-66`), and a line for a first untrusted reading. Corrections from the review: the flush lines stay in the unified log on purpose (`flushLog` has no file), and the first trusted reading also writes `Accessibility granted; services start`.
+- 2026-12-03: No `E2E:` line: no scenario reboots, and the lines change nothing on the desk.

@@ -1,6 +1,6 @@
 # 16: Every failure of the command socket and every `koko` CLI outcome is written to the day file
 
-**Status:** needs-triage
+**Status:** wontfix
 **Blocked by:** 01, 05
 
 **What to build:** The command socket server writes each failure it hits (it cannot start, its accept thread dies, a reply is lost, a request line is dropped) to the day file, with the failing step and the errno. The `koko` CLI appends one `cli <command> -> <outcome>` record per failed or refused invocation, naming the connect errno and which "not responding" cause it hit. `koko log` gains `--since`, `--level` and `--grep`. The switch-URL lines say which rule rejected a URL.
@@ -74,3 +74,4 @@ E2E: quick
 - 2026-12-02: `Package.swift` has no test target for `KokoCLI` or `KokoSpaces`. The `cli` record's building and the URL rejection reasons have to live in `KokoPlatform` or `KokoCore` to be tested, with `KokoCLI.swift` and `AppDelegate` only forwarding.
 - 2026-12-02: Not checked: whether the peer pid is available under the name `LOCAL_PEERPID` (written from memory in the work file), and whether `O_APPEND` keeps whole lines from two processes apart (D9 relies on it).
 - 2026-12-02: Stale lines of the report fixed: P1-54 cites `CommandRequest.swift:104-127`, whose decode is at `:119-127`; P1-62 cites `AppDelegate.swift:29-44`, whose loop is at `:31-44`.
+- 2026-12-03: Closed as `wontfix` on the owner's choice, after the review of the remaining Issues against the code at b5214e59 ([review](../work/review-2026-12-03/review.md)). Issue 22 writes the server's start, accept-thread and reply failures to the day file, the failing step public and the system error private. `another server holds the socket` is already the trace of the one real bug here, two koko copies at once (`bug-audit-2026-12-01` Issue 04). Left: the errno number, a `.fault` level, the peer pid, the drop sub-reasons, the URL rejection reasons and the `koko log` filters, each cosmetic or not worth its cost. The CLI-side record needs a second, synchronous writer and dedup for e2e polling; `bug-audit-2026-12-02` Issue 08 puts the connect error on stderr instead. If a false `not running` persists after that, file a small Issue for a CLI transport record.

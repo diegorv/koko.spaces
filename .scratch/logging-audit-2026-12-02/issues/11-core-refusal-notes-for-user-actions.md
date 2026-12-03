@@ -1,73 +1,76 @@
-# 11: A refused or chosen user action in the core writes a note line with a closed reason
+# 11: A switch says what it did, and a send or zone hotkey that did nothing says why
 
-**Status:** needs-triage
-**Blocked by:** 10
+**Status:** ready-for-agent
+**Blocked by:** none
 
-**What to build:** Every user action that the core refuses, turns into a no-op or settles by choosing among alternatives (switch, focus after a switch, variants, send, zones, seats, gather, delete, move and swap, reorder, accordion, templates, build mode, rename, show all) appends a closed note. The Engine writes each note as one `note <n> <slug> <public ids>` line right after the `processed` line, so a report of "I pressed it and nothing happened" can be told apart from a dropped event. The notes use the mechanism Issue 10 defines; the `processed` line and the wire format stay as they are.
+**What to build:**
+- **The switch line.** After each `switchTo`, `switchToNumber`, `switchToOwnDisplay` and `switchToPrevious` event, the Engine writes one line built from the state before and after, beside `EventChangeLines`:
+  - `<n> switch ws <id> number <k> switched on <display>`, plus ` via preferred` or ` via other` when `switchToNumber` or `switchToOwnDisplay` opened a hidden workspace;
+  - `<n> switch ws <id> number <k> already shown on <display>: re-assert`;
+  - `<n> switch ws <id> number <k> shown on <display>: focus only`;
+  - `<n> switch refused: <reason>`, one reason per guard of the core, at least `no previous`, `previous is the shown workspace`, `no target display` and `display shows nothing`.
+- **The front-window line.** A `sendFrontWindow` or `putFrontWindowInZone` event that returned no effects writes `<n> <send|zone> did nothing: <reason>`. The reasons come from a pure `package` query that returns why `frontWindow(on:)` found no window (its six `nil` cases) or that there is no target display, and that `frontWindow(on:)` itself uses, so the reason cannot drift from the decision. Add `same workspace` for a send to the front window's own workspace and `showing all` for a zone hotkey during show all.
+- **Out of scope.** Activations, which also switch (`WorkspaceState+Activated.swift:68`), and cycle zone, which has its own guard (`WorkspaceState+Cycle.swift:12-17, 26-28`), write no such line. The CLI's messages (`CommandResolver.swift:215, :240`) do not change.
 
-Source: logging audit 2026-12-02 ([report](../report.md), section 8, Issue 11)
-Decisions: D1 (decided by the owner: the private part reaches the day file in a separate `private` field, printed only with `koko log --private`); D2 (decided by the owner: `.debug` rows go to the `debug-*.jsonl` tier); D4 (recommended, open at triage: new prefix-free lines in `events`, the `processed` line untouched); D6 (recommended, open at triage: reasons come from the `DecisionNotes` field of Issue 10)
+Source: logging audit 2026-12-02 ([report](../report.md), section 8, Issues 10 and 11). Cut at triage on 2026-12-03 after the review of the remaining Issues ([review](../work/review-2026-12-03/review.md), Issues 10 and 11).
+Decisions: D4, recommended and taken at triage: new lines with no oracle prefix. D6 dropped: the reasons come from the state before and after and from pure `package` queries, not from `DecisionNotes`.
 
 ## Problem and evidence
 
-KokoCore cannot log (ADR-0002). A rule that refuses returns `[]`, and the Engine writes `#<n> <kind> queued <q> effects 0`, the same line a no-op success gets. For example `#41 applyVariant 2 to 5 queued 1 effects 0` is a refused index and also a hidden workspace's normal success. The only stated reasons are HUD announcements, and the day file keeps only `announce on <screen>` from those, never the text. So "koko variant 2 does nothing on workspace 5" cannot be answered from the file.
+- **An `effects 0` switch reads the same whatever happened.** The validation counted 30 effect-free switches in 5 days ([validate-10-11](../work/mvp-ranking/validate-10-11.md)). Real cases: `bug-audit-2026-12-02` Issue 05 (⌃⌥⌘B after a move or swap, found by a static audit, not reproduced live), B1 question 5 (a re-press that did nothing) and B6's "opened on the wrong display".
+- **What the file already says.** A switch that showed a workspace shows in the shown list of its `processed` line; focus only shows as Issue 24's `focus display a -> b by switchToNumber`; "No workspace N" is the HUD text, in the private part.
+- **What it cannot say.**
+  - The workspace's number for a `switchToNumber`. The event carries the number, not the id: `#7560 switchToNumber 6 shown [..:9] -> [..:9] effects 0` (`tmp/unity-park-timeout-2026-12-02/events-tail.log`) is readable only through an earlier line.
+  - ⌃⌥⌘B with no previous, told apart from a previous that is already the shown workspace.
+  - Whether a hidden workspace opened on its preferred display. The slot-to-display mapping and the preferred slots reach the file only privately, on change. The rule is that a pill or ⌃⌥⌘N opens a hidden workspace on its preferred display.
+- **Inputs.** `desk.shown` and `desk.previous` (`Desk.swift:6-21`), `workspaces`, `preferredDisplays` (`WorkspaceState.swift:156-161`) and `targetDisplay` (`:203`) are all `package`.
+- **Effect counts do not mark a re-assert on two displays.** There, re-pressing the workspace shown on the target display also returns a `movePointer` while `pointerFollowsDisplay` is on (`WorkspaceState+Switch.swift:59-61, :96-99`).
+- **Silent front-window refusals.**
+  - A send to the front window's own workspace returns `[]` (`WorkspaceState+Send.swift:44`). It is the likeliest harmless "nothing happened" of the send hotkey.
+  - `frontWindow(on:)` has six `nil` cases (`:189-198`).
+  - A zone hotkey during show all returns `[]` (`WorkspaceState+Zone.swift:14`).
 
-This Issue covers what the core refuses or chooses after the resolver accepted a command, and the hotkey, menu and panel paths that never pass the resolver. A CLI command that `CommandResolver` refuses gets its reason through Issue 10 and is not repeated here.
+Lines (category `events`, notice):
 
-How to read the table: a bare file name is under `Sources/KokoCore/Workspace/` and `Switch.swift` means `WorkspaceState+Switch.swift`, and so on. The Note column is the content of one note. The Engine prints it as `note <n> <slug> <ids>`; the leading words are the slug, and `<reason>` is a closed enum case per guard listed in Where. "Private" names what stays in the `private` field. Level is `.notice` and the line reaches the day file (`events`) unless the row says `.debug`. A `.debug` row goes to the debug tier of Issue 06 and reaches no file before that lands.
+```
+<n> switch ws <id> number <k> switched on <display>[ via preferred| via other]
+<n> switch ws <id> number <k> already shown on <display>: re-assert
+<n> switch ws <id> number <k> shown on <display>: focus only
+<n> switch refused: <reason>
+<n> send did nothing: <reason>
+<n> zone did nothing: <reason>
+```
 
-| ID | Where | Silent today | Note (public, private) | Level, volume |
-|---|---|---|---|---|
-| P1-132 | `WorkspaceState+Switch.swift:37`, `:52-62`, `:119-124` | A switch to a workspace another display shows is a focus move, no window moves. The line reads `shown X -> X` with a few effects; it does not say whether the outcome was focus only, a same-workspace re-assert, a real switch or a focus that fell to koko | `switch ws <id> shown on <d>: focus only` | notice, per such switch |
-| P1-133 | `Switch.swift:69-80` (`ownDisplay`), `:374-376` (`parkingDisplay`); `WorkspaceState.swift:142-161`; `CommandResolver.swift:81-90` | Which display a hidden workspace opens on: preferred display, else the display its last focused member parks on, else main. A missing profile, a preferred slot with no connected display and a member whose window or display is gone each fall to the next rule silently | `switch ws <id> display <d> via <shown/preferred/parked display/main fallback>`; private: active profile and slot name | notice, per switch |
-| P1-134 | `Switch.swift:449-455` (`focusEffect`); `WorkspaceState+Send.swift:205-222` (`focusShownMember`) | Which window takes focus after a switch: `lastFocused`, else the lowest shown key (which also rewrites `lastFocused`), else `activateKoko`; with no workspace, no focus at all. The pointer aim follows it | `focus after: window <k/koko> via <preferred/lowest key/none>` | notice, per switch |
-| P1-135 | `Switch.swift:317-359` (`assertDesk`) | Windows skipped without an effect: left alone, a shown member already on this display, a display that shows no workspace. The effect count hides them | `assert skipped [<k>:<reason>]` (the effect list is P1-08, Issue 07) | notice, per switch |
-| P1-136 | `Switch.swift:339-345`, `:399-433` | Restore frames: no placement, a zone missing from the layout, a frame mapped from another display, centred, moved below the bar, or left on no display | `restore window <k> frame <placement/remapped/clamped/fallback>`; private: the frame | `.debug`, per restore |
-| P1-138 | `Switch.swift:251-274` (`cancelNewWorkspace`) | Five guards return `[]` (no build display, no prompt, the prompt's workspace is not the one shown, workspace missing, no hidden workspace to go to) and build mode stays on. A success moves members and drops waiting places with no count | `cancel new workspace <done/refused: <reason>> moved <m> dropped places <p>` | notice, rare |
-| P1-145 | `WorkspaceState+Variants.swift:41` (`activateVariant`), `:117-121` (`cycleVariant`), `:131-134` (`chooseVariant`), `:142-145` (`applyVariant`) | Variant switch refusals: index out of range, show all, one variant only, no target display, no workspace shown, not the build display, unknown workspace | `variant <n> refused: <reason>` | notice, per press |
-| P1-146 | `Variants.swift:156-212` (add, create, rename, name, delete, remove guards), `:227-230`, `:239-242`, `:247-250` | Variant edit refusals: blank name, name taken, ninth variant, last variant, bad index, not the build display, unknown workspace, show all with a shown active variant. The CLI twins run after the resolver checked a state that may have moved | `variant edit refused: <reason>`; the typed name is not logged | notice, rare |
-| P1-147 | `Variants.swift:47-98` (`activateVariant`) | Members skipped on activation (left alone, parked, untracked, no placement, zone missing) and the no-restore case of a hidden workspace read as `effects 0` | `variant <n> ws <id> <from>-><to> restored <r> skipped [<k>:<reason>]` | notice, per variant change |
-| P1-148 | `WorkspaceState+Send.swift:37-96`, `:144-180` | Send refusals (no main display, no front window with six causes, no workspace of that number, same workspace, show all, `--window` for an untracked or left-alone window) and the move outcome (restored on a display, parked, stays parked, deferred by show all) | `send <n> window <k> -> ws <id> <parked/shown>` / `send refused: <reason>` | notice, per send |
-| P1-149 | `WorkspaceState+Zone.swift:14-16`, `:34-35`, `:63-68`, `:86-99` | Zone refusals (show all, no target display, zone number past the layout, no front window, untracked or left-alone window, workspace hidden) and snap fallbacks (no binding, no arrangement so the placement is not stored, flat frame because the zone or display is missing) | `zone <n> refused: <reason>`; `snap window <k> fallback <reason>` | notice, per press |
-| P1-150 | `WorkspaceState+Seats.swift:7-37`, `:59-134` | Seat and unseat refusals and no-ops return `[]`; a seat is lost by a snap, a free drop or a reseat; a seat can send a new window to another workspace. None is traced | `seat zone <z> ws <id> <set/replaced/removed/noop/refused <r>>`; `seat lost: zone <z> ws <id> by <snap/free/reseat>`; private: the app (bundle id) | notice, rare |
-| P1-151 | `Seats.swift:177-223` (`gather`) | Gather returns `[]` for show all, no workspace on the display, or no layout | `gather <n> display <d> moved <m> from <k> ws` / `gather nothing: <reason>` | notice, rare |
-| P1-154 | `WorkspaceState+Delete.swift:14-26`, `:57-77` | Delete refused by five rules (display shows nothing, too few workspaces for the displays, unknown workspace, no hidden destination, destination equal to the workspace); on success members move and waiting places are lost, uncounted | `delete <n> ws <id> refused: <reason>` / `delete ws <id> into <id> moved <m> lost places <p>` | notice, rare |
-| P1-155 | `WorkspaceState+MoveWorkspace.swift:10-13`, `:49-50`, `:87-88` | Move and swap return `[]` when no display shows a workspace, or both displays are the same | `move workspace refused: <reason>` | notice, rare |
-| P1-158 | `WorkspaceState+Cycle.swift:10-29` | Cycle zone returns `[]` for eight reasons: no target display, no workspace, no front window, front window untracked, no placement, front free, alone in its zone, no shown stack member | `cycle zone <n> nothing: <reason>` / `cycled zone <z> <a> -> <b>` | notice, per press |
-| P1-159 | `WorkspaceState+Reorder.swift:9-14`, `:41-58` | Reorder and renumber refusals: no workspace, no number, already first or last, unknown id, same number, out of range. Three reach the user as private HUD text only | `reorder <n> refused: <reason>` | notice, per press |
-| P1-160 | `WorkspaceState+Accordion.swift:149-155` (`setAccordion`) | Four refusals (not building, not the build display, display shows no workspace, zone not in the layout) | `set accordion refused: <reason>` | notice, per click |
-| P1-161 | `WorkspaceState+BuildMode.swift:77-118` | Template apply and choose: refused (not the build display, no zones, show all, unknown workspace), applied to a hidden workspace (layout stored, windows deferred), windows skipped (left alone, parked) | `apply template ws <id> zones <z> remapped <m> skipped <a> <shown/hidden>`; the template name is not logged | notice, rare |
-| P1-162 | `BuildMode.swift:46-56` | Build mode entered, already on, left, or refused (not launched, no target display); the build display is only in `desk` | `build mode <entered display <d>/already/left/refused: <reason>>` | notice, rare |
-| P1-163 | `BuildMode.swift:130-135`; `WorkspaceState+ShowAll.swift:11-27` | A blank or unknown-workspace rename is ignored while the prompt closes; show all is refused while building, with HUD text only | `rename ws <id> <applied/refused: blank/gone>`; `show all refused: building`; the typed name is not logged | notice, rare |
-| P2-55 | `WorkspaceState+Observed.swift:62-69`, `:670-676`, `:731-734` | A window that does not fit its zone is HUD-only | `window <k> does not fit zone <z>`; private: the sizes | notice, rare |
-| P2-56 | `Observed.swift:420-421`, `:509-531` (`keepBelowBar`); `Sources/KokoCore/Displays/Display.swift:43-45` | A window moved below the bar, and a window left over the bar because its app put it back | `window <k> moved below bar display <d>`; private: the frames | notice, rare |
-| P2-57 | `Observed.swift:386-395`; `WorkspaceState+Fill.swift:286-297` | The fill HUD line omits some fills silently. The `fill window <k> -> place <m>` line itself is P1-142 in Issue 13; only the omission count is here | `fill line omitted <n>` | notice, rare |
-| P2-61 | `Switch.swift:343-344` | A window's display changes during a restore | note per change, no fixed text in the report | `.debug`, per restore |
-| P2-62 | `Switch.swift:97-108` (`pointerMove`) | The pointer move is not made or is clamped (setting off, drag, one display, display unknown) | `pointer not moved: <reason>` | `.debug`, per switch |
-| P2-63 | `Switch.swift:225`; `CommandResolver.swift:526-540` (`resolveNew`) | A ninth taken number makes the new workspace unnumbered; the new id and number are not logged | `workspace created id <i> number <n/none> display <d>` | notice, rare |
-| P2-70 | `Seats.swift:149-151`; `Observed.swift:408-410` | `seatNewcomerAway` drops a window a seat picked, so the window joins no workspace in that scan | `seat newcomer window <k> dropped: <reason>` | notice, rare |
-| P2-71 | `Variants.swift:231-260` | Variant add, rename and delete outcomes read like refusals | `variant <added/renamed/deleted> ws <id> index <i>`; private: the name | notice, rare |
-| P2-87 | `CommandResolver.swift:848-853` (`resolveSave`); `Sources/KokoCore/Settings/UserSettings+Templates.swift` | `--overwrite` with a new name saves a new template; success is unlogged | `template saved zones <z> overwrote <b> requested <b>`; private: the name | notice, rare |
-| P2-88 | `CommandResolver.swift:262-324` (`resolveSend`) | `send --window` does not say whether the window was parked or shown | the `<parked/shown>` field of the P1-148 line | notice, per send |
+Display keys and ids are public, as in Issue 24's lines. None starts with `#<digits> `, `hotkey `, `url `, `announce on` or `dropped park of window`, so the e2e oracle reads them as `other`.
 
-Where a row lists its guards, the slug enum has one case per guard, so a test can tell them apart.
-
-Two displays. The owner has not hand-tested more than one display for most of these behaviors; no real two-screen trace of any line here exists.
-- Seen on two displays: the placement behind P1-133 (pill, ⌃⌥⌘N and `koko switch` opening a hidden workspace on its preferred display) was checked by manual check 24 on 2026-12-02, run by Claude on the owner's Mac with koko 0.2.709-0354a05. The proposed `via` line was not seen.
-- Untested on two displays: P1-132, P1-134, P1-135, P1-136, P1-138, P1-147, P1-148, P1-150, P1-151, P1-154, P1-155, P1-161, P1-162, P2-56, P2-61, P2-62, P2-63, P2-70.
-- Independent of the display count: P1-145, P1-146, P1-149, P1-158 to P1-160, P1-163, P2-55, P2-57, P2-71, P2-87, P2-88.
+Multiple displays:
+- One screen checks the re-assert, refused and front-window branches.
+- `focus only` and `via preferred` are multi-display behaviors, and the owner has never tested them by hand. The only two-display evidence is manual check 24 of 2026-12-02 (the pill opening a hidden workspace on its preferred display), from before this line existed. Two-display day files from older builds are in `tmp/reboot-test-2026-12-01/events-152739.jsonl` and `tmp/pointer-bug-2026-12-01/live-stream-debug.log`.
 
 ## Acceptance criteria
 
-- [ ] Every row above writes its line once per refusal or choice, with the closed slug of the guard that fired, at the level the table gives. Public text holds ids, keys, numbers and slugs; names, bundle ids, frames and sizes are in the `private` field only.
-- [ ] The `processed` line is byte-identical. No new line starts with `#<digits> `, `hotkey `, `url `, `announce on` or `dropped park of window`.
-- [ ] A refusal that `CommandResolver` already reports through Issue 10 is not written a second time.
-- [ ] P1-136, P2-61 and P2-62 are `.debug`, so they stay out of the `events` tier.
-- [ ] The notes never reach state.json and never bump the revision (Issue 10's property holds for the new cases).
-- [ ] Tests, written first and seen failing: one reducer test per slug that asserts `state.notes` (the refusal returns the same effects as today and the note names the reason); Engine tests that read each line back through the recording sink of Issue 03; the oracle fixture test shows each new line parses as `other`.
-E2E: quick, day-02, zones-01, presets-01, presets-04
+- [ ] **One line per switch:** every `switchTo`, `switchToNumber`, `switchToOwnDisplay` and `switchToPrevious` event writes exactly one `switch` line at notice, after its `processed` line, with the same index.
+- [ ] **The outcome matches the state:**
+  - `switched` is written exactly when the target display's shown workspace changed;
+  - `re-assert` when the workspace was already shown there;
+  - `focus only` when it was shown on another display;
+  - `refused: <reason>` otherwise, with the reason of the guard that stopped it.
+- [ ] **Preferred display:** a hidden workspace opened by `switchToNumber` or `switchToOwnDisplay` says `via preferred` when it opened on its preferred display and `via other` when it did not.
+- [ ] **Front window:**
+  - a `sendFrontWindow` or `putFrontWindowInZone` with no effects writes one `did nothing` line, with the reason from the shared query;
+  - one with effects writes none.
+- [ ] **Out of scope:** an activation and a cycle zone write no switch or `did nothing` line, and the CLI's replies are unchanged.
+- [ ] **No oracle prefix:** the lines start with none of the oracle's prefixes.
+- [ ] **Tests, written first and seen failing:**
+  - pure line tests on built before and after states, one per outcome and per refusal reason;
+  - a test that `switched` holds exactly when the shown workspace changed;
+  - a test per `nil` case of the front-window query;
+  - an Engine wiring test per family through a temp-folder `EventLogFile` (`Tests/KokoPlatformTests/EventLogTests.swift:8-20`);
+  - `e2e/src/oracles/events.test.ts`: fixtures for the lines, parsed as `other`.
 
 ## Comments
 
 - 2026-12-02: Filed from the logging audit at 62443f28. Line numbers are at that commit. Not reproduced live.
 - 2026-12-02: Re-checked against the tree at 62443f28: `Sources/` is unchanged since the audit's 1af3eea8, and every cited range exists. Report rows give no text for P2-61; triage picks it. Reasons listed per row come from the audit's work files (`core-variants-seats-send-zone.md`, `core-arrangements-membership-misc.md`, `core-waiting-displays-invariants.md`, `core-handle-switch.md`) and have not been compared guard by guard with the code.
+- 2026-12-03: Triaged to `ready-for-agent` on the owner's choice, cut to the switch line and the front-window reason after the review of the remaining Issues, at 4d1f67b2. Line numbers are at that commit. Issue 10's two cases moved here: ⌃⌥⌘B with no previous told apart from a previous that is already shown, and why a send or zone hotkey did nothing. The block on 10 is gone. Cut, kept in the report (section 8, Issue 11) if a bug asks for one: every other row (variants, seats, gather, delete, move and swap, reorder, accordion, templates, build mode, rename, show all, cycle zone), the `note <n> <slug>` lines and every `.debug` row (Issue 06 is `wontfix`). Corrections from the review: P1-145's `cycleVariant` is a global hotkey (hyper-L), refused silently on a workspace with one variant, which now reads as no `variants` line after it; P1-150's seats live in each workspace's arrangements, so a seat change shows only as `settings.json written: variants`; P1-138's cancel refusal is also `bug-audit-2026-11-30` Issue 09, readable as a `cancelNewWorkspace` with no `view building -> normal` line.
+- 2026-12-03: No `E2E:` line: the lines change nothing on the desk, and the oracle fixtures show they parse.
