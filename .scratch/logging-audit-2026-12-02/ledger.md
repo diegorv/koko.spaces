@@ -62,7 +62,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 25 | [The Engine writes what each drag did: move or resize, and where the drop ended](issues/25-the-engine-writes-what-each-drag-did.md) | none | done | issue/25-the-engine-writes-what-each-drag-did (e8817eb8) | 2026-12-02 |
 | 26 | [The Engine writes the front-to-back order of the windows on each display when it changes](issues/26-the-engine-writes-the-window-stacking-order.md) | none | done | issue/26-the-engine-writes-the-window-stacking-order (d619a392) | 2026-12-02 |
 | 27 | [The day file records changes to variants, saved arrangements, profiles and the desk view, and what state.json and settings.json load and write](issues/27-the-day-file-keeps-variants-arrangements-profiles-and-what-the-json-files-hold.md) | none | done | issue/27-the-day-file-keeps-variants-arrangements-profiles-and-what-the-json-files-hold (4d1f67b2) | 2026-12-03 |
-| 28 | [A gone window whose place was filled in the same event says so, and a place that ended says why](issues/28-a-gone-window-whose-place-was-filled-and-why-a-place-ended.md) | none | todo | | |
+| 28 | [A gone window whose place was filled in the same event says so, and a place that ended says why](issues/28-a-gone-window-whose-place-was-filled-and-why-a-place-ended.md) | none | in-progress | | |
 | 29 | [Small log fixes: the variant mirror's problem line, the day file's own error, the burst settings and native tiling](issues/29-small-log-fixes-mirror-problem-log-file-error-burst-settings-native-tiling.md) | none | todo | | |
 | 30 | [A window that joined elsewhere instead of filling its waiting place, and a returned place that took none, say why](issues/30-a-window-that-did-not-fill-its-waiting-place-says-why.md) | none | todo | | |
 
@@ -95,3 +95,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-03 09:33 — 27 — start — launched by /relay-lite:run — b5214e59
 - 2026-12-03 09:56 — 27 — deliver — Review round 1 (claude): APPROVED, with 1 minor finding and 1 nit. I fixed both. - Minor 1, fixed: added the test `an unsettled mirror writes its skip once, and again after a write of the file succeeded` in Tests/KokoPlatformTests/VariantMirrorRecoveryTests.swift. A failed variants save leaves the … — 4d1f67b2
 - 2026-12-03 10:12 — ledger updated (added 28, 29, 30; title of 11, 12, 13, 15, 18, 20; blocked by of 11, 12, 13, 15, 18, 20; wontfix 04, 05, 06, 08, 10, 14, 16, 17, 19)
+- 2026-12-03 15:14 — 28 — start — launched by /relay-lite:run — 4b6669d1
