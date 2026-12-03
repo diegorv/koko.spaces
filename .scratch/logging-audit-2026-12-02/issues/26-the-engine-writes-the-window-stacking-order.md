@@ -1,6 +1,6 @@
 # 26: The Engine writes the front-to-back order of the windows on each display when it changes
 
-**Status:** ready-for-agent
+**Status:** resolved
 **Blocked by:** none
 
 **What to build:**
@@ -33,13 +33,13 @@ The line (category `events`, notice):
 
 ## Acceptance criteria
 
-- [ ] **Order on change:**
+- [x] **Order on change:**
   - after a focus change that reorders the tracked windows on a display, one `stacking` line for that display gives the new front-to-back order;
   - an observation that leaves every display's order as last written writes none.
-- [ ] **koko's own windows** appear as `koko(layer <l>)` at their place in the order. The focus border is in the line whenever it is on screen.
-- [ ] **Bounded reads:** the list is read only after an observation whose `frontmostWindow` or `frontmostPID` changed since the last read, or that follows an event with effects. A quiet desk makes no extra window-server call.
-- [ ] **No oracle prefix:** no line starts with `#<digits> `, `hotkey `, `url `, `announce on` or `dropped park of window`.
-- [ ] **Tests, written first and seen failing:**
+- [x] **koko's own windows** appear as `koko(layer <l>)` at their place in the order. The focus border is in the line whenever it is on screen.
+- [x] **Bounded reads:** the list is read only after an observation whose `frontmostWindow` or `frontmostPID` changed since the last read, or that follows an event with effects. A quiet desk makes no extra window-server call.
+- [x] **No oracle prefix:** no line starts with `#<digits> `, `hotkey `, `url `, `announce on` or `dropped park of window`.
+- [x] **Tests, written first and seen failing:**
   - a pure function from a front-to-back entry list, the state and koko's pid to the lines per display: the order, the koko entries, the `+<m>` cap, and the left-out windows;
   - change detection: the same order twice writes one line;
   - an Engine wiring test with `FakeWindowSystem`'s on-screen list and a temp-folder `EventLogFile` (`Tests/KokoPlatformTests/EventLogTests.swift:8-20`);
@@ -52,3 +52,5 @@ E2E: quick
 - 2026-12-02: Filed at 4d54cba0. Not built and not reproduced live. Not measured: the cost of the extra `CGWindowListCopyWindowInfo` call per qualifying observation, and the line volume. My estimate is a few hundred to a few thousand lines a day, one per focus change that reorders a display.
 - 2026-12-02: Land after Issue 24, so the `<n>` prefix and the Engine's transition state are already there.
 - 2026-12-02: Multiple displays: the line is per display. Assigning koko's own windows by bounds centre has not been read on two displays.
+
+- 2026-12-02, branch `issue/26-the-engine-writes-the-window-stacking-order`: docs(scratch): discovery for logging-audit Issue 26; feat: the front-to-back order of the windows on each display, written when it changes; feat: the Engine writes the stacking order after a front change or effects; test(e2e): a display's stacking line parses as other; docs(spec): the stacking line of each display; docs(scratch): review of logging-audit Issue 26; docs(spec): note the focus border's place can lag one stacking read. Deliver: shipped without a re-review: docs/spec/persistence-and-recovery.md. Review round 1 (claude): APPROVED with one minor finding. Fixed minor 1 (Engine.swift:550 / persistence-and-recovery.md:251): the spec's stacking bullet now says the list is read in the same step as the observation that changed the focus. The focus border moves on its own task, so a line can still show the border under the old front window, and its new place shows up only at the next read. The owner-decision alternative, an extra read after the border re-orders, was not taken. The Resolution is in .scratch/logging-audit-2026-12-02/work/26/review.md (commit 1972327b). There were no nits. Checks: the change touches documentation only, and no test asserts the spec text, so no tests ran. relay after-review exited 0 with [docs/spec/persistence-and-recovery.md (docs)]. Not verified: the live border timing on the owner's Mac. Tests: exit=0 at 1972327b (log /Users/diegorv/Dev/workspace-ai/koko-spaces-workspace/koko-spaces-github.worktrees/test-logs/logging-audit-2026-12-02/26-deliver.log). Reviews: round 1: APPROVED (.scratch/logging-audit-2026-12-02/work/26/review.md, by claude).

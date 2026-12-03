@@ -172,6 +172,8 @@ package final class Engine {
     /// Why the last observations were ignored or deferred, and which apps
     /// did not answer, so each stretch is written once (`EventChangeLines.Transitions`).
     @ObservationIgnored private var observationTransitions = EventChangeLines.Transitions()
+    /// When the window stacking is read, and the order last written for each display.
+    @ObservationIgnored private var stacking = StackingLines.Tracker()
     /// SW-7, SW-12: one ordered stream, consumed by one loop, so no event or request is dropped or reordered.
     @ObservationIgnored private let events: AsyncStream<Queued>
     @ObservationIgnored private let continuation: AsyncStream<Queued>.Continuation
@@ -405,7 +407,11 @@ package final class Engine {
     /// window it named (`EventLogLine.activation`). What the event changed
     /// (`EventChangeLines`) is written after a renumber's re-handle, so the
     /// rules it moved are in it, and before the `quit` branch returns; a drag's
-    /// moves and ⇧ changes are not compared. The step ends with the revision bump
+    /// moves and ⇧ changes are not compared. An observation of the launched
+    /// desk whose frontmost app or window changed since the last read, or
+    /// that follows an event with effects, reads the window server's
+    /// on-screen list last and writes each display's changed stacking order
+    /// (`StackingLines`). The step ends with the revision bump
     /// (`bumpRevisionIfChanged()`), the landed parks included.
     package func process(_ event: Event) async {
         await process(event, scanAskedAt: nil)
@@ -539,10 +545,23 @@ package final class Engine {
             let seenElsewhere = before.windowsSeen(in: observation).subtracting(atParkPoint)
             windowsReportedAtParkPoint = windowsReportedAtParkPoint.subtracting(seenElsewhere)
                 .union(atParkPoint).filter { state.windows[$0] != nil }
+            let readsStacking = state.isLaunched && stacking.shouldRead(after: observation)
+            if !effects.isEmpty { stacking.eventHadEffects() }
+            if readsStacking { await logStacking(index: index) }
         } else {
             effectDispatcher.dispatch(effects)
+            if !effects.isEmpty { stacking.eventHadEffects() }
         }
         return effects
+    }
+
+    /// Reads the window server's on-screen list and writes, at notice, the
+    /// order of each display that changed since its last line
+    /// (`StackingLines`), numbered with the `index`th event.
+    private func logStacking(index: Int) async {
+        let entries = await windowSystem.onScreenWindowList()
+        let orders = StackingLines.orders(entries, in: state, kokoPID: pid)
+        for line in stacking.lines(for: orders, index: index) { eventLog.log(line) }
     }
 
     /// Writes what the `index`th event changed from `before` to the state

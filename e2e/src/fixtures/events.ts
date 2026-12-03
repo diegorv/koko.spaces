@@ -157,6 +157,21 @@ export const dragged = {
   ),
 };
 
+/** Tests/KokoPlatformTests/StackingLinesTests.swift: a display's front-to-back order, `<n> stacking …` with no `#`. */
+const stackingTests = "Tests/KokoPlatformTests/StackingLinesTests.swift";
+const stacking = (text: string): SwiftFixture => ({
+  file: stackingTests,
+  test: "the same order twice writes one line, and a changed display writes only its own",
+  literal: true,
+  text,
+});
+
+export const stacked = {
+  windows: stacking("4 stacking display 37D8832A#0: 8 7"),
+  withKoko: stacking("6 stacking display 37D8832A#0: 7 koko(layer 3) 8"),
+  none: stacking("7 stacking display 37D8832A#0: none"),
+};
+
 /** Sources/KokoPlatform/HUD/LiveHUD.swift, built: the announce line as logged, its text private. */
 export const announceLogged: SwiftFixture = {
   file: "Sources/KokoPlatform/HUD/LiveHUD.swift",
@@ -182,7 +197,7 @@ export const added = {
   focusWindow: kind('"focusWindow \\(key.rawValue)"', "#32 focusWindow 3 queued 0 effects 1"),
 };
 
-export const eventFixtures = [...Object.values(tested), announceLogged, ...Object.values(added), ...Object.values(changed), ...Object.values(dragged)];
+export const eventFixtures = [...Object.values(tested), announceLogged, ...Object.values(added), ...Object.values(changed), ...Object.values(dragged), ...Object.values(stacked)];
 
 export const defaultTimestamp = "2026-11-23 14:25:01.123456+0100";
 

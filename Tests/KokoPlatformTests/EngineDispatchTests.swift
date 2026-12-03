@@ -64,15 +64,15 @@ struct EngineDispatchTests {
         .appending(path: "koko-dispatch-log-\(UUID().uuidString)", directoryHint: .isDirectory)
 
     /// A launched Engine, as `launchedEngine()`, whose lines go to `logFile`,
-    /// with the default re-park-cap and park-point lines.
-    private func launchedEngine(loggingTo logFile: EventLogFile, settings: UserSettings = UserSettings()) async
-        -> Engine
-    {
+    /// with the default re-park-cap and park-point lines, and koko's own pid `pid`.
+    private func launchedEngine(
+        loggingTo logFile: EventLogFile, settings: UserSettings = UserSettings(), pid: Int32 = 0
+    ) async -> Engine {
         let engine = Engine(
             displayProvider: FakeDisplayProvider(displays: [laptop]), windowSystem: windowSystem,
             runtimeStateFile: file, bootSession: BootSessionID(rawValue: 1),
             trustSource: FakeTrustSource(initial: true), nativeTilingDetector: FakeNativeTilingDetector(initial: false),
-            services: [], hud: FakeHUD(), scheduler: scheduler, settings: settings,
+            services: [], hud: FakeHUD(), scheduler: scheduler, pid: pid, settings: settings,
             eventLog: EventLog(.events, file: logFile))
         engine.watchTrustAndTiling()
         await engine.launching?.value
@@ -773,8 +773,9 @@ struct EngineDispatchTests {
     // MARK: What each event changed
 
     /// The lines of what the `index`th event changed (`EventChangeLines`).
+    /// An observation's stacking lines share the number and are not changes of the state.
     private func changes(of index: Int, in events: [EventLogRecord]) -> [EventLogRecord] {
-        events.filter { $0.text.hasPrefix("\(index) ") }
+        events.filter { $0.text.hasPrefix("\(index) ") && !$0.text.contains(" stacking display ") }
     }
 
     @Test func `a reorder's change lines come once, after the re-handle that renumbered the rules`() async {
@@ -909,6 +910,79 @@ struct EngineDispatchTests {
                 == "drag window \(key.rawValue) armed -> moving")
         #expect(drags.count == 2)
         #expect(drags.last?.text.contains("drop window \(key.rawValue) move shift n -> snapped zone") == true)
+    }
+
+    // MARK: Stacking
+
+    /// The `stacking` records of `logFile`: each text without its number,
+    /// each number and each level.
+    private func stackingLines(in logFile: EventLogFile) async -> (
+        texts: [String], indexes: [Int], levels: [EventLogRecord.Level]
+    ) {
+        let stacking = await records(in: logFile).filter {
+            $0.category == .events && $0.text.contains(" stacking display ")
+        }
+        return (
+            stacking.map { $0.text.split(separator: " ").dropFirst().joined(separator: " ") },
+            stacking.compactMap { $0.text.split(separator: " ").first.flatMap { Int($0) } },
+            stacking.map(\.level)
+        )
+    }
+
+    @Test func `a focus change that reorders the display writes one stacking line, and a quiet desk reads nothing`()
+        async
+    {
+        let logFile = EventLogFile(folder: logFolder)
+        let kokoPID: Int32 = 900
+        let engine = await launchedEngine(loggingTo: logFile, pid: kokoPID)
+        let terminal = engine.state.windows.values.first { $0.binding == terminal11 }?.key.rawValue
+        let vim = engine.state.windows.values.first { $0.binding == terminal12 }?.key.rawValue
+        windowSystem.frontmostWindow = 11
+        await engine.process(.observed(await observation()))
+        await engine.process(.observed(await observation()))
+        let readsWhileQuiet = windowSystem.onScreenWindowListReadCount
+        // Window 12 comes to the front, the focus border just below it, the Dock left out.
+        windowSystem.frontmostWindow = 12
+        windowSystem.onScreenWindowListOverride = [
+            WindowListEntry(windowID: 12, pid: 501, layer: 0, bounds: vimFrame),
+            WindowListEntry(
+                windowID: 90, pid: kokoPID, layer: 0, bounds: Frame(x: 596, y: 196, width: 808, height: 508)),
+            WindowListEntry(windowID: 11, pid: 501, layer: 0, bounds: terminalFrame),
+            WindowListEntry(windowID: 1, pid: 600, layer: 20, bounds: Frame(x: 300, y: 920, width: 900, height: 60)),
+        ]
+        await engine.process(.observed(await observation()))
+        await engine.process(.observed(await observation()))
+        await engine.waitForEffects()
+
+        guard let terminal, let vim else {
+            Issue.record("windows 11 and 12 are not tracked")
+            return
+        }
+        let lines = await stackingLines(in: logFile)
+        let display = "stacking display \(laptop.id.key):"
+        #expect(lines.texts == ["\(display) \(terminal) \(vim)", "\(display) \(vim) koko(layer 0) \(terminal)"])
+        #expect(lines.levels == [.notice, .notice])
+        // Each carries its observation's number: the first and the third, two events apart.
+        #expect(lines.indexes.count == 2 && lines.indexes.first.map { $0 + 2 } == lines.indexes.last)
+        #expect(readsWhileQuiet == 1)
+        #expect(windowSystem.onScreenWindowListReadCount == 2)
+    }
+
+    @Test func `an event with effects makes the next observation read the list, and the same order writes no line`()
+        async
+    {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        windowSystem.frontmostWindow = 11
+        await engine.process(.observed(await observation()))
+        await dropTerminal11OnTheRightHalf(engine)
+        await engine.waitForEffects()
+        await engine.process(.observed(await observation()))
+        await engine.waitForEffects()
+
+        let lines = await stackingLines(in: logFile)
+        #expect(windowSystem.onScreenWindowListReadCount == 2)
+        #expect(lines.texts.count == 1)
     }
 
     // MARK: Moves under way
