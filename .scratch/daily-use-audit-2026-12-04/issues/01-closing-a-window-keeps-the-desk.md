@@ -30,7 +30,7 @@ Spec: the section "When minimizing a window hands focus to a parked window" in `
 
 **Blocked by:** none
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 - [ ] A new test in Tests/KokoCoreTests/ActivatedTests.swift, `the app's focus handed to a parked window after its focused window closed switches nothing`, runs with `isBuilding` false and true. It starts from `twoWorkspaces()`, observes without Terminal's window 12, then handles `.activated(pid: 501, focusedWindow: 11)`. It expects effects `[.activateKoko]`, `desk.shown[main] == workspace2`, the view unchanged, key 1 still `.parked(lastShown: terminalFrame)`, and no member of any workspace moved or was added or removed, except the closed window's own member, which is gone. Before the fix it fails: the effects are the switch to workspace 1, or in build mode the restore and the "brought into" announce. After the fix it passes.
 - [ ] A test in the same file adds a shown Mail window 32 to workspace 2, as the minimize handoff test does. After the same close and activation it expects `[.focus(window: key(4), binding: mail32)]` and workspace 2 still shown on main. It fails before the fix and passes after.
