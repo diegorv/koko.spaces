@@ -1,0 +1,30 @@
+VERDICT: APPROVED
+
+Reviewed `git diff main...HEAD` (f32e7bad, 1002774a, 830eea34 on b68fe91f) in the worktree. Four files change: the Issue file (its build comment), `work/01/discovery.md`, `Tests/KokoPlatformTests/EngineQuitSavesArrangementTests.swift` and `docs/spec/persistence-and-recovery.md` (one line, `:47`).
+
+## Acceptance criteria
+
+- [met] **The test** (no change under `Sources/`; it passes when written, and the next criterion is its proof that it can fail), in `EngineQuitSavesArrangementTests`: after a quit that replaces the saved arrangement, from the `#<n> quit` record on, exactly two records name the combination in their private part, in this order: — `EngineQuitSavesArrangementTests.swift:117-149`: the test slices the file's records from the `#<n> quit` record (`:130-133`; the event line is `#<index> <kind> queued …`, `EventLogLine.swift:47`), and `:137-142` compares every record whose private part contains `built-in,externo 01` to exactly `events/notice <n> arrangement replaced profile 0 workspaces <w> | pessoal: built-in,externo 01` then `termination/notice quit saved the arrangement | of built-in,externo 01 in profile pessoal`, with `<n>` taken from the quit record and `<w>` from the expected arrangement; `:143-147` allows no other `arrangement` text and `:148` no other `termination` record from the quit on. `git diff main...HEAD --stat -- Sources` is empty. I ran the file: 3/3 pass.
+- [met] **Seen passing, and seen able to fail:** the test passes on the unchanged code. Then, locally and not committed, delete `logArrangementSavedAtQuit(from: before)` at `Engine.swift:542`, run the test, and see it fail on the missing `termination` record. Restore the line and run the test again, green. `git diff --stat -- Sources` is empty at the end. The Issue's final comment records both runs. — I repeated it myself: passed at HEAD; with the call deleted at `Engine.swift:545` (its line at b68fe91f; copy saved first) the new test failed 3 expectations (`:137`, `:143`, `:148`, the `termination` list empty) while the other two passed; after restoring from the copy it passed again and `git status` is clean. The Issue's comment dated 2026-12-04 (`issues/01-…md:48`) records both runs and the line move from `:542` to `:545`.
+- [met] `logArrangementSavedAtQuit` (`Engine+Termination.swift:40-46`) and its call (`Engine.swift:542`) stay as they are, and so do `EventChangeLines` and its tests, `e2e/src/fixtures/events.ts`, `e2e/src/oracles/events.test.ts` and `skills/koko/SKILL.md`. — `git diff main...HEAD --stat -- Sources e2e skills` is empty; the only test file changed is `EngineQuitSavesArrangementTests.swift`.
+- [met] The two `state.json` tests in `EngineQuitSavesArrangementTests` and all of `EngineDispatchTests` pass with no edit to their bodies (their shared helper `launchedEngine()` may gain what the new test needs). — The diff leaves `:80-111` untouched; `launchedEngine(loggingTo:)` gains an optional `EventLogFile` and passes `eventLog: EventLog(.events, file: logFile)`, which with `nil` equals the Engine's default `EventLog(.events)` (`Engine.swift:240`, `EventLog.swift:16`), so the two old tests run as before. Both pass in my run of the file. `EngineDispatchTests` passed at this tree, relay record: `scripts/test-file.sh Tests/KokoPlatformTests/EngineDispatchTests.swift`; it is unchanged by the diff.
+- [met] Spec `docs/spec/persistence-and-recovery.md`: the sentences at `:45` and `:265` stay as they are. The new test's name is added to the evidence at `:47`. — The doc diff is one changed line, `:47`, appending `EngineQuitSavesArrangementTests.a quit that replaces the saved arrangement writes its events line and its termination line, names private`, which matches the test's name exactly; `:45` and `:265` are unchanged.
+- [met] `scripts/lint.sh` passes. The commit is one `test:` commit; there is no change under `Sources/KokoCore`. — `swift build --build-tests && scripts/lint.sh` exit 0 (my run). The test change is one `test:` commit (1002774a); the other two branch commits are the workflow record and the spec evidence line, and deliver squashes the branch into one commit (finding 1). No change under `Sources/`.
+
+## Checks run
+
+- Typecheck plus lint: `swift build --build-tests && scripts/lint.sh`, exit 0.
+- Test files: 1 run by me (`Tests/KokoPlatformTests/EngineQuitSavesArrangementTests.swift`, at HEAD, again with the mutation, again after restoring), 1 cited from relay's record (`Tests/KokoPlatformTests/EngineDispatchTests.swift`). The test verdict rests on these two files.
+- No command was stopped by the runner at its bound.
+- The full suite was not run: the ship driver runs it before delivery.
+- Production wiring checked: `KokoSpacesApp.swift:75` passes the file-backed `eventLog` and no `flushLog`, so the quit-flush lines (`Engine+Termination.swift:55-66`) go to the unified log only, as in the test; the test's "no other `termination` record" holds for the file as the app writes it.
+
+## Findings
+
+1. nit — branch commits (f32e7bad, 1002774a, 830eea34): the criterion asks for one `test:` commit and the branch has a `docs(scratch):` and a `docs:` commit beside it. Fix: deliver's squash commit should use the `test:` type, e.g. `test: a quit's two saved-arrangement lines have a test (Issue 01)`.
+2. minor — `Tests/KokoPlatformTests/EngineQuitSavesArrangementTests.swift:129`: `(try? EventLogFile.read(folder: folder)) ?? Data()` turns a read error into an empty record list, so the failure then shows as the `#require` on the quit record at `:130` instead of the read error. The test still fails; only its message is less direct. Fix (optional): `try EventLogFile.read(folder: folder)`.
+
+## Resolution
+
+- Finding 1 (nit, commit type): no code change; the squash commit uses the `test:` type, as the finding asks.
+- Finding 2 (minor): fixed. `:129` now reads `try EventLogFile.read(folder: folder) ?? Data()`, so a read error fails the test with that error; `read(folder:)` returns `Data?` (nil when no day file exists), so the `?? Data()` stays for that case, matching `CarbonHotkeyRegistryTests.swift:24`.

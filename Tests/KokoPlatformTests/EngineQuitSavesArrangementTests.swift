@@ -37,8 +37,8 @@ struct EngineQuitSavesArrangementTests {
 
     /// A trusted Engine on the MacBook and the AW2724HF with `pessoal`
     /// active, writing `state.json` in `folder`, whose loop has handled its
-    /// launch.
-    private func launchedEngine() async -> Engine {
+    /// launch. Its lines go to `logFile` when there is one.
+    private func launchedEngine(loggingTo logFile: EventLogFile? = nil) async -> Engine {
         let engine = Engine(
             displayProvider: FakeDisplayProvider(displays: [macBook, aw]),
             windowSystem: windowSystem, runtimeStateFile: runtime,
@@ -46,7 +46,7 @@ struct EngineQuitSavesArrangementTests {
             nativeTilingDetector: FakeNativeTilingDetector(initial: false), services: [], hud: FakeHUD(),
             scheduler: FakeScheduler(), pid: 68_444,
             settings: UserSettings(profiles: [pessoal], activeProfile: "pessoal"),
-            saveSettings: { _, _ in }, wallClock: { [clock] in clock.now })
+            saveSettings: { _, _ in }, eventLog: EventLog(.events, file: logFile), wallClock: { [clock] in clock.now })
         engine.start()
         await engine.launching?.value
         _ = await engine.read { _, _ in 0 }
@@ -108,6 +108,44 @@ struct EngineQuitSavesArrangementTests {
         let written = try written()
         #expect(written.cleanShutdown)
         #expect(written.savedArrangements == ["pessoal": [both: expected]])
+    }
+
+    /// One save at quit writes two records on purpose: the change line, with
+    /// the event number and counts, and the `termination` line, the one
+    /// `koko log --category termination` shows (README D4 of
+    /// `.scratch/log-architecture-2026-12-03`).
+    @Test(.timeLimit(.minutes(1)))
+    func `a quit that replaces the saved arrangement writes its events line and its termination line, names private`()
+        async throws
+    {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let logFile = EventLogFile(folder: folder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        let expected = try await saveThenChange(engine)
+
+        await engine.quit()
+        await logFile.finish()
+
+        let records = EventLogRecord.records(in: try EventLogFile.read(folder: folder) ?? Data())
+        let quitAt = try #require(
+            records.firstIndex { $0.text.hasPrefix("#") && $0.text.split(separator: " ").dropFirst().first == "quit" })
+        let index = try #require(Int(records[quitAt].text.split(separator: " ")[0].dropFirst()))
+        let fromQuit = records[quitAt...]
+        let line = { (record: EventLogRecord) in
+            "\(record.category.rawValue)/\(record.level.rawValue) \(record.text) | \(record.privatePart ?? "")"
+        }
+        #expect(
+            fromQuit.filter { $0.privatePart?.contains(both) == true }.map(line) == [
+                "events/notice \(index) arrangement replaced profile 0 workspaces \(expected.workspaces.count)"
+                    + " | pessoal: built-in,externo 01",
+                "termination/notice quit saved the arrangement | of built-in,externo 01 in profile pessoal",
+            ])
+        #expect(
+            fromQuit.filter { $0.text.contains("arrangement") }.map(\.text) == [
+                "\(index) arrangement replaced profile 0 workspaces \(expected.workspaces.count)",
+                "quit saved the arrangement",
+            ])
+        #expect(fromQuit.filter { $0.category == .termination }.map(\.text) == ["quit saved the arrangement"])
     }
 }
 
