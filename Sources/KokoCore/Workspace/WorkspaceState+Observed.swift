@@ -295,7 +295,8 @@ extension WorkspaceState {
     /// The second step of `observe`: carries out `decision` and returns the
     /// effects, the HUD lines (the fill line, the seat and rule lines, then
     /// the put-back lines) and the fills. Tab swaps re-bind and refresh
-    /// their window, places are settled and expired (`settlePlaces`), gone
+    /// their window, places are settled and expired (`settlePlaces`), a
+    /// gone focused window is kept as `closedFocus`, gone
     /// windows leave a place or give back the one they filled
     /// (`leavePlace`), the frontmost window takes
     /// the focus, windows on another display that keep the crossing
@@ -342,6 +343,9 @@ extension WorkspaceState {
         }
 
         settlePlaces(at: observation)
+        if let focused = focusedWindow, decision.gone.contains(focused), let window = windows[focused] {
+            closedFocus = ClosedFocus(window: focused, pid: window.binding.pid, display: window.display)
+        }
         let givenBack = decision.gone.sorted(by: { $0.rawValue < $1.rawValue }).compactMap {
             leavePlace(for: $0, in: observation)
         }

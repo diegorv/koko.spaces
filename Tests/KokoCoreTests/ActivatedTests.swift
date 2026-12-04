@@ -58,6 +58,35 @@ struct ActivatedTests {
         return state
     }
 
+    /// `twoWorkspaces()` with Mail's window 32 shown in workspace 2 (key 4,
+    /// member 4), focused before Terminal's window 12 took the focus back.
+    private func twoWorkspacesWithMail32() -> WorkspaceState {
+        var state = twoWorkspaces()
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([Fixtures.window(11, parked(terminalFrame)), Fixtures.window(12, vimFrame)]),
+                    mail([Fixtures.window(31, parked(mailFrame)), Fixtures.window(32, mailFrame)]),
+                ])))
+        _ = state.handle(.activated(pid: 503, focusedWindow: 32))
+        _ = state.handle(.activated(pid: 501, focusedWindow: 12))
+        return state
+    }
+
+    /// The observation once Terminal's window 12 (key 3, member 3) is closed.
+    private func terminal12Closed(withMail32: Bool = false) -> Event {
+        .observed(
+            Fixtures.observation(apps: [
+                terminal([Fixtures.window(11, parked(terminalFrame))]),
+                mail([Fixtures.window(31, parked(mailFrame))] + (withMail32 ? [Fixtures.window(32, mailFrame)] : [])),
+            ]))
+    }
+
+    /// Every workspace's members as in `state`, without the closed window 12's member 3.
+    private func membersWithoutTerminal12(_ state: WorkspaceState) -> [[MemberID: Member]] {
+        state.workspaces.map { $0.members.filter { $0.key != member(3) } }
+    }
+
     private func memberWindows(of workspace: WorkspaceID, in state: WorkspaceState) -> Set<WindowKey> {
         Set(state.workspaces.first { $0.id == workspace }?.members.values.compactMap(\.window) ?? [])
     }
@@ -190,6 +219,123 @@ struct ActivatedTests {
         #expect(effects == [.activateKoko])
         #expect(state.desk.shown[main] == workspace2)
         #expect(state.windows[key(1)]?.visibility == .parked(lastShown: terminalFrame))
+    }
+
+    /// Closing the app's focused window makes macOS hand the app's focus to
+    /// another of its windows, here window 11, parked in workspace 1.
+    @Test(arguments: [false, true])
+    func `the app's focus handed to a parked window after its focused window closed switches nothing`(
+        isBuilding: Bool
+    ) {
+        var state = twoWorkspaces()
+        _ = state.handle(.setBuildMode(isBuilding))
+        let membership = membersWithoutTerminal12(state)
+        _ = state.handle(terminal12Closed())
+
+        let effects = state.handle(.activated(pid: 501, focusedWindow: 11))
+
+        expectInvariantsHold(state)
+        #expect(effects == [.activateKoko])
+        #expect(state.desk.shown[main] == workspace2)
+        #expect(state.desk.view == (isBuilding ? .building : .normal))
+        #expect(state.windows[key(1)]?.visibility == .parked(lastShown: terminalFrame))
+        #expect(state.workspaces.map(\.members) == membership)
+    }
+
+    @Test
+    func
+        `the app's focus handed to a parked window after its focused window closed goes to the most recent window shown here`()
+    {
+        var state = twoWorkspacesWithMail32()
+        let mail32 = LiveBinding(pid: 503, processStart: 5_030, windowID: 32)
+        _ = state.handle(terminal12Closed(withMail32: true))
+
+        let effects = state.handle(.activated(pid: 501, focusedWindow: 11))
+
+        expectInvariantsHold(state)
+        #expect(effects == [.focus(window: key(4), binding: mail32)])
+        #expect(state.desk.shown[main] == workspace2)
+        #expect(state.windows[key(1)]?.visibility == .parked(lastShown: terminalFrame))
+    }
+
+    /// Mail's windows 32 and 33 (keys 4 and 5) are shown in workspace 2,
+    /// window 33 focused after window 32, so the lower key is the less recent.
+    @Test
+    func
+        `the app's focus handed to a parked window after its focused window closed goes to the most recently focused of several windows shown here`()
+    {
+        var state = twoWorkspaces()
+        let mail33 = LiveBinding(pid: 503, processStart: 5_030, windowID: 33)
+        let mailWindows = [
+            Fixtures.window(31, parked(mailFrame)), Fixtures.window(32, mailFrame), Fixtures.window(33, vimFrame),
+        ]
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([Fixtures.window(11, parked(terminalFrame)), Fixtures.window(12, vimFrame)]),
+                    mail(mailWindows),
+                ])))
+        _ = state.handle(.activated(pid: 503, focusedWindow: 32))
+        _ = state.handle(.activated(pid: 503, focusedWindow: 33))
+        _ = state.handle(.activated(pid: 501, focusedWindow: 12))
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(apps: [
+                    terminal([Fixtures.window(11, parked(terminalFrame))]), mail(mailWindows),
+                ])))
+
+        let effects = state.handle(.activated(pid: 501, focusedWindow: 11))
+
+        expectInvariantsHold(state)
+        #expect(state.windows[key(5)]?.binding == mail33)
+        #expect(effects == [.focus(window: key(5), binding: mail33)])
+        #expect(state.desk.shown[main] == workspace2)
+    }
+
+    /// The platform reports the focus change at once, then again after the
+    /// scan that sees the closed window gone.
+    @Test
+    func
+        `the app's focus handed to a parked window around the scan that sees its focused window closed switches nothing`()
+    {
+        var state = twoWorkspaces()
+        let membership = state.workspaces.map(\.members)
+        let membershipAfterClose = membersWithoutTerminal12(state)
+
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        #expect(state.desk.shown[main] == workspace2)
+        #expect(state.workspaces.map(\.members) == membership)
+
+        _ = state.handle(terminal12Closed())
+        #expect(state.desk.shown[main] == workspace2)
+        #expect(state.workspaces.map(\.members) == membershipAfterClose)
+
+        for _ in 0..<2 {
+            _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+            expectInvariantsHold(state)
+            #expect(state.desk.shown[main] == workspace2)
+            #expect(state.windows[key(1)]?.visibility == .parked(lastShown: terminalFrame))
+            #expect(state.workspaces.map(\.members) == membershipAfterClose)
+        }
+    }
+
+    /// Once another window or app (koko's own activation is that of an app
+    /// with no tracked window) has taken the focus, a ⌘Tab to the app is
+    /// deliberate.
+    @Test(arguments: [false, true])
+    func `after the close handoff, an activation of the app once another window took the focus shows its workspace`(
+        withMail32: Bool
+    ) {
+        var state = withMail32 ? twoWorkspacesWithMail32() : twoWorkspaces()
+        _ = state.handle(terminal12Closed(withMail32: withMail32))
+        _ = state.handle(.activated(pid: 501, focusedWindow: 11))
+        _ = state.handle(.activated(pid: 503, focusedWindow: withMail32 ? 32 : 99))
+
+        let effects = state.handle(.activated(pid: 501, focusedWindow: 11))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown[main] == workspace1)
+        #expect(effects.last == .focus(window: key(1), binding: terminal11))
     }
 
     @Test

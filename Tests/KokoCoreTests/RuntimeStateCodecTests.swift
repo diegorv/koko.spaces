@@ -182,6 +182,20 @@ struct RuntimeStateCodecTests {
         #expect(focused.runtimeStateChange(to: state) == .none)
     }
 
+    @Test func `the closed focused window is not in the JSON, a decoded state has none, and recording it is no change`()
+        throws
+    {
+        var closed = state
+        closed.closedFocus = ClosedFocus(window: WindowKey(rawValue: 3), pid: 501, display: side.id)
+        let data = try RuntimeStateCodec.encode(closed)
+
+        #expect(try object(data)["closedFocus"] == nil)
+        #expect(try RuntimeStateCodec.decode(data) == state)
+        #expect(closed != state)
+        #expect(state.runtimeStateChange(to: closed) == .none)
+        #expect(closed.runtimeStateChange(to: state) == .none)
+    }
+
     @Test func `restore bursts are not in the JSON, a decoded state has none, and a change to them alone is no change`()
         throws
     {

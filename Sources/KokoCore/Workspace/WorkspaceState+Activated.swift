@@ -4,9 +4,12 @@ extension WorkspaceState {
     /// 1. A shown window becomes its workspace's most recently focused
     ///    member, and nothing moves.
     /// 1a. A parked window of the app whose focused window is now left alone
-    ///    (just minimized): macOS handed the app's focus on, so nothing
-    ///    switches, and the workspace that window's display shows takes the
-    ///    keyboard as after a switch (`focusEffect`), koko when it shows none.
+    ///    (just minimized), or was found closed while it still is the
+    ///    focused window (`closedFocus`): macOS handed the app's focus on, so
+    ///    nothing switches, and the workspace that window's display shows
+    ///    takes the keyboard as after a switch (`focusEffect`), after a close
+    ///    on its shown member first in the focus history, koko when it shows
+    ///    none.
     /// 2. A parked window whose app has a shown member window in a workspace
     ///    some display shows: that one is focused instead, and nothing moves
     ///    (`shownActiveMember`).
@@ -52,6 +55,15 @@ extension WorkspaceState {
             previous.binding.pid == pid, previous.isLeftAlone
         {
             return focusEffect(on: previous.display)
+        }
+        if let closed = closedFocus, closed.window == self.focusedWindow, closed.pid == pid {
+            // The close cleared the shown workspace's `lastFocused`, so the
+            // focus history picks its member instead of the lowest key.
+            guard let index = workspaces.firstIndex(where: { $0.id == desk.shown[closed.display] }) else {
+                return []
+            }
+            let focus = focusShownMember(ofWorkspaceAt: index, preferring: focusHistory)
+            return focus.isEmpty ? [.activateKoko] : focus
         }
         if let sibling = shownActiveMember(of: pid) {
             markFocused(sibling.key)

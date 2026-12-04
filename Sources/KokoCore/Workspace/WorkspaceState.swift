@@ -46,6 +46,13 @@ package struct WorkspaceState: Equatable, Sendable {
     /// or observation left it; nil when the focused window is one koko does
     /// not track. Transient, never part of the runtime state.
     package var focusedWindow: WindowKey?
+    /// The focused window as it was when an observation found it gone
+    /// (closed): macOS then hands its app's focus to another of its windows,
+    /// which can be parked, and `activate` must not follow that handoff. It
+    /// applies only while `focusedWindow` still names its window; whatever
+    /// takes the focus next ends it. Transient, never part of the runtime
+    /// state.
+    package var closedFocus: ClosedFocus?
     /// The display hotkeys and menu actions are to act on (ADR-0010): that
     /// of the last activated tracked window (or observation's frontmost
     /// one), the last mouse-down, the last switch, or the display the
@@ -206,9 +213,23 @@ package struct WorkspaceState: Equatable, Sendable {
     package var targetWorkspace: Workspace? { targetDisplay.flatMap(shownWorkspace(on:)) }
 }
 
+/// A focused window an observation found gone (`WorkspaceState.closedFocus`):
+/// its window key, its app's pid and the display it was on.
+package struct ClosedFocus: Equatable, Sendable {
+    package var window: WindowKey
+    package var pid: Int32
+    package var display: DisplayID
+
+    package init(window: WindowKey, pid: Int32, display: DisplayID) {
+        self.window = window
+        self.pid = pid
+        self.display = display
+    }
+}
+
 /// The runtime state's JSON shape (ADR-0005): every stored property but the
 /// transient `drag`, `eligibility`, `focusHistory`, `focusedWindow`,
-/// `focusedDisplay`, `desktopClickDisplay`, `desktopClickSawNoTrackedFront`,
+/// `closedFocus`, `focusedDisplay`, `desktopClickDisplay`, `desktopClickSawNoTrackedFront`,
 /// `accordionPadding`, `waitingPlaceSettings`, `pointerFollowsDisplay`, `placeClock`,
 /// `restoreBursts`, `firstSightings`, `appRules`, `displayProfiles` and `activeProfile`, which
 /// a decoded state starts afresh.
