@@ -43,7 +43,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 06 | [The random run checks that each step's restores and parks agree with the stored visibility](issues/06-the-random-run-checks-that-effects-and-visibility-agree.md) | none | todo | | |
 | 07 | [The invariants are one function per group](issues/07-the-invariants-are-one-function-per-group.md) | none | todo | | |
 | 08 | [A window's last shown frame has one definition](issues/08-a-window-s-last-shown-frame-has-one-definition.md) | none | todo | | |
-| 09 | [A test pins the order of settings saves, state writes and dispatch in the Engine's step](issues/09-a-test-pins-the-order-of-settings-writes-state-writes-and-dispatch.md) | none | in-progress | | |
+| 09 | [A test pins the order of settings saves, state writes and dispatch in the Engine's step](issues/09-a-test-pins-the-order-of-settings-writes-state-writes-and-dispatch.md) | none | done | issue/09-a-test-pins-the-order-of-settings-writes-state-writes-and-dispatch (f4c1c79c) | 2026-12-03 |
 | 10 | [One pure decision says how the settings follow an Event](issues/10-one-pure-decision-says-how-the-settings-follow-an-event.md) | 05, 09 | wontfix | | |
 | 11 | [The Engine's step ends in one of three named endings](issues/11-the-engine-s-step-ends-in-one-of-three-named-endings.md) | 05, 09 | todo | | |
 | 12 | [The reducer's `apply` is one call per Event, each naming its rule](issues/12-apply-is-one-line-per-event.md) | 04, 08 | todo | | |
@@ -52,3 +52,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 - 2026-12-03 23:07 — ledger created (12 Issues)
 - 2026-12-03 23:07 — 09 — start — launched by /relay-lite:run — fb719637
+- 2026-12-03 23:20 — 09 — deliver — Review rounds: round 1 APPROVED (claude, .scratch/change-cost-refactor/work/09/review.md), with two nits and no blocker, major or minor findings. Both nits only change comments, but in a Swift file, which relay after-review counts as code. So they stay unfixed, and each is listed under "## Resoluti… — f4c1c79c
