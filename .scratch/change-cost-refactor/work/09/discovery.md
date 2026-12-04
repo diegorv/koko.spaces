@@ -2,6 +2,13 @@ Filed as Issue 09. This discovery was written under the draft number 08, so "tic
 
 Lines at eb97bf0a. Ticket 08 (M4, first Issue): tests only, one new file. Nothing was built or run; every order below is read from code.
 
+## Re-checked at fb719637 (build)
+
+- Every `Sources/` line cited below and in `ticket-review.md` still holds (`Engine.swift:525-590`, `Engine+Settings.swift:196, 222-306`, `Engine+RuntimeState.swift:45-100`, `EffectDispatcher.swift:214`). Engine files live under `Sources/KokoPlatform/Engine/`. Prior-art test lines hold too (`EngineDispatchTests.swift:73-89, 129-134, 989, 1682`; `EngineProfilesTests.swift:30-45, 142-160`; `VariantMirrorRecoveryTests.swift:112-145`; `EngineVariantsTests.swift:126-128`).
+- The plan below is superseded where the Issue's Decisions and the ticket review differ: dispatch is NOT in the ordered list (each dispatched effect records how many state writes had landed: an announce through a nested `HUD` double, a restore through `FakeWindowSystem.willCall`); plan step 3 (hold a save open) is dropped (`VariantMirrorRecoveryTests.swift:112` pins it); the re-handle check reads `engine.state.appRules` inside a nested `RuntimeStateFile` double on the loop-less launch, where the core holds no rules.
+- Expected lists, written from the trace before the first run: (a) `saved[.appRules]`, `state`, `saved[.variants]`, announce at 1 write, rules seen `[Terminal → 2]`; (b) `state`, `saved[.variants]`, nothing dispatched; (c) `state`, `saved[.variants]`, `saved[.activeProfile]`, announce at 1 write; (d) recorded from the Engine's creation: `state` (launched), `saved[.variants]`, no `.activeProfile` in any save; (e) `state` only, the two restores at 0 writes.
+- Guards (AC3) are mutations of `Engine.swift` made from a `.orig` copy and restored from it; none is committed.
+
 ## Disagrees with the spec
 
 - "Settings write before the state write" is a COMPLETED-before, not just started-before. `renumberRuleSettings` calls `writeSettings` at `Engine.swift:532` (`Engine+Settings.swift:231-233`, task stored at `:276`). `persist` then starts the state write, which captures `settingsWriting` (`Engine+RuntimeState.swift:85`) and awaits it at `:88` before `runtimeStateFile.write` (`:97`). `writeSettings` itself awaits only the OLDER `writing` (`Engine+Settings.swift:275-278`), so no deadlock. If the settings write is skipped (`:281-283`), the state write is skipped by the same guard (`:89`). The test can pin "settings save returned, then state file write began".
