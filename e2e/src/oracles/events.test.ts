@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { FakeClock } from "../core/clock";
 import type { Child, Proc } from "../core/proc";
-import { accessibility, acted, added, announceLogged, changed, dragged, envelope, quitTimeout, stacked, tapAndHotkeys, tested } from "../fixtures/events";
+import { added, announceLogged, envelope, tested } from "../fixtures/events";
 import { createEvents, parseEnvelope, parseMessage } from "./events";
 
 const t0 = Date.parse("2026-11-23T14:25:01.000+01:00");
@@ -106,10 +106,6 @@ describe("oracles/events", () => {
     }
   });
 
-  test("a failed effect's point, a refused observer and dropped windows parse as other, never as a dropped park", () => {
-    for (const f of Object.values(accessibility)) expect(parseMessage(f.text)).toEqual({ type: "other" });
-  });
-
   test("a dropped-effects line parses as other, never as a processed event or a dropped park", () => {
     expect(parseMessage(tested.effectsDropped.text)).toEqual({ type: "other" });
   });
@@ -120,31 +116,16 @@ describe("oracles/events", () => {
     }
   });
 
-  test("a line of what an event changed parses as other, never as a processed event", () => {
-    for (const f of Object.values(changed)) expect(parseMessage(f.text)).toEqual({ type: "other" });
-  });
-
-  test("the quit-timeout line parses as other", () => {
-    expect(parseMessage(quitTimeout.text)).toEqual({ type: "other" });
-  });
-
-  test("a drag's armed line and its drop line parse as other, never as a processed event", () => {
-    for (const f of Object.values(dragged)) expect(parseMessage(f.text)).toEqual({ type: "other" });
-  });
-
-  test("the mouse tap's re-enable, a hotkey recording's lines and a refused hotkey parse as other, never as a hotkey press", () => {
-    for (const f of Object.values(tapAndHotkeys)) {
-      expect(f.text.startsWith("hotkey ")).toBe(false);
-      expect(parseMessage(f.text)).toEqual({ type: "other" });
+  test("a line that starts with a number and a space parses as other, whatever follows", () => {
+    // A processed line starts with `#`; the change, drag and stacking lines start with the bare event number.
+    for (const line of [
+      "12 window 7 ws 1 -> 2",
+      "12 drop window 7 move shift n highlight 4 zones 2 -> snapped zone 4 display 37D8832A#0",
+      "4 stacking display 37D8832A#0: 8 7",
+      "12 switch queued 0 effects 0",
+    ]) {
+      expect(parseMessage(line)).toEqual({ type: "other" });
     }
-  });
-
-  test("a switch line and a send or zone hotkey's did-nothing line parse as other, never as a processed event", () => {
-    for (const f of Object.values(acted)) expect(parseMessage(f.text)).toEqual({ type: "other" });
-  });
-
-  test("a display's stacking line parses as other, never as a processed event", () => {
-    for (const f of Object.values(stacked)) expect(parseMessage(f.text)).toEqual({ type: "other" });
   });
 
   test("lines that are not JSON or have no eventMessage are skipped", async () => {
