@@ -130,9 +130,21 @@ private func saved(_ workspaces: [WorkspaceID]) -> SavedArrangement {
 private let anEvent = Event.switchToPrevious
 
 private func texts(
-    _ before: WorkspaceState, _ after: WorkspaceState, _ event: Event = anEvent, index: Int = 12
+    _ before: WorkspaceState, _ after: WorkspaceState, _ event: Event = anEvent, index: Int = 12,
+    gate: ObservationGate? = nil
 ) -> [String] {
-    EventChangeLines.lines(before: before, after: after, event: event, index: index).map(\.text)
+    EventChangeLines.lines(before: before, after: after, event: event, index: index, gate: gate).map(\.text)
+}
+
+/// The core's gate of an observation it takes as a display change.
+private let displayChange = ObservationGate(ignored: nil, unsettled: .displaysUnsettled, waitsForButtonUp: false)
+
+/// The core's gate of an observation of the displays the state holds.
+private let sameDisplays = ObservationGate(ignored: nil, unsettled: nil, waitsForButtonUp: false)
+
+/// The lines of an observation of `after`'s displays that the core took as a display change.
+private func displayChangeTexts(_ before: WorkspaceState, _ after: WorkspaceState) -> [String] {
+    texts(before, after, .observed(observation(displays: after.displays)), gate: displayChange)
 }
 
 private func observation(
@@ -167,7 +179,7 @@ struct EventChangeLinesTests {
         after.windows[key8] = window8
         after.workspaces[1].members[member5] = Member(id: member5, app: notes, window: key8)
         after.workspaces[1].arrangements[both]?.placements[member5] = .free(frame: frame7, display: aboveID)
-        let lines = EventChangeLines.lines(before: desk(), after: after, event: anEvent, index: 12)
+        let lines = EventChangeLines.lines(before: desk(), after: after, event: anEvent, index: 12, gate: nil)
         #expect(lines.map(\.text) == ["12 window 8 joined ws 2 member 5 display 9C1F04B2#0 pid 502 cg 41"])
         #expect(lines.map(\.privatePart) == ["com.apple.Notes"])
     }
@@ -280,7 +292,7 @@ struct EventChangeLinesTests {
         after.workspaces[0].number = 2
         after.workspaces[1].number = 1
         let lines = EventChangeLines.lines(
-            before: desk(), after: after, event: .reorderWorkspace(.right), index: 12)
+            before: desk(), after: after, event: .reorderWorkspace(.right), index: 12, gate: nil)
         #expect(lines.map(\.text) == ["12 ws 1 number 1 -> 2", "12 ws 2 number 2 -> 1"])
         #expect(lines.map(\.privatePart) == ["Mail", "Web"])
         var unnumbered = desk()
@@ -293,7 +305,7 @@ struct EventChangeLinesTests {
         before.appRules = [AppRule(app: terminal, workspace: 1), AppRule(app: notes, workspace: 2, switch: true)]
         var after = before
         after.appRules = [AppRule(app: terminal, workspace: 2), AppRule(app: notes, workspace: 1, switch: true)]
-        let lines = EventChangeLines.lines(before: before, after: after, event: anEvent, index: 12)
+        let lines = EventChangeLines.lines(before: before, after: after, event: anEvent, index: 12, gate: nil)
         #expect(lines.map(\.text) == ["12 app rules 1,2 -> 2,1"])
         #expect(
             lines.map(\.privatePart) == [
@@ -310,7 +322,7 @@ struct EventChangeLinesTests {
         before.activeProfile = "trabalho"
         var after = before
         after.displayProfiles = [DisplayProfile(name: "trabalho", preferredDisplays: [1: "aw", 2: "mac"])]
-        let lines = EventChangeLines.lines(before: before, after: after, event: anEvent, index: 12)
+        let lines = EventChangeLines.lines(before: before, after: after, event: anEvent, index: 12, gate: nil)
         // The preference is the profile's, so the profile list changed too.
         #expect(
             lines.map(\.text) == ["12 preferred displays changed", "12 profiles 1 -> 1: added 0 removed 0 changed 1"])
@@ -409,7 +421,8 @@ struct EventChangeLinesTests {
 
     @Test func `an unplug writes the change, the display gone and its returning workspace, the combination private`() {
         let lines = EventChangeLines.lines(
-            before: desk(), after: unplugged(), event: .observed(observation(displays: [laptop])), index: 12)
+            before: desk(), after: unplugged(), event: .observed(observation(displays: [laptop])), index: 12,
+            gate: displayChange)
         #expect(
             lines.map(\.text) == [
                 "12 display change: displays 2 -> 1 configuration 37D8832A#0,9C1F04B2#0 -> 37D8832A#0 arrangement reused ws none seeded ws 1,2",
@@ -427,7 +440,7 @@ struct EventChangeLinesTests {
         after.desk.previous = [laptopID: one]
         after.desk.held = [laptopID: two]
         #expect(
-            texts(before, after).dropFirst() == [
+            displayChangeTexts(before, after).dropFirst() == [
                 "12 display gone 9C1F04B2#0: ws 2 returning held by display 37D8832A#0",
                 "12 display 37D8832A#0 shows ws 2 via held from 9C1F04B2#0",
             ])
@@ -437,7 +450,7 @@ struct EventChangeLinesTests {
         var after = desk()
         after.workspaces = unplugged().workspaces
         #expect(
-            texts(unplugged(), after) == [
+            displayChangeTexts(unplugged(), after) == [
                 "12 display change: displays 1 -> 2 configuration 37D8832A#0 -> 37D8832A#0,9C1F04B2#0 arrangement reused ws 1,2 seeded ws none",
                 "12 display 9C1F04B2#0 shows ws 2 via returning",
             ])
@@ -451,7 +464,7 @@ struct EventChangeLinesTests {
         var after = desk()
         after.workspaces = before.workspaces
         after.desk.previous = [laptopID: two]
-        #expect(texts(before, after).contains("12 display 37D8832A#0 shows ws 1 via previous"))
+        #expect(displayChangeTexts(before, after).contains("12 display 37D8832A#0 shows ws 1 via previous"))
     }
 
     @Test func `a display shows a workspace minted for it via new, and another hidden one via hidden`() {
@@ -466,11 +479,48 @@ struct EventChangeLinesTests {
         minted.workspaces.append(
             Workspace(id: WorkspaceID(rawValue: 4), number: 4, name: "Workspace 4", arrangements: [:]))
         minted.desk.shown = [laptopID: one, aboveID: WorkspaceID(rawValue: 4)]
-        #expect(texts(before, minted).contains("12 display 9C1F04B2#0 shows ws 4 via new"))
+        #expect(displayChangeTexts(before, minted).contains("12 display 9C1F04B2#0 shows ws 4 via new"))
         var hidden = desk()
         hidden.workspaces = before.workspaces
         hidden.desk.shown = [laptopID: one, aboveID: three]
-        #expect(texts(before, hidden).contains("12 display 9C1F04B2#0 shows ws 3 via hidden"))
+        #expect(displayChangeTexts(before, hidden).contains("12 display 9C1F04B2#0 shows ws 3 via hidden"))
+    }
+
+    @Test func `a known display's frame changing alone writes the change with the same configuration on both sides`() {
+        var after = desk()
+        after.displays[0].frame = Frame(x: 0, y: 0, width: 1728, height: 1117)
+        let lines = EventChangeLines.lines(
+            before: desk(), after: after, event: .observed(observation(displays: after.displays)), index: 12,
+            gate: displayChange)
+        #expect(
+            lines.map(\.text) == [
+                "12 display change: displays 2 -> 2 configuration 37D8832A#0,9C1F04B2#0 -> 37D8832A#0,9C1F04B2#0 arrangement reused ws 1,2 seeded ws none"
+            ])
+        #expect(lines.map(\.privatePart) == ["9C1F04B2#0,built-in -> 9C1F04B2#0,built-in"])
+    }
+
+    @Test func `the same displays in another order, which the core calls the same, write no line`() {
+        let left = Display(
+            id: DisplayID(uuid: "5E7B2D41", index: 0), frame: Frame(x: -1920, y: 0, width: 1920, height: 1080),
+            visibleFrame: Frame(x: -1920, y: 0, width: 1920, height: 1080), isMain: false)
+        var before = desk()
+        before.displays = [laptop, above, left]
+        var after = before
+        after.displays = [laptop, left, above]
+        #expect(texts(before, after, .observed(observation(displays: after.displays)), gate: sameDisplays).isEmpty)
+    }
+
+    @Test func `a display change the state did not take writes no line`() {
+        #expect(texts(desk(), desk(), .observed(observation(displays: [above])), gate: displayChange).isEmpty)
+    }
+
+    @Test func `displays that differ write no change and no shown line unless the core called it a display change`() {
+        var after = desk()
+        after.workspaces = unplugged().workspaces
+        for gate in [nil, sameDisplays] {
+            let lines = texts(unplugged(), after, .observed(observation()), gate: gate)
+            #expect(!lines.contains { $0.contains(" display change: ") || $0.contains(" shows ws ") }, "\(lines)")
+        }
     }
 
     @Test func `the desk re-assert pending, then done`() {
@@ -486,7 +536,7 @@ struct EventChangeLinesTests {
         before.activeProfile = "casa"
         var after = before
         after.activeProfile = "trabalho"
-        let lines = EventChangeLines.lines(before: before, after: after, event: anEvent, index: 12)
+        let lines = EventChangeLines.lines(before: before, after: after, event: anEvent, index: 12, gate: nil)
         #expect(lines.map(\.text) == ["12 profile 0 -> 1"])
         #expect(lines.map(\.privatePart) == ["casa -> trabalho"])
         var none = before
@@ -499,15 +549,15 @@ struct EventChangeLinesTests {
     @Test func `a workspace created, deleted or renamed writes its line, the name private`() {
         var created = desk()
         created.workspaces.append(Workspace(id: three, number: 3, name: "Chat", arrangements: [:]))
-        let made = EventChangeLines.lines(before: desk(), after: created, event: anEvent, index: 12)
+        let made = EventChangeLines.lines(before: desk(), after: created, event: anEvent, index: 12, gate: nil)
         #expect(made.map(\.text) == ["12 workspace 3 created"])
         #expect(made.map(\.privatePart) == ["Chat"])
-        let gone = EventChangeLines.lines(before: created, after: desk(), event: anEvent, index: 12)
+        let gone = EventChangeLines.lines(before: created, after: desk(), event: anEvent, index: 12, gate: nil)
         #expect(gone.map(\.text) == ["12 workspace 3 deleted"])
         #expect(gone.map(\.privatePart) == ["Chat"])
         var renamed = desk()
         renamed.workspaces[1].name = "Docs"
-        let rename = EventChangeLines.lines(before: desk(), after: renamed, event: anEvent, index: 12)
+        let rename = EventChangeLines.lines(before: desk(), after: renamed, event: anEvent, index: 12, gate: nil)
         #expect(rename.map(\.text) == ["12 workspace 2 renamed"])
         #expect(rename.map(\.privatePart) == ["Web -> Docs"])
     }
@@ -515,7 +565,7 @@ struct EventChangeLinesTests {
     @Test func `a variant added, chosen, renamed or removed gives the counts and active index, the names private`() {
         var added = desk()
         added.workspaces[0].variants.append(Variant(name: "Focus", arrangements: [:]))
-        let add = EventChangeLines.lines(before: desk(), after: added, event: anEvent, index: 12)
+        let add = EventChangeLines.lines(before: desk(), after: added, event: anEvent, index: 12, gate: nil)
         #expect(add.map(\.text) == ["12 variants ws 1 1 active 0 -> 2 active 0"])
         #expect(add.map(\.privatePart) == ["Variant 1 -> Variant 1, Focus"])
         var chosen = added
@@ -523,7 +573,7 @@ struct EventChangeLinesTests {
         #expect(texts(added, chosen) == ["12 variants ws 1 2 active 0 -> 2 active 1"])
         var renamed = chosen
         renamed.workspaces[0].variants[1].name = "Deep"
-        let rename = EventChangeLines.lines(before: chosen, after: renamed, event: anEvent, index: 12)
+        let rename = EventChangeLines.lines(before: chosen, after: renamed, event: anEvent, index: 12, gate: nil)
         #expect(rename.map(\.text) == ["12 variants ws 1 2 active 1 -> 2 active 1"])
         #expect(rename.map(\.privatePart) == ["Variant 1, Focus -> Variant 1, Deep"])
         #expect(texts(added, desk()) == ["12 variants ws 1 2 active 0 -> 1 active 0"])
@@ -544,7 +594,7 @@ struct EventChangeLinesTests {
         profiled.activeProfile = "casa"
         var held = profiled
         held.savedArrangements = ["trabalho": ["left,right": saved([one, two])]]
-        let save = EventChangeLines.lines(before: profiled, after: held, event: anEvent, index: 12)
+        let save = EventChangeLines.lines(before: profiled, after: held, event: anEvent, index: 12, gate: nil)
         #expect(save.map(\.text) == ["12 arrangement saved profile 1 workspaces 2"])
         #expect(save.map(\.privatePart) == ["trabalho: left,right"])
         var replaced = held
@@ -575,7 +625,7 @@ struct EventChangeLinesTests {
         var after = before
         after.displayProfiles = [DisplayProfile(name: "casa", rules: [SlotRule(slot: "desk")])]
         after.savedArrangements = ["casa": ["desk,right": saved([one, two])]]
-        let lines = EventChangeLines.lines(before: before, after: after, event: anEvent, index: 12)
+        let lines = EventChangeLines.lines(before: before, after: after, event: anEvent, index: 12, gate: nil)
         #expect(
             lines.map(\.text) == [
                 "12 arrangement removed profile 0 workspaces 2", "12 arrangement replaced profile 0 workspaces 2",
@@ -590,14 +640,14 @@ struct EventChangeLinesTests {
     @Test func `profiles added, removed and edited give the counts, the names private`() {
         var added = desk()
         added.displayProfiles = [DisplayProfile(name: "casa"), DisplayProfile(name: "trabalho")]
-        let add = EventChangeLines.lines(before: desk(), after: added, event: anEvent, index: 12)
+        let add = EventChangeLines.lines(before: desk(), after: added, event: anEvent, index: 12, gate: nil)
         #expect(add.map(\.text) == ["12 profiles 0 -> 2: added 2 removed 0 changed 0"])
         #expect(add.map(\.privatePart) == ["added casa, trabalho; removed none; changed none"])
         var edited = added
         edited.displayProfiles[0].preferredDisplays = [1: "left"]
         edited.displayProfiles.remove(at: 1)
         edited.displayProfiles.append(DisplayProfile(name: "escola"))
-        let edit = EventChangeLines.lines(before: added, after: edited, event: anEvent, index: 12)
+        let edit = EventChangeLines.lines(before: added, after: edited, event: anEvent, index: 12, gate: nil)
         #expect(edit.map(\.text) == ["12 profiles 2 -> 2: added 1 removed 1 changed 1"])
         #expect(edit.map(\.privatePart) == ["added escola; removed trabalho; changed casa"])
     }

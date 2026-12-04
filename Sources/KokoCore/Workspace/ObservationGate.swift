@@ -37,6 +37,13 @@ package struct ObservationGate: Equatable, Sendable {
     /// The displays are unchanged and no desk re-assert is pending.
     package var isSettled: Bool { unsettled == nil }
 
+    /// The observation's displays differ from the state's in configuration,
+    /// main display or a known display's frame (`hasSameDisplays(as:)`); not
+    /// in order or a visible frame alone. Computed whatever `ignored` says,
+    /// and the state may still not take the displays: one with no main
+    /// display is refused (`adoptDisplays`).
+    package var isDisplayChange: Bool { unsettled == .displaysUnsettled }
+
     package init(ignored: Ignored?, unsettled: Unsettled?, waitsForButtonUp: Bool) {
         self.ignored = ignored
         self.unsettled = unsettled

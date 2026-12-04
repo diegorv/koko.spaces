@@ -1088,6 +1088,81 @@ struct EngineDispatchTests {
         #expect(lines.allSatisfy { $0.level == .notice })
     }
 
+    /// A display right of the laptop.
+    private let rightDisplay = Display(
+        id: DisplayID(uuid: "9A1C55E0-4B1F-4C3D-8E2A-7D6B5C4A3B21", index: 0),
+        frame: Frame(x: 1512, y: 0, width: 2560, height: 1440),
+        visibleFrame: Frame(x: 1512, y: 0, width: 2560, height: 1415), isMain: false)
+    /// A display left of the laptop.
+    private let leftDisplay = Display(
+        id: DisplayID(uuid: "5E7B2D41-0C3A-4F68-9D1E-3A2B4C5D6E7F", index: 0),
+        frame: Frame(x: -1920, y: 0, width: 1920, height: 1080),
+        visibleFrame: Frame(x: -1920, y: 0, width: 1920, height: 1080), isMain: false)
+
+    @Test func `the same display at another resolution writes displays changed and a display change line`() async {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        let configuration = engine.state.currentConfiguration.rawValue
+        let scaled = Display(
+            id: laptop.id, frame: Frame(x: 0, y: 0, width: 1728, height: 1117),
+            visibleFrame: Frame(x: 0, y: 33, width: 1728, height: 1084), isMain: true)
+        scheduler.advance(by: .seconds(1))
+        await engine.process(.observed(await windowSystem.observe(displays: [scaled], time: scheduler.now)))
+        await engine.waitForEffects()
+
+        let events = await records(in: logFile).filter { $0.category == .events }
+        let index = events.compactMap { processed($0.text) }.last { $0.kind == "observed" }?.index ?? -1
+        #expect(events.contains { $0.text.hasPrefix("#\(index) observed ") && $0.text.contains(" displays changed ") })
+        #expect(
+            events.filter { $0.text.contains(" display change: ") }.map(\.text) == [
+                "\(index) display change: displays 1 -> 1 configuration \(configuration) -> \(configuration)"
+                    + " arrangement reused ws 1 seeded ws none"
+            ])
+    }
+
+    @Test func `three displays listed in another order write no display change line and a processed line kept nowhere`()
+        async
+    {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await trustedEngine(displays: [laptop, rightDisplay, leftDisplay], loggingTo: logFile)
+        await engine.process(
+            .launched(
+                persisted: nil,
+                observation: await windowSystem.observe(
+                    displays: [laptop, rightDisplay, leftDisplay], time: scheduler.now),
+                bootSession: BootSessionID(rawValue: 1)))
+        // Two focus events bracket the observation: their `processed` lines are kept and give the numbers.
+        await engine.process(.focusDisplay(laptop.id))
+        await engine.process(
+            .observed(await windowSystem.observe(displays: [laptop, leftDisplay, rightDisplay], time: scheduler.now)))
+        await engine.process(.focusDisplay(laptop.id))
+        await engine.waitForEffects()
+
+        #expect(engine.state.displays.map(\.id) == [laptop.id, leftDisplay.id, rightDisplay.id])
+        let events = await records(in: logFile).filter { $0.category == .events }
+        let marks = events.compactMap { processed($0.text) }.filter { $0.kind == "focusDisplay" }.map(\.index)
+        #expect(marks.count == 2)
+        #expect((marks.last ?? 0) - (marks.first ?? 0) == 2)
+        #expect(!events.contains { $0.text.hasPrefix("#\((marks.first ?? 0) + 1) ") })
+        #expect(!events.contains { $0.text.contains(" display change: ") })
+    }
+
+    @Test func `a locked observation of another display set says displays changed and writes no display change line`()
+        async
+    {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        var locked: Observation = await windowSystem.observe(displays: [laptop, rightDisplay], time: scheduler.now)
+        locked.isSessionLocked = true
+        await engine.process(.observed(locked))
+        await engine.waitForEffects()
+
+        let events = await records(in: logFile).filter { $0.category == .events }
+        let observed = events.filter { processed($0.text)?.kind == "observed" }.map(\.text)
+        #expect(observed.count == 1 && observed.allSatisfy { $0.contains(" displays changed ") }, "\(observed)")
+        #expect(!events.contains { $0.text.contains(" display change: ") })
+    }
+
     @Test func `events that change none of the rows write no change line`() async {
         let logFile = EventLogFile(folder: logFolder)
         let engine = await launchedEngine(loggingTo: logFile)

@@ -2,6 +2,15 @@
 
 No `spec.md`. The decisions come from the ticket, the README's D1 and its ledger row for `EventChangeLines.lines`, and Issue 03 of this folder, which this builds on. Lines at b1b32487 under `Sources/` and `Tests/`; `docs/` and `e2e/` as the files are now. The lines of `Engine.swift`, `EventChangeLines.swift` and `WorkspaceState+Observed.swift` below are before Issue 03, which moves some of them: read the code as 03 left it.
 
+## Re-checked at 8640db22 (after Issues 02, 03, 05, 06 and 10 landed)
+
+- `WorkspaceState+Observed.swift`: `decide` takes `gate:` (`:128`); the `hasSameDisplays` call is at `:136` (was `:134`); `hasSameDisplays` at `:287-293`; the re-assert pending at `:368`.
+- `Engine.swift`: the gate is asked at `:466-467`; `displaysChanged` at `:478-479`; `logChanges` at `:636` already takes `gate:`; `EventChangeLines.lines` is called at `:659`.
+- `EventChangeLines.swift`: `:19-26` (doc and signature), `:30`, `:51`, `:53` as before; `displayChangeLine` `:404-429`, `shownLines` doc `:441-444`. Its `Transitions` no longer calls `hasSameDisplays` (03). The only Platform caller left is `Engine.swift:479`.
+- `EventChangeLinesTests.swift`: the display tests at `:410`, `:421`, `:436`, `:446`, `:457` and the `texts` helper at `:132-136` as before. `lines` has 16 direct test call sites: they pass `gate: nil` (no default on the production signature, so the Engine cannot forget it).
+- Engine tests: launch on more displays with `trustedEngine(displays:loggingTo:)` (`EngineDispatchTests.swift:109`); a frame change by `windowSystem.observe(displays:time:)` as `:626-656` does; bracket as `:1091-1114`.
+- Issue 06 landed: `e2e/src/fixtures/events.ts` keeps what the oracle reads; nothing there changes here.
+
 Today the change lines decide "the displays changed" from the ordered display ids (`EventChangeLines.swift:30`), and the processed line of the same step from the core's `hasSameDisplays` (`Engine.swift:473-474`; `WorkspaceState+Observed.swift:287-293`). The two disagree in two cases:
 
 | Case | Ordered ids | `hasSameDisplays` | Today | After this Issue |

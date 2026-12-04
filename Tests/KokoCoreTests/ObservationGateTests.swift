@@ -101,6 +101,71 @@ struct ObservationGateTests {
         #expect(state.windows.count == 1)
     }
 
+    // MARK: What the rules take as a display change
+
+    /// A third display, left of the main one.
+    private let leftDisplay = Display(
+        id: DisplayID(uuid: "5E7B2D41-0C3A-4F68-9D1E-3A2B4C5D6E7F", index: 0),
+        frame: Frame(x: -1920, y: 0, width: 1920, height: 1080),
+        visibleFrame: Frame(x: -1920, y: 0, width: 1920, height: 1080), isMain: false)
+
+    /// `state` after an observation of `displays` with the left button down,
+    /// where a display change shows as a pending desk re-assert.
+    private func handledWithButtonDown(_ state: WorkspaceState, displays: [Display]) -> WorkspaceState {
+        var state = state
+        var observation = Fixtures.observation(
+            displays: displays, apps: [terminal([Fixtures.window(11, terminalFrame)])])
+        observation.isLeftMouseDown = true
+        _ = state.handle(.observed(observation))
+        expectInvariantsHold(state)
+        return state
+    }
+
+    @Test func `a known display's frame changing alone is a display change`() {
+        var smaller = Fixtures.mainDisplay
+        smaller.frame = Frame(x: 0, y: 0, width: 1024, height: 768)
+
+        let state = handledWithButtonDown(oneTerminalWindow(), displays: [smaller])
+
+        #expect(state.displays == [smaller])
+        #expect(state.isDeskReassertPending)
+    }
+
+    @Test func `the same three displays listed in another order are no display change, and the state takes the order`()
+    {
+        let main = Fixtures.mainDisplay
+        let side = Fixtures.sideDisplay
+
+        let state = handledWithButtonDown(
+            oneTerminalWindow(displays: [main, side, leftDisplay]), displays: [main, leftDisplay, side])
+
+        #expect(state.displays == [main, leftDisplay, side])
+        #expect(!state.isDeskReassertPending)
+    }
+
+    @Test func `a visible frame changing alone is no display change, and the state takes it`() {
+        var docked = Fixtures.mainDisplay
+        docked.visibleFrame = Frame(x: 0, y: 33, width: 1512, height: 880)
+
+        let state = handledWithButtonDown(oneTerminalWindow(), displays: [docked])
+
+        #expect(state.displays == [docked])
+        #expect(!state.isDeskReassertPending)
+    }
+
+    @Test func `a changed frame with no main display is a display change whose displays the state does not take`() {
+        let before = oneTerminalWindow(displays: [Fixtures.mainDisplay, Fixtures.sideDisplay])
+        var notMain = Fixtures.mainDisplay
+        notMain.isMain = false
+        var moved = Fixtures.sideDisplay
+        moved.frame = Frame(x: 1512, y: 100, width: 2560, height: 1440)
+
+        let state = handledWithButtonDown(before, displays: [notMain, moved])
+
+        #expect(state.displays == before.displays)
+        #expect(state.isDeskReassertPending)
+    }
+
     // MARK: The gate
 
     /// An observation of the main display alone with no apps, edited.
@@ -160,5 +225,36 @@ struct ObservationGateTests {
 
         #expect(gate == ObservationGate(ignored: .locked, unsettled: .displaysUnsettled, waitsForButtonUp: true))
         #expect(!gate.isSettled)
+        #expect(gate.isDisplayChange)
+    }
+
+    @Test func `a display change is another configuration, another main display or a known display's frame`() {
+        let main = Fixtures.mainDisplay
+        let side = Fixtures.sideDisplay
+        let state = oneTerminalWindow(displays: [main, side, leftDisplay])
+        func isDisplayChange(_ displays: [Display]) -> Bool {
+            state.observationGate(for: observation { $0.displays = displays }).isDisplayChange
+        }
+        var sideMain = side
+        sideMain.isMain = true
+        var notMain = main
+        notMain.isMain = false
+        var smaller = main
+        smaller.frame = Frame(x: 0, y: 0, width: 1024, height: 768)
+        var docked = main
+        docked.visibleFrame = Frame(x: 0, y: 33, width: 1512, height: 880)
+
+        #expect(isDisplayChange([main, side]))
+        #expect(isDisplayChange([notMain, sideMain, leftDisplay]))
+        #expect(isDisplayChange([smaller, side, leftDisplay]))
+        #expect(!isDisplayChange([main, leftDisplay, side]))
+        #expect(!isDisplayChange([docked, side, leftDisplay]))
+    }
+
+    @Test func `a re-assert pending alone is no display change`() {
+        var pending = oneTerminalWindow()
+        pending.isDeskReassertPending = true
+
+        #expect(!pending.observationGate(for: observation()).isDisplayChange)
     }
 }

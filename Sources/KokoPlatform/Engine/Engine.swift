@@ -475,8 +475,7 @@ package final class Engine {
             acceptForeground(foreground, from: observation, scanAskedAt: scanAskedAt)
         }
         if effects.contains(where: \.requestsKeyboard) { foregroundOrder += 1 }
-        let displaysChanged =
-            if case .observed(let observation) = event { !before.hasSameDisplays(as: observation) } else { false }
+        let displaysChanged = gate?.isDisplayChange ?? false
         let line = EventLogLine.processed(
             event, index: index, queued: queuedEventCount, shownBefore: before.desk.shown,
             shownAfter: state.desk.shown, displaysChanged: displaysChanged, effects: effects.count)
@@ -656,7 +655,7 @@ package final class Engine {
             case .down: break
             }
         }
-        var lines = EventChangeLines.lines(before: before, after: state, event: event, index: index)
+        var lines = EventChangeLines.lines(before: before, after: state, event: event, index: index, gate: gate)
         if case .observed(let observation) = event, state.isLaunched, let gate {
             lines += observationTransitions.lines(
                 for: observation, gate: gate, hasMainDisplay: state.mainDisplay != nil, index: index)

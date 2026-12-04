@@ -23,11 +23,17 @@ package enum EventChangeLines {
     /// display change line. A launch that resumed the persisted state reads
     /// its window, place and returning lines from that state instead, so a
     /// re-matched window writes no join; a fresh one writes none of them.
-    package static func lines(before: WorkspaceState, after: WorkspaceState, event: Event, index: Int) -> [Line] {
+    /// `gate` is the core's gate of an observation, nil for any other event:
+    /// the display change and shown lines are written when it says
+    /// `ObservationGate.isDisplayChange` and the state's displays changed, so
+    /// an ignored observation or displays the core refused write none.
+    package static func lines(
+        before: WorkspaceState, after: WorkspaceState, event: Event, index: Int, gate: ObservationGate?
+    ) -> [Line] {
         let isLaunch = if case .launched = event { true } else { false }
         let resumed: WorkspaceState? =
             if case .launched(let persisted?, _, _, _) = event, persisted.isResumable { persisted } else { nil }
-        let displaysChanged = before.displays.map(\.id) != after.displays.map(\.id)
+        let displaysChanged = gate?.isDisplayChange == true && before.displays != after.displays
         var lines: [Line] = []
         if case .launched(let persisted, let observation, let bootSession, _) = event {
             lines.append(launchLine(persisted, observation, bootSession, after: after))
@@ -441,7 +447,8 @@ package enum EventChangeLines {
     }
 
     /// Each display that shows another workspace after a change of the
-    /// displays, and where that workspace came from. `hidden` covers a
+    /// displays (`ObservationGate.isDisplayChange`, as for the display change
+    /// line), and where that workspace came from. `hidden` covers a
     /// preferred slot, an empty filler and a saved arrangement, which the
     /// states cannot tell apart.
     private static func shownLines(_ before: WorkspaceState, _ after: WorkspaceState) -> [Line] {

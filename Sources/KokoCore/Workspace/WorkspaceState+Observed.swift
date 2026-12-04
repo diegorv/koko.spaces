@@ -133,7 +133,7 @@ extension WorkspaceState {
         // the state keeps follows the new displays first, no window leaves
         // for being on another display, and the desk is re-asserted on every
         // display in `apply`.
-        let isSameConfiguration = hasSameDisplays(as: observation)
+        let isSameConfiguration = !gate.isDisplayChange
         let outgoing = currentConfiguration
         if isSameConfiguration {
             displays = observation.displays.filter(\.isMain) + observation.displays.filter { !$0.isMain }
@@ -284,7 +284,7 @@ extension WorkspaceState {
     /// Whether `observation` shows the displays the state holds: the same
     /// configuration, main display and frames. Otherwise the observation is
     /// a display change.
-    package func hasSameDisplays(as observation: Observation) -> Bool {
+    func hasSameDisplays(as observation: Observation) -> Bool {
         DisplayConfigurationID(displays: observation.displays.map(\.id)) == currentConfiguration
             && observation.displays.first(where: \.isMain)?.id == mainDisplay?.id
             && observation.displays.allSatisfy { observed in
