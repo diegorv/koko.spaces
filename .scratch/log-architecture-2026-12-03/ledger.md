@@ -44,7 +44,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 07 | [Log tests record lines in memory](issues/07-log-tests-record-lines-in-memory.md) | 04 | todo | | |
 | 08 | [A switch line names the branch the core's switch took](issues/08-a-switch-line-names-the-branch-the-core-s-switch-took.md) | none | todo | | |
 | 09 | [The display change lines follow the core's own test of a display change](issues/09-the-display-change-lines-follow-the-core-s-own-test-of-a-display-change.md) | 03 | todo | | |
-| 10 | [The processed line drops its ` not connected` marker](issues/10-the-processed-line-drops-its-not-connected-marker.md) | none | todo | | |
+| 10 | [The processed line drops its ` not connected` marker](issues/10-the-processed-line-drops-its-not-connected-marker.md) | none | in-progress | | |
 
 ## Log
 
@@ -57,3 +57,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-04 06:50 — 02 — deliver — shipped without a re-review: docs/spec/eligibility-and-first-launch.md, docs/spec/menu-bar-and-login.md, docs/spec/send-and-hotkeys.md. Review rounds: round 1 was APPROVED by claude (.scratch/log-architecture-2026-12-03/work/02/review.md) with one docs-only nit. Fixed: - Nit 1, stale `WorkspaceStat… — 134d1f0e
 - 2026-12-04 06:50 — 03 — start — launched by /relay-lite:run — 134d1f0e
 - 2026-12-04 07:10 — 03 — deliver — Review round 1 (claude): APPROVED, with 1 minor finding and 1 nit. Fixed finding 1 (minor): when the button is down, the core also skips frame follows and size reports. The button-down list in docs/spec/persistence-and-recovery.md:251 left them out, and so did the waitsForButtonUp doc comment in So… — d9f0476d
+- 2026-12-04 07:10 — 10 — start — launched by /relay-lite:run — d9f0476d
