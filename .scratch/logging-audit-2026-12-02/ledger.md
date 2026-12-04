@@ -64,7 +64,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 27 | [The day file records changes to variants, saved arrangements, profiles and the desk view, and what state.json and settings.json load and write](issues/27-the-day-file-keeps-variants-arrangements-profiles-and-what-the-json-files-hold.md) | none | done | issue/27-the-day-file-keeps-variants-arrangements-profiles-and-what-the-json-files-hold (4d1f67b2) | 2026-12-03 |
 | 28 | [A gone window whose place was filled in the same event says so, and a place that ended says why](issues/28-a-gone-window-whose-place-was-filled-and-why-a-place-ended.md) | none | done | issue/28-a-gone-window-whose-place-was-filled-and-why-a-place-ended (7406ae25) | 2026-12-03 |
 | 29 | [Small log fixes: the variant mirror's problem line, the day file's own error, the burst settings and native tiling](issues/29-small-log-fixes-mirror-problem-log-file-error-burst-settings-native-tiling.md) | none | done | issue/29-small-log-fixes-mirror-problem-log-file-error-burst-settings-native-tiling (80cca3ff) | 2026-12-03 |
-| 30 | [A window that joined elsewhere instead of filling its waiting place, and a returned place that took none, say why](issues/30-a-window-that-did-not-fill-its-waiting-place-says-why.md) | none | todo | | |
+| 30 | [A window that joined elsewhere instead of filling its waiting place, and a returned place that took none, say why](issues/30-a-window-that-did-not-fill-its-waiting-place-says-why.md) | none | wontfix | | |
 
 ## Log
 
@@ -111,3 +111,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-03 17:31 — 18 — deliver — no findings to fix Reviews: round 1: APPROVED (.scratch/logging-audit-2026-12-02/work/18/review.md, by claude) ticked 6 of 6 criteria sync rebased, merge merged — b1b32487
 - 2026-12-03 17:31 — 20 — start — launched by /relay-lite:run — b1b32487
 - 2026-12-03 17:42 — 20 — deliver — shipped without a re-review: docs/manual-checks.md, docs/spec/cli.md, docs/spec/persistence-and-recovery.md. Review round 1 (claude): APPROVED with 3 nits. All three were docs-only and are fixed in commit 17980c1c. (1) docs/spec/persistence-and-recovery.md:242: the .debug read list now uses the nam… — bed2862e
+- 2026-12-04 12:15 — ledger updated (wontfix 30)
