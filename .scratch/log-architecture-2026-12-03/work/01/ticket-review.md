@@ -1,5 +1,7 @@
 # Review: 01 a quit writes the saved arrangement once
 
+**Superseded on 2026-12-03 by README D4.** This reviews the first filing of Issue 01, which deleted the `termination` line. The owner chose to keep both lines; the Issue is now `issues/01-a-quit-s-two-saved-arrangement-lines-have-a-test.md`, test-only. Nothing below is to be built.
+
 Ticket: `.scratch/log-architecture-2026-12-03/issues/01-a-quit-writes-the-saved-arrangement-once.md`
 Discovery: `.scratch/log-architecture-2026-12-03/work/01/discovery.md` (notes: `work/01/notes.md`)
 Checked against main at 80cca3ff by reading only. Nothing was built or run. The one exception is `swift format lint --help`.

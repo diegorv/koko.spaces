@@ -8,7 +8,7 @@ Eleven small Issues that make the next Event, the next CLI command and the next 
 |---|---|---|---|
 | [01](issues/01-a-request-codes-its-dry-run-and-revision-flags-through-one-helper.md) | A request codes its dry-run and if-revision flags through one helper | none | now |
 | [02](issues/02-a-command-opens-through-one-parser-helper.md) | A command opens through one parser helper | none | now |
-| [03](issues/03-a-table-test-pins-what-each-event-answers.md) | A table test pins what each Event answers to five lists | none | now |
+| [03](issues/03-a-table-test-pins-what-each-event-answers.md) | A table test pins what each Event answers to four lists | none | now |
 | [04](issues/04-an-event-declares-its-traits-once-beside-the-enum.md) | An Event declares its traits once, beside the enum | 03 | after 03 |
 | [05](issues/05-the-engine-names-its-two-event-policies.md) | The Engine names its two Event policies | none | now |
 | [06](issues/06-the-random-run-checks-that-effects-and-visibility-agree.md) | The random run checks that effects and stored visibility agree | none | now |
@@ -27,7 +27,7 @@ Relay's `Blocked by` takes numbers from this folder only, and relay-lite treats 
 
 Do not run the whole folder until the Issues named in the **Order** lines of 08, 11 and 12 have merged. Each of the three carries a gate sentence that tells a build which picks it early to refuse.
 
-Do not run this folder and `log-architecture-2026-12-03` at the same time: Issue 05 edits lines next to the log calls that folder's Issue 04 moves, and a conflict at delivery blocks an Issue.
+Do not run this folder and `log-architecture-2026-12-03` at the same time: Issue 05 edits lines next to the log calls that folder's Issue 04 moves, and a conflict at delivery blocks an Issue. That folder's Issue 10 deletes the log line builder's named-display list (the owner dropped the ` not connected` marker on 2026-12-03), so Issues 03 and 04 here cover four lists, not the five the spec counts; either landing order works. Issue 09 here should land before that folder starts: it is the net for its Issue 04.
 
 If time is short, the reviews name what to cut first: Issue 11 (low risk, modest value), then 08 (about 30 lines; remove its number from 12's `Blocked by`), then 12 (a tidy).
 
