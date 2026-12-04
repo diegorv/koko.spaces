@@ -63,19 +63,27 @@ private func during(_ drag: DragState, _ state: WorkspaceState = desk()) -> Work
     return state
 }
 
-private func drop(_ before: WorkspaceState, _ after: WorkspaceState) -> (level: OSLogType, text: String)? {
-    DragLines.drop(before: before, after: after, index: 12)
+/// The drop line of a report of `drag` and `outcome`, for a mouse-up that
+/// turned `before` into `after`.
+private func drop(
+    _ drag: DragState, _ outcome: DropReport.Outcome?, before: WorkspaceState = desk(),
+    after: WorkspaceState = desk()
+) -> (level: OSLogType, text: String)? {
+    DragLines.drop(DropReport(drag: drag, outcome: outcome), before: before, after: after, index: 12)
 }
 
 /// The mouse-up's lines for `before` released at `location` with the window at
-/// `frame`, `after` being what the core's own `handle` made of it.
+/// `frame`, `after` and the report being what the core's own `handle` made of it.
 private func released(
     _ before: WorkspaceState, at location: CGPoint, frame: Frame
-) -> (state: WorkspaceState, armed: String?, drop: (level: OSLogType, text: String)?) {
+) -> (state: WorkspaceState, effects: [Effect], armed: String?, drop: (level: OSLogType, text: String)?) {
     var after = before
-    _ = after.handle(.pointer(.up(location: location, frame: frame)))
-    let lines = DragLines.mouseUp(before: before, location: location, frame: frame, after: after, index: 12)
-    return (after, lines.armed, lines.drop)
+    var placed: WindowKey?
+    var report: DropReport?
+    let effects = after.handle(
+        .pointer(.up(location: location, frame: frame)), acceptedFreePlacement: &placed, dropped: &report)
+    let lines = DragLines.mouseUp(report, before: before, after: after, index: 12)
+    return (after, effects, lines.armed, lines.drop)
 }
 
 private func placement(in state: WorkspaceState, of workspace: Int = 0) -> Placement? {
@@ -107,8 +115,8 @@ struct DragLinesTests {
     // MARK: No drop
 
     @Test func `a mouse-up with no move or resize under way writes no drop line`() {
-        #expect(drop(desk(), desk()) == nil)
-        #expect(drop(during(.armed(grab(to: frame7))), desk()) == nil)
+        #expect(drop(.idle, nil) == nil)
+        #expect(drop(.armed(grab(to: frame7)), nil) == nil)
     }
 
     // MARK: Outcomes
@@ -117,7 +125,7 @@ struct DragLinesTests {
         var after = desk()
         after.workspaces[0].arrangements[both]?.placements[member4] = .zone(id: zone4, display: laptopID)
         after.windows[key7]?.visibility = .shown(frame: rightHalf)
-        let line = drop(during(.moving(grab(), highlighted: zone4)), after)
+        let line = drop(.moving(grab(), highlighted: zone4), .snapped(zone: zone4, display: laptopID), after: after)
         #expect(line?.text == "12 drop window 7 move shift n highlight 4 zones 2 -> snapped zone 4 display 37D8832A#0")
         #expect(line?.level == .default)
     }
@@ -127,25 +135,15 @@ struct DragLinesTests {
         state.workspaces[0].arrangements[both]?.placements[member4] = .zone(id: zone4, display: laptopID)
         state.windows[key7]?.visibility = .shown(frame: rightHalf)
         #expect(
-            drop(during(.moving(grab(), highlighted: zone4), state), state)?.text
+            drop(
+                .moving(grab(), highlighted: zone4), .snapped(zone: zone4, display: laptopID), before: state,
+                after: state)?.text
                 == "12 drop window 7 move shift n highlight 4 zones 2 -> snapped zone 4 display 37D8832A#0")
-        // With no zone highlighted, the same unchanged drop did nothing.
-        #expect(
-            drop(during(.moving(grab(), highlighted: nil), state), state)?.text
-                == "12 drop window 7 move shift n highlight none zones 2 -> nothing")
     }
 
     @Test func `a move that changed the window's display and workspace crossed`() {
-        var after = desk()
-        after.windows[key7]?.display = aboveID
-        after.windows[key7]?.visibility = .shown(frame: Frame(x: 300, y: -800, width: 800, height: 500))
-        after.workspaces[0].members[member4] = nil
-        after.workspaces[0].arrangements[both]?.placements[member4] = nil
-        after.workspaces[1].members[member4] = Member(id: member4, app: terminal, window: key7)
-        after.workspaces[1].arrangements[both]?.placements[member4] = .free(
-            frame: Frame(x: 300, y: -800, width: 800, height: 500), display: aboveID)
         #expect(
-            drop(during(.moving(grab(), highlighted: nil)), after)?.text
+            drop(.moving(grab(), highlighted: nil), .crossed(display: aboveID, workspace: two))?.text
                 == "12 drop window 7 move shift n highlight none zones 2 -> crossed display 9C1F04B2#0 ws 2")
     }
 
@@ -159,8 +157,18 @@ struct DragLinesTests {
         after.windows[key7]?.visibility = .shown(frame: Frame(x: 0, y: 33, width: 907, height: 949))
         let resized = Frame(x: 0, y: 33, width: 907, height: 949)
         #expect(
-            drop(during(.resizing(grab(to: resized)), before), after)?.text
+            drop(.resizing(grab(to: resized)), .movedDividers(workspace: one), before: before, after: after)?.text
                 == "12 drop window 7 resize shift n highlight none zones 2 -> dividers moved layout [3:0,0,0.5,1 4:0.5,0,0.5,1] -> [3:0,0,0.6,1 4:0.6,0,0.4,1]"
+        )
+    }
+
+    @Test func `a resize that left the zone layout as it was kept the dividers`() {
+        var state = desk()
+        state.workspaces[0].arrangements[both]?.placements[member4] = .zone(id: zone3, display: laptopID)
+        let resized = Frame(x: 0, y: 33, width: 741, height: 949)
+        #expect(
+            drop(.resizing(grab(to: resized)), .movedDividers(workspace: one), before: state, after: state)?.text
+                == "12 drop window 7 resize shift n highlight none zones 2 -> dividers kept layout [3:0,0,0.5,1 4:0.5,0,0.5,1]"
         )
     }
 
@@ -169,15 +177,15 @@ struct DragLinesTests {
         after.workspaces[0].arrangements[both]?.placements[member4] = .free(frame: dropped, display: laptopID)
         after.windows[key7]?.visibility = .shown(frame: dropped)
         #expect(
-            drop(during(.moving(grab(shift: true), highlighted: zone4)), after)?.text
+            drop(.moving(grab(shift: true), highlighted: zone4), .free, after: after)?.text
                 == "12 drop window 7 move shift y highlight 4 zones 2 -> free")
         #expect(
-            drop(during(.resizing(grab())), after)?.text
+            drop(.resizing(grab()), .free, after: after)?.text
                 == "12 drop window 7 resize shift n highlight none zones 2 -> free")
     }
 
     @Test func `a drop that changed nothing did nothing`() {
-        let line = drop(during(.moving(grab(), highlighted: nil)), desk())
+        let line = drop(.moving(grab(), highlighted: nil), .nothing)
         #expect(line?.text == "12 drop window 7 move shift n highlight none zones 2 -> nothing")
         #expect(line?.level == .default)
     }
@@ -189,6 +197,8 @@ struct DragLinesTests {
         parked.windows[key7]?.visibility = .parked(lastShown: frame7)
         var untracked = desk()
         untracked.windows[key7] = nil
+        var notConnected = desk()
+        notConnected.windows[key7]?.display = DisplayID(uuid: "5E2A90C4", index: 0)
         var noOwner = desk()
         noOwner.workspaces[0].members[member4] = nil
         var hidden = desk()
@@ -196,21 +206,21 @@ struct DragLinesTests {
         hidden.desk.shown[aboveID] = nil
 
         let moving = DragState.moving(grab(), highlighted: zone4)
+        func stayed(_ refusal: DropReport.Refusal, _ state: WorkspaceState) -> String? {
+            drop(moving, .stayed(refusal), before: state, after: state)?.text
+        }
         #expect(
-            drop(during(moving, showingAll), showingAll)?.text
-                == "12 drop window 7 move shift n highlight 4 zones 2 -> stayed: show all")
+            stayed(.showAll, showingAll) == "12 drop window 7 move shift n highlight 4 zones 2 -> stayed: show all")
+        #expect(stayed(.notShown, parked) == "12 drop window 7 move shift n highlight 4 zones 2 -> stayed: not shown")
         #expect(
-            drop(during(moving, parked), parked)?.text
-                == "12 drop window 7 move shift n highlight 4 zones 2 -> stayed: not shown")
+            stayed(.notShown, untracked) == "12 drop window 7 move shift n highlight 4 zones 2 -> stayed: not shown")
         #expect(
-            drop(during(moving, untracked), untracked)?.text
-                == "12 drop window 7 move shift n highlight 4 zones 2 -> stayed: not shown")
-        #expect(
-            drop(during(moving, noOwner), noOwner)?.text
-                == "12 drop window 7 move shift n highlight 4 zones 2 -> stayed: no owner")
+            stayed(.displayNotConnected, notConnected)
+                == "12 drop window 7 move shift n highlight 4 zones 2 -> stayed: display not connected")
+        #expect(stayed(.noOwner, noOwner) == "12 drop window 7 move shift n highlight 4 zones 2 -> stayed: no owner")
         // The laptop shows workspace 2 now, which has no zone layout.
         #expect(
-            drop(during(moving, hidden), hidden)?.text
+            stayed(.hiddenWorkspace, hidden)
                 == "12 drop window 7 move shift n highlight 4 zones 0 -> stayed: hidden workspace")
     }
 
@@ -221,16 +231,14 @@ struct DragLinesTests {
         before.workspaces[0].arrangements[both] = nil
         var after = before
         after.windows[key7]?.visibility = .shown(frame: dropped)
-        let line = drop(during(.moving(grab(), highlighted: nil), before), after)
+        let line = drop(
+            .moving(grab(), highlighted: nil), .freeNotRecorded(workspace: one, configuration: both), before: before,
+            after: after)
         #expect(
             line?.text
                 == "12 drop window 7 free placement not recorded: ws 1 has no arrangement for 37D8832A#0,9C1F04B2#0; highlight none zones 0"
         )
         #expect(line?.level == .error)
-        // A drop that left the window where it was recorded nothing either way.
-        let still = drop(during(.moving(grab(), highlighted: nil), before), before)
-        #expect(still?.text == "12 drop window 7 move shift n highlight none zones 0 -> nothing")
-        #expect(still?.level == .default)
     }
 
     // MARK: Through the core's own drop
@@ -310,6 +318,48 @@ struct DragLinesTests {
         #expect(
             up.drop?.text
                 == "12 drop window 7 free placement not recorded: ws 1 has no arrangement for 37D8832A#0,9C1F04B2#0; highlight none zones 0"
+        )
+    }
+
+    @Test func `a free drop at the same frame the core could not record writes the error line`() {
+        var before = desk()
+        before.workspaces[0].arrangements[both] = nil
+        let up = released(during(.moving(grab(to: frame7), highlighted: nil), before), at: frame7.center, frame: frame7)
+        #expect(up.state.windows[key7]?.visibility == .shown(frame: frame7))
+        #expect(up.drop?.level == .error)
+        #expect(
+            up.drop?.text
+                == "12 drop window 7 free placement not recorded: ws 1 has no arrangement for 37D8832A#0,9C1F04B2#0; highlight none zones 0"
+        )
+    }
+
+    @Test func `a shift move the core put back onto its own free frame is free`() {
+        let up = released(
+            during(.moving(grab(shift: true, to: frame7), highlighted: nil)), at: frame7.center, frame: frame7)
+        #expect(placement(in: up.state) == .free(frame: frame7, display: laptopID))
+        #expect(up.effects == [])
+        #expect(up.drop?.text == "12 drop window 7 move shift y highlight 3 zones 2 -> free")
+    }
+
+    @Test func `a middle edge the core's magnet put back at the half kept the dividers`() {
+        var before = desk()
+        before.workspaces[0].arrangements[both]?.placements[member4] = .zone(id: zone3, display: laptopID)
+        let leftHalf = Frame(x: 0, y: 33, width: 756, height: 949)
+        before.windows[key7]?.visibility = .shown(frame: leftHalf)
+        // 49 percent of the visible width: the magnet holds the divider at the half.
+        let nearHalf = Frame(x: 0, y: 33, width: 741, height: 949)
+        let grab = Grab(
+            window: key7, startFrame: leftHalf, frame: leftHalf, cursor: CGPoint(x: 756, y: 500), isShiftDown: false)
+        let up = released(during(.resizing(grab), before), at: CGPoint(x: 741, y: 500), frame: nearHalf)
+        #expect(up.state.workspaces[0].arrangements[both]?.zoneLayout == halves)
+        #expect(
+            up.effects == [
+                .restore(
+                    window: key7, binding: LiveBinding(pid: 501, processStart: 5_010, windowID: 306), frame: leftHalf)
+            ])
+        #expect(
+            up.drop?.text
+                == "12 drop window 7 resize shift n highlight none zones 2 -> dividers kept layout [3:0,0,0.5,1 4:0.5,0,0.5,1]"
         )
     }
 }

@@ -2,6 +2,14 @@
 
 Lines at b1b32487. `logging-audit-2026-12-02` Issues 11 (f069ca3b) and 18 (b1b32487) have landed. Issue 18 put `highlight <zone|none> zones <n>` on every drop line and the layouts before and after on `dividers moved` (`DragLines.swift:62-70`, `:99-103`). It reads the highlight and the cursor from the re-run's drag. Issue 11 gave `logChanges` a `hadEffects:` parameter and writes its `ActionLines` first (`Engine.swift:632-636`). The pattern is `acceptedFreePlacement` (`WorkspaceState+Handle.swift:23-25`): the pointer rule hands the Engine a value through `handle`'s inout overload. `handle(_:) -> [Effect]`, every effect and every state change stay as they are.
 
+## Re-checked at 0eb5076a (the run's base)
+
+- `Sources` is unchanged since b1b32487 (`git diff --stat b1b32487 HEAD -- Sources` is empty), so every `Sources` line below holds.
+- This folder's Issue 06 has landed (f7805df3): `e2e/src/fixtures/events.ts` has no `dragged` group any more, so no fixture is added (the Issue's criterion says so).
+- Issue 05 landed (0eb5076a): D1 is SW-48 in `docs/swift.md:82`; the code follows it, nothing to add there.
+- Cites of `WorkspaceState+Pointer.swift` outside `zones-drag-and-snap.md` and `zone-resize.md` (`send-and-hotkeys.md`, `eligibility-and-first-launch.md`, `menu-bar-and-login.md`) are left: the Issue asks only for those two files.
+- `drop` returns `(effects, outcome)`; `track`'s `.up` builds the report from the drag captured after `follow` and before `drop`, so the `defer` that idles the drag cannot reach it. `DragLines.mouseUp` takes the report and no longer the location and frame.
+
 ## Files that change
 
 - New `Sources/KokoCore/Drag/DropReport.swift`: `drag` (the drag as the up's follow left it) and `outcome` (nil with no move or resize under way).
@@ -17,7 +25,7 @@ Lines at b1b32487. `logging-audit-2026-12-02` Issues 11 (f069ca3b) and 18 (b1b32
   - Issue 18's fields: the highlight and the cursor from `report.drag`; the zone count's layout from `before`, as `:65-69` read it, with `report.drag`'s cursor; the `dividers moved` layouts from `before` and `after`, found by the outcome's workspace id. `describe` (`:121-131`) stays.
   - The docs at `:6-11`, `:27-33` and `:45-51` change to match.
 - New `Tests/KokoCoreTests/DropReportTests.swift`, which starts as the characterization tests; `Tests/KokoPlatformTests/DragLinesTests.swift`.
-- `e2e/src/fixtures/events.ts:197-216`: two fixtures, `stayedDisplayNotConnected` and `dividersKept`, while the `dragged` group exists (this folder's Issue 06 would remove it).
+- ~~`e2e/src/fixtures/events.ts:197-216`: two fixtures~~: the `dragged` group is gone (Issue 06), so nothing changes in `e2e`.
 - Docs: `docs/spec/persistence-and-recovery.md:255`, `:269` (and the event-log bullet under Multiple displays, `:280`, if `logging-audit-2026-12-02` Issue 20 has added it); `docs/spec/zones-drag-and-snap.md:143`; `docs/spec/zone-resize.md:98`, `:146`; one Consequences bullet in `docs/adr/0002-workspace-state-pure-reducer.md`.
 
 ## Plan (tests first, each seen failing)

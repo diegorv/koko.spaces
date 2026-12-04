@@ -116,11 +116,14 @@ extension WorkspaceState {
     /// most recently focused member of the workspace it is now a member of
     /// and `display` the focused display, since no activation follows a
     /// move that keeps the same app and window in front (MVP 03 Issue 19).
-    mutating func cross(_ key: WindowKey, to display: Display, at frame: Frame) {
+    /// False, with nothing changed, when the window has no workspace or
+    /// `display` shows none.
+    @discardableResult
+    mutating func cross(_ key: WindowKey, to display: Display, at frame: Frame) -> Bool {
         guard let source = owner(of: key),
             let member = workspaces[source].members.values.first(where: { $0.window == key })?.id,
             let target = workspaces.firstIndex(where: { $0.id == desk.shown[display.id] })
-        else { return }
+        else { return false }
         windows[key]?.visibility = .shown(frame: frame)
         windows[key]?.parkedTopLeft = nil
         let placement = Placement.free(frame: frame, display: display.id)
@@ -138,6 +141,7 @@ extension WorkspaceState {
             markFocused(key)
             focusedDisplay = display.id
         }
+        return true
     }
 
     /// The index of the workspace `key` is a member of.

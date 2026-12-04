@@ -4,9 +4,11 @@ import KokoCore
 import os
 
 /// The `events` lines of a drag: when an armed drag becomes a move or a
-/// resize, and what its drop did (`WorkspaceState.drop`, the pointer drop
-/// rule), read from the state before and after the event, the drag as the
-/// mouse-up's own follow leaves it. Each starts with
+/// resize, and what its drop did. The drop's outcome and reason come from
+/// the core's report (`DropReport`, the pointer drop rule's own branch,
+/// SW-48), and the highlight and the cursor from `report.drag`, the drag as
+/// the mouse-up's own follow leaves it; the zone count and the layouts are
+/// facts of the states before and after. Each starts with
 /// the event's number without its `#`, so the e2e oracle reads it as
 /// `other`. Keys and ids only, nothing private.
 package enum DragLines {
@@ -24,44 +26,49 @@ package enum DragLines {
         return "\(index) drag window \(grab.window.rawValue) armed -> \(now)"
     }
 
-    /// The lines of a mouse-up at `location` with the window at `frame`, which
-    /// turned `before` into `after`. The core's `.up` follows the cursor
-    /// before it drops (`WorkspaceState.track`), so an armed drag can become a
-    /// move or a resize on the up itself and the highlight can change there;
-    /// both are read from `before` with that follow done (a `.dragged` changes
-    /// only `drag`): the armed line, when the up made the move or resize, and
-    /// the drop line, when one was under way.
+    /// The lines of a mouse-up the core reported as `report`, which turned
+    /// `before` into `after`; none with no report (an up before launch). The
+    /// core's `.up` follows the cursor before it drops
+    /// (`WorkspaceState.track`), so an armed drag can become a move or a
+    /// resize on the up itself and the highlight can change there; both are
+    /// read from `report.drag`, the drag the core dropped, with no re-run:
+    /// the armed line, when the up made the move or resize, and the drop
+    /// line, when one was under way.
     package static func mouseUp(
-        before: WorkspaceState, location: CGPoint, frame: Frame, after: WorkspaceState, index: Int
+        _ report: DropReport?, before: WorkspaceState, after: WorkspaceState, index: Int
     ) -> (armed: String?, drop: (level: OSLogType, text: String)?) {
-        var settled = before
-        _ = settled.handle(.pointer(.dragged(location: location, frame: frame)))
+        guard let report else { return (nil, nil) }
         return (
-            armed(before: before.drag, after: settled.drag, index: index),
-            drop(before: settled, after: after, index: index)
+            armed(before: before.drag, after: report.drag, index: index),
+            drop(report, before: before, after: after, index: index)
         )
     }
 
-    /// The drop of the move or resize under way in `before`, which the
-    /// `index`th event, a mouse-up, turned into `after`; nil when no move or
-    /// resize was under way. A free drop the workspace could not record, for
-    /// lack of an arrangement for the configuration, is the one `.error` line.
+    /// The drop the core reported as `report`, on the `index`th event, a
+    /// mouse-up that turned `before` into `after`; nil when no move or
+    /// resize was under way. The outcome and the reason are the core's
+    /// (`report.outcome`), and the highlight and the cursor are
+    /// `report.drag`'s. A free drop the workspace could not record, for lack
+    /// of an arrangement for the configuration, is the one `.error` line.
     /// Each line names the zone the move highlighted and how many zones the
-    /// display under the cursor had, which tell a drop that found no zone
-    /// from one that found the wrong one.
-    package static func drop(before: WorkspaceState, after: WorkspaceState, index: Int) -> (
+    /// display under the cursor had in `before`, which tell a drop that
+    /// found no zone from one that found the wrong one. A divider drop whose
+    /// layout came out as it was (the magnet or the minimum-width clamp)
+    /// kept the dividers.
+    package static func drop(_ report: DropReport, before: WorkspaceState, after: WorkspaceState, index: Int) -> (
         level: OSLogType, text: String
     )? {
         let kind: String
         let highlighted: ZoneID?
-        switch before.drag {
+        let grab: Grab
+        switch report.drag {
         case .idle, .armed: return nil
-        case .moving(_, let zone): (kind, highlighted) = ("move", zone)
-        case .resizing: (kind, highlighted) = ("resize", nil)
+        case .moving(let held, let zone): (kind, highlighted, grab) = ("move", zone, held)
+        case .resizing(let held): (kind, highlighted, grab) = ("resize", nil, held)
         }
-        guard let grab = before.drag.grab else { return nil }
-        let key = grab.window
-        let head = "\(index) drop window \(key.rawValue)"
+        guard let outcome = report.outcome else { return nil }
+        let head = "\(index) drop window \(grab.window.rawValue)"
+        // A `.dragged` changes only `drag`, so `before` holds the layouts the drop's follow saw.
         let underCursor = before.displays.first { $0.frame.rect.contains(grab.cursor) }
         let zones =
             underCursor.flatMap {
@@ -72,50 +79,32 @@ package enum DragLines {
             (.default, "\(head) \(kind) shift \(grab.isShiftDown ? "y" : "n") \(found) -> \(outcome)")
         }
 
-        // The drop rule's guard, in its order.
-        let owner = owner(of: key, in: before)
-        if before.desk.view == .showingAll { return line("stayed: show all") }
-        guard let window = before.windows[key], case .shown = window.visibility else {
-            return line("stayed: not shown")
-        }
-        guard let owner else { return line("stayed: no owner") }
-        guard before.desk.shown.values.contains(owner.id) else { return line("stayed: hidden workspace") }
-
-        let configuration = after.currentConfiguration
-        let ownerAfter = self.owner(of: key, in: after)
-        let placementBefore = placement(of: key, in: owner, for: configuration)
-        let placementAfter = ownerAfter.flatMap { placement(of: key, in: $0, for: configuration) }
-        let windowAfter = after.windows[key]
-        if kind == "move", !grab.isShiftDown, case .zone(let zone, let display)? = placementAfter,
-            zone == highlighted || placementAfter != placementBefore
-        {
+        switch outcome {
+        case .stayed(let refusal):
+            return line("stayed: \(refusal.rawValue)")
+        case .snapped(let zone, let display):
             return line("snapped zone \(zone.rawValue) display \(display.key)")
-        }
-        if window.display != windowAfter?.display || owner.id != ownerAfter?.id {
-            return line(
-                "crossed display \(windowAfter?.display.key ?? "none")"
-                    + " ws \(ownerAfter.map { String($0.id.rawValue) } ?? "none")")
-        }
-        let layoutBefore = owner.arrangements[configuration]?.zoneLayout
-        let layoutAfter = ownerAfter?.arrangements[configuration]?.zoneLayout
-        if kind == "resize", layoutBefore != layoutAfter {
+        case .crossed(let display, let workspace):
+            return line("crossed display \(display.key) ws \(workspace.rawValue)")
+        case .movedDividers(let workspace):
+            let configuration = after.currentConfiguration
+            func layout(in state: WorkspaceState) -> ZoneLayout? {
+                state.workspaces.first { $0.id == workspace }?.arrangements[configuration]?.zoneLayout
+            }
+            let (layoutBefore, layoutAfter) = (layout(in: before), layout(in: after))
+            if layoutBefore == layoutAfter { return line("dividers kept layout \(describe(layoutAfter))") }
             return line("dividers moved layout \(describe(layoutBefore)) -> \(describe(layoutAfter))")
-        }
-        // The free branch of the rule records the dropped frame as the window's shown one.
-        let frameChanged = window.visibility != windowAfter?.visibility
-        if case .free(_, let display)? = placementAfter, display == windowAfter?.display,
-            placementAfter != placementBefore || frameChanged
-        {
+        case .free:
             return line("free")
-        }
-        if frameChanged, let ownerAfter, ownerAfter.arrangements[configuration] == nil {
+        case .freeNotRecorded(let workspace, let configuration):
             return (
                 .error,
-                "\(head) free placement not recorded: ws \(ownerAfter.id.rawValue)"
+                "\(head) free placement not recorded: ws \(workspace.rawValue)"
                     + " has no arrangement for \(configuration.rawValue); \(found)"
             )
+        case .nothing:
+            return line("nothing")
         }
-        return line("nothing")
     }
 
     /// `[<zone id>:<x>,<y>,<w>,<h> …]`, each a fraction of the visible frame
@@ -128,17 +117,5 @@ package enum DragLines {
                 + rect.map { String(format: "%g", ($0 * 1000).rounded() / 1000) }.joined(separator: ",")
         }
         return "[\(zones.joined(separator: " "))]"
-    }
-
-    /// The first workspace that has `key` as a member, as the core's own `owner(of:)`.
-    private static func owner(of key: WindowKey, in state: WorkspaceState) -> Workspace? {
-        state.workspaces.first { $0.members.values.contains { $0.window == key } }
-    }
-
-    private static func placement(
-        of key: WindowKey, in workspace: Workspace, for configuration: DisplayConfigurationID
-    ) -> Placement? {
-        guard let member = workspace.members.values.first(where: { $0.window == key }) else { return nil }
-        return workspace.arrangements[configuration]?.placements[member.id]
     }
 }

@@ -17,13 +17,20 @@ extension WorkspaceState {
     /// before the restore.
     package mutating func handle(_ event: Event) -> [Effect] {
         var placed: WindowKey?
-        return handle(event, acceptedFreePlacement: &placed)
+        var dropped: DropReport?
+        return handle(event, acceptedFreePlacement: &placed, dropped: &dropped)
     }
 
-    /// Also identifies a window whose physical free placement the pointer rule accepted,
-    /// even when the drop requires no window-system effect.
-    package mutating func handle(_ event: Event, acceptedFreePlacement: inout WindowKey?) -> [Effect] {
+    /// Also hands out what the pointer rule decided: `acceptedFreePlacement`,
+    /// a window whose physical free placement it accepted, even when the
+    /// drop requires no window-system effect; and `dropped`, on a mouse-up the
+    /// launched core handles, the drag it dropped and the branch it took
+    /// (`DropReport`), for the drop line alone.
+    package mutating func handle(
+        _ event: Event, acceptedFreePlacement: inout WindowKey?, dropped: inout DropReport?
+    ) -> [Effect] {
         acceptedFreePlacement = nil
+        dropped = nil
         if !isLaunched {
             switch event {
             case .launched, .setAccordionPadding, .setWaitingPlaceSettings, .setPointerFollowsDisplay: break
@@ -34,7 +41,7 @@ extension WorkspaceState {
         let barMovedBefore = windows.mapValues(\.barMovedFrom)
         let wasShowingAll = desk.view == .showingAll
         let firstNewKey = nextIDs.nextWindowKey
-        var applied = apply(event, acceptedFreePlacement: &acceptedFreePlacement)
+        var applied = apply(event, acceptedFreePlacement: &acceptedFreePlacement, dropped: &dropped)
         if wasShowingAll, desk.view != .showingAll, announcesShowAllEnded(event) { applied.append(Self.showAllEnded) }
         // Only an observation admits windows into a running desk; a launch
         // resets the counters, so no other event names a range.
@@ -50,7 +57,9 @@ extension WorkspaceState {
         return effects
     }
 
-    private mutating func apply(_ event: Event, acceptedFreePlacement: inout WindowKey?) -> [Effect] {
+    private mutating func apply(
+        _ event: Event, acceptedFreePlacement: inout WindowKey?, dropped: inout DropReport?
+    ) -> [Effect] {
         switch event {
         case .launched(let persisted, let observation, let bootSession, let variants):
             guard let persisted, persisted.isResumable else {
@@ -226,7 +235,7 @@ extension WorkspaceState {
             let connected = display.flatMap { id in displays.contains { $0.id == id } ? id : nil }
             return (connected ?? targetDisplay).map { delete(workspace, into: into, on: $0) } ?? []
         case .pointer(let pointer):
-            return track(pointer, acceptedFreePlacement: &acceptedFreePlacement)
+            return track(pointer, acceptedFreePlacement: &acceptedFreePlacement, dropped: &dropped)
         case .quit(let time):
             return quit(at: time)
         }

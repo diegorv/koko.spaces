@@ -16,3 +16,4 @@ All behaviour lives in one value type, `WorkspaceState`, with one entry point: `
 - Rapid switching cannot drop a switch: events are processed in order, and the executor coalesces moves per window (latest wins).
 - Timing, coalescing and timeouts cannot be expressed in the reducer, so the Engine is a second, smaller test seam.
 - Contributors must resist adding "just one" AX call inside the core; a lint rule fences the core module (ADR-0006).
+- The inout overload of `handle` hands out what the pointer rule decided beside the effects: the window whose free placement it accepted, and the drop it reported (`DropReport`), which only the drop line reads. `handle(_:) -> [Effect]` stays the entry point.

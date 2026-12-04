@@ -7,8 +7,11 @@ extension WorkspaceState {
     /// parked window is never armed. Mouse-up always returns to idle. Every
     /// mouse-down, over a window or the bare desktop, makes the display under
     /// it the focused display, and one over the bare desktop is remembered
-    /// (`desktopClickDisplay`); one on no display leaves both.
-    mutating func track(_ pointer: PointerEvent, acceptedFreePlacement: inout WindowKey?) -> [Effect] {
+    /// (`desktopClickDisplay`); one on no display leaves both. A mouse-up
+    /// hands out what its drop did (`DropReport`) in `dropped`.
+    mutating func track(
+        _ pointer: PointerEvent, acceptedFreePlacement: inout WindowKey?, dropped: inout DropReport?
+    ) -> [Effect] {
         switch pointer {
         case .down(let location, let window):
             if let display = displays.first(where: { $0.frame.rect.contains(location) }) {
@@ -38,7 +41,10 @@ extension WorkspaceState {
         case .up(let location, let frame):
             follow(to: location, frame: frame)
             defer { drag = .idle }
-            return drop(acceptedFreePlacement: &acceptedFreePlacement)
+            let followed = drag
+            let result = drop(acceptedFreePlacement: &acceptedFreePlacement)
+            dropped = DropReport(drag: followed, outcome: result.outcome)
+            return result.effects
         }
     }
 
@@ -78,17 +84,28 @@ extension WorkspaceState {
     /// tall window dropped freely with the cursor on another display and
     /// its centre on its own changes nothing, and the next observation
     /// records it there; with its centre on no display, nothing changes.
-    private mutating func drop(acceptedFreePlacement: inout WindowKey?) -> [Effect] {
+    ///
+    /// Every return names the branch it took (`DropReport.Outcome`); nil
+    /// only with no move or resize under way.
+    private mutating func drop(
+        acceptedFreePlacement: inout WindowKey?
+    ) -> (effects: [Effect], outcome: DropReport.Outcome?) {
+        let grab: Grab
         switch drag {
-        case .idle, .armed: return []
-        case .moving, .resizing: break
+        case .idle, .armed: return ([], nil)
+        case .moving(let held, _), .resizing(let held): grab = held
         }
-        guard let grab = drag.grab, desk.view != .showingAll,
-            let window = windows[grab.window], case .shown = window.visibility,
-            let own = displays.first(where: { $0.id == window.display }),
-            let workspace = owner(of: grab.window), !isHidden(workspaces[workspace].id),
+        guard desk.view != .showingAll else { return ([], .stayed(.showAll)) }
+        guard let window = windows[grab.window], case .shown = window.visibility else {
+            return ([], .stayed(.notShown))
+        }
+        guard let own = displays.first(where: { $0.id == window.display }) else {
+            return ([], .stayed(.displayNotConnected))
+        }
+        guard let workspace = owner(of: grab.window),
             let member = workspaces[workspace].members.values.first(where: { $0.window == grab.window })?.id
-        else { return [] }
+        else { return ([], .stayed(.noOwner)) }
+        guard !isHidden(workspaces[workspace].id) else { return ([], .stayed(.hiddenWorkspace)) }
 
         let configuration = currentConfiguration
         let underCursor = displays.first(where: { $0.frame.rect.contains(grab.cursor) })
@@ -98,38 +115,59 @@ extension WorkspaceState {
             if target.id != own.id || desk.shown[target.id] != workspaces[workspace].id {
                 cross(grab.window, to: target, at: zone.frame)
             }
-            guard let owner = owner(of: grab.window) else { return [] }
-            return snap(
+            guard let owner = owner(of: grab.window) else { return ([], .nothing) }
+            let effects = snap(
                 grab.window, member: member, ofWorkspaceAt: owner, to: zone, on: target.id,
                 seatsApp: seatsOnSnap(on: target.id))
+            return (effects, .snapped(zone: zone.id, display: target.id))
         }
         if case .moving = drag, let destination = underCursor, destination.id != own.id {
-            guard destination.frame.rect.contains(grab.frame.center) else { return [] }
+            guard destination.frame.rect.contains(grab.frame.center) else { return ([], .nothing) }
             let placed = destination.keptBelowBar(grab.frame)
-            cross(grab.window, to: destination, at: placed)
+            let crossed = cross(grab.window, to: destination, at: placed)
             acceptedFreePlacement = grab.window
-            return placed == grab.frame ? [] : [.restore(window: grab.window, binding: window.binding, frame: placed)]
+            return (
+                placed == grab.frame ? [] : [.restore(window: grab.window, binding: window.binding, frame: placed)],
+                outcome(ofCrossing: crossed, to: destination.id)
+            )
         }
         if !grab.isShiftDown, case .resizing = drag,
             let restores = moveDividers(for: grab, of: member, in: workspace, on: own)
         {
-            return restores
+            return (restores, .movedDividers(workspace: workspaces[workspace].id))
         }
         if !own.frame.rect.contains(grab.frame.center) {
-            guard let holder = displays.first(where: { $0.frame.rect.contains(grab.frame.center) }) else { return [] }
+            guard let holder = displays.first(where: { $0.frame.rect.contains(grab.frame.center) }) else {
+                return ([], .nothing)
+            }
             let placed = holder.keptBelowBar(grab.frame)
-            cross(grab.window, to: holder, at: placed)
+            let crossed = cross(grab.window, to: holder, at: placed)
             acceptedFreePlacement = grab.window
-            return placed == grab.frame ? [] : [.restore(window: grab.window, binding: window.binding, frame: placed)]
+            return (
+                placed == grab.frame ? [] : [.restore(window: grab.window, binding: window.binding, frame: placed)],
+                outcome(ofCrossing: crossed, to: holder.id)
+            )
         }
         let placed = own.keptBelowBar(grab.frame)
+        let isRecorded = workspaces[workspace].arrangements[configuration] != nil
         workspaces[workspace].arrangements[configuration]?.placements[member] = .free(frame: placed, display: own.id)
         if seatsOnSnap(on: own.id), let app = workspaces[workspace].members[member]?.app {
             reseat(app, ofWorkspaceAt: workspace)
         }
         windows[grab.window]?.visibility = .shown(frame: placed)
         acceptedFreePlacement = grab.window
-        return placed == grab.frame ? [] : [.restore(window: grab.window, binding: window.binding, frame: placed)]
+        return (
+            placed == grab.frame ? [] : [.restore(window: grab.window, binding: window.binding, frame: placed)],
+            isRecorded
+                ? .free : .freeNotRecorded(workspace: workspaces[workspace].id, configuration: configuration)
+        )
+    }
+
+    /// `crossed` to the workspace `display` shows when `cross` did cross;
+    /// `nothing` when it refused.
+    private func outcome(ofCrossing didCross: Bool, to display: DisplayID) -> DropReport.Outcome {
+        guard didCross, let workspace = desk.shown[display] else { return .nothing }
+        return .crossed(display: display, workspace: workspace)
     }
 
     /// The divider half of the drop rule for a resize of a member placed in a

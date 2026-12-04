@@ -52,7 +52,7 @@ Evidence: `Sources/KokoCore/Eligibility/Eligibility.swift:47-53`, `Sources/KokoC
 
 A window koko does not manage never becomes a member of a workspace, so switching never parks or moves it: it stays where it is, on top of whatever workspace you switch to. Every window move koko makes names a tracked window, and an ignored window is never tracked. Grabbing an ignored window does not show zones. Activating one clears the focused window. If the last click was on the bare desktop, koko can return focus tracking to that display. The release gate recorded dialogs and a mini player staying visible everywhere; no unit test asserts that a switch leaves an ignored window alone.
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Membership.swift:6-20` (the only way a window becomes tracked), `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:18, 213-222`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:35-43`, `DragTrackerTests.a mouse-down during show all, over the bare desktop or over a window koko does not track does not arm`, `ActivatedTests.activated for a window koko does not track changes nothing but the focused window`, release gate item 2
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Membership.swift:6-20` (the only way a window becomes tracked), `Sources/KokoCore/Drag/WorkspaceState+Pointer.swift:16-22, 251-260`, `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift:35-43`, `DragTrackerTests.a mouse-down during show all, over the bare desktop or over a window koko does not track does not arm`, `ActivatedTests.activated for a window koko does not track changes nothing but the focused window`, release gate item 2
 
 ### Sending while an ignored window is in front
 

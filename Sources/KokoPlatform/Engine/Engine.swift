@@ -10,6 +10,7 @@ import struct KokoCore.BarSnapshot
 import struct KokoCore.BootSessionID
 import struct KokoCore.BundleID
 import struct KokoCore.DisplayID
+import struct KokoCore.DropReport
 import enum KokoCore.Effect
 import enum KokoCore.Event
 import struct KokoCore.InvariantViolation
@@ -462,9 +463,10 @@ package final class Engine {
         }
         let before = state
         var placed: WindowKey?
+        var dropped: DropReport?
         let effects =
             isReadBeforeKokoParked(event, scanAskedAt: scanAskedAt)
-            ? [] : state.handle(event, acceptedFreePlacement: &placed)
+            ? [] : state.handle(event, acceptedFreePlacement: &placed, dropped: &dropped)
         if let placed { effectDispatcher.discardPendingMove(of: placed) }
         if let foreground, case .observed(let observation) = event {
             acceptForeground(foreground, from: observation, scanAskedAt: scanAskedAt)
@@ -535,7 +537,7 @@ package final class Engine {
             }
         default: break
         }
-        logChanges(of: event, index: index, from: before, hadEffects: !effects.isEmpty)
+        logChanges(of: event, index: index, from: before, hadEffects: !effects.isEmpty, dropped: dropped)
         logBrokenInvariants(after: event, index: index)
         didHandle?(event, effects)
         if case .quit = event {
@@ -627,9 +629,12 @@ package final class Engine {
     /// observation's transitions, and for any observation each window it
     /// saw that eligibility refuses for good, once while listed. A drag's moves and ⇧ changes, many a
     /// second, are not compared: a move compares only the case of the
-    /// drag, and the drop writes what it did before what it changed, with the
-    /// armed line first when the mouse-up itself made the move or resize.
-    private func logChanges(of event: Event, index: Int, from before: WorkspaceState, hadEffects: Bool) {
+    /// drag, and the drop writes what it did, from the core's report
+    /// `dropped`, before what it changed, with the armed line first when the
+    /// mouse-up itself made the move or resize.
+    private func logChanges(
+        of event: Event, index: Int, from before: WorkspaceState, hadEffects: Bool, dropped: DropReport?
+    ) {
         if let line = ActionLines.switchLine(event, before: before, after: state, index: index) { eventLog.log(line) }
         if let line = ActionLines.frontWindowLine(event, before: before, hadEffects: hadEffects, index: index) {
             eventLog.log(line)
@@ -642,9 +647,8 @@ package final class Engine {
                 }
                 return
             case .shiftChanged: return
-            case .up(let location, let frame):
-                let lines = DragLines.mouseUp(
-                    before: before, location: location, frame: frame, after: state, index: index)
+            case .up:
+                let lines = DragLines.mouseUp(dropped, before: before, after: state, index: index)
                 if let armed = lines.armed { eventLog.log(armed) }
                 if let drop = lines.drop { eventLog.log(level: drop.level, drop.text) }
             case .down: break
