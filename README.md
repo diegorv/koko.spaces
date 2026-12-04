@@ -12,6 +12,9 @@ A menu-bar app that groups your windows by task, switches between them with one 
 [![Platform][platform-badge]][platform-url]
 [![License][license-badge]][license-url]
 [![Main][ci-badge]][ci-url]
+[![Quality Gate][sonar-gate-badge]][sonar-url]
+[![Coverage][sonar-coverage-badge]][sonar-url]
+[![Security Rating][sonar-security-badge]][sonar-url]
 [![Built with Claude Code][claude-badge]][claude-url]
 
 [**Download**](#-download) &nbsp;·&nbsp;
@@ -187,6 +190,7 @@ The build number (`CFBundleVersion`) is the total commit count. Unlike the patch
 | **Secret Scan** | [![Secret Scan][secrets-badge]][secrets-url] | gitleaks on every push to `main` and every PR, docs included |
 | **Commit policy** | [![Commit policy][commit-policy-badge]][commit-policy-url] | Flags a `fix:` commit that changes app code without a test or a `Test-Exempt:` trailer |
 | **Security** | [![Security][security-badge]][security-url] | `bun audit` of the E2E harness, and a daily full-history gitleaks scan |
+| **Sonar** | [![Quality Gate][sonar-gate-badge]][sonar-url] | SonarQube Cloud analysis with the coverage of the Swift tests, on pushes to `main` and PRs that are not docs only |
 | **Privacy** | [![Privacy][privacy-badge]][privacy-url] | Fails on any networking API in the shipped code: koko talks to nothing but its own local socket |
 | **Dependabot** | [![Dependabot][dependabot-badge]][dependabot-url] | Update PRs for the GitHub Actions and the E2E harness. `Package.swift` has no dependencies |
 | **Nightly** | [![Nightly][nightly-badge]][nightly-url] | Signed, notarized builds of `main`, published by **Main** once CI passed. The badge shows the latest one |
@@ -278,6 +282,10 @@ Licensed under the [MIT License](LICENSE).
 [nightly-url]: https://github.com/diegorv/koko.spaces/releases/latest
 [release-badge]: https://img.shields.io/github/actions/workflow/status/diegorv/koko.spaces/release.yml?event=push&label=Release&logo=github&logoColor=white
 [release-url]: https://github.com/diegorv/koko.spaces/actions/workflows/release.yml
+[sonar-gate-badge]: https://sonarcloud.io/api/project_badges/measure?project=diegorv_koko.spaces&metric=alert_status
+[sonar-coverage-badge]: https://sonarcloud.io/api/project_badges/measure?project=diegorv_koko.spaces&metric=coverage
+[sonar-security-badge]: https://sonarcloud.io/api/project_badges/measure?project=diegorv_koko.spaces&metric=security_rating
+[sonar-url]: https://sonarcloud.io/summary/new_code?id=diegorv_koko.spaces
 [license-badge]: https://img.shields.io/badge/license-MIT-blue
 [license-url]: ./LICENSE
 [platform-badge]: https://img.shields.io/badge/platform-macOS%2026%2B-lightgrey?logo=apple&logoColor=white
