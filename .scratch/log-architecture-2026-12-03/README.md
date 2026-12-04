@@ -33,6 +33,10 @@ Before the run, 20 agents read the ten Issues against main at 3f0656a8 and ran t
 
 Not checked by this audit either: anything on two real displays, and the relay-lite plugin's own source.
 
+## Hand check of 2026-12-04
+
+After Issues 01, 02, 03, 05, 06, 09 and 10 landed, an agent drove the owner's Mac with two real displays (koko 0.4.0-11b7bdc) and read the log for Issues 02, 03, 08, 09 and 10: a resolution change, the lid closed and opened, drops on a zone, across displays and on a divider, switches, and a switch URL naming a gone display. Every line matched what koko did. `dividers kept` and `stayed: display not connected` were not reached. It found four things outside these Issues. The record is [work/hand-check-2026-12-04.md](work/hand-check-2026-12-04.md).
+
 ## Decisions
 
 | # | Question | Answer |
