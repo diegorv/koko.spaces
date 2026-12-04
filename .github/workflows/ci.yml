@@ -120,7 +120,7 @@ jobs:
         uses: ./.github/actions/setup
 
       - name: Build with tests
-        run: swift build --build-tests
+        run: swift build --build-tests --force-resolved-versions
 
       - name: Lint and module fences
         run: scripts/lint.sh

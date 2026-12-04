@@ -67,7 +67,7 @@ jobs:
       - name: Export coverage for Sonar
         run: |
           set -euo pipefail
-          bin=$(swift build --show-bin-path)
+          bin=$(swift build --show-bin-path --force-resolved-versions)
           profdata="$(dirname "$(swift test --show-codecov-path)")/default.profdata"
           objects=()
           for bundle in "$bin"/*.xctest; do
