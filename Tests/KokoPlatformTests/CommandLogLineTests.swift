@@ -78,6 +78,15 @@ struct CommandLogLineTests {
         #expect(renamed.privatePart == "workspace Mail name Notes")
     }
 
+    @Test(arguments: LoggedRequest.all)
+    func `each command names its kind, numbers and flags in public, and what was typed only in private`(
+        _ logged: LoggedRequest
+    ) {
+        let line = CommandLogLine.handled(logged.request, reply: mutation(), waited: .zero, took: .zero)
+        #expect(line.publicPart == "\(logged.head) -> ok rev 812:58 ended [] wait 0 ms took 0 ms")
+        #expect(line.privatePart == logged.typed)
+    }
+
     @Test func `a mutation's messages and the names it acted on go only to the private part`() {
         let acted = CommandReply.Acted(
             workspace: CommandReply.Workspace(id: 2, number: 2, name: "Chat"),
@@ -145,5 +154,134 @@ struct CommandLogLineTests {
         let refused = CommandReply(
             app: "1.0", outcome: .failure(CommandReply.Failure(code: .notReady, message: "", choices: [])))
         #expect(CommandLogLine.level(for: .ping, reply: refused) == .default)
+    }
+}
+
+extension CommandLogLineTests {
+    /// A request and the two parts of its line after a plain mutation reply:
+    /// `head` is the public part before `->`, `typed` the private part.
+    struct LoggedRequest: Sendable, CustomTestStringConvertible {
+        let request: CommandRequest
+        let head: String
+        let typed: String?
+
+        var testDescription: String { head }
+
+        private static let uuid = "37D8832A-2D66-02CA-B9F7-8F30A301B230"
+
+        /// Requests and the lines they log, with their words and flags on and off.
+        static let all: [LoggedRequest] = [
+            LoggedRequest(
+                request: .swap(workspace: "Mail", display: "Dell", isDryRun: false, ifRevision: nil), head: "swap",
+                typed: "workspace Mail display Dell"),
+            LoggedRequest(
+                request: .focusDisplay(display: "Dell", isDryRun: true, ifRevision: nil), head: "focus-display dry-run",
+                typed: "display Dell"),
+            LoggedRequest(
+                request: .renumber(workspace: "Mail", number: 4, isDryRun: false, ifRevision: "812:57"),
+                head: "renumber to 4 if-rev 812:57", typed: "workspace Mail"),
+            LoggedRequest(
+                request: .delete(workspace: "Mail", into: "Chat", display: "Dell", isDryRun: false, ifRevision: nil),
+                head: "delete", typed: "workspace Mail into Chat display Dell"),
+            LoggedRequest(
+                request: .delete(workspace: "Mail", into: "Chat", display: nil, isDryRun: false, ifRevision: nil),
+                head: "delete", typed: "workspace Mail into Chat"),
+            LoggedRequest(
+                request: .showAll(off: true, isDryRun: false, ifRevision: nil), head: "show-all off", typed: nil),
+            LoggedRequest(request: .showAll(isDryRun: false, ifRevision: nil), head: "show-all", typed: nil),
+            LoggedRequest(
+                request: .new(name: "Notes", display: "Dell", isDryRun: false, ifRevision: nil), head: "new",
+                typed: "name Notes display Dell"),
+            LoggedRequest(
+                request: .new(name: nil, display: nil, isDryRun: false, ifRevision: nil), head: "new", typed: nil),
+            LoggedRequest(
+                request: .template(name: "Review", workspace: "Mail", isDryRun: false, ifRevision: nil),
+                head: "template",
+                typed: "name Review workspace Mail"),
+            LoggedRequest(
+                request: .variant(variant: "wide", workspace: "Mail", gathers: true, isDryRun: false, ifRevision: nil),
+                head: "variant gather", typed: "variant wide workspace Mail"),
+            LoggedRequest(
+                request: .variant(variant: "wide", workspace: "Mail", isDryRun: false, ifRevision: nil),
+                head: "variant",
+                typed: "variant wide workspace Mail"),
+            LoggedRequest(
+                request: .save(name: "Review", overwrite: true, workspace: "Mail", isDryRun: false, ifRevision: nil),
+                head: "save overwrite", typed: "name Review workspace Mail"),
+            LoggedRequest(
+                request: .save(name: "Review", overwrite: false, workspace: "Mail", isDryRun: false, ifRevision: nil),
+                head: "save", typed: "name Review workspace Mail"),
+            LoggedRequest(
+                request: .ruleRemove(app: "com.apple.Mail", isDryRun: false, ifRevision: nil), head: "rule-remove",
+                typed: "app com.apple.Mail"),
+            LoggedRequest(
+                request: .prefer(workspace: "Mail", slot: "desk", isDryRun: false, ifRevision: nil), head: "prefer",
+                typed: "workspace Mail slot desk"),
+            LoggedRequest(
+                request: .prefer(workspace: "Mail", slot: nil, isDryRun: false, ifRevision: nil), head: "prefer",
+                typed: "workspace Mail"),
+            LoggedRequest(
+                request: .variantAdd(name: "wide", workspace: "Mail", isDryRun: false, ifRevision: nil),
+                head: "variant-add",
+                typed: "name wide workspace Mail"),
+            LoggedRequest(
+                request: .variantRename(
+                    variant: "wide", name: "tall", workspace: "Mail", isDryRun: false, ifRevision: nil),
+                head: "variant-rename", typed: "variant wide name tall workspace Mail"),
+            LoggedRequest(
+                request: .variantDelete(variant: "wide", workspace: "Mail", isDryRun: false, ifRevision: nil),
+                head: "variant-delete", typed: "variant wide workspace Mail"),
+            LoggedRequest(
+                request: .seat(
+                    app: "com.apple.Mail", zone: 2, variant: "wide", workspace: "Mail", isDryRun: false, ifRevision: nil
+                ),
+                head: "seat zone 2", typed: "app com.apple.Mail variant wide workspace Mail"),
+            LoggedRequest(
+                request: .unseat(
+                    app: "com.apple.Mail", variant: nil, workspace: "Mail", isDryRun: false, ifRevision: nil),
+                head: "unseat", typed: "app com.apple.Mail workspace Mail"),
+            LoggedRequest(
+                request: .profile(.add(name: "home"), isDryRun: false, ifRevision: nil), head: "profile-add",
+                typed: "name home"),
+            LoggedRequest(
+                request: .profile(.remove(name: "home"), isDryRun: false, ifRevision: nil), head: "profile-remove",
+                typed: "name home"),
+            LoggedRequest(
+                request: .profile(.use(name: "home"), isDryRun: false, ifRevision: nil), head: "profile-use",
+                typed: "name home"),
+            LoggedRequest(
+                request: .profile(
+                    .addRule(profile: "home", rule: SlotRule(slot: "desk", nameContains: "Dell")), isDryRun: false,
+                    ifRevision: nil),
+                head: "display-rule-add name", typed: "profile home slot desk name Dell"),
+            LoggedRequest(
+                request: .profile(
+                    .addRule(profile: "home", rule: SlotRule(slot: "desk", uuids: [uuid])), isDryRun: false,
+                    ifRevision: nil),
+                head: "display-rule-add uuid", typed: "profile home slot desk uuid \(uuid)"),
+            LoggedRequest(
+                request: .profile(.removeRule(profile: "home", slot: "desk"), isDryRun: false, ifRevision: nil),
+                head: "display-rule-remove", typed: "profile home slot desk"),
+            LoggedRequest(
+                request: .profile(
+                    .addUUID(profile: "home", slot: "desk", uuid: uuid), isDryRun: false, ifRevision: nil),
+                head: "display-rule-add-uuid", typed: "profile home slot desk uuid \(uuid)"),
+            LoggedRequest(
+                request: .profile(
+                    .renameRule(profile: "home", slot: "desk", to: "left"), isDryRun: false, ifRevision: nil),
+                head: "display-rule-rename", typed: "profile home slot desk newSlot left"),
+            LoggedRequest(
+                request: .arrangement(.save, isDryRun: false, ifRevision: nil), head: "arrangement-save", typed: nil),
+            LoggedRequest(
+                request: .arrangement(.apply(combination: "built-in"), isDryRun: false, ifRevision: nil),
+                head: "arrangement-apply", typed: "combination built-in"),
+            LoggedRequest(
+                request: .arrangement(.apply(combination: nil), isDryRun: false, ifRevision: nil),
+                head: "arrangement-apply",
+                typed: nil),
+            LoggedRequest(
+                request: .arrangement(.remove(combination: "built-in"), isDryRun: false, ifRevision: nil),
+                head: "arrangement-remove", typed: "combination built-in"),
+        ]
     }
 }

@@ -334,4 +334,12 @@ struct ZoneOverlayModelTests {
             ZoneOverlayModel(state)
                 == ZoneOverlayModel(display: Fixtures.externalID, zones: externalHalves, highlighted: nil))
     }
+
+    @Test func `each zone is labelled with its number, followed by its accordion mark`() {
+        let model = ZoneOverlayModel(
+            display: main, zones: [leftHalf, rightHalf, terminalFrame], highlighted: nil,
+            accordions: [nil, .horizontal, .vertical])
+
+        #expect(model.labels == ["1", "2 ↔", "3 ↕"])
+    }
 }
