@@ -35,7 +35,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [Closing a window keeps the desk where it is](issues/01-closing-a-window-keeps-the-desk.md) | none | todo | | |
+| 01 | [Closing a window keeps the desk where it is](issues/01-closing-a-window-keeps-the-desk.md) | none | in-progress | | |
 | 02 | [Which activations of a parked window switch the desk](issues/02-parked-window-activations.md) | 01 | todo | | |
 | 03 | [Scan requests coalesce instead of cancelling the scan in flight](issues/03-scan-requests-coalesce-hung-apps.md) | none | todo | | |
 | 04 | [state.json: no rewrite for a focus change, and safe reads of hand-edited values](issues/04-state-json-focus-writes-bad-values.md) | none | todo | | |
@@ -60,3 +60,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 ## Log
 
 - 2026-12-04 12:32 — ledger created (21 Issues)
+- 2026-12-04 12:33 — 01 — start — launched by /relay-lite:run — 8d8ffc02
