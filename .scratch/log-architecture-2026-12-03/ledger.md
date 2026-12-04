@@ -43,7 +43,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 06 | [The e2e fixtures hold only the lines the oracle reads](issues/06-the-e2e-fixtures-hold-only-the-lines-the-oracle-reads.md) | none | done | issue/06-the-e2e-fixtures-hold-only-the-lines-the-oracle-reads (f7805df3) | 2026-12-04 |
 | 07 | [Log tests record lines in memory](issues/07-log-tests-record-lines-in-memory.md) | 04 | todo | | |
 | 08 | [A switch line names the branch the core's switch took](issues/08-a-switch-line-names-the-branch-the-core-s-switch-took.md) | none | todo | | |
-| 09 | [The display change lines follow the core's own test of a display change](issues/09-the-display-change-lines-follow-the-core-s-own-test-of-a-display-change.md) | 03 | in-progress | | |
+| 09 | [The display change lines follow the core's own test of a display change](issues/09-the-display-change-lines-follow-the-core-s-own-test-of-a-display-change.md) | 03 | done | issue/09-the-display-change-lines-follow-the-core-s-own-test-of-a-display-change (b68fe91f) | 2026-12-04 |
 | 10 | [The processed line drops its ` not connected` marker](issues/10-the-processed-line-drops-its-not-connected-marker.md) | none | done | issue/10-the-processed-line-drops-its-not-connected-marker (8640db22) | 2026-12-04 |
 
 ## Log
@@ -60,3 +60,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-04 07:10 — 10 — start — launched by /relay-lite:run — d9f0476d
 - 2026-12-04 07:19 — 10 — deliver — shipped without a re-review: docs/spec/persistence-and-recovery.md. Review round 1 (claude): APPROVED, with 1 nit. Fixed nit 1 (docs only): line 269 of docs/spec/persistence-and-recovery.md said "no marker", but the spec never defines "marker". It now says "no `not connected` on its `processed` lin… — 8640db22
 - 2026-12-04 07:19 — 09 — start — launched by /relay-lite:run — 8640db22
+- 2026-12-04 07:35 — 09 — deliver — shipped without a re-review: docs/spec/persistence-and-recovery.md. Review round 1 (claude): APPROVED, with one nit. Fixed nit 1 (docs only): docs/spec/persistence-and-recovery.md:246 now says an observation with no displays says `displays changed` only "once koko has displays". Before that (a stat… — b68fe91f
