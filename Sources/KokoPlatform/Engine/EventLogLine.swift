@@ -38,17 +38,13 @@ package enum EventLogLine {
     /// The Engine handled `event`, the `index`th one, with `queued` events
     /// sent and not yet done, `event` included. A switch event always gives `shown` before
     /// and after, another event only when `shown` changed, so the event that
-    /// puts a switch back can be named. A switch or a focus of a display
-    /// naming a display that is not among `connected`, the displays before
-    /// the event, says `not connected` after its key: it changed nothing.
+    /// puts a switch back can be named.
     /// `displaysChanged` is read only for an `observed` event.
     package static func processed(
         _ event: Event, index: Int, queued: Int, shownBefore: [DisplayID: WorkspaceID],
-        shownAfter: [DisplayID: WorkspaceID], connected: [DisplayID], displaysChanged: Bool, effects: Int
+        shownAfter: [DisplayID: WorkspaceID], displaysChanged: Bool, effects: Int
     ) -> String {
-        var line = "#\(index) \(kind(event))"
-        if let display = namedDisplay(event), !connected.contains(display) { line += " not connected" }
-        line += " queued \(queued)"
+        var line = "#\(index) \(kind(event)) queued \(queued)"
         if case .observed = event { line += displaysChanged ? " displays changed" : " displays same" }
         if isSwitch(event) || shownBefore != shownAfter {
             line += " shown \(describe(shownBefore)) -> \(describe(shownAfter))"
@@ -300,16 +296,6 @@ package enum EventLogLine {
             "delete \(workspace.rawValue) display \(display?.key ?? "none") into \(into.map { String($0.rawValue) } ?? "auto")"
         case .pointer: "pointer"
         case .quit: "quit"
-        }
-    }
-
-    /// The display `kind` gives the key of for a switch or a focus of a
-    /// display, which does nothing when it is not connected.
-    private static func namedDisplay(_ event: Event) -> DisplayID? {
-        switch event {
-        case .switchTo(_, let display), .switchToNumber(_, let display): display
-        case .focusDisplay(let display): display
-        default: nil
         }
     }
 

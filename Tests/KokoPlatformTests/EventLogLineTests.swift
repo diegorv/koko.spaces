@@ -8,13 +8,12 @@ private let above = DisplayID(uuid: "9C1F04B2", index: 0)
 private let one = WorkspaceID(rawValue: 1)
 private let two = WorkspaceID(rawValue: 2)
 private let three = WorkspaceID(rawValue: 3)
-private let both = [laptop, above]
 
 /// `event` handled with nothing else going on: no queue, no effects, and no
 /// change to `shown`, which is empty on both sides.
 private func alone(_ event: Event) -> String {
     EventLogLine.processed(
-        event, index: 0, queued: 0, shownBefore: [:], shownAfter: [:], connected: both, displaysChanged: false,
+        event, index: 0, queued: 0, shownBefore: [:], shownAfter: [:], displaysChanged: false,
         effects: 0)
 }
 
@@ -23,7 +22,7 @@ struct EventLogLineTests {
         let line = EventLogLine.processed(
             .switchToNumber(3, display: nil), index: 12, queued: 1,
             shownBefore: [laptop: one, above: two], shownAfter: [laptop: one, above: three],
-            connected: both, displaysChanged: false, effects: 4)
+            displaysChanged: false, effects: 4)
         #expect(
             line
                 == "#12 switchToNumber 3 queued 1 shown [37D8832A#0:1 9C1F04B2#0:2] -> [37D8832A#0:1 9C1F04B2#0:3] effects 4"
@@ -34,7 +33,7 @@ struct EventLogLineTests {
         let line = EventLogLine.processed(
             .switchToNumber(9, display: above), index: 0, queued: 0,
             shownBefore: [laptop: one, above: two], shownAfter: [laptop: one, above: two],
-            connected: both, displaysChanged: false, effects: 1)
+            displaysChanged: false, effects: 1)
         #expect(
             line
                 == "#0 switchToNumber 9 display 9C1F04B2#0 queued 0 shown [37D8832A#0:1 9C1F04B2#0:2] -> [37D8832A#0:1 9C1F04B2#0:2] effects 1"
@@ -46,17 +45,17 @@ struct EventLogLineTests {
         #expect(
             EventLogLine.processed(
                 .switchTo(two), index: 3, queued: 0, shownBefore: shown, shownAfter: [laptop: two],
-                connected: both, displaysChanged: false, effects: 2)
+                displaysChanged: false, effects: 2)
                 == "#3 switchTo 2 queued 0 shown [37D8832A#0:1] -> [37D8832A#0:2] effects 2")
         #expect(
             EventLogLine.processed(
                 .switchToPrevious, index: 4, queued: 0, shownBefore: shown, shownAfter: shown,
-                connected: both, displaysChanged: false, effects: 0)
+                displaysChanged: false, effects: 0)
                 == "#4 switchToPrevious queued 0 shown [37D8832A#0:1] -> [37D8832A#0:1] effects 0")
         #expect(
             EventLogLine.processed(
                 .switchToOwnDisplay(three), index: 5, queued: 0, shownBefore: shown, shownAfter: shown,
-                connected: both, displaysChanged: false, effects: 1)
+                displaysChanged: false, effects: 1)
                 == "#5 switchToOwnDisplay 3 queued 0 shown [37D8832A#0:1] -> [37D8832A#0:1] effects 1")
     }
 
@@ -64,7 +63,7 @@ struct EventLogLineTests {
         let line = EventLogLine.processed(
             .swapShownWorkspaces(from: above, to: laptop), index: 5, queued: 0,
             shownBefore: [laptop: one, above: two], shownAfter: [laptop: two, above: one],
-            connected: both, displaysChanged: false, effects: 3)
+            displaysChanged: false, effects: 3)
         #expect(
             line
                 == "#5 swapShownWorkspaces from 9C1F04B2#0 to 37D8832A#0 queued 0 shown [37D8832A#0:1 9C1F04B2#0:2] -> [37D8832A#0:2 9C1F04B2#0:1] effects 3"
@@ -76,12 +75,12 @@ struct EventLogLineTests {
         #expect(
             EventLogLine.processed(
                 .reorderWorkspace(.right), index: 7, queued: 0, shownBefore: shown, shownAfter: shown,
-                connected: both, displaysChanged: false, effects: 1)
+                displaysChanged: false, effects: 1)
                 == "#7 reorderWorkspace right queued 0 effects 1")
         #expect(
             EventLogLine.processed(
                 .reorderWorkspace(.left), index: 8, queued: 2, shownBefore: shown, shownAfter: shown,
-                connected: both, displaysChanged: false, effects: 1)
+                displaysChanged: false, effects: 1)
                 == "#8 reorderWorkspace left queued 2 effects 1")
     }
 
@@ -90,7 +89,7 @@ struct EventLogLineTests {
         #expect(
             EventLogLine.processed(
                 .renumberWorkspace(WorkspaceID(rawValue: 4), to: 2), index: 9, queued: 0, shownBefore: shown,
-                shownAfter: shown, connected: both, displaysChanged: false, effects: 1)
+                shownAfter: shown, displaysChanged: false, effects: 1)
                 == "#9 renumberWorkspace 4 to 2 queued 0 effects 1")
     }
 
@@ -98,7 +97,7 @@ struct EventLogLineTests {
         let line = EventLogLine.processed(
             .moveWorkspaceToDisplay(from: laptop, to: above), index: 6, queued: 0,
             shownBefore: [laptop: one, above: two], shownAfter: [laptop: three, above: one],
-            connected: both, displaysChanged: false, effects: 4)
+            displaysChanged: false, effects: 4)
         #expect(
             line
                 == "#6 moveWorkspaceToDisplay from 37D8832A#0 to 9C1F04B2#0 queued 0 shown [37D8832A#0:1 9C1F04B2#0:2] -> [37D8832A#0:3 9C1F04B2#0:1] effects 4"
@@ -108,7 +107,7 @@ struct EventLogLineTests {
     @Test func `a focus of a display gives its key, and no shown when shown stays`() {
         let line = EventLogLine.processed(
             .focusDisplay(above), index: 11, queued: 0, shownBefore: [laptop: one, above: two],
-            shownAfter: [laptop: one, above: two], connected: both, displaysChanged: false, effects: 1)
+            shownAfter: [laptop: one, above: two], displaysChanged: false, effects: 1)
         #expect(line == "#11 focusDisplay 9C1F04B2#0 queued 0 effects 1")
     }
 
@@ -116,7 +115,7 @@ struct EventLogLineTests {
         let observation = Observation(displays: [])
         let line = EventLogLine.processed(
             .observed(observation), index: 7, queued: 2, shownBefore: [laptop: one], shownAfter: [laptop: one],
-            connected: both, displaysChanged: true, effects: 6)
+            displaysChanged: true, effects: 6)
         #expect(line == "#7 observed queued 2 displays changed effects 6")
     }
 
@@ -124,7 +123,7 @@ struct EventLogLineTests {
         let observation = Observation(displays: [])
         let line = EventLogLine.processed(
             .observed(observation), index: 8, queued: 0, shownBefore: [laptop: one], shownAfter: [laptop: one],
-            connected: both, displaysChanged: false, effects: 0)
+            displaysChanged: false, effects: 0)
         #expect(line == "#8 observed queued 0 displays same effects 0")
     }
 
@@ -132,35 +131,13 @@ struct EventLogLineTests {
         #expect(
             EventLogLine.processed(
                 .activated(pid: 412, focusedWindow: 31), index: 9, queued: 0, shownBefore: [above: three],
-                shownAfter: [above: two], connected: both, displaysChanged: false, effects: 3)
+                shownAfter: [above: two], displaysChanged: false, effects: 3)
                 == "#9 activated queued 0 shown [9C1F04B2#0:3] -> [9C1F04B2#0:2] effects 3")
         #expect(
             EventLogLine.processed(
                 .rename(one, to: "Mail"), index: 10, queued: 0, shownBefore: [above: three],
-                shownAfter: [above: three], connected: both, displaysChanged: false, effects: 0)
+                shownAfter: [above: three], displaysChanged: false, effects: 0)
                 == "#10 rename 1 queued 0 effects 0")
-    }
-
-    @Test func `a switch or a focus naming a display that is not connected says so after its key`() {
-        let gone = DisplayID(uuid: "GONE", index: 0)
-        let shown = [laptop: one, above: two]
-        #expect(
-            EventLogLine.processed(
-                .switchToNumber(3, display: gone), index: 13, queued: 1, shownBefore: shown, shownAfter: shown,
-                connected: both, displaysChanged: false, effects: 0)
-                == "#13 switchToNumber 3 display GONE#0 not connected queued 1 shown [37D8832A#0:1 9C1F04B2#0:2] -> [37D8832A#0:1 9C1F04B2#0:2] effects 0"
-        )
-        #expect(
-            EventLogLine.processed(
-                .switchTo(three, display: gone), index: 14, queued: 0, shownBefore: shown, shownAfter: shown,
-                connected: both, displaysChanged: false, effects: 0)
-                == "#14 switchTo 3 display GONE#0 not connected queued 0 shown [37D8832A#0:1 9C1F04B2#0:2] -> [37D8832A#0:1 9C1F04B2#0:2] effects 0"
-        )
-        #expect(
-            EventLogLine.processed(
-                .focusDisplay(gone), index: 15, queued: 0, shownBefore: shown, shownAfter: shown,
-                connected: both, displaysChanged: false, effects: 0)
-                == "#15 focusDisplay GONE#0 not connected queued 0 effects 0")
     }
 
     @Test func `a zone snap says seat only when it asks to seat the app`() {
@@ -169,22 +146,22 @@ struct EventLogLineTests {
         #expect(
             EventLogLine.processed(
                 .putFrontWindowInZone(2, seats: false), index: 16, queued: 0, shownBefore: shown,
-                shownAfter: shown, connected: both, displaysChanged: false, effects: 1)
+                shownAfter: shown, displaysChanged: false, effects: 1)
                 == "#16 putFrontWindowInZone 2 queued 0 effects 1")
         #expect(
             EventLogLine.processed(
                 .putFrontWindowInZone(2, seats: true), index: 17, queued: 0, shownBefore: shown,
-                shownAfter: shown, connected: both, displaysChanged: false, effects: 1)
+                shownAfter: shown, displaysChanged: false, effects: 1)
                 == "#17 putFrontWindowInZone 2 seat queued 0 effects 1")
         #expect(
             EventLogLine.processed(
                 .putWindowInZone(window, zone: 2, seats: false), index: 18, queued: 0, shownBefore: shown,
-                shownAfter: shown, connected: both, displaysChanged: false, effects: 1)
+                shownAfter: shown, displaysChanged: false, effects: 1)
                 == "#18 putWindowInZone 3 zone 2 queued 0 effects 1")
         #expect(
             EventLogLine.processed(
                 .putWindowInZone(window, zone: 2, seats: true), index: 19, queued: 0, shownBefore: shown,
-                shownAfter: shown, connected: both, displaysChanged: false, effects: 1)
+                shownAfter: shown, displaysChanged: false, effects: 1)
                 == "#19 putWindowInZone 3 zone 2 seat queued 0 effects 1")
     }
 

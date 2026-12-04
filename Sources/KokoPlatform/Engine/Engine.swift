@@ -479,8 +479,7 @@ package final class Engine {
             if case .observed(let observation) = event { !before.hasSameDisplays(as: observation) } else { false }
         let line = EventLogLine.processed(
             event, index: index, queued: queuedEventCount, shownBefore: before.desk.shown,
-            shownAfter: state.desk.shown, connected: before.displays.map(\.id), displaysChanged: displaysChanged,
-            effects: effects.count)
+            shownAfter: state.desk.shown, displaysChanged: displaysChanged, effects: effects.count)
         let shownChanged = before.desk.shown != state.desk.shown
         eventLog.log(
             level: EventLogLine.level(

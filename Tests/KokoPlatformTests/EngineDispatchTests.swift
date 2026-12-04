@@ -1244,6 +1244,40 @@ struct EngineDispatchTests {
         #expect(switches.flatMap(\.lines).allSatisfy { $0.level == .notice })
     }
 
+    @Test
+    func `a switch or a focus naming a gone display writes no marker, and the switch says display gone`()
+        async throws
+    {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        let first = try #require(engine.state.desk.shown[laptop.id])
+        let gone = DisplayID(uuid: "GONE", index: 0)
+        await engine.process(.switchToNumber(1, display: gone))
+        await engine.process(.focusDisplay(gone))
+        await engine.waitForEffects()
+
+        let events = await records(in: logFile).filter { $0.category == .events }
+        let texts = events.map(\.text)
+        // The launch leaves events queued, so the count after `queued` is read as `_`.
+        let unqueued = texts.map { text in
+            var words = text.split(separator: " ").map(String.init)
+            if let at = words.firstIndex(of: "queued"), at + 1 < words.count { words[at + 1] = "_" }
+            return words.joined(separator: " ")
+        }
+        let switches = numbered("switch ", after: ["switchToNumber"], in: events)
+        let focuses = texts.compactMap { processed($0) }.filter { $0.kind == "focusDisplay" }.map(\.index)
+        try #require(switches.count == 1 && focuses.count == 1, "\(texts)")
+        let shown = "[\(laptop.id.key):\(first.rawValue)]"
+        let index = switches[0].index
+        #expect(
+            unqueued.contains(
+                "#\(index) switchToNumber 1 display GONE#0 queued _ shown \(shown) -> \(shown) effects 0"),
+            "\(texts)")
+        #expect(switches[0].lines.map(\.text) == ["\(index) switch refused: display gone"], "\(texts)")
+        #expect(switches[0].isBetween, "\(texts)")
+        #expect(unqueued.contains("#\(focuses[0]) focusDisplay GONE#0 queued _ effects 0"), "\(texts)")
+    }
+
     @Test func `a send that did nothing says why, and one with effects writes no line`() async throws {
         let logFile = EventLogFile(folder: logFolder)
         let engine = await launchedEngine(loggingTo: logFile)
