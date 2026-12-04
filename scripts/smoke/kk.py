@@ -211,7 +211,9 @@ def switch(n, display=None):
     the focus is. The key's # is percent-encoded: a raw one starts the URL's
     fragment."""
     key = display if display is not None else main_key()
-    subprocess.run(["open", f"koko://switch?number={n}&display={urllib.parse.quote(key, safe='')}"], check=True)
+    if not re.fullmatch(r"[0-9A-Fa-f-]+#\d+", key):
+        raise ValueError(f"not a display key: {key!r}")
+    subprocess.run(["open", f"koko://switch?number={int(n)}&display={urllib.parse.quote(key, safe='')}"], check=True)
 
 
 def switch_and_wait(n, display=None):
@@ -709,6 +711,9 @@ def delete_shown_workspace(key):
     shown = next(x["active"] for x in d["displays"] if x["id"] == key)
     w = next(w for w in d["workspaces"] if w["id"] == shown)
     row = w["name"] if w["number"] is None else f'{w["number"]} · {w["name"]}'
+    # row goes inside an AppleScript string, which a quote would end and a backslash escape.
+    if not re.fullmatch(r'[^"\\]*', row):
+        raise ValueError(f"a workspace name AppleScript cannot quote: {row!r}")
     delete = 'menu item "Delete" of menu 1 of menu bar item 1 of menu bar 2'
     subprocess.Popen(["osascript", "-e", f'{MENU} to click menu bar item 1 of menu bar 2', "-e", "delay 0.6",
                       "-e", f'{MENU} to click {delete}', "-e", "delay 0.6",
