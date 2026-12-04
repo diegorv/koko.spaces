@@ -35,7 +35,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [Closing a window keeps the desk where it is](issues/01-closing-a-window-keeps-the-desk.md) | none | in-progress | | |
+| 01 | [Closing a window keeps the desk where it is](issues/01-closing-a-window-keeps-the-desk.md) | none | done | issue/01-closing-a-window-keeps-the-desk (d096bfe9) | 2026-12-04 |
 | 02 | [Which activations of a parked window switch the desk](issues/02-parked-window-activations.md) | 01 | todo | | |
 | 03 | [Scan requests coalesce instead of cancelling the scan in flight](issues/03-scan-requests-coalesce-hung-apps.md) | none | todo | | |
 | 04 | [state.json: no rewrite for a focus change, and safe reads of hand-edited values](issues/04-state-json-focus-writes-bad-values.md) | none | todo | | |
@@ -61,3 +61,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 - 2026-12-04 12:32 — ledger created (21 Issues)
 - 2026-12-04 12:33 — 01 — start — launched by /relay-lite:run — 8d8ffc02
+- 2026-12-04 12:54 — 01 — deliver — Review round 1 (claude): APPROVED, with 1 minor and 1 nit. A fix round ran after it. Fixed: - Finding 1 (minor): after a close, the handoff now focuses the shown workspace's most recently focused window, not the one with the lowest key. The close branch of `activate` (Sources/KokoCore/Workspace/Wor… — d096bfe9
