@@ -47,6 +47,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 10 | [10. Include the four desk checks in the production scenario report](issues/10-unwired-desk-oracles.md) | none | done | issue/10-unwired-desk-oracles (c4da727e) | 2026-11-30 |
 | 11 | [Refuse a harness backup that cannot restore a canonical Koko file](issues/11-backup-settings-symlink.md) | none | todo | | |
 | 12 | [12. Refuse standalone recovery when the harness PID cannot be identified](issues/12-ambiguous-process-liveness.md) | none | todo | | |
+| 13 | [A window that joined elsewhere instead of filling its waiting place, and a returned place that took none, say why](issues/13-a-window-that-did-not-fill-its-waiting-place-says-why.md) | none | todo | | |
 
 ## Log
 
@@ -63,3 +64,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-01 00:20 — 03 — deliver — Review round 1: APPROVED (by claude, .scratch/bug-audit-2026-11-30/work/03/review.md) with 4 minor findings. A fix round then fixed all 4: 1. Fixed: the nil-windowIDs guard in Engine+Observing.swift had no test. FakeWindowSystem now has an `unavailableWindowIDReads` counter. A new EngineObservingTe… — b12d4a44
 - 2026-12-01 00:20 — 07 — start — launched by /relay-lite:run — b12d4a44
 - 2026-12-01 00:33 — 07 — deliver — no findings to fix Reviews: round 1: APPROVED (.scratch/bug-audit-2026-11-30/work/07/review.md, by claude) ticked 4 of 5 criteria, not ticked: The future owner sign-off covers the everyday accordion flow. The deterministic reducer test verifies the single-observation regression. sync clean, merge m… — f3d80e09
+- 2026-12-04 12:15 — ledger updated (added 13)
