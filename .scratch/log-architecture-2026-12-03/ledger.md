@@ -40,7 +40,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | 03 | [An ignored or deferred observation names the reason the core's own gate decided](issues/03-an-observation-names-why-the-core-ignored-or-deferred-it.md) | none | todo | | |
 | 04 | [The Engine's step writes its log lines through one `StepLog`, at named points, and every line keeps its text, order, level and category](issues/04-the-step-log-lines-leave-engine-process.md) | 01, 02, 03, 05, 08, 09, 10 | todo | | |
 | 05 | [The rule for where a log line's reason comes from is written in `docs/swift.md`](issues/05-the-rule-for-where-a-log-lines-reason-comes-from-is-written-in-docs-swift-md.md) | none | todo | | |
-| 06 | [The e2e fixtures hold only the lines the oracle reads](issues/06-the-e2e-fixtures-hold-only-the-lines-the-oracle-reads.md) | none | todo | | |
+| 06 | [The e2e fixtures hold only the lines the oracle reads](issues/06-the-e2e-fixtures-hold-only-the-lines-the-oracle-reads.md) | none | in-progress | | |
 | 07 | [Log tests record lines in memory](issues/07-log-tests-record-lines-in-memory.md) | 04 | todo | | |
 | 08 | [A switch line names the branch the core's switch took](issues/08-a-switch-line-names-the-branch-the-core-s-switch-took.md) | none | todo | | |
 | 09 | [The display change lines follow the core's own test of a display change](issues/09-the-display-change-lines-follow-the-core-s-own-test-of-a-display-change.md) | 03 | todo | | |
@@ -49,3 +49,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 ## Log
 
 - 2026-12-04 06:10 — ledger created (10 Issues)
+- 2026-12-04 06:11 — 06 — start — launched by /relay-lite:run — f4c1c79c
