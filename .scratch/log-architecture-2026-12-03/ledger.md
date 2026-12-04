@@ -35,7 +35,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
-| 01 | [A quit's two saved-arrangement lines have a test](issues/01-a-quit-s-two-saved-arrangement-lines-have-a-test.md) | none | in-progress | | |
+| 01 | [A quit's two saved-arrangement lines have a test](issues/01-a-quit-s-two-saved-arrangement-lines-have-a-test.md) | none | done | issue/01-a-quit-s-two-saved-arrangement-lines-have-a-test (d5d20692) | 2026-12-04 |
 | 02 | [A drop line says which branch the core's drop rule took, as the core reports it](issues/02-a-drop-line-says-what-the-core-drop-rule-did.md) | none | done | issue/02-a-drop-line-says-what-the-core-drop-rule-did (134d1f0e) | 2026-12-04 |
 | 03 | [An ignored or deferred observation names the reason the core's own gate decided](issues/03-an-observation-names-why-the-core-ignored-or-deferred-it.md) | none | done | issue/03-an-observation-names-why-the-core-ignored-or-deferred-it (d9f0476d) | 2026-12-04 |
 | 04 | [The Engine's step writes its log lines through one `StepLog`, at named points, and every line keeps its text, order, level and category](issues/04-the-step-log-lines-leave-engine-process.md) | 01, 02, 03, 05, 08, 09, 10 | todo | | |
@@ -62,3 +62,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-04 07:19 — 09 — start — launched by /relay-lite:run — 8640db22
 - 2026-12-04 07:35 — 09 — deliver — shipped without a re-review: docs/spec/persistence-and-recovery.md. Review round 1 (claude): APPROVED, with one nit. Fixed nit 1 (docs only): docs/spec/persistence-and-recovery.md:246 now says an observation with no displays says `displays changed` only "once koko has displays". Before that (a stat… — b68fe91f
 - 2026-12-04 07:35 — 01 — start — launched by /relay-lite:run — b68fe91f
+- 2026-12-04 07:43 — 01 — deliver — Review round 1: APPROVED, by claude (.scratch/log-architecture-2026-12-03/work/01/review.md). Fixes in commit 255c300c: - Finding 2 (minor) is fixed. Line 129 of Tests/KokoPlatformTests/EngineQuitSavesArrangementTests.swift now reads `try EventLogFile.read(folder: folder) ?? Data()`, so if reading … — d5d20692
