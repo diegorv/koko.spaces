@@ -3,7 +3,7 @@
 **Status:** wontfix
 **Blocked by:** none
 
-Moved, with its full text, to `bug-audit-2026-11-30` as [Issue 13](../../bug-audit-2026-11-30/issues/13-a-window-that-did-not-fill-its-waiting-place-says-why.md). Nothing was built here.
+Moved, with its full text, to `bug-audit-2026-11-30` as [Issue 13](../../../bug-audit-2026-11-30/issues/13-a-window-that-did-not-fill-its-waiting-place-says-why.md). Nothing was built here.
 
 ## Comments
 
