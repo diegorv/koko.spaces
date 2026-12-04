@@ -55,8 +55,9 @@ extension WorkspaceState {
     mutating func observeFilling(_ observation: Observation, allowsCrossings: Bool, seatsNewcomers: Bool)
         -> (effects: [Effect], fills: [Fill])
     {
-        guard isLaunched, !observation.isSessionLocked, !observation.displays.isEmpty else { return ([], []) }
-        guard let decision = decide(observation, allowsCrossings: allowsCrossings) else { return ([], []) }
+        let gate = observationGate(for: observation)
+        guard isLaunched, gate.ignored == nil else { return ([], []) }
+        guard let decision = decide(observation, gate: gate, allowsCrossings: allowsCrossings) else { return ([], []) }
         let (effects, appliedLines, fills) = apply(decision, of: observation, seatsNewcomers: seatsNewcomers)
         var lines: [String] = []
         let misfitLines = decision.misfits.keys.sorted(by: { $0.rawValue < $1.rawValue }).compactMap {
@@ -74,9 +75,8 @@ extension WorkspaceState {
     private struct Decision {
         /// The main display once the observation's displays are adopted.
         let main: Display
-        /// The displays are unchanged and no desk re-assert is pending: only
-        /// then do windows cross or escape.
-        let isSettled: Bool
+        /// `observationGate(for:)`, asked before the displays were adopted.
+        let gate: ObservationGate
         /// Whether windows may cross at all (`observe`).
         let allowsCrossings: Bool
         /// The windows left alone before the observation refreshed them.
@@ -125,7 +125,9 @@ extension WorkspaceState {
     /// sightings into a `Decision`. Not pure: those changes happen here, in
     /// this order, and `apply` reads the refreshed left-alone states. Nil
     /// when no main display remains.
-    private mutating func decide(_ observation: Observation, allowsCrossings: Bool) -> Decision? {
+    private mutating func decide(_ observation: Observation, gate: ObservationGate, allowsCrossings: Bool)
+        -> Decision?
+    {
         // A plug, an unplug, a closed lid, another main display, or a known
         // display's frame changing alone (a resolution change): every frame
         // the state keeps follows the new displays first, no window leaves
@@ -140,9 +142,7 @@ extension WorkspaceState {
         }
         assignWorkspacesToDisplays()
         guard let main = mainDisplay else { return nil }
-        // Until a display change's re-assert has run, the observation counts
-        // as one after a change: no window crosses or escapes.
-        let isSettled = isSameConfiguration && !isDeskReassertPending
+        let isSettled = gate.isSettled
 
         let wasLeftAlone = windows.values.filter(\.isLeftAlone).map(\.key)
         let listed = Set(observation.windowList.map(\.windowID))
@@ -272,7 +272,7 @@ extension WorkspaceState {
         let arrangementLine = currentConfiguration != outgoing ? restoreSavedArrangementOnDisplayChange() : nil
 
         return Decision(
-            main: main, isSettled: isSettled, allowsCrossings: allowsCrossings, wasLeftAlone: wasLeftAlone,
+            main: main, gate: gate, allowsCrossings: allowsCrossings, wasLeftAlone: wasLeftAlone,
             gone: gone, crossings: crossings, tabSwaps: tabSwaps,
             newcomers: joining.indices.filter { !swapped.contains($0) }.map { joining[$0] },
             strays: arrivingStrays.filter {
@@ -326,7 +326,7 @@ extension WorkspaceState {
         -> (effects: [Effect], lines: [String], fills: [Fill])
     {
         let main = decision.main
-        let isSettled = decision.isSettled
+        let isSettled = decision.gate.isSettled
         var escaped = decision.escaped
         var crossings = decision.crossings
         for swap in decision.tabSwaps {
@@ -365,14 +365,14 @@ extension WorkspaceState {
         // After a display change the re-assert puts every window in place,
         // the comeback's included, once the button is up (story 55); until
         // then it is pending and the comeback's moves stand.
-        isDeskReassertPending = !isSettled && observation.isLeftMouseDown
+        isDeskReassertPending = !isSettled && decision.gate.waitsForButtonUp
         let moves = isSettled || isDeskReassertPending ? comeback.moves : reassertDeskOnNewDisplays()
         // A tab torn out of a browser is a new window while the button is
         // still down; it joins on the first observation after the drop (story 68).
         // Story 55: nothing is pulled from the user's hand.
         // An outside move seen with the button down is seen again once it
         // is up, since `refresh` adopted nothing for it.
-        guard !observation.isLeftMouseDown else { return (moves + comeback.focus, [], []) }
+        guard !decision.gate.waitsForButtonUp else { return (moves + comeback.focus, [], []) }
         var putBacks: [Effect] = []
         var lines: [String] = []
         for key in outsideMoves {

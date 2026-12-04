@@ -86,8 +86,9 @@ package enum EventChangeLines {
     /// wrote the state quit or crashed (its `cleanShutdown`), left out with
     /// no state; the display counts; and what became of each persisted
     /// window: re-matched, left a place (filled in the launch or not), or
-    /// forgotten, every one on a fresh launch. An observation the core
-    /// ignores, locked or with no displays, is named at the end.
+    /// forgotten, every one on a fresh launch. A launch observation that was
+    /// locked or read no display is named at the end, a fact of it: a fresh
+    /// launch adopts its displays all the same.
     private static func launchLine(
         _ persisted: WorkspaceState?, _ observation: Observation, _ bootSession: BootSessionID,
         after: WorkspaceState
@@ -481,27 +482,23 @@ package enum EventChangeLines {
 
         package init() {}
 
-        /// The lines of the `index`th event, `observation`, handled from
-        /// `before` into `after`. The reasons are the core's own tests
-        /// (`WorkspaceState.observeFilling`, `handle`); an ignored
-        /// observation reads no deferral and no app.
+        /// The lines of the `index`th event, `observation`, whose gate the
+        /// core read is `gate` (`WorkspaceState.observationGate(for:)`, asked
+        /// of the state before it), with `hasMainDisplay` whether the state
+        /// after has one. The ignored, unsettled and button reasons are the
+        /// gate's; `no main display` is the value `decide`'s own guard stops
+        /// on. An ignored observation reads no deferral and no app.
         package mutating func lines(
-            for observation: Observation, before: WorkspaceState, after: WorkspaceState, index: Int
+            for observation: Observation, gate: ObservationGate, hasMainDisplay: Bool, index: Int
         ) -> [Line] {
             var lines: [Line] = []
-            let ignoredNow: String? =
-                if observation.isSessionLocked { "locked" } else if observation.displays.isEmpty {
-                    "no displays"
-                } else if after.mainDisplay == nil { "no main display" } else { nil }
+            let ignoredNow: String? = gate.ignored?.rawValue ?? (hasMainDisplay ? nil : "no main display")
             if ignoredNow != ignored {
                 lines.append(Line(ignoredNow.map { "observation ignored: \($0)" } ?? "observation handled again"))
                 ignored = ignoredNow
             }
             if ignoredNow == nil {
-                let deferredNow: String? =
-                    if observation.isLeftMouseDown { "mouse down" } else if !before.hasSameDisplays(as: observation) {
-                        "displays unsettled"
-                    } else if before.isDeskReassertPending { "reassert pending" } else { nil }
+                let deferredNow: String? = gate.waitsForButtonUp ? "mouse down" : gate.unsettled?.rawValue
                 if deferredNow != deferred {
                     lines.append(
                         Line(deferredNow.map { "observation deferred: \($0)" } ?? "observation no longer deferred"))

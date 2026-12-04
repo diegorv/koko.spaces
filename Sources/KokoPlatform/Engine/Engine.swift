@@ -14,6 +14,7 @@ import struct KokoCore.DropReport
 import enum KokoCore.Effect
 import enum KokoCore.Event
 import struct KokoCore.InvariantViolation
+import struct KokoCore.ObservationGate
 import struct KokoCore.ReadModel
 import struct KokoCore.UserSettings
 import struct KokoCore.WindowKey
@@ -462,6 +463,8 @@ package final class Engine {
             event = .observed(observation)
         }
         let before = state
+        let gate: ObservationGate? =
+            if case .observed(let observation) = event { before.observationGate(for: observation) } else { nil }
         var placed: WindowKey?
         var dropped: DropReport?
         let effects =
@@ -537,7 +540,7 @@ package final class Engine {
             }
         default: break
         }
-        logChanges(of: event, index: index, from: before, hadEffects: !effects.isEmpty, dropped: dropped)
+        logChanges(of: event, index: index, from: before, gate: gate, hadEffects: !effects.isEmpty, dropped: dropped)
         logBrokenInvariants(after: event, index: index)
         didHandle?(event, effects)
         if case .quit = event {
@@ -566,9 +569,8 @@ package final class Engine {
             writeSettings([.activeProfile])
         }
         if case .observed(let observation) = event {
-            let isSettled = before.hasSameDisplays(as: observation) && !before.isDeskReassertPending
             let wereParked = before.windows.values.filter {
-                if case .parked = $0.visibility { isSettled } else { false }
+                if case .parked = $0.visibility { gate?.isSettled == true } else { false }
             }
             logIfDropped(effects, index: index)
             effectDispatcher.dispatchReparks(
@@ -626,14 +628,15 @@ package final class Engine {
     /// with no effects did nothing (`ActionLines`), then what the `index`th
     /// event changed from `before` to the state
     /// now, then, for an observation of the launched desk, the
-    /// observation's transitions, and for any observation each window it
+    /// observation's transitions from the core's `gate`, and for any observation each window it
     /// saw that eligibility refuses for good, once while listed. A drag's moves and ⇧ changes, many a
     /// second, are not compared: a move compares only the case of the
     /// drag, and the drop writes what it did, from the core's report
     /// `dropped`, before what it changed, with the armed line first when the
     /// mouse-up itself made the move or resize.
     private func logChanges(
-        of event: Event, index: Int, from before: WorkspaceState, hadEffects: Bool, dropped: DropReport?
+        of event: Event, index: Int, from before: WorkspaceState, gate: ObservationGate?, hadEffects: Bool,
+        dropped: DropReport?
     ) {
         if let line = ActionLines.switchLine(event, before: before, after: state, index: index) { eventLog.log(line) }
         if let line = ActionLines.frontWindowLine(event, before: before, hadEffects: hadEffects, index: index) {
@@ -655,8 +658,9 @@ package final class Engine {
             }
         }
         var lines = EventChangeLines.lines(before: before, after: state, event: event, index: index)
-        if case .observed(let observation) = event, state.isLaunched {
-            lines += observationTransitions.lines(for: observation, before: before, after: state, index: index)
+        if case .observed(let observation) = event, state.isLaunched, let gate {
+            lines += observationTransitions.lines(
+                for: observation, gate: gate, hasMainDisplay: state.mainDisplay != nil, index: index)
         }
         if case .observed(let observation) = event {
             let unmanaged = EventLogLine.unmanaged(index, in: observation, state: state, reported: reportedUnmanaged)

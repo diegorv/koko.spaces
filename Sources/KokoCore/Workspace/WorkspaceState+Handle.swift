@@ -77,10 +77,10 @@ extension WorkspaceState {
             // so the rule sees the displays classified by it; its
             // line joins the batch's last announcement, so the HUD shows
             // both.
-            let isSettled = hasSameDisplays(as: observation) && !isDeskReassertPending
+            let gate = observationGate(for: observation)
             let profileLine = chooseProfile(for: observation)
             let effects = observe(observation)
-            guard isSettled, !observation.isSessionLocked, !observation.isLeftMouseDown else {
+            guard gate.ignored == nil, gate.isSettled, !gate.waitsForButtonUp else {
                 return Self.joining(profileLine, into: effects)
             }
             return Self.joining(profileLine, into: effects + rescue(observation, whileRunning: true))

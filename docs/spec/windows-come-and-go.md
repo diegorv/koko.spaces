@@ -170,7 +170,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift` (`apply`, `
 
 A scan taken while the screen is locked, or one that reports no display (a sleep or wake glitch), is ignored entirely: no window joins or leaves. Release gate item 13 locked the screen for a minute and found every workspace still holding its windows. While the Accessibility permission is revoked no scan runs at all, so nothing joins or leaves until it is granted again (see [Permissions and setup](permissions-and-setup.md)).
 
-Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:58`, `Sources/KokoPlatform/Engine/Engine+Trust.swift:26-31`, `ObservedTests.while the session is locked a window missing from the observation keeps its membership and a new window does not join`, `ObservedTests.in an observation with zero displays a window missing from it keeps its membership and a new window does not join`, `EngineObservingTests.revocation cancels the scan in flight, so its observation never reaches the core`, release gate item 13 (`.scratch/archived/mvp-01-one-display/spec.md:409`)
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift:59`, `Sources/KokoPlatform/Engine/Engine+Trust.swift:26-31`, `ObservedTests.while the session is locked a window missing from the observation keeps its membership and a new window does not join`, `ObservedTests.in an observation with zero displays a window missing from it keeps its membership and a new window does not join`, `EngineObservingTests.revocation cancels the scan in flight, so its observation never reaches the core`, release gate item 13 (`.scratch/archived/mvp-01-one-display/spec.md:409`)
 
 ### The rules that guard membership
 

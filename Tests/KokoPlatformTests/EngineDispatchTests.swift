@@ -1067,6 +1067,27 @@ struct EngineDispatchTests {
         #expect(unmanaged.map(\.level) == [.notice])
     }
 
+    @Test func `the core's gate names a held and an ignored stretch of observations, each once`() async {
+        let logFile = EventLogFile(folder: logFolder)
+        let engine = await launchedEngine(loggingTo: logFile)
+        var down = await observation()
+        down.isLeftMouseDown = true
+        var locked = await observation()
+        locked.isSessionLocked = true
+        for observation in [down, down, await observation(), locked, locked, await observation()] {
+            await engine.process(.observed(observation))
+        }
+        await engine.waitForEffects()
+
+        let lines = await records(in: logFile).filter { $0.category == .events && $0.text.contains(" observation ") }
+        #expect(
+            lines.map { $0.text.split(separator: " ").dropFirst().joined(separator: " ") } == [
+                "observation deferred: mouse down", "observation no longer deferred", "observation ignored: locked",
+                "observation handled again",
+            ])
+        #expect(lines.allSatisfy { $0.level == .notice })
+    }
+
     @Test func `events that change none of the rows write no change line`() async {
         let logFile = EventLogFile(folder: logFolder)
         let engine = await launchedEngine(loggingTo: logFile)

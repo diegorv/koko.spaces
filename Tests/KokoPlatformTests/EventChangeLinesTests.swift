@@ -746,13 +746,22 @@ struct EventChangeLinesTests {
 
     // MARK: Transitions of observations
 
+    /// The lines of `observation` handled from `before`, with the gate the
+    /// core asks of `before` and a main display after.
+    private func transitionLines(
+        _ transitions: inout EventChangeLines.Transitions, _ observation: Observation, before: WorkspaceState = desk(),
+        index: Int
+    ) -> [EventChangeLines.Line] {
+        transitions.lines(
+            for: observation, gate: before.observationGate(for: observation), hasMainDisplay: true, index: index)
+    }
+
     @Test func `an app that stays not answering writes one line, then one when it answers again`() {
         var transitions = EventChangeLines.Transitions()
         var lines: [EventChangeLines.Line] = []
         for answering in [false, false, false, true, true] {
-            lines += transitions.lines(
-                for: observation(apps: [app(501, terminal, answering: answering)]), before: desk(), after: desk(),
-                index: 12)
+            lines += transitionLines(
+                &transitions, observation(apps: [app(501, terminal, answering: answering)]), index: 12)
         }
         #expect(lines.map(\.text) == ["12 app pid 501 not answering", "12 app pid 501 answering again"])
         #expect(lines.map(\.privatePart) == ["com.apple.Terminal", "com.apple.Terminal"])
@@ -761,19 +770,16 @@ struct EventChangeLinesTests {
     @Test func `an app that stops being listed while not answering is dropped without a line`() {
         var transitions = EventChangeLines.Transitions()
         let silent = observation(apps: [app(501, terminal, answering: false)])
-        _ = transitions.lines(for: silent, before: desk(), after: desk(), index: 1)
-        #expect(transitions.lines(for: observation(), before: desk(), after: desk(), index: 2).isEmpty)
-        #expect(
-            transitions.lines(for: silent, before: desk(), after: desk(), index: 3).map(\.text)
-                == ["3 app pid 501 not answering"])
+        _ = transitionLines(&transitions, silent, index: 1)
+        #expect(transitionLines(&transitions, observation(), index: 2).isEmpty)
+        #expect(transitionLines(&transitions, silent, index: 3).map(\.text) == ["3 app pid 501 not answering"])
     }
 
     @Test func `a stretch of ignored observations writes one line on entering and one on leaving`() {
         var transitions = EventChangeLines.Transitions()
         var lines: [String] = []
         for (index, locked) in [false, true, true, true, false, false].enumerated() {
-            lines += transitions.lines(for: observation(locked: locked), before: desk(), after: desk(), index: index)
-                .map(\.text)
+            lines += transitionLines(&transitions, observation(locked: locked), index: index).map(\.text)
         }
         #expect(lines == ["1 observation ignored: locked", "4 observation handled again"])
     }
@@ -781,21 +787,22 @@ struct EventChangeLinesTests {
     @Test func `observations with no displays or no main display after are ignored for that reason`() {
         var transitions = EventChangeLines.Transitions()
         #expect(
-            transitions.lines(for: observation(displays: []), before: desk(), after: desk(), index: 1).map(\.text)
+            transitionLines(&transitions, observation(displays: []), index: 1).map(\.text)
                 == ["1 observation ignored: no displays"])
-        var noMain = desk()
-        noMain.displays = [above]
         #expect(
-            transitions.lines(for: observation(displays: [above]), before: desk(), after: noMain, index: 2)
-                .map(\.text) == ["2 observation ignored: no main display"])
+            transitions.lines(
+                for: observation(displays: [above]),
+                gate: ObservationGate(
+                    ignored: nil, unsettled: nil,
+                    waitsForButtonUp: false), hasMainDisplay: false, index: 2
+            ).map(\.text) == ["2 observation ignored: no main display"])
     }
 
     @Test func `a stretch of deferred observations writes one line on entering and one on leaving`() {
         var transitions = EventChangeLines.Transitions()
         var lines: [String] = []
         for (index, down) in [false, true, true, false, false].enumerated() {
-            lines += transitions.lines(for: observation(mouseDown: down), before: desk(), after: desk(), index: index)
-                .map(\.text)
+            lines += transitionLines(&transitions, observation(mouseDown: down), index: index).map(\.text)
         }
         #expect(lines == ["1 observation deferred: mouse down", "3 observation no longer deferred"])
     }
@@ -803,15 +810,38 @@ struct EventChangeLinesTests {
     @Test func `an observation after a display change or with a re-assert pending is deferred for that reason`() {
         var transitions = EventChangeLines.Transitions()
         #expect(
-            transitions.lines(for: observation(displays: [laptop]), before: desk(), after: unplugged(), index: 1)
-                .map(\.text) == ["1 observation deferred: displays unsettled"])
+            transitionLines(&transitions, observation(displays: [laptop]), index: 1).map(\.text)
+                == ["1 observation deferred: displays unsettled"])
         var pending = unplugged()
         pending.isDeskReassertPending = true
         #expect(
-            transitions.lines(for: observation(displays: [laptop]), before: pending, after: unplugged(), index: 2)
-                .map(\.text) == ["2 observation deferred: reassert pending"])
+            transitionLines(&transitions, observation(displays: [laptop]), before: pending, index: 2).map(\.text)
+                == ["2 observation deferred: reassert pending"])
         #expect(
-            transitions.lines(for: observation(displays: [laptop]), before: unplugged(), after: unplugged(), index: 3)
-                .map(\.text) == ["3 observation no longer deferred"])
+            transitionLines(&transitions, observation(displays: [laptop]), before: unplugged(), index: 3).map(\.text)
+                == ["3 observation no longer deferred"])
+    }
+
+    @Test func `the reason is the observation gate's, not the observation's own fields`() {
+        let handled = ObservationGate(ignored: nil, unsettled: nil, waitsForButtonUp: false)
+        var locked = EventChangeLines.Transitions()
+        #expect(
+            locked.lines(
+                for: observation(apps: [app(501, terminal, answering: false)]),
+                gate: ObservationGate(ignored: .locked, unsettled: nil, waitsForButtonUp: false), hasMainDisplay: true,
+                index: 1
+            ).map(\.text) == ["1 observation ignored: locked"])
+        #expect(
+            locked.lines(for: observation(locked: true), gate: handled, hasMainDisplay: true, index: 2).map(\.text)
+                == ["2 observation handled again"])
+        var held = EventChangeLines.Transitions()
+        #expect(
+            held.lines(
+                for: observation(), gate: ObservationGate(ignored: nil, unsettled: nil, waitsForButtonUp: true),
+                hasMainDisplay: true, index: 3
+            ).map(\.text) == ["3 observation deferred: mouse down"])
+        #expect(
+            held.lines(for: observation(mouseDown: true), gate: handled, hasMainDisplay: true, index: 4).map(\.text)
+                == ["4 observation no longer deferred"])
     }
 }

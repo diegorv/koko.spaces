@@ -1,5 +1,19 @@
 # 03 discovery: why an observation was ignored or deferred comes from the core
 
+## Re-checked at 134d1f0e (build run)
+
+What earlier Issues moved; everything else below still holds at this commit.
+
+- Order gate: `grep -rn namelessArrivals Sources` finds nothing, so `bug-audit-2026-12-01` Issue 03 has not landed.
+- Issue 02 (drop report through `handle`'s inout overload) moved `WorkspaceState+Handle.swift`: the `.observed` case is now `:80` (`isSettled`) and `:83` (the rescue guard). Read `Handle.swift:71`, `:74` below as `:80`, `:83`.
+- `Engine.swift` moved by one: `let before = state` `:464`, the processed line's `displaysChanged` `:475-476`, `logChanges(…, dropped:)` call `:540`, the re-park set `:568-572`, `logChanges` `:635`, the `Transitions` call `:658-659`. `logChanges` now also takes `dropped:`.
+- `WorkspaceState+Observed.swift` and `EventChangeLines.swift` are unchanged at the cited lines (`Transitions` `:473-523`, launch doc `:89-90`, suffix `:117-120`).
+- The query lives with its type in the new `Sources/KokoCore/Workspace/ObservationGate.swift` (the Issue's criterion), not beside `hasSameDisplays` as the plan below says.
+- Issue 06 landed: `e2e/src/fixtures/events.ts` no longer holds any observation transition line, so there is nothing to keep there; the Swift test names stay anyway.
+- Line moves kept small: `observeFilling` gains one line (`let gate`) and `Decision`'s doc for the gate is one line shorter than `isSettled`'s, so only `Observed.swift:59-77` shift by one. `decide`'s signature takes three lines (line length) and its two-line settled comment goes (the gate's doc says it), so `:129-144` shift by two (the no-main guard is now `:144`, `isSettled` stays `:145`) and every line from `:146` on (`:368`, `:375`, the specs' `:149` and `:370` and later) stays put; no spec cites a line in `:129-144`. `windows-come-and-go.md:173` (`:58`) is re-pointed to the guard's new line. `Engine.swift` gains two lines after `:464`; the spec cites that pointed at lines after it are re-pointed.
+
+## Original discovery (lines at b1b32487)
+
 No `spec.md`. The decisions come from the ticket, the README's D1 and D6, and the log review (`work/evaluation.md`, cost C2, option O4). Lines at b1b32487. `logging-audit-2026-12-02` Issues 11 (f069ca3b) and 18 (b1b32487) changed none of the cited lines in the core, nor `EventChangeLines.swift` or its tests (11 edited `WorkspaceState+Handle.swift` from `:95` on, which moved `firstLaunch` by one line). In `Engine.swift` the lines moved by about seven, and `logChanges` gained `hadEffects:`.
 
 `EventChangeLines.Transitions` (`EventChangeLines.swift:473-523`) tests the core's guards again on the observation and the two states (`:492-504`). Today each condition equals the core's (`WorkspaceState+Observed.swift:58`, `:142`, `:145`, `:375`; `WorkspaceState+Handle.swift:71`, `:74`), so no line text changes. The pattern is `Eligibility.decision`, which `isManaged` switches over, and Issue 11's `switchTarget(of:)`: a pure query that the rule itself reads.
