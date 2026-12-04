@@ -47,7 +47,7 @@ The owner decided on 2026-12-02 to file the Issues below as `needs-triage`.
 | [27](issues/27-the-day-file-keeps-variants-arrangements-profiles-and-what-the-json-files-hold.md) | Added by the owner after the MVP: changes to workspaces, variants, saved arrangements, profiles and the desk view, and what state.json and settings.json load, write and skip | none |
 | [28](issues/28-a-gone-window-whose-place-was-filled-and-why-a-place-ended.md) | Added at the 2026-12-03 review: two Issue 24 lines that mislead, `gone -> forgotten` for a place filled in the same event and `expired` for every place that ended | none |
 | [29](issues/29-small-log-fixes-mirror-problem-log-file-error-burst-settings-native-tiling.md) | Added at the 2026-12-03 review: the small fixes left from 04, 14 and 19 | none |
-| [30](issues/30-a-window-that-did-not-fill-its-waiting-place-says-why.md) | `needs-triage`, split from 13 at the 2026-12-03 review: why a window did not fill its waiting place, with the open decision on the timed burst close | none |
+| [30](issues/30-a-window-that-did-not-fill-its-waiting-place-says-why.md) | `wontfix` here: moved to `bug-audit-2026-11-30` as Issue 13 (why a window did not fill its waiting place, with the open decision on the timed burst close) | none |
 
 ## MVP cut
 

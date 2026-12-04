@@ -34,6 +34,7 @@ Start with the issue, then its discovery. The evidence and validation files reta
 | 10 | [Connect the four desk checks to production reports](issues/10-unwired-desk-oracles.md) | [Plan](work/10/discovery.md) | [Evidence](work/10/evidence.md) | [Validation](work/10/validation.md) |
 | 11 | [Refuse unsupported configuration links before modifying owner state](issues/11-backup-settings-symlink.md) | [Plan](work/11/discovery.md) | [Evidence](work/11/evidence.md) | [Validation](work/11/validation.md) |
 | 12 | [Refuse recovery when process liveness is unknown](issues/12-ambiguous-process-liveness.md) | [Plan](work/12/discovery.md) | [Evidence](work/12/evidence.md) | [Validation](work/12/validation.md) |
+| 13 | [Say why a window did not fill its waiting place](issues/13-a-window-that-did-not-fill-its-waiting-place-says-why.md), moved from `logging-audit-2026-12-02` Issue 30, `needs-triage` | none | none | none |
 
 ## Original integration plan
 
