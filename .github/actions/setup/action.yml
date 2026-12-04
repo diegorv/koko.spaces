@@ -35,4 +35,4 @@ runs:
       if: inputs.bun == 'true'
       shell: bash
       working-directory: e2e
-      run: bun install --frozen-lockfile
+      run: bun install --frozen-lockfile --ignore-scripts
