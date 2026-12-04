@@ -37,7 +37,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 |---|---|---|---|---|---|
 | 01 | [A quit's two saved-arrangement lines have a test](issues/01-a-quit-s-two-saved-arrangement-lines-have-a-test.md) | none | todo | | |
 | 02 | [A drop line says which branch the core's drop rule took, as the core reports it](issues/02-a-drop-line-says-what-the-core-drop-rule-did.md) | none | done | issue/02-a-drop-line-says-what-the-core-drop-rule-did (134d1f0e) | 2026-12-04 |
-| 03 | [An ignored or deferred observation names the reason the core's own gate decided](issues/03-an-observation-names-why-the-core-ignored-or-deferred-it.md) | none | todo | | |
+| 03 | [An ignored or deferred observation names the reason the core's own gate decided](issues/03-an-observation-names-why-the-core-ignored-or-deferred-it.md) | none | in-progress | | |
 | 04 | [The Engine's step writes its log lines through one `StepLog`, at named points, and every line keeps its text, order, level and category](issues/04-the-step-log-lines-leave-engine-process.md) | 01, 02, 03, 05, 08, 09, 10 | todo | | |
 | 05 | [The rule for where a log line's reason comes from is written in `docs/swift.md`](issues/05-the-rule-for-where-a-log-lines-reason-comes-from-is-written-in-docs-swift-md.md) | none | done | issue/05-the-rule-for-where-a-log-lines-reason-comes-from-is-written-in-docs-swift-md (0eb5076a) | 2026-12-04 |
 | 06 | [The e2e fixtures hold only the lines the oracle reads](issues/06-the-e2e-fixtures-hold-only-the-lines-the-oracle-reads.md) | none | done | issue/06-the-e2e-fixtures-hold-only-the-lines-the-oracle-reads (f7805df3) | 2026-12-04 |
@@ -55,3 +55,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-04 06:26 — 05 — deliver — no findings to fix Review round 1: APPROVED (.scratch/log-architecture-2026-12-03/work/05/review.md, by claude), no findings, so nothing was fixed or rejected and there are no nits. Full suite failure: `bun run typecheck` in e2e failed with `error TS2688: Cannot find type definition file for 'bun'`… — 0eb5076a
 - 2026-12-04 06:26 — 02 — start — launched by /relay-lite:run — 0eb5076a
 - 2026-12-04 06:50 — 02 — deliver — shipped without a re-review: docs/spec/eligibility-and-first-launch.md, docs/spec/menu-bar-and-login.md, docs/spec/send-and-hotkeys.md. Review rounds: round 1 was APPROVED by claude (.scratch/log-architecture-2026-12-03/work/02/review.md) with one docs-only nit. Fixed: - Nit 1, stale `WorkspaceStat… — 134d1f0e
+- 2026-12-04 06:50 — 03 — start — launched by /relay-lite:run — 134d1f0e
