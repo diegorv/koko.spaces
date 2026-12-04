@@ -36,7 +36,7 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 | # | Issue | Blocked by | Status | Branch / PR | Merged |
 |---|---|---|---|---|---|
 | 01 | [A quit's two saved-arrangement lines have a test](issues/01-a-quit-s-two-saved-arrangement-lines-have-a-test.md) | none | todo | | |
-| 02 | [A drop line says which branch the core's drop rule took, as the core reports it](issues/02-a-drop-line-says-what-the-core-drop-rule-did.md) | none | todo | | |
+| 02 | [A drop line says which branch the core's drop rule took, as the core reports it](issues/02-a-drop-line-says-what-the-core-drop-rule-did.md) | none | in-progress | | |
 | 03 | [An ignored or deferred observation names the reason the core's own gate decided](issues/03-an-observation-names-why-the-core-ignored-or-deferred-it.md) | none | todo | | |
 | 04 | [The Engine's step writes its log lines through one `StepLog`, at named points, and every line keeps its text, order, level and category](issues/04-the-step-log-lines-leave-engine-process.md) | 01, 02, 03, 05, 08, 09, 10 | todo | | |
 | 05 | [The rule for where a log line's reason comes from is written in `docs/swift.md`](issues/05-the-rule-for-where-a-log-lines-reason-comes-from-is-written-in-docs-swift-md.md) | none | done | issue/05-the-rule-for-where-a-log-lines-reason-comes-from-is-written-in-docs-swift-md (0eb5076a) | 2026-12-04 |
@@ -53,3 +53,4 @@ An Issue can start when its status is `todo` and every Issue in its "Blocked by"
 - 2026-12-04 06:20 — 06 — deliver — Review round 1 (claude): APPROVED, with one minor finding, and a fix round ran for it. Fixed the minor at e2e/src/oracles/events.test.ts:119: the test "a line that starts with a number and a space parses as other, whatever follows" now has a fourth literal, `12 switch queued 0 effects 0`. This lite… — f7805df3
 - 2026-12-04 06:20 — 05 — start — launched by /relay-lite:run — f7805df3
 - 2026-12-04 06:26 — 05 — deliver — no findings to fix Review round 1: APPROVED (.scratch/log-architecture-2026-12-03/work/05/review.md, by claude), no findings, so nothing was fixed or rejected and there are no nits. Full suite failure: `bun run typecheck` in e2e failed with `error TS2688: Cannot find type definition file for 'bun'`… — 0eb5076a
+- 2026-12-04 06:26 — 02 — start — launched by /relay-lite:run — 0eb5076a
