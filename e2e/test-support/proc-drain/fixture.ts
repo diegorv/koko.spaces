@@ -1,9 +1,12 @@
 // Inert integration fixture. Each worker has a fixed lifetime and writes an exit receipt.
 import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 
-const [, , role, pipe, directory, parent] = process.argv;
-if (!directory || (pipe !== "stdout" && pipe !== "stderr" && pipe !== "closed")) throw new Error("invalid fixture arguments");
+const [, , role, pipe, given, parent] = process.argv;
+if (!given || (pipe !== "stdout" && pipe !== "stderr" && pipe !== "closed")) throw new Error("invalid fixture arguments");
+const directory = resolve(given);
+if (!directory.startsWith(join(resolve(tmpdir()), "koko-e2e-proc-"))) throw new Error(`fixture directory must be a koko-e2e-proc-* folder in ${tmpdir()}`);
 
 if (role === "worker") {
   writeFileSync(join(directory, "started"), String(process.pid));
