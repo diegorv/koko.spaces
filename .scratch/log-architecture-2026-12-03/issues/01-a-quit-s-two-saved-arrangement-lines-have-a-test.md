@@ -28,14 +28,14 @@ Multiple displays: the lines' text does not depend on the display count. The tes
 
 ## Acceptance criteria
 
-- [ ] **The test, written first** (no change under `Sources/`), in `EngineQuitSavesArrangementTests`: after a quit that replaces the saved arrangement, from the `#<n> quit` record on, exactly two records name the combination in their private part, in this order:
+- [ ] **The test** (no change under `Sources/`; it passes when written, and the next criterion is its proof that it can fail), in `EngineQuitSavesArrangementTests`: after a quit that replaces the saved arrangement, from the `#<n> quit` record on, exactly two records name the combination in their private part, in this order:
   - category `events`, level `notice`, text `<n> arrangement replaced profile 0 workspaces <w>`, private part `pessoal: built-in,externo 01`;
   - category `termination`, level `notice`, text `quit saved the arrangement`, private part `of built-in,externo 01 in profile pessoal`.
 
   No other record from the quit on has a text with `arrangement` in it, and no other record from the quit on is in category `termination`.
 - [ ] **Seen passing, and seen able to fail:** the test passes on the unchanged code. Then, locally and not committed, delete `logArrangementSavedAtQuit(from: before)` at `Engine.swift:542`, run the test, and see it fail on the missing `termination` record. Restore the line and run the test again, green. `git diff --stat -- Sources` is empty at the end. The Issue's final comment records both runs.
 - [ ] `logArrangementSavedAtQuit` (`Engine+Termination.swift:40-46`) and its call (`Engine.swift:542`) stay as they are, and so do `EventChangeLines` and its tests, `e2e/src/fixtures/events.ts`, `e2e/src/oracles/events.test.ts` and `skills/koko/SKILL.md`.
-- [ ] The two `state.json` tests in `EngineQuitSavesArrangementTests` and all of `EngineDispatchTests` pass with no edit.
+- [ ] The two `state.json` tests in `EngineQuitSavesArrangementTests` and all of `EngineDispatchTests` pass with no edit to their bodies (their shared helper `launchedEngine()` may gain what the new test needs).
 - [ ] Spec `docs/spec/persistence-and-recovery.md`: the sentences at `:45` and `:265` stay as they are. The new test's name is added to the evidence at `:47`.
 - [ ] `scripts/lint.sh` passes. The commit is one `test:` commit; there is no change under `Sources/KokoCore`.
 
@@ -44,3 +44,4 @@ Multiple displays: the lines' text does not depend on the display count. The tes
 - 2026-12-03: Filed from the log architecture review at 80cca3ff. Line numbers are at that commit. The review called the two lines a duplicate, and the first filing dropped the `termination` line (README D4, the filing session's pick). No `E2E:` line: nothing changes on the desk.
 - 2026-12-03: Audited at b1b32487 (logging-audit 11 and 18 landed). Lines re-taken, and both records shown by a run at 0adecdf6. The filing session's pick to drop the `termination` line was left for the owner to confirm.
 - 2026-12-03: The owner answered README D4: keep both lines. The owner chose to keep and test the `termination` line over dropping it. This Issue is now test-only: no deletion, no spec sentence changes, and no change under `Sources/`. Issue 04 moves this line into `StepLog` with the other step lines, and its pinning tests keep `termination` in the categories they compare, so they pin this line too.
+- 2026-12-03: [work/01/ticket-review.md](../work/01/ticket-review.md) reviews the first filing, which deleted the `termination` line; D4 superseded it, and its proposals (delete the call, rewrite the spec sentences) are not to be built.

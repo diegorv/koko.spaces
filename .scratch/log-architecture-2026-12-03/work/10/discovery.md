@@ -1,5 +1,7 @@
 # 10 discovery: the processed line's ` not connected` marker comes from the core's gone-display guard
 
+**Partly superseded on 2026-12-03.** The owner chose to drop the marker and build no query. "What the code does today", "Reachability, checked" and "Consumers of the marker text" still hold; "Files that change" and everything after it describe the query, which is not built. The Issue is `issues/10-the-processed-line-drops-its-not-connected-marker.md`.
+
 No `spec.md`. The decisions come from the ticket, the README's D1 and its ledger row for ` not connected`, and the owner's choice of 2026-12-03 to file the Issue. Lines at b1b32487 for `Sources/` and `Tests/` (the branch has no change under them since, checked with `git diff --stat b1b32487 HEAD -- Sources Tests`, which prints nothing). `docs/` and `e2e/` lines are as the files stand. Nothing was built or run; every claim below is from reading.
 
 Who took each decision:

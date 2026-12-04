@@ -26,12 +26,13 @@ Multiple displays: no behavior changes.
 - [ ] **Seam:** `EventLog` writes records through a one-method protocol that `EventLogFile` conforms to (SW-15). The composition root and every production initializer are unchanged in what they pass.
 - [ ] **Recorder:** a recording fake in `Tests/KokoPlatformTests/Support` keeps the records in memory in call order (SW-22) and can be read at any point of a test, with no `finish()`.
 - [ ] **Tests first:** a test of the recorder through `EventLog`, written first and seen failing: a notice line and its private part are recorded, a debug line is not, and `with(_:)` keeps the recorder.
-- [ ] **The move:** the recorder-only tests take the recorder. Each changes its setup lines only; no assertion and no expected literal is edited, and the test count is unchanged. The shared read-back helpers become one.
-- [ ] **What stays on the file:** `EventLogFileTests`, `EventLogTests` and the quit-flush test.
-- [ ] **Rule:** one sentence in the Testing section of `docs/swift.md` says a test that reads log lines uses the recorder, and a temp-folder `EventLogFile` is only for tests of the file itself.
-- [ ] `swift test` passes; no file under `Sources/` other than `EventLog.swift` and `EventLogFile.swift` changes.
+- [ ] **The move:** the recorder-only tests take the recorder. Each changes only its setup and read-back lines (a `finish()` and file read in the test body, and a `#require` around the file read, go with the read); no `#expect` and no expected literal is edited, and the test count is unchanged. Test names stay, also the ones that say a line reaches the file, and the spec's evidence that cites them is not edited. The recorder-based read-back helpers become one; the file-based helpers of the tests that stay on the file (`EventLogTests.written(by:)`, and `flushLines` in `EngineDispatchTests`) stay.
+- [ ] **What stays on the file:** `EventLogFileTests`, `EventLogTests`, and in `EngineDispatchTests` the test `at quit the last line logged is in the day file when termination is answered` (`:1794`), which finishes the file, reads it twice and compares `seq`; its two files stay. The test after it, `a flush that never returns…` (`:1829`), uses its file only as a recorder and moves. At 3f0656a8 that leaves 41 uses to move, before the ones the earlier Issues of this folder add.
+- [ ] **Rule:** one sentence appended to SW-22 in the Testing section of `docs/swift.md` (no new rule id) says a test that reads log lines uses the recorder, and a temp-folder `EventLogFile` is only for tests of the file itself.
+- [ ] `swift test` passes; no file under `Sources/` changes other than `EventLog.swift` and `EventLogFile.swift`, plus one new file for the protocol, named after it (SW-30).
 
 ## Comments
 
-- 2026-12-03: Filed by the audit of this folder at b1b32487. No discovery file; re-count the uses at the run. This also moves the temp-file tests that Issues 01, 03 and 04 of this folder add. Unit tests of `StepLog` on its own are not part of this: the step's order lives in `process`, and only Engine tests see it. No `E2E:` line: nothing changes on the desk.
+- 2026-12-03: Filed by the audit of this folder at b1b32487. No discovery file; re-count the uses at the run. This also moves the temp-file tests that Issues 01, 03, 04, 09 and 10 of this folder add. Unit tests of `StepLog` on its own are not part of this: the step's order lives in `process`, and only Engine tests see it. No `E2E:` line: nothing changes on the desk.
 - 2026-12-03: Triaged to `ready-for-agent` by the owner.
+- 2026-12-03: After a second audit, the criteria say which quit test stays on the file, that read-back lines (not only setup lines) change, where the protocol's file goes, and that the `docs/swift.md` sentence joins SW-22.
