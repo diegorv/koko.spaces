@@ -4,9 +4,9 @@
   "delivery": "merge",
   "checks": {
     "setup": "swift package resolve && cd e2e && bun install --frozen-lockfile",
-    "typecheck": "swift build --build-tests && scripts/lint.sh",
+    "typecheck": "swift build -j 4 --build-tests && scripts/lint.sh",
     "testFile": "scripts/test-file.sh <file>",
-    "suite": "swift test && cd e2e && bun test && bun run typecheck"
+    "suite": "swift test -j 4 && cd e2e && bun test && bun run typecheck"
   },
   "reReviews": 1,
   "codex": null,

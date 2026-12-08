@@ -51,4 +51,4 @@ if ! grep -qE "$declaration" "$file"; then
 fi
 
 cd "$(dirname "$0")/.."
-exec swift test --filter "^$module\.$suite/"
+exec swift test -j 4 --filter "^$module\.$suite/"
