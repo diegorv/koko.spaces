@@ -45,9 +45,18 @@ extension WorkspaceState {
             })
         else {
             if let followed = followedParkedWindow(pid: pid, focusedWindow: focusedWindow) {
-                return activate(pid: pid, focusedWindow: followed.binding.windowID)
+                let effects = activate(pid: pid, focusedWindow: followed.binding.windowID)
+                // The keyboard is in the floating window: a branch that counts
+                // on macOS having focused the window it names gets a focus.
+                let focuses = effects.contains { if case .focus = $0 { true } else { false } }
+                guard self.focusedWindow == followed.key, !focuses, let brought = windows[followed.key] else {
+                    return effects
+                }
+                return effects + [.focus(window: brought.key, binding: brought.binding)]
             }
-            if !(focusedWindow.map(unfollowedWindows.contains) ?? false) { unfollowedWindows = [] }
+            // An activation naming no window (Finder with none open, the lock
+            // screen) says nothing about the clicked window.
+            if let focusedWindow, !unfollowedWindows.contains(focusedWindow) { unfollowedWindows = [] }
             if let focusedWindow, eligibility.isRefusedFloating(pid: pid, windowID: focusedWindow),
                 let previous = self.focusedWindow.flatMap({ windows[$0] }), previous.binding.pid == pid
             {
@@ -130,8 +139,8 @@ extension WorkspaceState {
     /// koko refused, such as Meet's picture in picture, when the Dock or ⌘Tab
     /// brings its app forward while the app's other windows are parked.
     /// Only for a window off the normal layer refused for good (a new window
-    /// may still join the shown workspace; a dialog or a small window is not
-    /// one the app floats over its parked windows), not among
+    /// may still join the shown workspace; a dialog or a small window at the
+    /// normal layer is not one the app floats over its parked windows), not among
     /// `unfollowedWindows` (a click in it keeps the owner where they are, and
     /// a close or a minimize hands the focus on without an app switch), of
     /// an app with no shown window in a shown workspace. It is the app's parked, not left-alone window of a hidden

@@ -7,6 +7,9 @@ import KokoCore
 /// Window frames come from the CoreGraphics window list, never from
 /// Accessibility, so a hung app costs nothing: at mouse-down the list gives
 /// the window under the cursor, and during the drag that window's bounds.
+/// The one Accessibility read is the Dock's, for the item under a
+/// mouse-down while the focused window is one koko does not track; the
+/// mouse-up and the drag wait for it.
 ///
 /// macOS also resizes a window from a few points outside its edge, over its
 /// neighbour or the desktop, so the window under the cursor may not be the

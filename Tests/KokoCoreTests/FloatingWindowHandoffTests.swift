@@ -96,5 +96,8 @@ struct FloatingWindowHandoffTests {
         _ = state.handle(after(minimized: minimized))
         let e2 = state.handle(.activated(pid: 501, focusedWindow: 19))
         #expect(state.desk.shown[main] == workspace2)
+        #expect(e2 == [.activateKoko])
+        #expect(state.handle(.activated(pid: 501, focusedWindow: 19)) == [.activateKoko])
+        #expect(state.windows[WindowKey(rawValue: 1)]?.visibility == .parked(lastShown: terminalFrame))
     }
 }

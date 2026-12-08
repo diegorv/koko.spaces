@@ -295,6 +295,164 @@ struct ActivatedTests {
         #expect(state.desk.shown[main] == workspace1)
     }
 
+    /// The activation arrives twice: at once from the app's focus change,
+    /// then again after the scan it asks for.
+    @Test
+    func `the activation of a clicked refused floating window, repeated after the scan, still switches nothing`() {
+        var state = twoWorkspacesWithMailFloating(seenAt: [.zero, .seconds(6)])
+        _ = state.handle(
+            .pointer(.down(location: CGPoint(x: 1200, y: 600), window: nil, windowsUnderCursor: [39])))
+        _ = state.handle(.activated(pid: 503, focusedWindow: 39))
+
+        let effects = state.handle(.activated(pid: 503, focusedWindow: 39))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.desk.shown[main] == workspace2)
+    }
+
+    /// Finder with no window open reports an activation naming no window
+    /// just after the click takes the keyboard from it; loginwindow does so
+    /// when the screen locks.
+    @Test(arguments: [Int32(503), 999])
+    func `an activation naming no window keeps the click on the refused floating window from switching`(pid: Int32) {
+        var state = twoWorkspacesWithMailFloating(seenAt: [.zero, .seconds(6)])
+        _ = state.handle(
+            .pointer(
+                .down(
+                    location: CGPoint(x: 1200, y: 600), window: Fixtures.listed(12, pid: 501, bounds: vimFrame),
+                    windowsUnderCursor: [39, 12])))
+        _ = state.handle(.activated(pid: 503, focusedWindow: 39))
+        _ = state.handle(.activated(pid: pid, focusedWindow: nil))
+
+        let effects = state.handle(.activated(pid: 503, focusedWindow: 39))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.desk.shown[main] == workspace2)
+    }
+
+    @Test
+    func
+        `once another untracked window took the focus after a click on the refused floating window, activating it again switches`()
+    {
+        var state = twoWorkspacesWithMailFloating(seenAt: [.zero, .seconds(6)])
+        _ = state.handle(
+            .pointer(.down(location: CGPoint(x: 1200, y: 600), window: nil, windowsUnderCursor: [39])))
+        _ = state.handle(.activated(pid: 503, focusedWindow: 39))
+        _ = state.handle(.activated(pid: 777, focusedWindow: 4242))
+
+        _ = state.handle(.activated(pid: 503, focusedWindow: 39))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown[main] == workspace1)
+    }
+
+    /// A window that leaves full screen or a panel an app lowers keeps its
+    /// id and drops to the normal layer.
+    @Test
+    func `an activation naming a refused window that dropped to the normal layer switches nothing`() {
+        var state = twoWorkspacesWithMailFloating(seenAt: [.zero, .seconds(6)])
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    apps: [
+                        terminal([Fixtures.window(11, parked(terminalFrame)), Fixtures.window(12, vimFrame)]),
+                        mail([
+                            Fixtures.window(31, parked(mailFrame)),
+                            WindowCandidate(
+                                role: "AXWindow", subrole: "AXDialog", windowID: 39,
+                                frame: Frame(x: 1100, y: 500, width: 300, height: 390)),
+                        ]),
+                    ], time: .seconds(12))))
+
+        let effects = state.handle(.activated(pid: 503, focusedWindow: 39))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.desk.shown[main] == workspace2)
+    }
+
+    /// The keyboard is in the floating window, so koko has to move it to the
+    /// window it brought in.
+    @Test
+    func
+        `in the building view, an activation naming a refused floating window brings the parked window in and focuses it`()
+    {
+        var state = twoWorkspacesWithMailFloating(seenAt: [.zero, .seconds(6)])
+        _ = state.handle(.setBuildMode(true))
+
+        let effects = state.handle(.activated(pid: 503, focusedWindow: 39))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown[main] == workspace2)
+        #expect(state.focusedWindow == key(2))
+        #expect(effects.last == .focus(window: key(2), binding: mail31))
+    }
+
+    /// Mail's windows 31 and 33 (keys 2 and 3) are parked in workspace 1,
+    /// window 33 focused after window 31.
+    @Test
+    func `an activation naming a refused floating window focuses the parked window focused most recently`() {
+        let mail33 = Frame(x: 200, y: 200, width: 600, height: 400)
+        let floating = WindowCandidate(
+            role: "AXWindow", subrole: "AXStandardWindow", windowID: 39, layer: 3,
+            frame: Frame(x: 1100, y: 500, width: 300, height: 390))
+        var state = Fixtures.launchedState(
+            apps: [
+                terminal([Fixtures.window(11, terminalFrame)]),
+                mail([Fixtures.window(31, mailFrame), Fixtures.window(33, mail33)]),
+            ])
+        _ = state.handle(.activated(pid: 503, focusedWindow: 31))
+        _ = state.handle(.activated(pid: 503, focusedWindow: 33))
+        _ = state.handle(.newWorkspace)
+        _ = state.handle(.setBuildMode(false))
+        for time in [Duration.zero, .seconds(6)] {
+            _ = state.handle(
+                .observed(
+                    Fixtures.observation(
+                        apps: [
+                            terminal([Fixtures.window(11, parked(terminalFrame)), Fixtures.window(12, vimFrame)]),
+                            mail([
+                                Fixtures.window(31, parked(mailFrame)), Fixtures.window(33, parked(mail33)), floating,
+                            ]),
+                        ], time: time)))
+        }
+        _ = state.handle(.activated(pid: 501, focusedWindow: 12))
+
+        _ = state.handle(.activated(pid: 503, focusedWindow: 39))
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown[main] == workspace1)
+        #expect(state.focusedWindow == key(3))
+    }
+
+    /// Mail's only parked window is minimized: there is none to show.
+    @Test
+    func `an activation naming a refused floating window of an app whose parked window is minimized switches nothing`()
+    {
+        var state = twoWorkspacesWithMailFloating(seenAt: [.zero, .seconds(6)])
+        _ = state.handle(
+            .observed(
+                Fixtures.observation(
+                    apps: [
+                        terminal([Fixtures.window(11, parked(terminalFrame)), Fixtures.window(12, vimFrame)]),
+                        mail([
+                            Fixtures.window(31, parked(mailFrame), isMinimized: true),
+                            WindowCandidate(
+                                role: "AXWindow", subrole: "AXStandardWindow", windowID: 39, layer: 3,
+                                frame: Frame(x: 1100, y: 500, width: 300, height: 390)),
+                        ]),
+                    ], time: .seconds(12))))
+        #expect(state.windows[key(2)]?.isLeftAlone == true)
+
+        let effects = state.handle(.activated(pid: 503, focusedWindow: 39))
+
+        expectInvariantsHold(state)
+        #expect(effects == [])
+        #expect(state.desk.shown[main] == workspace2)
+    }
+
     // MARK: Parked windows
 
     @Test(arguments: [false, true])

@@ -242,6 +242,43 @@ struct EnginePointerTests {
         await finish(run)
     }
 
+    /// An app losing the focus asks for a scan under its own pid (Finder
+    /// does): asked after a Dock press on an app that did not come forward,
+    /// it still sends the activation of the app in front.
+    @Test
+    func `an activation asked for after a Dock press on an app not in front is sent for the app in front`()
+        async throws
+    {
+        let (run, notesWorkspace) = try await notesInFrontOnItsFloatingWindow()
+        mouseTap.send(.down(at: CGPoint(x: 100, y: 800)), .up(at: CGPoint(x: 100, y: 800)))
+        await drain(run.engine)
+        #expect(run.engine.state.desk.shown[laptop.id] != notesWorkspace)
+
+        run.engine.requestScan(thenActivateIfFrontmost: 501)
+        run.engine.requestScan(thenActivate: 501)
+        await drain(run.engine)
+
+        #expect(run.engine.state.desk.shown[laptop.id] == notesWorkspace)
+        await finish(run)
+    }
+
+    /// The Dock press must not put its condition on an activation another
+    /// trigger asked for first.
+    @Test
+    func `a Dock press on an app not in front leaves an activation already asked for to be sent`() async throws {
+        let (run, notesWorkspace) = try await notesInFrontOnItsFloatingWindow()
+        mouseTap.send(.down(at: CGPoint(x: 100, y: 800)), .up(at: CGPoint(x: 100, y: 800)))
+        await drain(run.engine)
+        #expect(run.engine.state.desk.shown[laptop.id] != notesWorkspace)
+
+        run.engine.requestScan(thenActivate: 502)
+        run.engine.requestScan(thenActivateIfFrontmost: 501)
+        await drain(run.engine)
+
+        #expect(run.engine.state.desk.shown[laptop.id] == notesWorkspace)
+        await finish(run)
+    }
+
     @Test func `a click while koko tracks the focused window asks the Dock nothing`() async {
         windowSystem.dockItems = [(frame: Self.notesDockItem, pid: 502)]
         let engine = await makeEngine()

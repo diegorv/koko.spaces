@@ -85,8 +85,8 @@ package struct WorkspaceState: Equatable, Sendable {
     /// window, at any layer, under the last mouse-down (a click in Meet's
     /// picture in picture), and the window an app handed its focus to from
     /// one of its own windows (a close or a minimize). A mouse-down replaces
-    /// them; an activation of a tracked window, of no window or of an
-    /// untracked one not among them clears them. Transient, never part of
+    /// them; an activation of a tracked window or of an untracked one not
+    /// among them clears them, one naming no window does not. Transient, never part of
     /// the runtime state.
     package var unfollowedWindows: Set<UInt32> = []
     /// The new workspace the name prompt asks a name for, while the prompt

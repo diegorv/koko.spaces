@@ -88,7 +88,11 @@ package struct Eligibility: Equatable, Sendable {
             return false
         case .unmanaged:
             firstSeen[sighting] = firstSeen[sighting, default: time]
-            if candidate.layer != 0 { refusedFloating.insert(sighting) }
+            if candidate.layer != 0 {
+                refusedFloating.insert(sighting)
+            } else {
+                refusedFloating.remove(sighting)
+            }
             return false
         }
     }
@@ -96,7 +100,7 @@ package struct Eligibility: Equatable, Sendable {
     /// Whether an observation has refused for good the window `windowID` of
     /// `pid`, at a layer other than the normal one (Meet's picture in
     /// picture): never one not yet seen or still settling, nor a dialog or a
-    /// small window at the normal layer.
+    /// small window at the normal layer, nor one last seen at that layer.
     package func isRefusedFloating(pid: Int32, windowID: UInt32) -> Bool {
         refusedFloating.contains(Sighting(pid: pid, windowID: windowID))
     }
