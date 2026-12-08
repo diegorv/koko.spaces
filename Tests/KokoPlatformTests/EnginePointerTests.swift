@@ -99,6 +99,29 @@ struct EnginePointerTests {
                         isShiftDown: false)))
     }
 
+    /// Meet's picture in picture is such a floating window, in front of Notes.
+    @Test func `a mouse-down notes every window under the cursor, at any layer`() async throws {
+        let floating = WindowListEntry(
+            windowID: 39, pid: 501, layer: 3, bounds: Frame(x: 450, y: 350, width: 300, height: 200))
+        windowSystem.onScreenWindowListOverride = [
+            floating,
+            WindowListEntry(windowID: 21, pid: 502, layer: 0, bounds: Self.notesFrame),
+            WindowListEntry(windowID: 11, pid: 501, layer: 0, bounds: Self.terminalFrame),
+        ]
+        let engine = await makeEngine()
+
+        mouseTap.send(.down(at: CGPoint(x: 500, y: 400)))
+        await settle(engine)
+
+        #expect(engine.state.unfollowedWindows == [39, 21, 11])
+        let notes = try #require(key(of: 21, in: engine))
+        guard case .armed(let grab) = engine.state.drag else {
+            Issue.record("expected the mouse-down to arm a grab")
+            return
+        }
+        #expect(grab.window == notes)
+    }
+
     @Test func `a mouse-down over the bare desktop grabs nothing`() async {
         let engine = await makeEngine()
 
@@ -128,6 +151,111 @@ struct EnginePointerTests {
         }
         #expect(grab.frame == Frame(x: 90, y: 60, width: 800, height: 500))
         #expect(grab.cursor == CGPoint(x: 150, y: 100))
+    }
+
+    /// Notes' Dock item, below its window.
+    private static let notesDockItem = Frame(x: 900, y: 930, width: 48, height: 48)
+    private static let onNotesDockItem = CGPoint(x: 920, y: 950)
+    /// Notes' floating window 39, at layer 3, as Meet's picture in picture is Chrome's.
+    private static let floatingFrame = Frame(x: 1000, y: 500, width: 300, height: 200)
+
+    /// Waits until the pointer inputs, the scan and the events sent so far
+    /// are handled and their effects carried out, the Engine's loop running.
+    private func drain(_ engine: Engine) async {
+        await pointer.handling?.value
+        await engine.scanning?.value
+        for _ in 0..<10_000 where engine.queuedEventCount > 0 { await Task.yield() }
+        await engine.waitForEffects()
+    }
+
+    /// An Engine with its loop running that shows a new, empty workspace
+    /// while Notes' window 21 is parked in the launch workspace, returned,
+    /// and Notes is in front with its floating window 39 focused after a
+    /// click in it (the mute button of Meet's picture in picture). Scans 6 s
+    /// apart have refused window 39 for good. End it with `finish(_:)`.
+    private func notesInFrontOnItsFloatingWindow() async throws -> (
+        run: (engine: Engine, loop: Task<Void, Never>), notesWorkspace: WorkspaceID
+    ) {
+        windowSystem.dockItems = [(frame: Self.notesDockItem, pid: 502)]
+        let engine = await makeEngine()
+        let loop = Task { await engine.run() }
+        await drain(engine)
+        let notesWorkspace = try #require(engine.state.desk.shown[laptop.id])
+        engine.send(.newWorkspace)
+        engine.send(.setBuildMode(false))
+        await drain(engine)
+        let parked = try #require(windowSystem.frame(of: 21))
+        windowSystem.apps[0] = ObservedApp(
+            bundleID: BundleID(rawValue: "com.apple.Notes"), pid: 502, processStart: 5_020,
+            activationPolicy: .regular, isKoko: false,
+            answer: .answered([
+                WindowCandidate(role: "AXWindow", subrole: "AXStandardWindow", windowID: 21, frame: parked),
+                WindowCandidate(
+                    role: "AXWindow", subrole: "AXStandardWindow", windowID: 39, layer: 3, frame: Self.floatingFrame),
+            ]))
+        for _ in 0..<2 {
+            engine.requestScan()
+            await drain(engine)
+            scheduler.advance(by: .seconds(6))
+        }
+        windowSystem.frontmostWindow = 39
+        mouseTap.send(.down(at: Self.floatingFrame.center))
+        await drain(engine)
+        engine.send(.activated(pid: 502, focusedWindow: 39))
+        mouseTap.send(.up(at: Self.floatingFrame.center))
+        await drain(engine)
+        #expect(engine.state.desk.shown[laptop.id] != notesWorkspace)
+        #expect(engine.state.focusedWindow == nil)
+        return ((engine, loop), notesWorkspace)
+    }
+
+    /// After that click Notes is already the active app: a click on its Dock
+    /// item changes no app and no focused window, so macOS reports nothing,
+    /// and only the click tells koko.
+    @Test
+    func
+        `a click on the Dock item of the app in front, on a floating window koko refused, shows its parked windows' workspace`()
+        async throws
+    {
+        let (run, notesWorkspace) = try await notesInFrontOnItsFloatingWindow()
+
+        mouseTap.send(.down(at: Self.onNotesDockItem), .up(at: Self.onNotesDockItem))
+        await drain(run.engine)
+
+        #expect(run.engine.state.desk.shown[laptop.id] == notesWorkspace)
+        await finish(run)
+    }
+
+    /// A press and hold (the Dock item's menu) or a drag to reorder activates
+    /// nothing: Notes stays in front on its floating window.
+    @Test func `a click on another app's Dock item that activates nothing switches nothing`() async throws {
+        let terminalDockItem = Frame(x: 960, y: 930, width: 48, height: 48)
+        let onTerminalDockItem = CGPoint(x: 980, y: 950)
+        let (run, _) = try await notesInFrontOnItsFloatingWindow()
+        windowSystem.dockItems.append((frame: terminalDockItem, pid: 501))
+        let before = run.engine.state.desk.shown[laptop.id]
+
+        mouseTap.send(.down(at: onTerminalDockItem), .up(at: onTerminalDockItem))
+        await drain(run.engine)
+
+        #expect(run.engine.state.desk.shown[laptop.id] == before)
+        await finish(run)
+    }
+
+    @Test func `a click while koko tracks the focused window asks the Dock nothing`() async {
+        windowSystem.dockItems = [(frame: Self.notesDockItem, pid: 502)]
+        let engine = await makeEngine()
+        let loop = Task { await engine.run() }
+        await drain(engine)
+        engine.send(.activated(pid: 502, focusedWindow: 21))
+        await drain(engine)
+        #expect(engine.state.focusedWindow != nil)
+
+        mouseTap.send(.down(at: Self.onNotesDockItem), .up(at: Self.onNotesDockItem))
+        await drain(engine)
+
+        #expect(windowSystem.dockItemReadCount == 0)
+        await finish((engine, loop))
     }
 
     @Test func `a mouse-up asks for exactly one observation`() async {
@@ -357,6 +485,21 @@ struct EnginePointerTests {
         await finish(run)
 
         try expectSplit(at: 900.0 / 1512, in: engine)
+    }
+
+    @Test func `a grab switched to a resized window keeps the windows under the mouse-down`() async throws {
+        let run = try await halvesEngine()
+        let engine = run.engine
+
+        mouseTap.send(.down(at: CGPoint(x: 758, y: 500)))
+        await pointer.handling?.value
+        let underDown = engine.state.unfollowedWindows
+        windowSystem.move(notes) { $0.width = 900 }
+        mouseTap.send(.dragged(to: CGPoint(x: 902, y: 500)))
+        await finish(run)
+
+        #expect(!underDown.isEmpty)
+        #expect(engine.state.unfollowedWindows == underDown)
     }
 
     @Test func `a grab switches to a resized window at most once per drag`() async throws {

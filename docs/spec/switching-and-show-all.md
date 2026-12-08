@@ -146,9 +146,47 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Observed.swift`, `LeftAlone
 
 `core` · `tested`
 
-When you activate an app (⌘-Tab, Dock, click) and its focused window is on screen, nothing moves. That window becomes its workspace's most recently focused member. This holds for a window of the other display too: it becomes the most recently focused member of the workspace shown there. An activation whose window koko does not track (an app with no window, an ignored window) clears the focused window. If koko is still tracking a bare-desktop click, the clicked display becomes focused again. No window moves.
+When you activate an app (⌘-Tab, Dock, click) and its focused window is on screen, nothing moves. That window becomes its workspace's most recently focused member. This holds for a window of the other display too: it becomes the most recently focused member of the workspace shown there. An activation whose window koko does not track (an app with no window, an ignored window) clears the focused window, except for [a floating window koko ignores](#-tab-or-the-dock-to-an-app-whose-only-window-on-screen-is-one-koko-ignores). If koko is still tracking a bare-desktop click, the clicked display becomes focused again. No window moves.
 
 Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift`, `ActivatedTests` "activated for a shown member only makes it its workspace's most recently focused member", "activated for a window koko does not track changes nothing but the focused window"
+
+### ⌘-Tab or the Dock to an app whose only window on screen is one koko ignores
+
+`core` · `tested` · `hand-checked`
+
+Meet's picture in picture is a floating Chrome window koko never manages. When Chrome's own windows are all parked in a hidden workspace, macOS gives that floating window the focus when the Dock or ⌘-Tab brings Chrome forward. koko then switches to the workspace of Chrome's most recently focused parked window and focuses that window, as if that window had been activated. This holds only for a window above the normal window layer that koko has already refused for good. A window that has just opened, or is still within its settling time, may still join the shown workspace, so it switches nothing. A refused window at the normal layer, such as a dialog or a window too small to manage, switches nothing either. Nothing switches when the app has a shown window in a shown workspace.
+
+A click inside the floating window (muting in Meet) switches nothing: every mouse-down notes the windows under the cursor at any layer, and an activation of one of them comes from that click. Nor does a close or a minimize that hands the app's focus from its focused window to the floating window. Any other activation ends both exceptions: once the focus goes to another window, including the one behind the picture in picture, ⌘-Tab back to the app switches again.
+
+After a click in the floating window, Chrome is already the active app. A click on its Dock item changes no app and no focused window, so macOS reports nothing. While the focused window is one koko does not track, every mouse-down therefore asks the Dock, through Accessibility, which application item is under it. After a click on an item, the mouse-up asks for a scan. That app's activation follows the scan only when the app is in front then, and the rule above applies to it. A press and hold (the item's menu) or a drag to reorder the Dock activates nothing, so it switches nothing.
+
+Two cases still switch nothing. ⌘-Tab to Chrome right after a click in the floating window changes no app, because Chrome is already active. The Dock covers that case. A click in the floating window also switches as a Dock click would if macOS reports the activation it causes before koko has read the window list for that mouse-down. That has not been seen on the build checked by hand below.
+
+Multiple displays: core-tested and Engine-tested on one display only. Not hand-checked with two displays. Which display switches follows [⌘-Tab to an app whose windows are all elsewhere](#-tab-to-an-app-whose-windows-are-all-elsewhere-the-desk-follows). The Dock read uses the global pointer location, so it does not depend on where the Dock is. Only the Dock at the bottom of the MacBook was hand-checked.
+
+Evidence: `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift` (`followedParkedWindow`), `Sources/KokoCore/Eligibility/Eligibility.swift` (`isRefusedFloating`), `Sources/KokoPlatform/Pointer/PointerService.swift`, `Sources/KokoPlatform/Engine/Engine+Observing.swift` (`requestScan(thenActivateIfFrontmost:)`), `Sources/KokoPlatform/Accessibility/AccessibilityWorker+Dock.swift`.
+
+`ActivatedTests`:
+- "an activation naming a floating window koko refused, of an app whose windows are all parked, switches to their workspace"
+- "an activation naming a window koko has not refused for good switches nothing"
+- "an activation naming a layer-0 window koko refused switches nothing"
+- "an activation naming a refused floating window the last mouse-down was on switches nothing"
+- "once another window took the focus after a click on the refused floating window, activating it again switches"
+- "after a click on the refused floating window over another window, ⌘Tab to that window and back switches"
+- "after a click on the refused floating window, a Dock click elsewhere then its activation switches"
+
+`FloatingWindowHandoffTests`:
+- "a close or minimize that hands the focus to a refused floating window, reported before the scan, switches nothing"
+- "… reported after the scan, switches nothing"
+
+`EnginePointerTests`:
+- "a mouse-down notes every window under the cursor, at any layer"
+- "a click on the Dock item of the app in front, on a floating window koko refused, shows its parked windows' workspace"
+- "a click on another app's Dock item that activates nothing switches nothing"
+- "a click while koko tracks the focused window asks the Dock nothing"
+- "a grab switched to a resized window keeps the windows under the mouse-down"
+
+On 2026-12-08 the owner checked by hand, with a Meet call, on one display (the MacBook). With build `1faec71`, a Dock click on Chrome switched to Chrome's workspace from Herdr, GitHub, an editor, KokoBrain and WhatsApp. A click on the picture in picture's microphone did not switch. A Dock click on Chrome right after that microphone click switched to Chrome's workspace. The close and minimize handoff, ⌘-Tab to the window behind the picture in picture, and a press and hold on another app's Dock item are not hand-checked.
 
 ### When minimizing a window hands focus to a parked window
 
@@ -306,6 +344,7 @@ Evidence: `Sources/KokoCore/Workspace/WorkspaceState+ShowAll.swift` (`endShowAll
 - **Back to the previous workspace.** Per display: core-tested on arrangement A (`FocusedDisplaySwitchTests`); the random-sequence tests send ⌃⌥⌘B under one to three displays. For a recorded use of Back, see step 6 of [manual check 24](../manual-checks.md#24-the-pointer-follows-a-switch-to-another-display).
 - **HUD.** "No workspace n" appears on the screen under the mouse pointer, which can be a secondary display. `Sources/KokoPlatform/HUD/LiveHUD.swift`. No test covers the HUD panel. Hand-checked on 2026-11-21 with the MacBook main and the AW2724HF above: it appeared on whichever display held the pointer.
 - **Show all and display changes.** A display configuration change during show all ends it. `DisplayChangeTests` "a display change during show all ends it and parks the other workspaces' windows again" starts with two displays (laptop and an external one beside it) and changes to the external one alone. No hand check with multiple displays recorded for show all.
+- **⌘-Tab or the Dock to an app whose only window on screen is one koko ignores.** Core-tested and Engine-tested on one display only. Hand-checked on 2026-12-08 on the MacBook alone, with the Dock at its bottom. Not hand-checked with two displays. See [that section](#-tab-or-the-dock-to-an-app-whose-only-window-on-screen-is-one-koko-ignores).
 - **⌘-Tab to a window on another display.** A shown window there becomes its workspace’s most recently focused member and its display the focused display. For a parked window, koko checks for a [focus handoff](#when-minimizing-a-window-hands-focus-to-a-parked-window) and an eligible shown sibling first. If neither applies and the workspace is hidden, a normal-view activation shows it on the focused display, or on the main display if none is focused. Core-tested on arrangement A (`MembersOnEveryDisplayTests`, `FocusedDisplaySwitchTests`), Engine-tested there with the real Mac's trigger order (`EngineEveryDisplayTests`). The recorded two-display activation used a parked Terminal on 2026-11-22. [Issue 18](../../.scratch/archived/mvp-03-multi-display/issues/18-cmd-tab-to-a-parked-window-with-the-other-display-focused.md)
 - **Clicking a parked window that shows on a secondary display.** A parked window that spills onto another display (when no parking corner is clear) is still tracked and parked, so when macOS reports the click as a focus change or app activation, the same [parked-window activation rules](#when-minimizing-a-window-hands-focus-to-a-parked-window) apply. `Sources/KokoCore/Workspace/WorkspaceState+Activated.swift`. `FocusedDisplaySwitchTests` activates parked windows with two displays. No hand check with multiple displays recorded; release gate item 5 only dragged such a window.
 

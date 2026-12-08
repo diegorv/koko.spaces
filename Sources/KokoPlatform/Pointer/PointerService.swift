@@ -33,8 +33,13 @@ package final class PointerService: Service {
     /// Gets every pointer event, in the order the mouse tap and the flags
     /// timer produced them.
     package var onPointer: (@MainActor (PointerEvent) -> Void)?
-    /// Called once per mouse-up, after its pointer event.
-    package var onMouseUp: (@MainActor () -> Void)?
+    /// Called once per mouse-up, after its pointer event, with the pid of
+    /// the app whose Dock item the mouse-down was on (`asksDock`), else nil.
+    package var onMouseUp: (@MainActor (Int32?) -> Void)?
+    /// Whether a mouse-down asks the Dock which app's item is under it: only
+    /// while the focused window is one koko does not track, so most clicks
+    /// cost no Accessibility call.
+    package var asksDock: @MainActor () -> Bool = { false }
     /// koko's own windows a mouse-down never grabs: the focus border, which
     /// sits at layer 0 directly below the window it outlines.
     package var skippedWindows: @MainActor () -> Set<UInt32> = { [] }
@@ -65,9 +70,13 @@ package final class PointerService: Service {
     private var grabbedStartFrame: Frame?
     /// Where the button went down.
     private var downLocation = CGPoint.zero
+    /// The windows, at any layer, under the cursor at mouse-down.
+    private var windowsUnderDown: Set<UInt32> = []
     /// The windows near the cursor at mouse-down, with their bounds then;
     /// empty once the grab has switched to one of them, or the button is up.
     private var candidates: [WindowListEntry] = []
+    /// The app whose Dock item the mouse-down was on, until mouse-up.
+    private var dockItemApp: Int32?
     /// The last ⇧ reading sent to the core since the mouse-down: a switched
     /// grab starts with ⇧ up in the core, so it is sent again when down.
     private var shiftSent = false
@@ -86,10 +95,21 @@ package final class PointerService: Service {
 
     /// Sends the pointer events to the Engine and asks it for an observation
     /// on each mouse-up, which is when the joins deferred during a drag
-    /// happen. The Engine owns this service, so both are held weakly (SW-37).
+    /// happen. A click on an app's Dock item also asks for that app's
+    /// activation after the scan: when the app is already in front (after a
+    /// click in Meet's picture in picture), macOS reports no activation and
+    /// no focus change for it. The Engine owns this service, so both are
+    /// held weakly (SW-37).
     package func connect(to engine: Engine) {
         onPointer = { [weak engine] in engine?.send(.pointer($0)) }
-        onMouseUp = { [weak engine] in engine?.requestScan() }
+        onMouseUp = { [weak engine] dockItemApp in
+            if let dockItemApp {
+                engine?.requestScan(thenActivateIfFrontmost: dockItemApp)
+            } else {
+                engine?.requestScan()
+            }
+        }
+        asksDock = { [weak engine] in engine?.state.focusedWindow == nil }
     }
 
     package func start() {
@@ -108,6 +128,7 @@ package final class PointerService: Service {
         isButtonDown = false
         grabbed = nil
         candidates = []
+        dockItemApp = nil
     }
 
     /// Runs in the tap's callback, so it only starts or stops the flags
@@ -180,7 +201,11 @@ package final class PointerService: Service {
             downLocation = location
             candidates = windowsNearCursor(location, in: windowList, skipping: skipped)
             shiftSent = false
-            onPointer?(.down(location: location, window: grabbed))
+            windowsUnderDown = Set(windowList.filter { $0.bounds.rect.contains(location) }.map(\.windowID))
+            onPointer?(.down(location: location, window: grabbed, windowsUnderCursor: windowsUnderDown))
+            let dockApp = asksDock() ? await windowSystem.dockItemApp(at: location) : nil
+            guard session == self.session else { return }
+            dockItemApp = dockApp
         case .dragged(let location):
             guard queuedMouseEvents == 0, let frame = await grabbedFrame(in: session) else { return }
             onPointer?(.dragged(location: location, frame: frame))
@@ -190,7 +215,8 @@ package final class PointerService: Service {
             if let frame { onPointer?(.up(location: location, frame: frame)) }
             grabbed = nil
             candidates = []
-            onMouseUp?()
+            onMouseUp?(dockItemApp)
+            dockItemApp = nil
         }
     }
 
@@ -222,7 +248,7 @@ package final class PointerService: Service {
             grabbed = entry
             grabbedStartFrame = candidate.bounds
             candidates = []
-            onPointer?(.down(location: downLocation, window: candidate))
+            onPointer?(.down(location: downLocation, window: candidate, windowsUnderCursor: windowsUnderDown))
             if shiftSent { onPointer?(.shiftChanged(isShiftDown: true)) }
             return
         }

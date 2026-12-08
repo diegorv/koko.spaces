@@ -116,6 +116,9 @@ package final class Engine {
     /// `handledEventCount` when the pending `activationAfterScan` was first
     /// asked for; meaningful only while one is pending.
     @ObservationIgnored var activationAskedAt = 0
+    /// Whether the pending `activationAfterScan` is sent only when its app is
+    /// the one in front (`requestScan(thenActivateIfFrontmost:)`).
+    @ObservationIgnored var activationNeedsFrontmost = false
     /// Order of workspace notifications and requests that can change the keyboard.
     /// Record the request when the reducer returns it, before waiting to write state.
     @ObservationIgnored var foregroundOrder = 0

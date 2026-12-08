@@ -22,6 +22,11 @@ package protocol WindowSystem: AnyObject {
     /// window a mouse-down grabs and its frames during a drag.
     func onScreenWindowList() async -> [WindowListEntry]
 
+    /// The pid of the running app whose Dock item is at `point`, in the
+    /// core's coordinate space, asked of the Dock alone through
+    /// Accessibility; nil over anything else or when the read fails.
+    func dockItemApp(at point: CGPoint) async -> Int32?
+
     /// Moves one window's top-left corner to `position`, in the core's
     /// coordinate space (SW-41), without touching its size. Throws an
     /// `AccessibilityFailure`: where it failed and the error the app answered with.

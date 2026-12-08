@@ -22,6 +22,9 @@ package final class LiveWindowSystem: WindowSystem {
     private let eventLog: EventLog
     /// The lines written about each running app, kept across its workers.
     private var reports: [Int32: AppAccessibilityReports] = [:]
+    /// The Dock's Accessibility thread, made on the first Dock read and again
+    /// once the Dock runs under another pid.
+    private var dockWorker: AccessibilityWorker?
 
     package init(eventLog: EventLog = EventLog(.observing)) {
         self.eventLog = eventLog
@@ -80,6 +83,18 @@ package final class LiveWindowSystem: WindowSystem {
     /// for the observations to come.
     package func noteDestroyed(_ windowID: UInt32) {
         destroyedWindowIDs.insert(windowID)
+    }
+
+    package func dockItemApp(at point: CGPoint) async -> Int32? {
+        guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first
+        else { return nil }
+        let worker =
+            dockWorker.flatMap { $0.pid == dock.processIdentifier ? $0 : nil }
+            ?? AccessibilityWorker(pid: dock.processIdentifier, eventLog: eventLog)
+        dockWorker = worker
+        guard let url = try? await worker.applicationDockItemURL(at: point) else { return nil }
+        let apps = NSWorkspace.shared.runningApplications.filter { $0.bundleURL?.path == url.path }
+        return (apps.first { $0.isActive } ?? apps.first)?.processIdentifier
     }
 
     package func windowIDs() async -> Set<UInt32>? {

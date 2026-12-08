@@ -13,7 +13,8 @@ extension WorkspaceState {
         _ pointer: PointerEvent, acceptedFreePlacement: inout WindowKey?, dropped: inout DropReport?
     ) -> [Effect] {
         switch pointer {
-        case .down(let location, let window):
+        case .down(let location, let window, let windowsUnderCursor):
+            unfollowedWindows = windowsUnderCursor
             if let display = displays.first(where: { $0.frame.rect.contains(location) }) {
                 focusedDisplay = display.id
                 desktopClickDisplay = window == nil ? display.id : nil

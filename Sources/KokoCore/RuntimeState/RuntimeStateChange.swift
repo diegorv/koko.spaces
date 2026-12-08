@@ -13,7 +13,7 @@ extension WorkspaceState {
     /// the file holds is compared: the drag state, the eligibility
     /// decisions, the focused window, the closed focused window
     /// (`closedFocus`), the focused display, the bare-desktop
-    /// click, the accordion padding, the waiting place settings, the
+    /// click, the windows under the last mouse-down, the accordion padding, the waiting place settings, the
     /// `pointerFollowsDisplay` setting, the place
     /// clock (each place's end of validity and close time), the restore
     /// bursts and the first sightings are part of `==`, never of the file.
@@ -33,6 +33,7 @@ extension WorkspaceState {
         state.focusedDisplay = nil
         state.desktopClickDisplay = nil
         state.desktopClickSawNoTrackedFront = false
+        state.unfollowedWindows = []
         state.accordionPadding = AccordionPadding.defaultPoints
         state.waitingPlaceSettings = WaitingPlaceSettings()
         state.pointerFollowsDisplay = true

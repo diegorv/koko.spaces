@@ -6,7 +6,11 @@ import CoreGraphics
 package enum PointerEvent: Equatable, Sendable {
     /// The left button went down at `location`. `window` is the window
     /// under the cursor (`windowUnderCursor`), nil over the bare desktop.
-    case down(location: CGPoint, window: WindowListEntry?)
+    /// `windowsUnderCursor` holds the CoreGraphics id of every listed
+    /// window, at any layer, whose bounds contain `location`: a click on a
+    /// floating window koko ignores (Meet's picture in picture) is one on
+    /// that window, not on what is behind it.
+    case down(location: CGPoint, window: WindowListEntry?, windowsUnderCursor: Set<UInt32> = [])
     /// The cursor moved with the button down; `frame` is the grabbed window's bounds now.
     case dragged(location: CGPoint, frame: Frame)
     /// The left button came up; `frame` is the grabbed window's bounds at the drop.
