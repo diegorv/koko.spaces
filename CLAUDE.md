@@ -1,3 +1,7 @@
+## Building and testing
+
+Pass `-j 4` to every `swift build` and `swift test` you run, for example `swift test -j 4 --filter ActivatedTests`. By default SwiftPM spawns one compile job per core, and with several agents building at once that leaves the Mac unusable; four jobs per build leaves room for the rest of the machine.
+
 ## Agent skills
 
 ### Issue tracker
