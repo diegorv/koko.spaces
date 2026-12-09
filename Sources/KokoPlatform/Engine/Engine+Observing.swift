@@ -69,6 +69,7 @@ extension Engine {
         if let pid {
             if activationAfterScan == nil { activationAskedAt = handledEventCount }
             activationAfterScan = pid
+            activationNeedsFrontmost = false
         }
         scanning?.cancel()
         isScanInFlight = true
@@ -92,11 +93,26 @@ extension Engine {
             activationNoticeAfterScan = nil
             if let pid = activationAfterScan {
                 activationAfterScan = nil
-                send(
-                    .activated(pid: observation.frontmostPID ?? pid, focusedWindow: observation.frontmostWindow),
-                    scanAskedAt: activationAskedAt)
+                let needsFrontmost = activationNeedsFrontmost
+                activationNeedsFrontmost = false
+                if !needsFrontmost || observation.frontmostPID == pid {
+                    send(
+                        .activated(pid: observation.frontmostPID ?? pid, focusedWindow: observation.frontmostWindow),
+                        scanAskedAt: activationAskedAt)
+                }
             }
         }
+    }
+
+    /// `requestScan(thenActivate:)` for a click on the Dock item of `pid`:
+    /// the activation is sent only when `pid` is the app in front at that
+    /// scan. A press and hold (the item's menu) or a drag to reorder the Dock
+    /// activates nothing, and the app in front must not take it then. An
+    /// activation another trigger already asked for is sent as asked.
+    package func requestScan(thenActivateIfFrontmost pid: Int32) {
+        let isAnotherPending = activationAfterScan != nil && !activationNeedsFrontmost
+        requestScan(thenActivate: pid)
+        activationNeedsFrontmost = !isAnotherPending
     }
 
     /// One observation of the current displays at the scheduler's time; nil

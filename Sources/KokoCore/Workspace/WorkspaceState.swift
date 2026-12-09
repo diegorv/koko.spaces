@@ -80,6 +80,15 @@ package struct WorkspaceState: Equatable, Sendable {
     /// `desktopClickDisplay` named no tracked window in front; meaningless
     /// while that is nil. Transient, never part of the runtime state.
     package var desktopClickSawNoTrackedFront = false
+    /// The CoreGraphics ids of the untracked windows whose activation is not
+    /// an app switch, so `followedParkedWindow` does not follow it: every
+    /// window, at any layer, under the last mouse-down (a click in Meet's
+    /// picture in picture), and the window an app handed its focus to from
+    /// one of its own windows (a close or a minimize). A mouse-down replaces
+    /// them; an activation of a tracked window or of an untracked one not
+    /// among them clears them, one naming no window does not. Transient, never part of
+    /// the runtime state.
+    package var unfollowedWindows: Set<UInt32> = []
     /// The new workspace the name prompt asks a name for, while the prompt
     /// is open: from `newWorkspace` until its name is confirmed, it is
     /// cancelled, a switch or build mode ends. Transient, never part of the
@@ -229,7 +238,7 @@ package struct ClosedFocus: Equatable, Sendable {
 
 /// The runtime state's JSON shape (ADR-0005): every stored property but the
 /// transient `drag`, `eligibility`, `focusHistory`, `focusedWindow`,
-/// `closedFocus`, `focusedDisplay`, `desktopClickDisplay`, `desktopClickSawNoTrackedFront`,
+/// `closedFocus`, `focusedDisplay`, `desktopClickDisplay`, `desktopClickSawNoTrackedFront`, `unfollowedWindows`,
 /// `accordionPadding`, `waitingPlaceSettings`, `pointerFollowsDisplay`, `placeClock`,
 /// `restoreBursts`, `firstSightings`, `appRules`, `displayProfiles` and `activeProfile`, which
 /// a decoded state starts afresh.

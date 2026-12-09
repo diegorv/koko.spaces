@@ -141,6 +141,15 @@ final class FakeWindowSystem: WindowSystem {
     var onScreenWindowListOverride: [WindowListEntry]?
     private(set) var onScreenWindowListReadCount = 0
 
+    /// The Dock's app items: where each is and the pid of its app.
+    var dockItems: [(frame: Frame, pid: Int32)] = []
+    private(set) var dockItemReadCount = 0
+
+    func dockItemApp(at point: CGPoint) async -> Int32? {
+        dockItemReadCount += 1
+        return dockItems.first { $0.frame.rect.contains(point) }?.pid
+    }
+
     /// The table's windows, front to back in table order, unless overridden.
     func onScreenWindowList() async -> [WindowListEntry] {
         onScreenWindowListReadCount += 1

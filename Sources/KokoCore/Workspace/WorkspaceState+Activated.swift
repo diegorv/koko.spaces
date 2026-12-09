@@ -26,7 +26,10 @@ extension WorkspaceState {
     /// branch 3 the build display, branches 1a and 4 through the activation
     /// their focus causes.
     ///
-    /// An untracked window changes nothing but clear the focused window and,
+    /// An untracked window the app floats over its parked windows (Meet's
+    /// picture in picture, `followedParkedWindow`) is taken as an activation
+    /// of the parked window it stands for. Any other untracked window changes
+    /// nothing but clear the focused window and,
     /// while the readings a click on the bare desktop causes last, focus
     /// that display again (`desktopClickDisplay`). A parked member of a workspace shown on any
     /// display changes nothing:
@@ -41,10 +44,29 @@ extension WorkspaceState {
                 $0.binding.pid == pid && $0.binding.windowID == focusedWindow
             })
         else {
+            if let followed = followedParkedWindow(pid: pid, focusedWindow: focusedWindow) {
+                let effects = activate(pid: pid, focusedWindow: followed.binding.windowID)
+                // The keyboard is in the floating window: a branch that counts
+                // on macOS having focused the window it names gets a focus.
+                let focuses = effects.contains { if case .focus = $0 { true } else { false } }
+                guard self.focusedWindow == followed.key, !focuses, let brought = windows[followed.key] else {
+                    return effects
+                }
+                return effects + [.focus(window: brought.key, binding: brought.binding)]
+            }
+            // An activation naming no window (Finder with none open, the lock
+            // screen) says nothing about the clicked window.
+            if let focusedWindow, !unfollowedWindows.contains(focusedWindow) { unfollowedWindows = [] }
+            if let focusedWindow, eligibility.isRefusedFloating(pid: pid, windowID: focusedWindow),
+                let previous = self.focusedWindow.flatMap({ windows[$0] }), previous.binding.pid == pid
+            {
+                unfollowedWindows.insert(focusedWindow)
+            }
             self.focusedWindow = nil
             if let desktopClickDisplay { focusedDisplay = desktopClickDisplay }
             return []
         }
+        unfollowedWindows = []
         guard case .parked(let lastShown) = window.visibility else {
             markFocused(window.key)
             self.focusedWindow = window.key
@@ -110,6 +132,38 @@ extension WorkspaceState {
                 focusHistory.insert(member.id, at: 0)
             }
         }
+    }
+
+    /// The parked window an activation naming the untracked window
+    /// `focusedWindow` of `pid` stands for. macOS focuses a floating window
+    /// koko refused, such as Meet's picture in picture, when the Dock or ⌘Tab
+    /// brings its app forward while the app's other windows are parked.
+    /// Only for a window off the normal layer refused for good (a new window
+    /// may still join the shown workspace; a dialog or a small window at the
+    /// normal layer is not one the app floats over its parked windows), not among
+    /// `unfollowedWindows` (a click in it keeps the owner where they are, and
+    /// a close or a minimize hands the focus on without an app switch), of
+    /// an app with no shown window in a shown workspace. It is the app's parked, not left-alone window of a hidden
+    /// workspace first in the focus history, else the one with the lowest
+    /// window key; nil when there is none.
+    package func followedParkedWindow(pid: Int32, focusedWindow: UInt32?) -> TrackedWindow? {
+        guard let focusedWindow, eligibility.isRefusedFloating(pid: pid, windowID: focusedWindow),
+            !unfollowedWindows.contains(focusedWindow), shownActiveMember(of: pid) == nil
+        else { return nil }
+        let parked = windows.values.filter { window in
+            guard window.binding.pid == pid, !window.isLeftAlone, case .parked = window.visibility,
+                let owner = owner(of: window.key)
+            else { return false }
+            return isHidden(workspaces[owner].id)
+        }
+        for member in focusHistory {
+            if let key = workspaces.lazy.compactMap({ $0.members[member]?.window }).first,
+                let window = parked.first(where: { $0.key == key })
+            {
+                return window
+            }
+        }
+        return parked.min { $0.key.rawValue < $1.key.rawValue }
     }
 
     /// A shown window of the app `pid` that is not left alone, in the

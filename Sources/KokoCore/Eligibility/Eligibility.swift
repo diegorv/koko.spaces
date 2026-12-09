@@ -1,8 +1,9 @@
 /// The managed-window eligibility rule (the spec's "Managed-window
 /// eligibility"), with the decisions it has made so far.
 ///
-/// Only a "managed" decision is kept. An "unmanaged" one is made again on
-/// every observation for `settlingTime` after the window was first seen,
+/// A "managed" decision is kept, and so is a refusal for good of a window
+/// off the normal layer (`isRefusedFloating`). An "unmanaged" one is made
+/// again on every observation for `settlingTime` after the window was first seen,
 /// because Electron and Chrome windows can report a non-standard subrole or a
 /// tiny size as they open. When in doubt, the window is not managed: it stays
 /// visible in every workspace.
@@ -20,6 +21,8 @@ package struct Eligibility: Equatable, Sendable {
     private var managed: Set<Sighting> = []
     /// When each window not yet managed was first seen, by observation time.
     private var firstSeen: [Sighting: Duration] = [:]
+    /// The windows off the normal layer an observation has refused for good.
+    private var refusedFloating: Set<Sighting> = []
 
     package init() {}
 
@@ -80,10 +83,26 @@ package struct Eligibility: Equatable, Sendable {
             return true
         case .minimized:
             return false
-        case .settling, .unmanaged:
+        case .settling:
             firstSeen[sighting] = firstSeen[sighting, default: time]
             return false
+        case .unmanaged:
+            firstSeen[sighting] = firstSeen[sighting, default: time]
+            if candidate.layer != 0 {
+                refusedFloating.insert(sighting)
+            } else {
+                refusedFloating.remove(sighting)
+            }
+            return false
         }
+    }
+
+    /// Whether an observation has refused for good the window `windowID` of
+    /// `pid`, at a layer other than the normal one (Meet's picture in
+    /// picture): never one not yet seen or still settling, nor a dialog or a
+    /// small window at the normal layer, nor one last seen at that layer.
+    package func isRefusedFloating(pid: Int32, windowID: UInt32) -> Bool {
+        refusedFloating.contains(Sighting(pid: pid, windowID: windowID))
     }
 
     /// Drops every decision about a window that is gone: its CoreGraphics id
@@ -94,6 +113,7 @@ package struct Eligibility: Equatable, Sendable {
         }
         managed = managed.filter { !isGone($0) }
         firstSeen = firstSeen.filter { !isGone($0.key) }
+        refusedFloating = refusedFloating.filter { !isGone($0) }
     }
 
     /// The first check of the rule `candidate` fails; nil when it passes.

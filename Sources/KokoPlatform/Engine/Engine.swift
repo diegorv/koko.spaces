@@ -116,6 +116,9 @@ package final class Engine {
     /// `handledEventCount` when the pending `activationAfterScan` was first
     /// asked for; meaningful only while one is pending.
     @ObservationIgnored var activationAskedAt = 0
+    /// Whether the pending `activationAfterScan` is sent only when its app is
+    /// the one in front (`requestScan(thenActivateIfFrontmost:)`).
+    @ObservationIgnored var activationNeedsFrontmost = false
     /// Order of workspace notifications and requests that can change the keyboard.
     /// Record the request when the reducer returns it, before waiting to write state.
     @ObservationIgnored var foregroundOrder = 0
@@ -721,12 +724,14 @@ package final class Engine {
     /// Whether `event` is a scan's activation, asked for when
     /// `handledEventCount` was `scanAskedAt`, of a window the state holds as
     /// parked and that an event handled since then parked, with no event
-    /// un-parking it after that park (`parkedByEvent`).
+    /// un-parking it after that park (`parkedByEvent`). An activation naming
+    /// a floating window koko refused counts as one of the parked window it
+    /// stands for (`followedParkedWindow`).
     func isReadBeforeKokoParked(_ event: Event, scanAskedAt: Int?) -> Bool {
         guard let scanAskedAt, case .activated(let pid, let windowID?) = event,
             let window = state.windows.values.first(where: {
                 $0.binding.pid == pid && $0.binding.windowID == windowID
-            }),
+            }) ?? state.followedParkedWindow(pid: pid, focusedWindow: windowID),
             case .parked = window.visibility, let parkedAt = parkedByEvent[window.key]
         else { return false }
         return parkedAt >= scanAskedAt
