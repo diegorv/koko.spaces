@@ -42,6 +42,11 @@ extension Engine {
         effectDispatcher.discardPendingFocus(except: window.key)
     }
 
+    /// How long after koko focuses a window that window's app may still
+    /// report that focus. A tuning value: on the real Mac the reports came
+    /// up to about 0.5 s after the focus.
+    package static let ownFocusReportTime = Duration.seconds(1)
+
     /// How often the window-id check runs. A tuning value: the spec asks for
     /// about every 2 s.
     package static let windowListCheckInterval = Duration.seconds(2)

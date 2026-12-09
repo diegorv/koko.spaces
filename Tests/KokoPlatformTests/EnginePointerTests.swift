@@ -303,6 +303,60 @@ struct EnginePointerTests {
         await finish(run)
     }
 
+    /// An Engine with its loop running, Notes' window 21 parked in the launch
+    /// workspace and Terminal's window 11 shown in a second one.
+    private func notesAndTerminalInTwoWorkspaces() async throws -> (
+        run: (engine: Engine, loop: Task<Void, Never>), notes: WorkspaceID, terminal: WorkspaceID
+    ) {
+        let engine = await makeEngine()
+        let loop = Task { await engine.run() }
+        await drain(engine)
+        let notes = try #require(engine.state.desk.shown[laptop.id])
+        engine.send(.newWorkspace)
+        engine.send(.activated(pid: 501, focusedWindow: 11))
+        engine.send(.setBuildMode(false))
+        await drain(engine)
+        let terminal = try #require(engine.state.desk.shown[laptop.id])
+        #expect(terminal != notes)
+        #expect(engine.state.shownWorkspace(on: laptop.id)?.members.count == 1)
+        return ((engine, loop), notes, terminal)
+    }
+
+    /// Two switches in a row: koko focuses Notes' window, then parks it. Notes
+    /// reports the focus koko gave it only after the second switch, and
+    /// answering it would focus Notes again, whose report Terminal's would
+    /// answer in turn, without end.
+    @Test
+    func
+        `an app's report of a focus koko gave its window, arriving after a switch parked that window, switches nothing`()
+        async throws
+    {
+        let (run, notes, terminal) = try await notesAndTerminalInTwoWorkspaces()
+        run.engine.send(.switchTo(notes))
+        run.engine.send(.switchTo(terminal))
+        await drain(run.engine)
+
+        run.engine.send(.activated(pid: 502, focusedWindow: 21))
+        await drain(run.engine)
+
+        #expect(run.engine.state.desk.shown[laptop.id] == terminal)
+        await finish(run)
+    }
+
+    @Test func `⌘Tab to a window a switch parked, a while after koko focused it, shows its workspace`() async throws {
+        let (run, notes, terminal) = try await notesAndTerminalInTwoWorkspaces()
+        run.engine.send(.switchTo(notes))
+        run.engine.send(.switchTo(terminal))
+        await drain(run.engine)
+        scheduler.advance(by: Engine.ownFocusReportTime)
+
+        run.engine.send(.activated(pid: 502, focusedWindow: 21))
+        await drain(run.engine)
+
+        #expect(run.engine.state.desk.shown[laptop.id] == notes)
+        await finish(run)
+    }
+
     @Test func `a click while koko tracks the focused window asks the Dock nothing`() async {
         windowSystem.dockItems = [(frame: Self.notesDockItem, pid: 502)]
         let engine = await makeEngine()
