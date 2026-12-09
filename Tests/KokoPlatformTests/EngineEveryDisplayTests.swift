@@ -514,6 +514,9 @@ struct EngineEveryDisplayTests {
         await settle()
         let target = front == .finderClickedOnTheExternal ? external : macBook
         #expect(engine.state.focusedDisplay == target)
+        // The ⌘Tab comes well after the switches above focused and parked TextEdit's window.
+        scheduler.advance(by: Engine.ownFocusReportTime)
+        await settle()
         let callsBefore = windowSystem.calls.count
 
         windowSystem.frontmostWindow = 11

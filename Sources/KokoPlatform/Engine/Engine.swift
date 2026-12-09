@@ -187,6 +187,9 @@ package final class Engine {
     /// observation whose effects parked it; a window loses its entry once
     /// any event un-parks it.
     @ObservationIgnored private var parkedByEvent: [WindowKey: Int] = [:]
+    /// For each window, the index of the last event whose effects focused it
+    /// and the scheduler's time then (`isReportOfOwnFocus`).
+    @ObservationIgnored private var focusedByEvent: [WindowKey: (index: Int, time: Duration)] = [:]
     /// Why the last observations were ignored or deferred, and which apps
     /// did not answer, so each stretch is written once (`EventChangeLines.Transitions`).
     @ObservationIgnored private var observationTransitions = EventChangeLines.Transitions()
@@ -471,7 +474,7 @@ package final class Engine {
         var placed: WindowKey?
         var dropped: DropReport?
         let effects =
-            isReadBeforeKokoParked(event, scanAskedAt: scanAskedAt)
+            isReadBeforeKokoParked(event, scanAskedAt: scanAskedAt) || isReportOfOwnFocus(event)
             ? [] : state.handle(event, acceptedFreePlacement: &placed, dropped: &dropped)
         if let placed { effectDispatcher.discardPendingMove(of: placed) }
         if let foreground, case .observed(let observation) = event {
@@ -501,6 +504,8 @@ package final class Engine {
         parkedByEvent = parkedByEvent.filter {
             if case .parked = state.windows[$0.key]?.visibility { true } else { false }
         }
+        focusedByEvent = focusedByEvent.filter { state.windows[$0.key] != nil }
+        for case .focus(let window, _) in effects { focusedByEvent[window] = (index, scheduler.now) }
         if case .observed = event {
             // Its parks answer what its own scan read (a re-park, a re-assert), except
             // the park of a window the state did not hold before: a newcomer a rule
@@ -735,6 +740,23 @@ package final class Engine {
             case .parked = window.visibility, let parkedAt = parkedByEvent[window.key]
         else { return false }
         return parkedAt >= scanAskedAt
+    }
+
+    /// Whether `event` is an activation of a parked window that koko focused
+    /// less than `ownFocusReportTime` ago and an event handled since parked:
+    /// the app reporting koko's own focus after a later switch hid its
+    /// window. Answering it would focus the window again; with two apps
+    /// reporting late, each answer causes the other's report and the desk
+    /// flips between their workspaces without end.
+    func isReportOfOwnFocus(_ event: Event) -> Bool {
+        guard case .activated(let pid, let windowID?) = event,
+            let window = state.windows.values.first(where: {
+                $0.binding.pid == pid && $0.binding.windowID == windowID
+            }),
+            case .parked = window.visibility, let parkedAt = parkedByEvent[window.key],
+            let focused = focusedByEvent[window.key]
+        else { return false }
+        return parkedAt > focused.index && scheduler.now - focused.time < Self.ownFocusReportTime
     }
 
     /// Returns once every effect dispatched so far has been carried out.
