@@ -146,7 +146,7 @@ extension WorkspaceState {
     /// an app with no shown window in a shown workspace. It is the app's parked, not left-alone window of a hidden
     /// workspace first in the focus history, else the one with the lowest
     /// window key; nil when there is none.
-    private func followedParkedWindow(pid: Int32, focusedWindow: UInt32?) -> TrackedWindow? {
+    package func followedParkedWindow(pid: Int32, focusedWindow: UInt32?) -> TrackedWindow? {
         guard let focusedWindow, eligibility.isRefusedFloating(pid: pid, windowID: focusedWindow),
             !unfollowedWindows.contains(focusedWindow), shownActiveMember(of: pid) == nil
         else { return nil }

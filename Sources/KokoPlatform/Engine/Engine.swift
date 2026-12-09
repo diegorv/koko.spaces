@@ -724,12 +724,14 @@ package final class Engine {
     /// Whether `event` is a scan's activation, asked for when
     /// `handledEventCount` was `scanAskedAt`, of a window the state holds as
     /// parked and that an event handled since then parked, with no event
-    /// un-parking it after that park (`parkedByEvent`).
+    /// un-parking it after that park (`parkedByEvent`). An activation naming
+    /// a floating window koko refused counts as one of the parked window it
+    /// stands for (`followedParkedWindow`).
     func isReadBeforeKokoParked(_ event: Event, scanAskedAt: Int?) -> Bool {
         guard let scanAskedAt, case .activated(let pid, let windowID?) = event,
             let window = state.windows.values.first(where: {
                 $0.binding.pid == pid && $0.binding.windowID == windowID
-            }),
+            }) ?? state.followedParkedWindow(pid: pid, focusedWindow: windowID),
             case .parked = window.visibility, let parkedAt = parkedByEvent[window.key]
         else { return false }
         return parkedAt >= scanAskedAt

@@ -279,6 +279,30 @@ struct EnginePointerTests {
         await finish(run)
     }
 
+    /// The scan was asked for while Notes' workspace was shown; a switch
+    /// handled before it ends parks Notes' window, and the scan still reads
+    /// Notes in front on its floating window.
+    @Test
+    func
+        `an activation naming a refused floating window, read before a switch parked its app's window, does not take the switch back`()
+        async throws
+    {
+        let (run, notesWorkspace) = try await notesInFrontOnItsFloatingWindow()
+        let other = try #require(run.engine.state.desk.shown[laptop.id])
+        mouseTap.send(.down(at: CGPoint(x: 100, y: 800)), .up(at: CGPoint(x: 100, y: 800)))
+        await drain(run.engine)
+        run.engine.send(.activated(pid: 502, focusedWindow: 39))
+        await drain(run.engine)
+        #expect(run.engine.state.desk.shown[laptop.id] == notesWorkspace)
+
+        run.engine.requestScan(thenActivate: 502)
+        run.engine.send(.switchTo(other))
+        await drain(run.engine)
+
+        #expect(run.engine.state.desk.shown[laptop.id] == other)
+        await finish(run)
+    }
+
     @Test func `a click while koko tracks the focused window asks the Dock nothing`() async {
         windowSystem.dockItems = [(frame: Self.notesDockItem, pid: 502)]
         let engine = await makeEngine()
