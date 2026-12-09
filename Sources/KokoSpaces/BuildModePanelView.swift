@@ -29,7 +29,7 @@ struct BuildModePanelView: View {
     @FocusState private var isNameFocused: Bool
 
     var body: some View {
-        if let model = BuildModePanelModel(engine.state, userTemplates: engine.settings.templates) {
+        if let model = BuildModePanelModel(engine.state, userTemplates: engine.userTemplates) {
             content(model)
         }
     }

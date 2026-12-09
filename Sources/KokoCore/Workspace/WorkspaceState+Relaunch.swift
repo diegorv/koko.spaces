@@ -18,7 +18,9 @@ extension WorkspaceState {
     /// and the variants of settings.json are read back
     /// (`adoptVariantDefinitions`) once the displays are adopted, so the
     /// active variant they remove still has an arrangement in the current
-    /// configuration to map its members from.
+    /// configuration to map its members from. A workspace the file lists with
+    /// no variants is repaired first, with the default variant a new
+    /// workspace gets, since every rule below reads its arrangements.
     ///
     /// In the same boot session a window record is re-matched by live
     /// binding: its pid is running with a process start within
@@ -80,6 +82,18 @@ extension WorkspaceState {
         accordionPadding = padding
         waitingPlaceSettings = placeSettings
         pointerFollowsDisplay = followsDisplay
+        // A damaged or hand-edited file can list no variants, and every rule
+        // reads the arrangements through the active one.
+        var repaired: Set<WorkspaceID> = []
+        for index in workspaces.indices where workspaces[index].variants.isEmpty {
+            let saved = workspaces[index]
+            let fresh = Workspace(
+                id: saved.id, number: saved.number, name: saved.name,
+                arrangements: [currentConfiguration: mintDefaultArrangement()])
+            workspaces[index].variants = fresh.variants
+            workspaces[index].activeVariant = fresh.activeVariant
+            repaired.insert(saved.id)
+        }
         self.bootSession = bootSession
         cleanShutdown = false
         drag = .idle
@@ -129,11 +143,14 @@ extension WorkspaceState {
         takeVisibilities(from: observation)
         let adopted = adoptVariantDefinitions(variants, savedIn: persisted.currentConfiguration)
         // A relaunch starts every workspace on its first variant, the
-        // default, and one whose variants settings.json changed on it too.
+        // default, and one whose variants settings.json changed on it too. A
+        // repaired workspace kept its persisted members, so its first variant
+        // must place them even when settings changed nothing.
         var activations: [Effect] = []
         for index in workspaces.indices {
             let id = workspaces[index].id
-            guard workspaces[index].activeVariant != 0 || adopted.keys.contains(id) else { continue }
+            guard workspaces[index].activeVariant != 0 || adopted.keys.contains(id) || repaired.contains(id)
+            else { continue }
             activations += activateVariant(0, ofWorkspaceAt: index, outgoing: adopted[id] ?? nil)
         }
         // A display resized while koko was stopped now has mapped placements, but

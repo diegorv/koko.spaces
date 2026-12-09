@@ -3,7 +3,15 @@ import KokoCore
 extension Engine {
     /// The templates the build panel lists and `koko template` picks from:
     /// the built-ins, then yours in the order you saved them.
-    var templates: [Template] { BuiltInTemplates.all + settings.templates }
+    package var templates: [Template] { BuiltInTemplates.all + userTemplates }
+
+    /// Yours that koko offers, in the order you saved them. One with a zone
+    /// off the unit square or without a positive size stays in settings.json,
+    /// which koko never rewrites for it, but applying it would move windows
+    /// off every display.
+    package var userTemplates: [Template] {
+        settings.templates.filter { $0.zones.allSatisfy(\.isInsideUnitSquare) }
+    }
 
     /// `koko save`: after the trust, ready and if-revision checks, on the
     /// loop, saves the zones and accordion marks of the workspace, shown or

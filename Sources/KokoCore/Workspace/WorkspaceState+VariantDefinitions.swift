@@ -124,7 +124,8 @@ extension WorkspaceState {
             workspaces[index].activeVariant = newActive ?? 0
             // `updateValue`, since assigning nil would remove the entry.
             adopted.updateValue(
-                newActive == nil ? old[active].arrangements[configuration] : nil, forKey: workspaces[index].id)
+                newActive == nil && old.indices.contains(active) ? old[active].arrangements[configuration] : nil,
+                forKey: workspaces[index].id)
         }
         return adopted
     }
@@ -132,17 +133,13 @@ extension WorkspaceState {
     /// `entry` without the definitions `adoptVariantDefinitions` drops, the
     /// names trimmed.
     private static func cleaned(_ entry: [VariantDefinition]) -> [VariantDefinition] {
-        // A hair of slack, so thirds written as decimals still fit.
-        let slack = 1e-9
         var seen: Set<String> = []
         var cleaned: [VariantDefinition] = []
         for definition in entry where cleaned.count < Workspace.maximumVariants {
             let name = definition.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            let fits = definition.zones.allSatisfy { zone in
-                zone.w > 0 && zone.h > 0 && zone.x >= -slack && zone.y >= -slack && zone.x + zone.w <= 1 + slack
-                    && zone.y + zone.h <= 1 + slack
-            }
-            guard !name.isEmpty, fits, seen.insert(name.lowercased()).inserted else { continue }
+            guard !name.isEmpty, definition.zones.allSatisfy(\.isInsideUnitSquare),
+                seen.insert(name.lowercased()).inserted
+            else { continue }
             var kept = definition
             kept.name = name
             cleaned.append(kept)

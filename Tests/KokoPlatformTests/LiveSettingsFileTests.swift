@@ -261,6 +261,36 @@ struct LiveSettingsFileTests {
         #expect(try SettingsCodec.decode(Data(contentsOf: settingsURL)) == expected)
     }
 
+    @Test func `a hand-edited template with a zone off the unit square survives an unrelated save`() async throws {
+        defer { removeFolder() }
+        let file = LiveSettingsFile(folder: folder)
+        try writeFile(
+            Data(
+                #"""
+                {"schemaVersion": 1, "focusBorderColor": "#FF8000",
+                 "templates": [{"name": "Off screen", "zones": [{"x": 5, "y": 0, "w": 0.5, "h": 1}]}]}
+                """#.utf8))
+        var atLaunch = file.load { _ in nil }
+        atLaunch.focusBorderWidth = 5
+
+        try await file.save(atLaunch, fields: [.focusBorderWidth])
+
+        let written = try #require(
+            try JSONSerialization.jsonObject(with: Data(contentsOf: settingsURL)) as? [String: Any])
+        let templates = try #require(written["templates"] as? [[String: Any]])
+        #expect(templates.count == 1)
+        #expect(templates.first?["name"] as? String == "Off screen")
+        let zones = try #require(templates.first?["zones"] as? [[String: Any]])
+        #expect(zones.count == 1)
+        #expect(zones.first?["x"] as? Double == 5)
+        #expect(zones.first?["y"] as? Double == 0)
+        #expect(zones.first?["w"] as? Double == 0.5)
+        #expect(zones.first?["h"] as? Double == 1)
+        #expect(
+            try SettingsCodec.decode(Data(contentsOf: settingsURL)).templates
+                == [Template(name: "Off screen", zones: [ZoneRect(5, 0, 0.5, 1)])])
+    }
+
     @Test func `a hand edit to the app rules made after launch survives a template save`() async throws {
         defer { removeFolder() }
         let file = LiveSettingsFile(folder: folder)

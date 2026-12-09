@@ -99,6 +99,24 @@ struct SettingsCodecTests {
         #expect(try SettingsCodec.decode(data).templates == [Template(name: "Full", zones: [ZoneRect(0, 0, 1, 1)])])
     }
 
+    @Test func `templates with a zone outside the unit square or without a positive size decode as written`() throws {
+        let data = Data(
+            #"""
+            {"schemaVersion": 1, "templates": [
+                {"name": "Off screen", "zones": [{"x": 5, "y": 0, "w": 0.5, "h": 1}]},
+                {"name": "Flat", "zones": [{"x": 0, "y": 0, "w": 1, "h": 0}]}
+            ]}
+            """#.utf8)
+
+        let templates = [
+            Template(name: "Off screen", zones: [ZoneRect(5, 0, 0.5, 1)]),
+            Template(name: "Flat", zones: [ZoneRect(0, 0, 1, 0)]),
+        ]
+        #expect(try SettingsCodec.decode(data).templates == templates)
+        #expect(
+            try SettingsCodec.decode(SettingsCodec.encode(UserSettings(templates: templates))).templates == templates)
+    }
+
     @Test(arguments: [
         #"[{"zone": 1, "direction": "diagonal"}, {"zone": 2, "direction": "vertical"}]"#,
         #"[{"zone": 3, "direction": "horizontal"}, {"zone": 2, "direction": "vertical"}]"#,

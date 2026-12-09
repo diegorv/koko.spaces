@@ -64,6 +64,22 @@ struct EngineTemplatesTests {
         return engine
     }
 
+    @Test func `a template with a zone off the unit square is never offered`() async {
+        let saved = SavedSettings()
+        let offScreen = Template(name: "Off screen", zones: [ZoneRect(5, 0, 0.5, 1)])
+        let halves = Template(name: "Halves again", zones: [ZoneRect(0, 0, 0.5, 1), ZoneRect(0.5, 0, 0.5, 1)])
+        let flat = Template(name: "Flat", zones: [ZoneRect(0, 0, 1, 0)])
+        let engine = await launchedEngine(
+            settings: UserSettings(templates: [offScreen, halves, flat]), saved: saved)
+
+        #expect(engine.templates.map(\.name) == BuiltInTemplates.all.map(\.name) + ["Halves again"])
+        #expect(engine.userTemplates.map(\.name) == ["Halves again"])
+        // The bad ones stay in the settings, which koko never rewrites for them.
+        #expect(engine.settings.templates.map(\.name) == ["Off screen", "Halves again", "Flat"])
+        let panel = BuildModePanelModel(engine.state, userTemplates: engine.userTemplates)
+        #expect(panel?.templates.map(\.name) == BuiltInTemplates.all.map(\.name) + ["Halves again"])
+    }
+
     private func prompt(of engine: Engine) -> NamePromptModel? {
         NamePromptModel(
             engine.state, renaming: engine.renaming, isNamingTemplate: engine.isNamingTemplate,

@@ -1099,6 +1099,24 @@ struct CommandParserTests {
         }
     }
 
+    /// `id:<n>` selects the workspace with id n, so a workspace name shaped
+    /// like one is refused as a digits-only name is.
+    @Test(arguments: [["rename", "2", "id:3"], ["new", "--name", "id:3", "--display", "focused"]])
+    func `a workspace name shaped like an id selector is a usage error, also with --dry-run`(arguments: [String]) {
+        for dryRun in [[], ["--dry-run"]] {
+            expectUsage(arguments + dryRun, problem: "a workspace name cannot be an id: id:3")
+        }
+    }
+
+    @Test func `a workspace name that only starts like an id selector is sent`() {
+        #expect(
+            CommandParser.parse(["rename", "2", "id:3 project"])
+                == .socket(.rename(workspace: "2", name: "id:3 project", isDryRun: false, ifRevision: nil), json: false))
+        #expect(
+            CommandParser.parse(["new", "--name", "id:3 project", "--display", "main"])
+                == .socket(.new(name: "id:3 project", display: "main", isDryRun: false, ifRevision: nil), json: false))
+    }
+
     // MARK: log
 
     @Test(arguments: [

@@ -33,13 +33,13 @@ struct RelaunchTests {
 
     private func relaunch(
         _ persisted: WorkspaceState?, apps: [ObservedApp], alsoListed: [WindowListEntry] = [],
-        bootSession: BootSessionID = Fixtures.bootSession
+        bootSession: BootSessionID = Fixtures.bootSession, variants: [Int: [VariantDefinition]] = [:]
     ) -> (state: WorkspaceState, effects: [Effect]) {
         var state = WorkspaceState()
         let effects = state.handle(
             .launched(
                 persisted: persisted, observation: Fixtures.observation(apps: apps, alsoListed: alsoListed),
-                bootSession: bootSession))
+                bootSession: bootSession, variants: variants))
         return (state, effects)
     }
 
@@ -569,6 +569,278 @@ struct RelaunchTests {
     }
 
     // MARK: Damaged and quit states
+
+    @Test func `a launch with a workspace whose saved variants are empty takes a window that joins it`() {
+        var before = Fixtures.launchedState()
+        before.workspaces[0].variants = []
+
+        let (state, _) = relaunch(before, apps: [terminal([Fixtures.window(11, terminalFrame, title: "~")])])
+
+        expectInvariantsHold(state)
+        let workspace = state.workspaces[0]
+        #expect(workspace.variants.map(\.name) == ["Variant 1"])
+        #expect(workspace.activeVariant == 0)
+        #expect(workspace.members.count == 1)
+        #expect(state.windows.count == 1)
+    }
+
+    @Test
+    func
+        `a launch with a workspace whose saved variants are empty and no entry for it starts it on its default variant`()
+    {
+        var before = Fixtures.launchedState()
+        before.workspaces[0].variants = []
+
+        let (state, _) = relaunch(before, apps: [])
+
+        expectInvariantsHold(state)
+        let workspace = state.workspaces[0]
+        #expect(workspace.variants.map(\.name) == ["Variant 1"])
+        #expect(workspace.activeVariant == 0)
+        #expect(workspace.arrangements[state.currentConfiguration]?.zoneLayout != nil)
+    }
+
+    @Test
+    func
+        `a relaunch with a workspace saved with no variants places its re-matched members when settings has no entry for it`()
+        throws
+    {
+        var before = try persisted()
+        before.workspaces[0].variants = []
+
+        let (state, _) = relaunch(
+            before,
+            apps: [
+                terminal(
+                    [Fixtures.window(11, terminalFrame, title: "~"), Fixtures.window(12, notesFrame, title: "vim")])
+            ])
+
+        expectInvariantsHold(state)
+        let workspace = state.workspaces[0]
+        #expect(
+            workspace.members.keys.sorted(by: { $0.rawValue < $1.rawValue })
+                == [MemberID(rawValue: 1), MemberID(rawValue: 2)])
+        let placements = try #require(workspace.arrangements[state.currentConfiguration]?.placements)
+        #expect(workspace.members.keys.allSatisfy { placements[$0] != nil })
+    }
+
+    @Test
+    func
+        `a relaunch with a workspace saved with no variants places its re-matched members when settings has its default variant`()
+        throws
+    {
+        var before = try persisted()
+        let definitions = before.variantDefinitions
+        before.workspaces[0].variants = []
+
+        let (state, _) = relaunch(
+            before,
+            apps: [
+                terminal(
+                    [Fixtures.window(11, terminalFrame, title: "~"), Fixtures.window(12, notesFrame, title: "vim")])
+            ],
+            variants: definitions)
+
+        expectInvariantsHold(state)
+        let workspace = state.workspaces[0]
+        #expect(workspace.variants.map(\.name) == ["Variant 1"])
+        #expect(workspace.activeVariant == 0)
+        let placements = try #require(workspace.arrangements[state.currentConfiguration]?.placements)
+        #expect(workspace.members.keys.allSatisfy { placements[$0] != nil })
+    }
+
+    /// Two workspaces on the main display, both with live members: 1 shown
+    /// with Terminal's windows 11 and 12, 2 hidden with Chat's window 31
+    /// parked.
+    private func onWorkspace1WithHiddenWorkspace2() throws -> WorkspaceState {
+        var state = try onWorkspace2()
+        _ = state.handle(.switchTo(WorkspaceID(rawValue: 1)))
+        return state
+    }
+
+    /// The relaunch observation of `before`: Terminal's windows where the
+    /// shown workspace 1 keeps them, Chat's window at the park point.
+    private func relaunchingBothWorkspaces(
+        _ before: WorkspaceState, variants: [Int: [VariantDefinition]] = [:]
+    ) -> (state: WorkspaceState, effects: [Effect]) {
+        let rightHalf = Frame(x: 756, y: 33, width: 756, height: 949)
+        return relaunch(
+            before,
+            apps: [
+                terminal([
+                    Fixtures.window(11, rightHalf, title: "~"), Fixtures.window(12, notesFrame, title: "vim"),
+                ]),
+                chat([Fixtures.window(31, atParkPoint(chatFrame), title: "General")]),
+            ],
+            variants: variants)
+    }
+
+    @Test
+    func
+        `a relaunch of a hidden workspace saved with no variants keeps its windows parked when settings has no entry for it`()
+        throws
+    {
+        var before = try onWorkspace1WithHiddenWorkspace2()
+        before.workspaces[1].variants = []
+
+        let (state, effects) = relaunchingBothWorkspaces(before)
+
+        expectInvariantsHold(state)
+        let hidden = state.workspaces[1]
+        let placements = try #require(hidden.arrangements[state.currentConfiguration]?.placements)
+        #expect(hidden.members.keys.allSatisfy { placements[$0] != nil })
+        #expect(state.desk.shown[main] == WorkspaceID(rawValue: 1))
+        #expect(state.desk.shown.values.contains(WorkspaceID(rawValue: 2)) == false)
+        let parked = hidden.members.values.map(\.window)
+        let staysParked: (WindowKey) -> Bool = { key in
+            guard let window = state.windows[key] else { return false }
+            guard case .parked = window.visibility else { return false }
+            return true
+        }
+        #expect(parked.allSatisfy(staysParked))
+        #expect(effects == [])
+        #expect(
+            !effects.contains { effect in
+                switch effect {
+                case .restore(let key, _, _), .focus(let key, _): parked.contains(key)
+                default: false
+                }
+            })
+    }
+
+    @Test
+    func
+        `a relaunch of a hidden workspace saved with no variants keeps its windows parked when settings has its default variant`()
+        throws
+    {
+        var before = try onWorkspace1WithHiddenWorkspace2()
+        let definitions = before.variantDefinitions
+        before.workspaces[1].variants = []
+
+        let (state, effects) = relaunchingBothWorkspaces(before, variants: definitions)
+
+        expectInvariantsHold(state)
+        let hidden = state.workspaces[1]
+        #expect(hidden.variants.map(\.name) == ["Variant 1"])
+        #expect(hidden.activeVariant == 0)
+        let placements = try #require(hidden.arrangements[state.currentConfiguration]?.placements)
+        #expect(hidden.members.keys.allSatisfy { placements[$0] != nil })
+        #expect(state.desk.shown[main] == WorkspaceID(rawValue: 1))
+        #expect(state.desk.shown.values.contains(WorkspaceID(rawValue: 2)) == false)
+        let parked = hidden.members.values.map(\.window)
+        let staysParked: (WindowKey) -> Bool = { key in
+            guard let window = state.windows[key] else { return false }
+            guard case .parked = window.visibility else { return false }
+            return true
+        }
+        #expect(parked.allSatisfy(staysParked))
+        #expect(effects == [])
+        #expect(
+            !effects.contains { effect in
+                switch effect {
+                case .restore(let key, _, _), .focus(let key, _): parked.contains(key)
+                default: false
+                }
+            })
+    }
+
+    /// `relaunchingBothWorkspaces(_:variants:)` after a quit: `quit` puts
+    /// every parked window back on screen, so Chat's window 31 is listed at
+    /// its last shown frame and the state the quit writes is the one
+    /// relaunched.
+    private func relaunchingBothWorkspacesAfterQuit(
+        _ before: WorkspaceState, variants: [Int: [VariantDefinition]] = [:]
+    ) -> (state: WorkspaceState, effects: [Effect]) {
+        var before = before
+        _ = before.handle(.quit(at: Fixtures.savedAt))
+        let rightHalf = Frame(x: 756, y: 33, width: 756, height: 949)
+        return relaunch(
+            before,
+            apps: [
+                terminal([
+                    Fixtures.window(11, rightHalf, title: "~"), Fixtures.window(12, notesFrame, title: "vim"),
+                ]),
+                chat([Fixtures.window(31, chatFrame, title: "General")]),
+            ],
+            variants: variants)
+    }
+
+    @Test
+    func
+        `after a quit a hidden workspace saved with no variants is parked again on relaunch when settings has no entry for it`()
+        throws
+    {
+        var before = try onWorkspace1WithHiddenWorkspace2()
+        before.workspaces[1].variants = []
+
+        var (state, effects) = relaunchingBothWorkspacesAfterQuit(before)
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown[main] == WorkspaceID(rawValue: 1))
+        #expect(state.desk.shown.values.contains(WorkspaceID(rawValue: 2)) == false)
+        let hidden = state.workspaces[1]
+        let member = try #require(hidden.members.values.first { $0.window == WindowKey(rawValue: 3) })
+        #expect(
+            hidden.arrangements[state.currentConfiguration]?.placements
+                == [member.id: .free(frame: chatFrame, display: main)])
+        // Window 31 was back on screen at the quit; the launch parks it there
+        // and moves nothing else.
+        #expect(
+            effects == [
+                .park(
+                    window: WindowKey(rawValue: 3), binding: LiveBinding(pid: 503, processStart: 5_030, windowID: 31),
+                    position: parkPoint)
+            ])
+        #expect(state.windows[WindowKey(rawValue: 3)]?.visibility == .parked(lastShown: chatFrame))
+
+        let switching = state.handle(.switchTo(WorkspaceID(rawValue: 2)))
+
+        expectInvariantsHold(state)
+        #expect(
+            switching.contains(
+                .restore(
+                    window: WindowKey(rawValue: 3), binding: LiveBinding(pid: 503, processStart: 5_030, windowID: 31),
+                    frame: chatFrame)))
+    }
+
+    @Test
+    func
+        `after a quit a hidden workspace saved with no variants is parked again on relaunch when settings has its default variant`()
+        throws
+    {
+        var before = try onWorkspace1WithHiddenWorkspace2()
+        let definitions = before.variantDefinitions
+        before.workspaces[1].variants = []
+
+        var (state, effects) = relaunchingBothWorkspacesAfterQuit(before, variants: definitions)
+
+        expectInvariantsHold(state)
+        #expect(state.desk.shown[main] == WorkspaceID(rawValue: 1))
+        #expect(state.desk.shown.values.contains(WorkspaceID(rawValue: 2)) == false)
+        let hidden = state.workspaces[1]
+        #expect(hidden.variants.map(\.name) == ["Variant 1"])
+        #expect(hidden.activeVariant == 0)
+        let member = try #require(hidden.members.values.first { $0.window == WindowKey(rawValue: 3) })
+        #expect(
+            hidden.arrangements[state.currentConfiguration]?.placements
+                == [member.id: .free(frame: chatFrame, display: main)])
+        #expect(
+            effects == [
+                .park(
+                    window: WindowKey(rawValue: 3), binding: LiveBinding(pid: 503, processStart: 5_030, windowID: 31),
+                    position: parkPoint)
+            ])
+        #expect(state.windows[WindowKey(rawValue: 3)]?.visibility == .parked(lastShown: chatFrame))
+
+        let switching = state.handle(.switchTo(WorkspaceID(rawValue: 2)))
+
+        expectInvariantsHold(state)
+        #expect(
+            switching.contains(
+                .restore(
+                    window: WindowKey(rawValue: 3), binding: LiveBinding(pid: 503, processStart: 5_030, windowID: 31),
+                    frame: chatFrame)))
+    }
 
     // MARK: Build mode
 

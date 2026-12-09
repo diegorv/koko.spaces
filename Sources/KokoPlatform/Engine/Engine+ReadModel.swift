@@ -192,7 +192,7 @@ extension Engine {
         case .templates:
             let templates = await read { _, _ in
                 BuiltInTemplates.all.map { CommandReply.TemplateEntry($0, isBuiltIn: true) }
-                    + self.settings.templates.map { CommandReply.TemplateEntry($0, isBuiltIn: false) }
+                    + self.userTemplates.map { CommandReply.TemplateEntry($0, isBuiltIn: false) }
             }
             guard let templates else { return .shuttingDown(app: app) }
             return CommandReply(app: app, outcome: .templates(templates))

@@ -54,6 +54,13 @@ struct DisplaysPageView: View {
         let message: String
     }
 
+    /// The name field's identity: a draft belongs to the profile and display
+    /// it was typed for, so switching profile drops it.
+    private struct NameFieldKey: Hashable {
+        let profile: String?
+        let display: DisplayID
+    }
+
     var body: some View {
         profileSection
         connectedSection
@@ -140,13 +147,16 @@ struct DisplaysPageView: View {
                 .font(.callout)
                 .foregroundStyle(.secondary)
         case .named(let slot):
+            // The draft belongs to the profile it was typed in: a profile
+            // switch discards it, and a commit from the old field renames the
+            // old profile, never the new active one.
+            let profile = model.activeProfile
             HStack {
-                // Keyed by the display alone, as on the Workspaces page.
                 NameField(name: slot) { name in
-                    guard let profile = model.activeProfile else { return }
+                    guard let profile else { return }
                     changeProfile(.renameRule(profile: profile, slot: slot, to: name), from: .name(item.id))
                 }
-                .id(item.id)
+                .id(NameFieldKey(profile: profile, display: item.id))
                 Button(SettingsWindowModel.removeNameTitle) {
                     guard let profile = model.activeProfile else { return }
                     removingName = (profile, slot, item.id)

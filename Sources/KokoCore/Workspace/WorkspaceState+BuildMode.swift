@@ -90,12 +90,14 @@ extension WorkspaceState {
     /// `zoneFrame` there in that display's visible frame, in window-key
     /// order; a hidden workspace gets no effect, and its next switch
     /// restores its windows in the new zones. Free placements stay. Build
-    /// mode is neither needed nor entered. A template with no zones, a
+    /// mode is neither needed nor entered. A template with no zones, or one
+    /// with a zone off the unit square or without a positive size, a
     /// workspace that does not exist, or show all while a display shows
     /// the workspace changes nothing.
     mutating func applyTemplate(_ template: Template, to id: WorkspaceID) -> [Effect] {
         let shownOn = desk.shown.first { $0.value == id }?.key
-        guard !template.zones.isEmpty, shownOn == nil || desk.view != .showingAll,
+        guard !template.zones.isEmpty, template.zones.allSatisfy(\.isInsideUnitSquare),
+            shownOn == nil || desk.view != .showingAll,
             let workspace = workspaces.firstIndex(where: { $0.id == id })
         else { return [] }
         let configuration = currentConfiguration

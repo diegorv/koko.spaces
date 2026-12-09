@@ -245,6 +245,21 @@ struct BuildModeTests {
         #expect(state == before)
     }
 
+    @Test func `a template with a zone off the unit square or without a positive size changes nothing`() throws {
+        var state = try rightHalfSnapped()
+        let before = state
+
+        let offScreen = Template(name: "Off screen", zones: [ZoneRect(5, 0, 0.5, 1)])
+        #expect(state.handle(.applyTemplate(offScreen, to: state.shownID(on: main))) == [])
+        expectInvariantsHold(state)
+        #expect(state == before)
+
+        let flat = Template(name: "Flat", zones: [ZoneRect(0, 0, 1, 0)])
+        #expect(state.handle(.applyTemplate(flat, to: state.shownID(on: main))) == [])
+        expectInvariantsHold(state)
+        #expect(state == before)
+    }
+
     /// Arrangement A: the MacBook's workspace holds Terminal's window 11
     /// (key 1) in the right half of its one layout, placed from the
     /// AW2724HF as a switch there leaves it, and is being built.

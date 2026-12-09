@@ -25,7 +25,7 @@ final class BuildModePanelController {
     func watchBuildMode() {
         buildModeWatch = Task { [weak self, engine] in
             for await display in Observations({
-                BuildModePanelModel(engine.state, userTemplates: engine.settings.templates)?.display
+                BuildModePanelModel(engine.state, userTemplates: engine.userTemplates)?.display
             }) {
                 guard let self else { return }
                 if let display {

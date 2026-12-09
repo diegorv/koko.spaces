@@ -411,6 +411,23 @@ struct VariantDefinitionsTests {
         #expect(state.workspaces[0].activeVariant == 0)
     }
 
+    @Test func `a workspace whose saved variants are empty adopts the entry instead of trapping`() throws {
+        var before = Fixtures.launchedState()
+        before.workspaces[0].variants = []
+        var state = WorkspaceState()
+
+        _ = state.handle(
+            .launched(
+                persisted: before, observation: Fixtures.observation(apps: []), bootSession: Fixtures.bootSession,
+                variants: [1: [VariantDefinition(name: "wide", zones: wide)]]))
+
+        expectInvariantsHold(state)
+        let workspace = try #require(state.workspaces.first)
+        #expect(workspace.variants.map(\.name) == ["wide"])
+        #expect(workspace.activeVariant == 0)
+        #expect(rects(workspace.variants[0], state.currentConfiguration) == wide)
+    }
+
     // MARK: On a first launch
 
     @Test func `on a first launch workspace 1 takes the entry "1"`() throws {

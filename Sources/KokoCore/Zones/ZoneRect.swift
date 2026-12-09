@@ -16,6 +16,15 @@ package struct ZoneRect: Codable, Equatable, Sendable {
 
     package var fraction: FractionRect { FractionRect(x, y, w, h) }
 
+    /// Whether the zone is inside the unit square with a positive size. A
+    /// settings variant definition or template with one that is not is
+    /// dropped or never applied, so it can put no window off a display. A
+    /// hair of slack lets thirds written as decimals still fit.
+    package var isInsideUnitSquare: Bool {
+        let slack = 1e-9
+        return w > 0 && h > 0 && x >= -slack && y >= -slack && x + w <= 1 + slack && y + h <= 1 + slack
+    }
+
     /// The area this zone shares with `other`, in fractions of the display.
     package func overlap(with other: ZoneRect) -> Double {
         let width = min(x + w, other.x + other.w) - max(x, other.x)
