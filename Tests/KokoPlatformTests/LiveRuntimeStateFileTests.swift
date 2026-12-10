@@ -38,6 +38,22 @@ struct LiveRuntimeStateFileTests {
         #expect(try Data(contentsOf: folder.appending(path: "state.json")) == Data("second".utf8))
     }
 
+    @Test func `a write through a linked state.json writes the linked file and keeps the link`() async throws {
+        defer { removeFolder() }
+        let elsewhere = folder.deletingLastPathComponent().appending(path: "dotfiles", directoryHint: .isDirectory)
+        let linked = elsewhere.appending(path: "state.json")
+        let link = folder.appending(path: "state.json")
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try Data("first".utf8).write(to: linked)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: linked)
+
+        try await LiveRuntimeStateFile(folder: folder).write(Data("second".utf8))
+
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: link.path) == linked.path)
+        #expect(try Data(contentsOf: linked) == Data("second".utf8))
+    }
+
     @Test func `setting the file aside keeps its bytes under the bad name, replacing an older copy`() async throws {
         defer { removeFolder() }
         let file = LiveRuntimeStateFile(folder: folder)

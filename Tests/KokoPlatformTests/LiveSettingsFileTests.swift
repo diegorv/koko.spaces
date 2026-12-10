@@ -231,6 +231,24 @@ struct LiveSettingsFileTests {
         #expect(LiveSettingsFile(folder: folder).load { _ in "#000000" } == saved)
     }
 
+    @Test func `a save through a linked settings.json writes the linked file and keeps the link`() async throws {
+        defer { removeFolder() }
+        let elsewhere = folder.deletingLastPathComponent().appending(path: "dotfiles", directoryHint: .isDirectory)
+        let linked = elsewhere.appending(path: "settings.json")
+        try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try SettingsCodec.encode(UserSettings(focusBorderColor: orange)).write(to: linked)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: settingsURL, withDestinationURL: linked)
+        let file = LiveSettingsFile(folder: folder)
+        var saved = file.load { _ in nil }
+        saved.templates = [Template(name: "Wide", zones: [ZoneRect(0, 0, 0.7, 1), ZoneRect(0.7, 0, 0.3, 1)])]
+
+        try await file.save(saved, fields: [.templates])
+
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: settingsURL.path) == linked.path)
+        #expect(try SettingsCodec.decode(Data(contentsOf: linked)) == saved)
+    }
+
     @Test func `a hand edit made after launch survives saving a template`() async throws {
         defer { removeFolder() }
         let file = LiveSettingsFile(folder: folder)

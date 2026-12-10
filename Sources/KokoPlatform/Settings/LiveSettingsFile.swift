@@ -125,7 +125,8 @@ package struct LiveSettingsFile: Sendable {
         } catch {
             throw SettingsWritePreparationFailure(cause: error)
         }
-        try bytes.write(to: url, options: .atomic)
+        // Through a symbolic link, so a file kept elsewhere and linked here stays linked.
+        try bytes.write(to: url.resolvingSymlinksInPath(), options: .atomic)
     }
 
     /// Re-read a write whose result is uncertain before the runtime file can supersede its durable intent.

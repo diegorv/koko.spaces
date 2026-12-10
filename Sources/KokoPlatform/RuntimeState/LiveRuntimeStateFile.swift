@@ -27,7 +27,8 @@ package final class LiveRuntimeStateFile: RuntimeStateFile {
 
     @concurrent package nonisolated func write(_ data: Data) async throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try data.write(to: url, options: .atomic)
+        // Through a symbolic link, so a file kept elsewhere and linked here stays linked.
+        try data.write(to: url.resolvingSymlinksInPath(), options: .atomic)
     }
 
     @concurrent package nonisolated func setAside() async throws {
