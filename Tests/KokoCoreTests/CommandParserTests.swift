@@ -1111,7 +1111,8 @@ struct CommandParserTests {
     @Test func `a workspace name that only starts like an id selector is sent`() {
         #expect(
             CommandParser.parse(["rename", "2", "id:3 project"])
-                == .socket(.rename(workspace: "2", name: "id:3 project", isDryRun: false, ifRevision: nil), json: false))
+                == .socket(.rename(workspace: "2", name: "id:3 project", isDryRun: false, ifRevision: nil), json: false)
+        )
         #expect(
             CommandParser.parse(["new", "--name", "id:3 project", "--display", "main"])
                 == .socket(.new(name: "id:3 project", display: "main", isDryRun: false, ifRevision: nil), json: false))
