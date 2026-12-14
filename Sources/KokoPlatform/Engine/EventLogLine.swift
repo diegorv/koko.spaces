@@ -156,7 +156,7 @@ package enum EventLogLine {
 
     /// The lines of the `index`th event, `observation`, handled into `state`:
     /// one per window of an answering app, listed, that `state` does not track
-    /// and its eligibility refuses for good (`Eligibility.decision`, the
+    /// and its eligibility refuses past its settling time (`Eligibility.decision`, the
     /// decision `isManaged` made), unless its id is in `reported`. The bundle
     /// id is private. Returns the lines and the ids reported from now on: the
     /// listed ones of `reported` and those written, so an id that leaves the

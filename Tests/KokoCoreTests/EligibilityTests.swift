@@ -147,6 +147,30 @@ struct EligibilityTests {
             ]) == [false, false, false])
     }
 
+    @Test func `a window unsettable past its settling time, then small, then passing stays unmanaged for good`() {
+        let app = Fixtures.app(pid: 501)
+        let connecting = Self.standard(isPositionSettable: false)
+
+        #expect(
+            decisions([
+                (connecting, app, seconds: 10), (connecting, app, seconds: 16),
+                (Self.standard(width: 60), app, seconds: 17), (Self.standard(), app, seconds: 18),
+            ]) == [false, false, false, false])
+    }
+
+    @Test func `a window seen minimized is not refused for what it reports while minimized`() {
+        let app = Fixtures.app(pid: 501)
+        var minimizedDialog = Self.window(subrole: "AXDialog")
+        minimizedDialog.isMinimized = true
+        let connecting = Self.standard(isPositionSettable: false)
+
+        #expect(
+            decisions([
+                (minimizedDialog, app, seconds: 0), (connecting, app, seconds: 10), (connecting, app, seconds: 16),
+                (Self.standard(), app, seconds: 20),
+            ]) == [false, false, false, true])
+    }
+
     @Test func `a managed window stays managed when a later observation reports a non-standard subrole`() {
         let app = Fixtures.app(pid: 501)
 

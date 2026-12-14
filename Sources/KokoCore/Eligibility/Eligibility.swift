@@ -40,12 +40,13 @@ package struct Eligibility: Equatable, Sendable {
         case minimized
         /// Refused within its settling time, so decided again at the next observation.
         case settling
-        /// Refused for good, until its id leaves the window list or its app quits.
+        /// Refused past its settling time: for good, until its id leaves the
+        /// window list or its app quits, unless every refusal was `notSettable`.
         case unmanaged(UnmanagedReason)
     }
 
-    /// Why a window is refused for good: the first check of the rule it
-    /// fails, or `settled` when it was refused within its settling time and
+    /// Why a window is refused past its settling time: the first check of
+    /// the rule it fails, or `settled` when it was refused within its settling time and
     /// passes the rule now.
     package enum UnmanagedReason: String, Sendable {
         case settled
@@ -84,7 +85,7 @@ package struct Eligibility: Equatable, Sendable {
     package mutating func isManaged(_ candidate: WindowCandidate, of app: ObservedApp, at time: Duration) -> Bool {
         let sighting = Sighting(pid: app.pid, windowID: candidate.windowID)
         let decision = decision(for: candidate, of: app, at: time)
-        if let refusal = Self.refusal(of: candidate, of: app), refusal != .notSettable {
+        if decision != .minimized, let refusal = Self.refusal(of: candidate, of: app), refusal != .notSettable {
             refusedOtherwise.insert(sighting)
         }
         switch decision {
