@@ -1208,6 +1208,25 @@ struct ObservedTests {
         #expect(state.windows.values.first?.isLeftAlone == false)
     }
 
+    @Test func `a window unmovable past its settling time joins once it is observed movable`() {
+        var state = Fixtures.launchedState()
+        var connecting = Fixtures.window(21, notesFrame)
+        connecting.isPositionSettable = false
+
+        for seconds in [0, 6, 30] {
+            _ = state.handle(
+                .observed(Fixtures.observation(apps: [notes([connecting])], time: .seconds(seconds))))
+        }
+        expectInvariantsHold(state)
+        #expect(state.windows.isEmpty)
+
+        _ = state.handle(
+            .observed(Fixtures.observation(apps: [notes([Fixtures.window(21, notesFrame)])], time: .seconds(60))))
+        expectInvariantsHold(state)
+        #expect(state.windows.values.map(\.binding.windowID) == [21])
+        #expect(state.workspaces.first?.members.count == 1)
+    }
+
     // MARK: Escaped parked windows
 
     /// Terminal's window 11 parked by a new workspace: key 1, parked from `terminalFrame`.

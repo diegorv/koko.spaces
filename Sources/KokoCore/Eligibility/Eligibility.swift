@@ -5,8 +5,11 @@
 /// off the normal layer (`isRefusedFloating`). An "unmanaged" one is made
 /// again on every observation for `settlingTime` after the window was first seen,
 /// because Electron and Chrome windows can report a non-standard subrole or a
-/// tiny size as they open. When in doubt, the window is not managed: it stays
-/// visible in every workspace.
+/// tiny size as they open. A window refused only ever because its position
+/// cannot be set is decided again at every observation, for as long as it
+/// exists: Windows App's remote session window stays unmovable while it
+/// connects. When in doubt, the window is not managed: it stays visible in
+/// every workspace.
 package struct Eligibility: Equatable, Sendable {
     package static let settlingTime = Duration.seconds(5)
     package static let minimumWidth = 100.0
@@ -23,6 +26,9 @@ package struct Eligibility: Equatable, Sendable {
     private var firstSeen: [Sighting: Duration] = [:]
     /// The windows off the normal layer an observation has refused for good.
     private var refusedFloating: Set<Sighting> = []
+    /// The windows an observation has refused for a reason other than an
+    /// unsettable position: only those stay refused for good once settled.
+    private var refusedOtherwise: Set<Sighting> = []
 
     package init() {}
 
@@ -65,6 +71,7 @@ package struct Eligibility: Equatable, Sendable {
         if time - firstSeen[sighting, default: time] < Self.settlingTime {
             return refusal == nil ? .managed : .settling
         }
+        if refusal == nil, !refusedOtherwise.contains(sighting) { return .managed }
         return .unmanaged(refusal ?? .settled)
     }
 
@@ -76,10 +83,15 @@ package struct Eligibility: Equatable, Sendable {
     /// no clock, so it is decided once it is restored.
     package mutating func isManaged(_ candidate: WindowCandidate, of app: ObservedApp, at time: Duration) -> Bool {
         let sighting = Sighting(pid: app.pid, windowID: candidate.windowID)
-        switch decision(for: candidate, of: app, at: time) {
+        let decision = decision(for: candidate, of: app, at: time)
+        if let refusal = Self.refusal(of: candidate, of: app), refusal != .notSettable {
+            refusedOtherwise.insert(sighting)
+        }
+        switch decision {
         case .managed:
             managed.insert(sighting)
             firstSeen[sighting] = nil
+            refusedOtherwise.remove(sighting)
             return true
         case .minimized:
             return false
@@ -114,6 +126,7 @@ package struct Eligibility: Equatable, Sendable {
         managed = managed.filter { !isGone($0) }
         firstSeen = firstSeen.filter { !isGone($0.key) }
         refusedFloating = refusedFloating.filter { !isGone($0) }
+        refusedOtherwise = refusedOtherwise.filter { !isGone($0) }
     }
 
     /// The first check of the rule `candidate` fails; nil when it passes.

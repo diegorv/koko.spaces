@@ -122,6 +122,31 @@ struct EligibilityTests {
             ]) == [false, false, false])
     }
 
+    /// Windows App's remote session window cannot be moved while it connects,
+    /// often for longer than the settling time.
+    @Test(arguments: [6, 600])
+    func `a window whose position becomes settable after its settling time becomes managed then`(later: Int) {
+        let app = Fixtures.app(pid: 501)
+        let connecting = Self.standard(isPositionSettable: false)
+
+        #expect(
+            decisions([
+                (connecting, app, seconds: 10), (connecting, app, seconds: 16),
+                (Self.standard(), app, seconds: 10 + later),
+            ]) == [false, false, true])
+    }
+
+    @Test func `a window refused for another reason, then unsettable, then passing stays unmanaged for good`() {
+        let app = Fixtures.app(pid: 501)
+
+        #expect(
+            decisions([
+                (Self.standard(width: 60), app, seconds: 10),
+                (Self.standard(isPositionSettable: false), app, seconds: 16),
+                (Self.standard(), app, seconds: 20),
+            ]) == [false, false, false])
+    }
+
     @Test func `a managed window stays managed when a later observation reports a non-standard subrole`() {
         let app = Fixtures.app(pid: 501)
 
