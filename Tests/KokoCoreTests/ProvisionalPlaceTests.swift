@@ -140,6 +140,43 @@ struct ProvisionalPlaceTests {
         #expect(state.placeClock.closedAt.isEmpty)
     }
 
+    // Tailscale turns back into a menu-bar app as its Settings window closes,
+    // so koko stops reading it while its process runs on.
+    @Test
+    func
+        `an app that stops being a regular app leaves provisional places, deleted at 30.1 s`()
+    {
+        var state = launched()
+        func accessory(at time: Duration) -> Observation {
+            var observation = Fixtures.observation(
+                apps: [],
+                alsoListed: [
+                    Fixtures.listed(11, pid: 501, bounds: terminalFrame),
+                    Fixtures.listed(12, pid: 501, bounds: vimFrame),
+                ],
+                time: time)
+            observation.runningPIDs = [501]
+            return observation
+        }
+
+        _ = state.handle(.observed(accessory(at: .seconds(10))))
+
+        expectInvariantsHold(state)
+        #expect(state.windows.isEmpty)
+        #expect(state.waitingPlaces.map(\.isProvisional) == [true, true])
+
+        _ = state.handle(.observed(accessory(at: .seconds(40))))
+
+        expectInvariantsHold(state)
+        #expect(state.waitingPlaces.map(\.isProvisional) == [true, true])
+
+        _ = state.handle(.observed(accessory(at: .milliseconds(40_100))))
+
+        expectInvariantsHold(state)
+        #expect(state.waitingPlaces.isEmpty)
+        #expect(state.placeClock == PlaceClock())
+    }
+
     @Test func `with the pid still running the place stays provisional at 29 s and is deleted at 30.1 s`() {
         var state = closedAtTen()
 

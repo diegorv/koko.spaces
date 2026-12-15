@@ -62,9 +62,15 @@ extension WorkspaceState {
     /// Whether the process `pid` started at `processStart` has ended: no app
     /// of `observation`, whatever its answer, has that pid with a start
     /// within `processStartTolerance`. A start of 0 means the kernel no
-    /// longer knows the pid, so that process has ended.
+    /// longer knows the pid, so that process has ended. A running pid with
+    /// no app in `observation` is an app koko no longer reads, such as
+    /// Tailscale turned back into a menu-bar app: it has not ended, though
+    /// its start cannot be checked.
     static func isProcessGone(pid: Int32, processStart: Double, in observation: Observation) -> Bool {
-        !observation.apps.contains {
+        if !observation.apps.contains(where: { $0.pid == pid }) {
+            return !observation.runningPIDs.contains(pid)
+        }
+        return !observation.apps.contains {
             $0.pid == pid && $0.processStart != 0 && abs($0.processStart - processStart) <= processStartTolerance
         }
     }

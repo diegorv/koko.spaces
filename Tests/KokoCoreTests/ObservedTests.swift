@@ -258,6 +258,32 @@ struct ObservedTests {
         #expect(state == before)
     }
 
+    // On the owner's Mac, Tailscale shows its Settings window as a regular
+    // app; closing the window turns it back into a menu-bar (accessory) app,
+    // which koko does not read, while CoreGraphics still lists the window
+    // off screen and posts no destroyed notification koko could act on.
+    @Test
+    func
+        `the windows of an app that stops being a regular app leave their workspace while CoreGraphics still lists them`()
+        throws
+    {
+        var state = twoTerminalWindows()
+        try #require(state.windows.count == 2)
+        var settingsClosed = Fixtures.observation(
+            apps: [],
+            alsoListed: [
+                Fixtures.listed(11, pid: 501, bounds: terminalFrame), Fixtures.listed(12, pid: 501, bounds: notesFrame),
+            ])
+        settingsClosed.runningPIDs = [501]
+
+        _ = state.handle(.observed(settingsClosed))
+
+        expectInvariantsHold(state)
+        #expect(state.windows.isEmpty)
+        #expect(state.workspaces[0].members.isEmpty)
+        #expect(placements(state)?.isEmpty == true)
+    }
+
     @Test func `a destroyed window its app still lists keeps its membership and placement`() throws {
         var state = try parkedAndShownChromeWindows()
         let before = state

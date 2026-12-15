@@ -156,6 +156,10 @@ extension WorkspaceState {
         // last window, once closed, keeps its CoreGraphics id. An answer that
         // only leaves a window out never counts, since apps leave out their
         // windows on another macOS Space and their background native tabs.
+        // It is gone too when its running app is no longer a regular app:
+        // Tailscale's Settings window, once closed, keeps its CoreGraphics id
+        // while Tailscale turns back into a menu-bar app, which is not read.
+        let regularPIDs = Set(observation.apps.filter { $0.activationPolicy == .regular }.map(\.pid))
         let answered = Dictionary(
             observation.apps.compactMap { app -> (Int32, Set<UInt32>)? in
                 guard case .answered(let candidates) = app.answer else { return nil }
@@ -163,6 +167,7 @@ extension WorkspaceState {
             }, uniquingKeysWith: { first, _ in first })
         let goneWindows = windows.values.filter {
             !listed.contains($0.binding.windowID) || !observation.runningPIDs.contains($0.binding.pid)
+                || !regularPIDs.contains($0.binding.pid)
                 || (observation.destroyedWindows.contains($0.binding.windowID)
                     && answered[$0.binding.pid]?.contains($0.binding.windowID) == false)
         }
