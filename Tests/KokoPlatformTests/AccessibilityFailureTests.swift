@@ -33,6 +33,29 @@ struct AccessibilityFailureTests {
         #expect(run == plan)
     }
 
+    @Test func `a failed enhanced-UI step throws nothing, since the window still moves`() throws {
+        // Chrome reads the flag as on but answers -25208 to setting it.
+        var run: [AccessibilityStep] = []
+        try AccessibilityFailure.perform(plan) { (step: AccessibilityStep) throws(AccessibilityError) in
+            run.append(step)
+            if case .setEnhancedUserInterface = step { throw .failed(code: AXError.notImplemented.rawValue) }
+        }
+        #expect(run == plan)
+    }
+
+    @Test func `a failed move step is thrown even after a failed enhanced-UI step`() {
+        let position = CGPoint(x: 10, y: 20)
+        #expect(throws: AccessibilityFailure(point: .step(.setPosition(position)), error: .cannotComplete)) {
+            try AccessibilityFailure.perform(plan) { (step: AccessibilityStep) throws(AccessibilityError) in
+                switch step {
+                case .setEnhancedUserInterface: throw .failed(code: AXError.notImplemented.rawValue)
+                case .setPosition: throw .cannotComplete
+                default: break
+                }
+            }
+        }
+    }
+
     @Test func `steps that all succeed throw nothing`() throws {
         var run: [AccessibilityStep] = []
         try AccessibilityFailure.perform(plan) { (step: AccessibilityStep) throws(AccessibilityError) in

@@ -28,6 +28,9 @@ package struct AccessibilityFailure: Error, Equatable {
     ///
     /// Every step runs even after one fails, so a flag turned off is always put
     /// back; the first failure is thrown after the last step, at its step.
+    /// A failed enhanced-user-interface step is not one: the flag only makes
+    /// the move animate, and the window moves either way. Chrome reads the
+    /// flag as on but answers -25208 (not implemented) to setting it.
     package static func perform(
         _ steps: [AccessibilityStep], with call: (AccessibilityStep) throws(AccessibilityError) -> Void
     ) throws(AccessibilityFailure) {
@@ -36,6 +39,7 @@ package struct AccessibilityFailure: Error, Equatable {
             do {
                 try call(step)
             } catch {
+                if case .setEnhancedUserInterface = step { continue }
                 firstFailure = firstFailure ?? AccessibilityFailure(point: .step(step), error: error)
             }
         }
